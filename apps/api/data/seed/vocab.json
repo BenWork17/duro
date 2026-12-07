@@ -1,0 +1,5389 @@
+[
+  {
+    "id": "vocab-benkyou",
+    "kanjiHeadword": "勉強",
+    "kanaReading": "べんきょう",
+    "rubyNotation": "[勉強]{べんきょう}",
+    "sinoVietnamese": "MIỄN CƯỜNG",
+    "jlptLevel": "N5",
+    "freqRank": 45,
+    "posTags": [
+      "n",
+      "vs"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Danh từ",
+      "Động từ nhóm III (〜する)"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "べんきょう",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ",
+          "Động từ nhóm III (〜する)"
+        ],
+        "glossesVi": [
+          "Học tập, việc học hành, nghiên cứu"
+        ],
+        "glossesEn": [
+          "study",
+          "diligence"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎日]{まいにち}[日本語]{にほんご}の[勉強]{べんきょう}をしています。",
+            "viText": "Mỗi ngày tôi đều học tiếng Nhật."
+          }
+        ],
+        "usageNoteVi": "Ghép với する thành động từ 勉強する; trong thương mại cổ còn có nghĩa 'giảm giá cho khách'."
+      }
+    ],
+    "sensesJa": [
+      "学問や技術を身につけるために努力して学ぶこと。"
+    ],
+    "synonyms": [
+      {
+        "headword": "学習",
+        "kanaReading": "がくしゅう",
+        "shortGlossVi": "Học tập có hệ thống ở trường lớp",
+        "sinoVietnamese": "HỌC TẬP"
+      }
+    ],
+    "collocations": [
+      "日本語を勉強する",
+      "試験の勉強",
+      "勉強になる"
+    ]
+  },
+  {
+    "id": "vocab-benkyou-suru",
+    "kanjiHeadword": "勉強する",
+    "kanaReading": "べんきょうする",
+    "rubyNotation": "[勉強]{べんきょう}する",
+    "sinoVietnamese": "MIỄN CƯỜNG",
+    "jlptLevel": "N5",
+    "freqRank": 46,
+    "posTags": [
+      "vs"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "べんきょうする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Học, học bài, trau dồi kiến thức"
+        ],
+        "glossesEn": [
+          "to study",
+          "to learn"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[図書館]{としょかん}で[友達]{ともだち}と[一緒]{いっしょ}に[勉強]{べんきょう}します。",
+            "viText": "Tôi học bài cùng bạn ở thư viện."
+          }
+        ],
+        "usageNoteVi": "Đi với trợ từ を cho môn học (日本語を勉強する) và で cho địa điểm (図書館で勉強する)."
+      }
+    ],
+    "sensesJa": [
+      "知識や技能を習得するために努力すること。"
+    ],
+    "collocations": [
+      "熱心に勉強する",
+      "独学で勉強する"
+    ]
+  },
+  {
+    "id": "vocab-taberu",
+    "kanjiHeadword": "食べる",
+    "kanaReading": "たべる",
+    "rubyNotation": "[食]{た}べる",
+    "sinoVietnamese": "THỰC",
+    "jlptLevel": "N5",
+    "freqRank": 28,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "たべる",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Ăn, dùng bữa",
+          "Kiếm sống, mưu sinh"
+        ],
+        "glossesEn": [
+          "to eat",
+          "to live on"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[朝]{あさ}ご[飯]{はん}をしっかり[食]{た}べてから[出]{で}かけます。",
+            "viText": "Tôi ăn sáng đầy đủ rồi mới ra ngoài."
+          }
+        ],
+        "usageNoteVi": "Kính ngữ lịch sự trong công sở là 召し上がる (tôn kính) và いただく (khiêm nhường)."
+      }
+    ],
+    "sensesJa": [
+      "食物をかんで飲み込む。また、生計を立てる。"
+    ],
+    "collocations": [
+      "朝ご飯を食べる",
+      "外で食べる",
+      "残さず食べる"
+    ]
+  },
+  {
+    "id": "vocab-nomu",
+    "kanjiHeadword": "飲む",
+    "kanaReading": "のむ",
+    "rubyNotation": "[飲]{の}む",
+    "sinoVietnamese": "ẨM",
+    "jlptLevel": "N5",
+    "freqRank": 64,
+    "posTags": [
+      "v5m",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "のむ",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Uống (nước, trà, thuốc)",
+          "Nuốt, chấp nhận yêu cầu"
+        ],
+        "glossesEn": [
+          "to drink",
+          "to swallow",
+          "to take medicine"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎朝]{まいあさ}[温]{あたた}かいコーヒーを[飲]{の}みます。",
+            "viText": "Mỗi sáng tôi uống cà phê ấm."
+          }
+        ],
+        "usageNoteVi": "Tiếng Nhật dùng 薬を飲む cho cả việc 'uống thuốc viên/thuốc bột' (không dùng 食べる)."
+      }
+    ],
+    "sensesJa": [
+      "液体や薬などを口から胃へ送り込む。"
+    ],
+    "collocations": [
+      "水を飲む",
+      "薬を飲む",
+      "お茶を飲む"
+    ]
+  },
+  {
+    "id": "vocab-yomu",
+    "kanjiHeadword": "読む",
+    "kanaReading": "よむ",
+    "rubyNotation": "[読]{よ}む",
+    "sinoVietnamese": "ĐỘC",
+    "jlptLevel": "N5",
+    "freqRank": 58,
+    "posTags": [
+      "v5m",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "よむ",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Đọc (sách, báo, chữ Hán)",
+          "Đoán bắt tình huống (空気を読む)"
+        ],
+        "glossesEn": [
+          "to read",
+          "to sense the mood"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[寝]{ね}る[前]{まえ}に[三十分]{さんじっぷん}[本]{ほん}を[読]{よ}みます。",
+            "viText": "Trước khi ngủ tôi đọc sách 30 phút."
+          }
+        ],
+        "usageNoteVi": "Chia thể て/た biến âm mũi: む -> んで / んだ (読んで, 読んだ)."
+      }
+    ],
+    "sensesJa": [
+      "文字や文章を見てその意味を理解する。また、声に出して唱える。"
+    ],
+    "collocations": [
+      "本を読む",
+      "新聞を読む",
+      "空気を読む"
+    ]
+  },
+  {
+    "id": "vocab-kaku",
+    "kanjiHeadword": "書く",
+    "kanaReading": "かく",
+    "rubyNotation": "[書]{か}く",
+    "sinoVietnamese": "THƯ",
+    "jlptLevel": "N5",
+    "freqRank": 52,
+    "posTags": [
+      "v5k",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "かく",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Viết, ghi chép, soạn thảo"
+        ],
+        "glossesEn": [
+          "to write",
+          "to compose"
+        ],
+        "examples": [
+          {
+            "jpRuby": "ノートに[丁寧]{ていねい}に[漢字]{かんじ}を[書]{か}きます。",
+            "viText": "Tôi viết chữ Hán thật cẩn thận vào vở."
+          }
+        ],
+        "usageNoteVi": "Dùng cho chữ viết, văn bản (書く); nếu vẽ tranh dùng chữ Hán 描く (trùng âm かく)."
+      }
+    ],
+    "sensesJa": [
+      "文字や文章を紙などに記す。"
+    ],
+    "collocations": [
+      "手紙を書く",
+      "漢字を書く",
+      "レポートを書く"
+    ]
+  },
+  {
+    "id": "vocab-iku",
+    "kanjiHeadword": "行く",
+    "kanaReading": "いく",
+    "rubyNotation": "[行]{い}く",
+    "sinoVietnamese": "HÀNH",
+    "jlptLevel": "N5",
+    "freqRank": 12,
+    "posTags": [
+      "v5k-s",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Bất quy tắc âm tiện)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "いく",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Bất quy tắc âm tiện)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Đi, di chuyển tới nơi khác"
+        ],
+        "glossesEn": [
+          "to go",
+          "to move towards"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[来年]{らいねん}、[日本]{にほん}へ[留学]{りゅうがく}に[行]{い}きます。",
+            "viText": "Năm sau tôi sẽ đi du học Nhật Bản."
+          }
+        ],
+        "usageNoteVi": "NGOẠI LỆ QUAN TRỌNG: Dù kết thúc bằng く nhưng chia thể て/た là 行って / 行った (KHÔNG phải 行いて!)."
+      }
+    ],
+    "sensesJa": [
+      "現在いる場所から目的地へ向かって移動する。"
+    ],
+    "antonyms": [
+      {
+        "headword": "来る",
+        "kanaReading": "くる",
+        "shortGlossVi": "Đến",
+        "entryId": "vocab-kuru",
+        "sinoVietnamese": "LAI"
+      }
+    ],
+    "collocations": [
+      "学校へ行く",
+      "買い物に行く",
+      "うまく行く"
+    ]
+  },
+  {
+    "id": "vocab-kuru",
+    "kanjiHeadword": "来る",
+    "kanaReading": "くる",
+    "rubyNotation": "[来]{く}る",
+    "sinoVietnamese": "LAI",
+    "jlptLevel": "N5",
+    "freqRank": 14,
+    "posTags": [
+      "vk",
+      "vi"
+    ],
+    "posGroup": "kuru",
+    "posLabelsVi": [
+      "Động từ nhóm III (Bất quy tắc カ変)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "くる",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (Bất quy tắc カ変)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Đến, tới đây, mùa/thời điểm tới"
+        ],
+        "glossesEn": [
+          "to come",
+          "to arrive"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[友達]{ともだち}が[家]{いえ}に[遊]{あそ}びに[来]{き}ました。",
+            "viText": "Bạn tôi đã đến nhà chơi."
+          }
+        ],
+        "usageNoteVi": "Đổi cả âm đọc gốc chữ 来 khi chia thể: 来る (くる) -> 来ます (きます) -> 来ない (こない) -> 来られる (こられる)!"
+      }
+    ],
+    "sensesJa": [
+      "向こうからこちらへ移動して近づく。ある時期が近づく。"
+    ],
+    "antonyms": [
+      {
+        "headword": "行く",
+        "kanaReading": "いく",
+        "shortGlossVi": "Đi",
+        "entryId": "vocab-iku",
+        "sinoVietnamese": "HÀNH"
+      }
+    ],
+    "collocations": [
+      "日本に来る",
+      "春が来る",
+      "連絡が来る"
+    ]
+  },
+  {
+    "id": "vocab-suru",
+    "kanjiHeadword": "する",
+    "kanaReading": "する",
+    "rubyNotation": "する",
+    "sinoVietnamese": "",
+    "jlptLevel": "N5",
+    "freqRank": 4,
+    "posTags": [
+      "vs-i",
+      "vt"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (Bất quy tắc サ変)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "する",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (Bất quy tắc サ変)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Làm, thực hiện; chơi (thể thao); đeo/mặc (phụ kiện); có mùi/vị/âm thanh"
+        ],
+        "glossesEn": [
+          "to do",
+          "to wear",
+          "to cost"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[週末]{しゅうまつ}は[公園]{こうえん}でテニスをします。",
+            "viText": "Cuối tuần tôi chơi quần vợt ở công viên."
+          }
+        ],
+        "usageNoteVi": "Động từ đa năng nhất tiếng Nhật: ghép sau danh từ Hán ngữ để tạo hàng nghìn động từ (勉強する, 相談する)."
+      }
+    ],
+    "sensesJa": [
+      "ある動作や行為を行う。また、音・におい・感じが感じられる。"
+    ],
+    "collocations": [
+      "仕事をする",
+      "約束をする",
+      "いい匂いがする"
+    ]
+  },
+  {
+    "id": "vocab-kiku",
+    "kanjiHeadword": "聞く",
+    "kanaReading": "きく",
+    "rubyNotation": "[聞]{き}く",
+    "sinoVietnamese": "VĂN",
+    "jlptLevel": "N5",
+    "freqRank": 38,
+    "posTags": [
+      "v5k",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "きく",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Nghe (âm thanh tự nhiên lọt vào tai)",
+          "Hỏi, xin ý kiến (〜に聞く)"
+        ],
+        "glossesEn": [
+          "to hear",
+          "to listen",
+          "to ask"
+        ],
+        "examples": [
+          {
+            "jpRuby": "わからないことは[先生]{せんせい}に[聞]{き}いてください。",
+            "viText": "Điều gì chưa hiểu bạn hãy hỏi thầy giáo nhé."
+          }
+        ],
+        "usageNoteVi": "Phân biệt với 聴く: 聞く là nghe thông thường và còn mang nghĩa 'HỎI' (先生に聞く); 聴く là tập trung thưởng thức/lắng nghe sâu."
+      }
+    ],
+    "sensesJa": [
+      "音や声を耳に感じ取る。また、人に尋ねる。"
+    ],
+    "synonyms": [
+      {
+        "headword": "聴く",
+        "kanaReading": "きく",
+        "shortGlossVi": "Chăm chú lắng nghe (nhạc, bài nghe Choukai)",
+        "entryId": "vocab-kiku-listen",
+        "sinoVietnamese": "THÍNH"
+      }
+    ],
+    "collocations": [
+      "ニュースを聞く",
+      "道を聞く",
+      "話を聞く"
+    ]
+  },
+  {
+    "id": "vocab-kiku-listen",
+    "kanjiHeadword": "聴く",
+    "kanaReading": "きく",
+    "rubyNotation": "[聴]{き}く",
+    "sinoVietnamese": "THÍNH",
+    "jlptLevel": "N3",
+    "freqRank": 210,
+    "posTags": [
+      "v5k",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "きく",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Lắng nghe chăm chú, thưởng thức âm nhạc, nghe hiểu"
+        ],
+        "glossesEn": [
+          "to listen attentively",
+          "to appreciate music"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎日]{まいにち}[日本語]{にほんご}のラジオを[集中]{しゅうちゅう}して[聴]{き}いています。",
+            "viText": "Mỗi ngày tôi đều tập trung lắng nghe radio tiếng Nhật."
+          }
+        ],
+        "usageNoteVi": "Chỉ dùng cho việc chủ tâm lắng nghe (nhạc, radio, bài giảng); KHÔNG dùng 聴く với nghĩa 'hỏi đường/hỏi bài'."
+      }
+    ],
+    "sensesJa": [
+      "注意を向けて耳を傾け、音や音楽などを深く味わい聞き取る。"
+    ],
+    "synonyms": [
+      {
+        "headword": "聞く",
+        "kanaReading": "きく",
+        "shortGlossVi": "Nghe tự nhiên hoặc hỏi thăm",
+        "entryId": "vocab-kiku",
+        "sinoVietnamese": "VĂN"
+      }
+    ],
+    "collocations": [
+      "音楽を聴く",
+      "講義を聴く"
+    ]
+  },
+  {
+    "id": "vocab-wakaru",
+    "kanjiHeadword": "わかる",
+    "kanaReading": "わかる",
+    "rubyNotation": "わかる",
+    "sinoVietnamese": "PHÂN",
+    "jlptLevel": "N5",
+    "freqRank": 24,
+    "posTags": [
+      "v5r",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "わかる",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Hiểu, nắm bắt được ý nghĩa, phân biệt rõ"
+        ],
+        "glossesEn": [
+          "to understand",
+          "to comprehend"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[先生]{せんせい}の[説明]{せつめい}がよくわかりました。",
+            "viText": "Em đã hiểu rất rõ lời giải thích của thầy."
+          }
+        ],
+        "usageNoteVi": "Đi với trợ từ が (日本語がわかる), KHÔNG chia thể khả năng (SAI: わかれる!). Khác với 知る (biết thông tin bên ngoài)."
+      }
+    ],
+    "sensesJa": [
+      "物事の意味や理由、内容が理解できる。"
+    ],
+    "synonyms": [
+      {
+        "headword": "知る",
+        "kanaReading": "しる",
+        "shortGlossVi": "Biết thông tin/sự tồn tại (dùng 知っています)",
+        "entryId": "vocab-shiru",
+        "sinoVietnamese": "TRI"
+      }
+    ],
+    "collocations": [
+      "意味がわかる",
+      "気持ちがわかる"
+    ]
+  },
+  {
+    "id": "vocab-shiru",
+    "kanjiHeadword": "知る",
+    "kanaReading": "しる",
+    "rubyNotation": "[知]{し}る",
+    "sinoVietnamese": "TRI",
+    "jlptLevel": "N5",
+    "freqRank": 33,
+    "posTags": [
+      "v5r",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "しる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Biết, nhận biết thông tin, quen biết"
+        ],
+        "glossesEn": [
+          "to know",
+          "to get to know"
+        ],
+        "examples": [
+          {
+            "jpRuby": "あのお[店]{みせ}の[電話番号]{でんわばんごう}を[知]{し}っていますか。",
+            "viText": "Bạn có biết số điện thoại của cửa hàng kia không?"
+          }
+        ],
+        "usageNoteVi": "LƯU Ý SỐNG CÒN: 'Tôi biết' nói ở thể tiếp diễn trạng thái 知っています, nhưng phủ định 'Tôi không biết' BẮT BUỘC là 知りません (cấm nói 知っていません!)."
+      }
+    ],
+    "sensesJa": [
+      "知識や情報として頭の中に取り入れる。面識を持つ。"
+    ],
+    "synonyms": [
+      {
+        "headword": "わかる",
+        "kanaReading": "わかる",
+        "shortGlossVi": "Thấu hiểu bản chất bên trong",
+        "entryId": "vocab-wakaru",
+        "sinoVietnamese": "PHÂN"
+      }
+    ],
+    "collocations": [
+      "ニュースを知る",
+      "名前を知っている"
+    ]
+  },
+  {
+    "id": "vocab-akeru",
+    "kanjiHeadword": "開ける",
+    "kanaReading": "あける",
+    "rubyNotation": "[開]{あ}ける",
+    "sinoVietnamese": "KHAI",
+    "jlptLevel": "N5",
+    "freqRank": 105,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あける",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Mở ra (cửa, cửa sổ, ngăn kéo)"
+        ],
+        "glossesEn": [
+          "to open (something)"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[部屋]{へや}が[暑]{あつ}いので、[窓]{まど}を[開]{あ}けました。",
+            "viText": "Vì phòng nóng nên tôi đã mở cửa sổ."
+          }
+        ],
+        "usageNoteVi": "Tha động từ (có người tác động mở cái gì đó -> を開ける). Cặp tự động từ là 開く (あく - cửa tự mở/đang mở -> が開く)."
+      }
+    ],
+    "sensesJa": [
+      "閉じていた戸や窓、ふたなどを開いた状態にする。"
+    ],
+    "transitivityPair": {
+      "headword": "開く",
+      "kanaReading": "あく",
+      "shortGlossVi": "Được mở ra (Tự động từ: ドアが開く)",
+      "entryId": "vocab-aku",
+      "sinoVietnamese": "KHAI",
+      "relationNoteVi": "Tự động từ đối ứng"
+    },
+    "antonyms": [
+      {
+        "headword": "閉める",
+        "kanaReading": "しめる",
+        "shortGlossVi": "Đóng lại",
+        "entryId": "vocab-shimeru",
+        "sinoVietnamese": "BẾ"
+      }
+    ],
+    "collocations": [
+      "ドアを開ける",
+      "窓を開ける",
+      "箱を開ける"
+    ]
+  },
+  {
+    "id": "vocab-aku",
+    "kanjiHeadword": "開く",
+    "kanaReading": "あく",
+    "rubyNotation": "[開]{あ}く",
+    "sinoVietnamese": "KHAI",
+    "jlptLevel": "N4",
+    "freqRank": 115,
+    "posTags": [
+      "v5k",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あく",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Mở, được mở ra; bắt đầu mở cửa; trống chỗ"
+        ],
+        "glossesEn": [
+          "to open (by itself)",
+          "to become vacant"
+        ],
+        "examples": [
+          {
+            "jpRuby": "ボタンを押すと、エレベーターのドアが[開]{あ}きます。",
+            "viText": "Hễ bấm nút là cửa thang máy mở ra."
+          }
+        ],
+        "usageNoteVi": "Tự động từ đi với が (ドアが開く, 店が九時に開く)."
+      }
+    ],
+    "sensesJa": [
+      "閉まっていた戸や店などが開いた状態になる。"
+    ],
+    "transitivityPair": {
+      "headword": "開ける",
+      "kanaReading": "あける",
+      "shortGlossVi": "Mở ra (Tha động từ: ドアを開ける)",
+      "entryId": "vocab-akeru",
+      "sinoVietnamese": "KHAI",
+      "relationNoteVi": "Tha động từ đối ứng"
+    },
+    "collocations": [
+      "ドアが開く",
+      "店が開く"
+    ]
+  },
+  {
+    "id": "vocab-shimeru",
+    "kanjiHeadword": "閉める",
+    "kanaReading": "しめる",
+    "rubyNotation": "[閉]{し}める",
+    "sinoVietnamese": "BẾ",
+    "jlptLevel": "N5",
+    "freqRank": 128,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "しめる",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Đóng lại, khép lại (cửa, cửa sổ)"
+        ],
+        "glossesEn": [
+          "to close",
+          "to shut"
+        ],
+        "examples": [
+          {
+            "jpRuby": "エアコンをつけているので、ドアを[閉]{し}めてください。",
+            "viText": "Vì đang bật điều hòa nên xin hãy đóng cửa lại."
+          }
+        ],
+        "usageNoteVi": "Tha động từ (ドアを閉める). Tự động từ đối ứng là 閉まる (しまる)."
+      }
+    ],
+    "sensesJa": [
+      "開いていた戸や窓などを閉じた状態にする。"
+    ],
+    "transitivityPair": {
+      "headword": "閉まる",
+      "kanaReading": "しまる",
+      "shortGlossVi": "Đóng lại (Tự động từ: ドアが閉まる)",
+      "entryId": "vocab-shimaru",
+      "sinoVietnamese": "BẾ",
+      "relationNoteVi": "Tự động từ đối ứng"
+    },
+    "antonyms": [
+      {
+        "headword": "開ける",
+        "kanaReading": "あける",
+        "shortGlossVi": "Mở ra",
+        "entryId": "vocab-akeru",
+        "sinoVietnamese": "KHAI"
+      }
+    ],
+    "collocations": [
+      "ドアを閉める",
+      "カーテンを閉める"
+    ]
+  },
+  {
+    "id": "vocab-shimaru",
+    "kanjiHeadword": "閉まる",
+    "kanaReading": "しまる",
+    "rubyNotation": "[閉]{し}まる",
+    "sinoVietnamese": "BẾ",
+    "jlptLevel": "N4",
+    "freqRank": 142,
+    "posTags": [
+      "v5r",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "しまる",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Đóng, khép lại (cửa tự đóng, cửa hàng đóng cửa)"
+        ],
+        "glossesEn": [
+          "to be closed",
+          "to shut"
+        ],
+        "examples": [
+          {
+            "jpRuby": "この[図書館]{としょかん}は[夜]{よる}[八時]{はちじ}に[閉]{し}まります。",
+            "viText": "Thư viện này đóng cửa vào 8 giờ tối."
+          }
+        ],
+        "usageNoteVi": "Câu thông báo quen thuộc trên tàu điện Nhật: 「ドアが閉まります。ご注意ください。」"
+      }
+    ],
+    "sensesJa": [
+      "開いていた戸や店などが閉じた状態になる。"
+    ],
+    "transitivityPair": {
+      "headword": "閉める",
+      "kanaReading": "しめる",
+      "shortGlossVi": "Đóng cửa (Tha động từ)",
+      "entryId": "vocab-shimeru",
+      "sinoVietnamese": "BẾ",
+      "relationNoteVi": "Tha động từ đối ứng"
+    },
+    "collocations": [
+      "ドアが閉まる",
+      "店が閉まる"
+    ]
+  },
+  {
+    "id": "vocab-sagasu",
+    "kanjiHeadword": "探す",
+    "kanaReading": "さがす",
+    "rubyNotation": "[探]{さが}す",
+    "sinoVietnamese": "THÁM",
+    "jlptLevel": "N4",
+    "freqRank": 156,
+    "posTags": [
+      "v5s",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "さがす",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Tìm kiếm (vật bị mất hoặc điều mong muốn)"
+        ],
+        "glossesEn": [
+          "to search for",
+          "to look for"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[駅]{えき}の[近]{ちか}くでアルバイトを[探]{さが}しています。",
+            "viText": "Tôi đang tìm việc làm thêm gần nhà ga."
+          }
+        ],
+        "usageNoteVi": "Hành động chủ động đi tìm (鍵を探す). Khi tìm thấy kết quả dùng 見つける (tha) hoặc 見つかる (tự)."
+      }
+    ],
+    "sensesJa": [
+      "見当たらないものや欲しいものを見つけ出そうとして調べる。"
+    ],
+    "transitivityPair": {
+      "headword": "見つかる",
+      "kanaReading": "みつかる",
+      "shortGlossVi": "Được tìm thấy (Tự động từ kết quả)",
+      "entryId": "vocab-mitsukaru",
+      "sinoVietnamese": "KIẾN",
+      "relationNoteVi": "Kết quả tìm thấy"
+    },
+    "collocations": [
+      "鍵を探す",
+      "仕事を探す",
+      "部屋を探す"
+    ]
+  },
+  {
+    "id": "vocab-mitsukaru",
+    "kanjiHeadword": "見つかる",
+    "kanaReading": "みつかる",
+    "rubyNotation": "[見]{み}つかる",
+    "sinoVietnamese": "KIẾN",
+    "jlptLevel": "N4",
+    "freqRank": 162,
+    "posTags": [
+      "v5r",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "みつかる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Được tìm thấy, tìm ra, bị phát hiện"
+        ],
+        "glossesEn": [
+          "to be found",
+          "to be discovered"
+        ],
+        "examples": [
+          {
+            "jpRuby": "なくした[財布]{さいふ}が[交番]{こうばん}で[見]{み}つかりました。",
+            "viText": "Chiếc ví đánh mất đã được tìm thấy ở đồn cảnh sát."
+          }
+        ],
+        "usageNoteVi": "Tự động từ đi với が (鍵が見つかった = đã tìm thấy chìa khóa rồi). Tha động từ là 見つける."
+      }
+    ],
+    "sensesJa": [
+      "探していたものや隠れていたものが目に入るようになる。"
+    ],
+    "transitivityPair": {
+      "headword": "探す",
+      "kanaReading": "さがす",
+      "shortGlossVi": "Tìm kiếm (Tha động từ hành động)",
+      "entryId": "vocab-sagasu",
+      "sinoVietnamese": "THÁM",
+      "relationNoteVi": "Quá trình tìm kiếm"
+    },
+    "collocations": [
+      "鍵が見つかる",
+      "原因が見つかる"
+    ]
+  },
+  {
+    "id": "vocab-akirameru",
+    "kanjiHeadword": "諦める",
+    "kanaReading": "あきらめる",
+    "rubyNotation": "[諦]{あきら}める",
+    "sinoVietnamese": "ĐẾ",
+    "jlptLevel": "N3",
+    "freqRank": 230,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あきらめる",
+        "dropAfterMora": 4,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Từ bỏ, bỏ cuộc, đành chấp nhận buông bỏ"
+        ],
+        "glossesEn": [
+          "to give up",
+          "to abandon"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[最後]{さいご}まで[夢]{ゆめ}を[諦]{あきら}めないで[頑張]{がんば}ります。",
+            "viText": "Tôi sẽ nỗ lực hết mình và không từ bỏ ước mơ đến phút cuối."
+          }
+        ],
+        "usageNoteVi": "Thường xuất hiện ở dạng phủ định khích lệ 諦めないで (Đừng bỏ cuộc!)."
+      }
+    ],
+    "sensesJa": [
+      "望みがかなわないと悟って、思い切る。断念する。"
+    ],
+    "collocations": [
+      "夢を諦める",
+      "途中で諦める",
+      "諦めずに続ける"
+    ]
+  },
+  {
+    "id": "vocab-soudan-suru",
+    "kanjiHeadword": "相談する",
+    "kanaReading": "そうだんする",
+    "rubyNotation": "[相談]{そうだん}する",
+    "sinoVietnamese": "TƯƠNG ĐÀM",
+    "jlptLevel": "N4",
+    "freqRank": 148,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "そうだんする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Thảo luận, bàn bạc, xin lời khuyên/tư vấn"
+        ],
+        "glossesEn": [
+          "to consult",
+          "to discuss"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[進路]{しんろ}について[先生]{せんせい}に[相談]{そうだん}しました。",
+            "viText": "Em đã tham khảo ý kiến thầy giáo về định hướng tương lai."
+          }
+        ],
+        "usageNoteVi": "Chữ 相 trong 報・連・相 (Hou-Ren-Sou) nơi công sở Nhật: gặp khó khăn phải 早めに相談する (trao đổi sớm)."
+      }
+    ],
+    "sensesJa": [
+      "問題の解決などのために話し合ったり、人の意見を聞いたりすること。"
+    ],
+    "collocations": [
+      "先生に相談する",
+      "上司に相談する",
+      "早めに相談する"
+    ]
+  },
+  {
+    "id": "vocab-nattoku-suru",
+    "kanjiHeadword": "納得する",
+    "kanaReading": "なっとくする",
+    "rubyNotation": "[納得]{なっとく}する",
+    "sinoVietnamese": "NẠP ĐẮC",
+    "jlptLevel": "N3",
+    "freqRank": 245,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "なっとくする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Thấu hiểu và đồng tình, bị thuyết phục hoàn toàn"
+        ],
+        "glossesEn": [
+          "to be convinced",
+          "to consent",
+          "to fully understand"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[丁寧]{ていねい}な[説明]{せつめい}を[聞]{き}いて、みんなが[納得]{なっとく}しました。",
+            "viText": "Nghe lời giải thích tận tình xong, mọi người đều thấu hiểu và tán thành."
+          }
+        ],
+        "usageNoteVi": "Sâu hơn わかる: không chỉ hiểu mặt logic mà trong lòng thực sự tán thành, tâm phục khẩu phục."
+      }
+    ],
+    "sensesJa": [
+      "相手の考えや行動の理由を十分に理解して受け入れること。"
+    ],
+    "collocations": [
+      "説明に納得する",
+      "心から納得する"
+    ]
+  },
+  {
+    "id": "vocab-hanasu",
+    "kanjiHeadword": "話す",
+    "kanaReading": "はなす",
+    "rubyNotation": "[話]{はな}す",
+    "sinoVietnamese": "THOẠI",
+    "jlptLevel": "N5",
+    "freqRank": 35,
+    "posTags": [
+      "v5s",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "はなす",
+        "dropAfterMora": 2,
+        "patternTag": "odaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Nói chuyện, trò chuyện, kể"
+        ],
+        "glossesEn": [
+          "to speak",
+          "to talk",
+          "to tell"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[日本]{にほん}の[友達]{ともだち}と[日本語]{にほんご}で[話]{はな}しました。",
+            "viText": "Tôi đã nói chuyện bằng tiếng Nhật với người bạn Nhật."
+          }
+        ],
+        "usageNoteVi": "Thể khả năng là 話せる (nói được một ngôn ngữ: 日本語が話せる)."
+      }
+    ],
+    "sensesJa": [
+      "言葉を声に出して相手に伝える。会話をする。"
+    ],
+    "collocations": [
+      "日本語を話す",
+      "友達と話す",
+      "ゆっくり話す"
+    ]
+  },
+  {
+    "id": "vocab-miru",
+    "kanjiHeadword": "見る",
+    "kanaReading": "みる",
+    "rubyNotation": "[見]{み}る",
+    "sinoVietnamese": "KIẾN",
+    "jlptLevel": "N5",
+    "freqRank": 18,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "みる",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Nhìn, xem, khám xét; gắn sau V-てみる (thử làm gì)"
+        ],
+        "glossesEn": [
+          "to see",
+          "to watch",
+          "to look at"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[週末]{しゅうまつ}に[映画館]{えいがかん}で[日本]{にほん}の[映画]{えいが}を[見]{み}ました。",
+            "viText": "Cuối tuần tôi đã xem phim Nhật ở rạp chiếu phim."
+          }
+        ],
+        "usageNoteVi": "Mặc dù kết thúc bằng いる nhưng là động từ nhóm II (Ichidan): 見る -> 見ます -> 見ない -> 見て."
+      }
+    ],
+    "sensesJa": [
+      "目で物事の存在や形をとらえる。鑑賞する。"
+    ],
+    "collocations": [
+      "映画を見る",
+      "ニュースを見る",
+      "夢を見る"
+    ]
+  },
+  {
+    "id": "vocab-matsu",
+    "kanjiHeadword": "待つ",
+    "kanaReading": "まつ",
+    "rubyNotation": "[待]{ま}つ",
+    "sinoVietnamese": "ĐÃI",
+    "jlptLevel": "N5",
+    "freqRank": 82,
+    "posTags": [
+      "v5t",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "まつ",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Chờ, đợi"
+        ],
+        "glossesEn": [
+          "to wait"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[駅]{えき}の[改札]{かいさつ}の[前]{まえ}で[少]{すこ}し[待]{ま}ってください。",
+            "viText": "Xin vui lòng đợi một chút ở trước cửa soát vé nhà ga."
+          }
+        ],
+        "usageNoteVi": "Cẩn thận nhầm mặt chữ Hán với 持つ (もつ - cầm). Đuôi つ chia thể て là 待って (xúc âm っ)."
+      }
+    ],
+    "sensesJa": [
+      "人や物事、時期が来るのをとどまって迎える。"
+    ],
+    "collocations": [
+      "バスを待つ",
+      "返事を待つ",
+      "少々お待ちください"
+    ]
+  },
+  {
+    "id": "vocab-motsu",
+    "kanjiHeadword": "持つ",
+    "kanaReading": "もつ",
+    "rubyNotation": "[持]{も}つ",
+    "sinoVietnamese": "TRÌ",
+    "jlptLevel": "N5",
+    "freqRank": 76,
+    "posTags": [
+      "v5t",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "もつ",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Cầm, nắm, mang theo; sở hữu, có"
+        ],
+        "glossesEn": [
+          "to hold",
+          "to carry",
+          "to possess"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[明日]{あした}の[試験]{しけん}には[鉛筆]{えんぴつ}を[持]{も}って[来]{き}てください。",
+            "viText": "Kỳ thi ngày mai xin hãy mang theo bút chì nhé."
+          }
+        ],
+        "usageNoteVi": "Khi chỉ sự sở hữu lâu dài (có xe, có bằng cấp, có ước mơ) dùng ở dạng 持っています."
+      }
+    ],
+    "sensesJa": [
+      "手に取る。携える。所有する。"
+    ],
+    "collocations": [
+      "荷物を持つ",
+      "興味を持つ",
+      "自信を持つ"
+    ]
+  },
+  {
+    "id": "vocab-kau",
+    "kanjiHeadword": "買う",
+    "kanaReading": "かう",
+    "rubyNotation": "[買]{か}う",
+    "sinoVietnamese": "MÃI",
+    "jlptLevel": "N5",
+    "freqRank": 70,
+    "posTags": [
+      "v5u",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "かう",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Mua, mua sắm"
+        ],
+        "glossesEn": [
+          "to buy",
+          "to purchase"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[本屋]{ほんや}で[日本語]{にほんご}の[辞書]{じしょ}を[買]{か}いました。",
+            "viText": "Tôi đã mua cuốn từ điển tiếng Nhật ở hiệu sách."
+          }
+        ],
+        "usageNoteVi": "Động từ đuôi う chia phủ định là 買わない (DÙNG わ, KHÔNG dùng あ!)."
+      }
+    ],
+    "sensesJa": [
+      "代金を払って品物を自分のものにする。"
+    ],
+    "collocations": [
+      "切符を買う",
+      "お土産を買う"
+    ]
+  },
+  {
+    "id": "vocab-kaeru",
+    "kanjiHeadword": "帰る",
+    "kanaReading": "かえる",
+    "rubyNotation": "[帰]{かえ}る",
+    "sinoVietnamese": "QUY",
+    "jlptLevel": "N5",
+    "freqRank": 74,
+    "posTags": [
+      "v5r",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan - Bẫy đuôi える!)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "かえる",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan - Bẫy đuôi える!)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Trở về, về nhà, về nước"
+        ],
+        "glossesEn": [
+          "to return home",
+          "to go back"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[仕事]{しごと}が[終]{お}わったら、すぐ[家]{いえ}へ[帰]{かえ}ります。",
+            "viText": "Khi nào xong việc tôi sẽ về nhà ngay."
+          }
+        ],
+        "usageNoteVi": "BẪY CHIA THỂ KINH ĐIỂN: Nhìn đuôi -eru giống nhóm II nhưng 帰る là ĐỘNG TỪ NHÓM I (Godan) -> 帰ります, 帰らない, 帰って!"
+      }
+    ],
+    "sensesJa": [
+      "自宅や故郷など、もとの場所に戻る。"
+    ],
+    "collocations": [
+      "家に帰る",
+      "国へ帰る"
+    ]
+  },
+  {
+    "id": "vocab-oshieru",
+    "kanjiHeadword": "教える",
+    "kanaReading": "おしえる",
+    "rubyNotation": "[教]{おし}える",
+    "sinoVietnamese": "GIÁO",
+    "jlptLevel": "N5",
+    "freqRank": 92,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "おしえる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Dạy học; chỉ dẫn, cho biết (đường, số điện thoại)"
+        ],
+        "glossesEn": [
+          "to teach",
+          "to tell",
+          "to show"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[駅]{えき}までの[道]{みち}を[教]{おし}えていただけませんか。",
+            "viText": "Phiền bạn chỉ giúp tôi đường ra nhà ga có được không ạ?"
+          }
+        ],
+        "usageNoteVi": "Người được dạy/cho biết đi với trợ từ に (友達に日本語を教える)."
+      }
+    ],
+    "sensesJa": [
+      "知識や技能、情報などを相手に伝えてわからせる。"
+    ],
+    "collocations": [
+      "日本語を教える",
+      "やり方を教える",
+      "住所を教える"
+    ]
+  },
+  {
+    "id": "vocab-oboeru",
+    "kanjiHeadword": "覚える",
+    "kanaReading": "おぼえる",
+    "rubyNotation": "[覚]{おぼ}える",
+    "sinoVietnamese": "GIÁC",
+    "jlptLevel": "N4",
+    "freqRank": 112,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "おぼえる",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Ghi nhớ, học thuộc"
+        ],
+        "glossesEn": [
+          "to memorize",
+          "to remember"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎日]{まいにち}[新]{あたら}しい[単語]{たんご}を[十個]{じゅっこ}[覚]{おぼ}えています。",
+            "viText": "Mỗi ngày tôi đều ghi nhớ 10 từ vựng mới."
+          }
+        ],
+        "usageNoteVi": "Trái nghĩa là 忘れる (わすれる - quên)."
+      }
+    ],
+    "sensesJa": [
+      "知識や言葉などを頭に入れて忘れないようにする。"
+    ],
+    "antonyms": [
+      {
+        "headword": "忘れる",
+        "kanaReading": "わすれる",
+        "shortGlossVi": "Quên",
+        "entryId": "vocab-wasureru",
+        "sinoVietnamese": "VONG"
+      }
+    ],
+    "collocations": [
+      "漢字を覚える",
+      "名前を覚える"
+    ]
+  },
+  {
+    "id": "vocab-wasureru",
+    "kanjiHeadword": "忘れる",
+    "kanaReading": "わすれる",
+    "rubyNotation": "[忘]{わす}れる",
+    "sinoVietnamese": "VONG",
+    "jlptLevel": "N5",
+    "freqRank": 118,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "わすれる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Quên, bỏ quên đồ"
+        ],
+        "glossesEn": [
+          "to forget",
+          "to leave behind"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[宿題]{しゅくだい}を[家]{いえ}に[忘]{わす}れてしまいました。",
+            "viText": "Em đã lỡ để quên bài tập ở nhà mất rồi."
+          }
+        ],
+        "usageNoteVi": "Thường đi với 〜てしまう (忘れてしまった) để diễn tả sự lỡ quên đáng tiếc."
+      }
+    ],
+    "sensesJa": [
+      "覚えていたことが記憶から消える。物を置き忘れる。"
+    ],
+    "antonyms": [
+      {
+        "headword": "覚える",
+        "kanaReading": "おぼえる",
+        "shortGlossVi": "Ghi nhớ",
+        "entryId": "vocab-oboeru",
+        "sinoVietnamese": "GIÁC"
+      }
+    ],
+    "collocations": [
+      "約束を忘れる",
+      "傘を忘れる"
+    ]
+  },
+  {
+    "id": "vocab-kangaeru",
+    "kanjiHeadword": "考える",
+    "kanaReading": "かんがえる",
+    "rubyNotation": "[考]{かんが}える",
+    "sinoVietnamese": "KHẢO",
+    "jlptLevel": "N4",
+    "freqRank": 120,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "かんがえる",
+        "dropAfterMora": 4,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Suy nghĩ, cân nhắc, tư duy logic"
+        ],
+        "glossesEn": [
+          "to think",
+          "to consider"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[将来]{しょうらい}のキャリアについて[真剣]{しんけん}に[考]{かんが}えています。",
+            "viText": "Tôi đang suy nghĩ nghiêm túc về sự nghiệp tương lai."
+          }
+        ],
+        "usageNoteVi": "Khác với 思う (cảm nghĩ trực giác trong lòng), 考える là vận dụng trí óc suy xét, tìm giải pháp."
+      }
+    ],
+    "sensesJa": [
+      "頭を働かせて筋道を立てて判断したり工夫したりする。"
+    ],
+    "collocations": [
+      "よく考える",
+      "方法を考える"
+    ]
+  },
+  {
+    "id": "vocab-shiraberu",
+    "kanjiHeadword": "調べる",
+    "kanaReading": "しらべる",
+    "rubyNotation": "[調]{しら}べる",
+    "sinoVietnamese": "ĐIỀU",
+    "jlptLevel": "N4",
+    "freqRank": 134,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "しらべる",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Tra cứu (từ điển, thông tin), điều tra, kiểm tra"
+        ],
+        "glossesEn": [
+          "to look up",
+          "to investigate",
+          "to check"
+        ],
+        "examples": [
+          {
+            "jpRuby": "わからない[漢字]{かんじ}はすぐ[辞書]{じしょ}で[調]{しら}べます。",
+            "viText": "Chữ Hán nào chưa rõ tôi đều tra từ điển ngay."
+          }
+        ],
+        "usageNoteVi": "Phương tiện dùng để tra cứu đi với trợ từ で (辞書で調べる, インターネットで調べる)."
+      }
+    ],
+    "sensesJa": [
+      "不明な点や事実を明らかにするために探り確かめる。"
+    ],
+    "collocations": [
+      "辞書で調べる",
+      "原因を調べる"
+    ]
+  },
+  {
+    "id": "vocab-kimeru",
+    "kanjiHeadword": "決める",
+    "kanaReading": "きめる",
+    "rubyNotation": "[決]{き}める",
+    "sinoVietnamese": "QUYẾT",
+    "jlptLevel": "N4",
+    "freqRank": 138,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "きめる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Quyết định (chủ động lựa chọn)"
+        ],
+        "glossesEn": [
+          "to decide",
+          "to determine"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎日]{まいにち}[朝]{あさ}[六時]{ろくじ}に[起]{お}きることに[決]{き}めました。",
+            "viText": "Tôi đã quyết định sẽ thức dậy lúc 6 giờ sáng mỗi ngày."
+          }
+        ],
+        "usageNoteVi": "Mẫu câu N4 kinh điển: V-ることに決める (tự mình quyết định làm gì)."
+      }
+    ],
+    "sensesJa": [
+      "自分の意志ではっきりと定める。"
+    ],
+    "transitivityPair": {
+      "headword": "決まる",
+      "kanaReading": "きまる",
+      "shortGlossVi": "Được quyết định/ấn định (Tự động từ)",
+      "entryId": "vocab-kimaru",
+      "sinoVietnamese": "QUYẾT",
+      "relationNoteVi": "Tự động từ đối ứng"
+    },
+    "collocations": [
+      "予定を決める",
+      "目標を決める"
+    ]
+  },
+  {
+    "id": "vocab-kimaru",
+    "kanjiHeadword": "決まる",
+    "kanaReading": "きまる",
+    "rubyNotation": "[決]{き}まる",
+    "sinoVietnamese": "QUYẾT",
+    "jlptLevel": "N4",
+    "freqRank": 140,
+    "posTags": [
+      "v5r",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "きまる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Được quyết định, được ấn định (lịch trình, quy định)"
+        ],
+        "glossesEn": [
+          "to be decided",
+          "to be settled"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[来月]{らいげつ}の[試験日]{しけんび}が[決]{き}まりました。",
+            "viText": "Ngày thi của tháng sau đã được ấn định."
+          }
+        ],
+        "usageNoteVi": "Mẫu câu N4: V-ることに決まる (tổ chức/quy chế đã ấn định như vậy)."
+      }
+    ],
+    "sensesJa": [
+      "方針や予定、規則などが定まる。"
+    ],
+    "transitivityPair": {
+      "headword": "決める",
+      "kanaReading": "きめる",
+      "shortGlossVi": "Quyết định (Tha động từ)",
+      "entryId": "vocab-kimeru",
+      "sinoVietnamese": "QUYẾT",
+      "relationNoteVi": "Tha động từ đối ứng"
+    },
+    "collocations": [
+      "日程が決まる",
+      "ルールが決まる"
+    ]
+  },
+  {
+    "id": "vocab-atsumeru",
+    "kanjiHeadword": "集める",
+    "kanaReading": "あつめる",
+    "rubyNotation": "[集]{あつ}める",
+    "sinoVietnamese": "TẬP",
+    "jlptLevel": "N4",
+    "freqRank": 168,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あつめる",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Thu thập, sưu tầm, gom lại"
+        ],
+        "glossesEn": [
+          "to collect",
+          "to gather (things)"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[レポート]{れぽーと}のために[新]{あたら}しい[情報]{じょうほう}を[集]{あつ}めています。",
+            "viText": "Tôi đang thu thập thông tin mới để viết báo cáo."
+          }
+        ],
+        "usageNoteVi": "Tha động từ (資料を集める). Cặp tự động từ là 集まる (あつまる - mọi người tập hợp lại)."
+      }
+    ],
+    "sensesJa": [
+      "多くのものを一か所に寄せる。収集する。"
+    ],
+    "transitivityPair": {
+      "headword": "集まる",
+      "kanaReading": "あつまる",
+      "shortGlossVi": "Tập trung, tụ họp (Tự động từ)",
+      "entryId": "vocab-atsumaru",
+      "sinoVietnamese": "TẬP",
+      "relationNoteVi": "Tự động từ đối ứng"
+    },
+    "collocations": [
+      "資料を集める",
+      "切手を集める"
+    ]
+  },
+  {
+    "id": "vocab-atsumaru",
+    "kanjiHeadword": "集まる",
+    "kanaReading": "あつまる",
+    "rubyNotation": "[集]{あつ}まる",
+    "sinoVietnamese": "TẬP",
+    "jlptLevel": "N4",
+    "freqRank": 170,
+    "posTags": [
+      "v5r",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あつまる",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Tập trung, tụ họp lại"
+        ],
+        "glossesEn": [
+          "to gather",
+          "to assemble"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[出発]{しゅっぱつ}の[十分前]{じっぷんまえ}にロビーに[集]{あつ}まってください。",
+            "viText": "Xin hãy tập trung tại sảnh trước giờ khởi hành 10 phút."
+          }
+        ],
+        "usageNoteVi": "Địa điểm tập trung đi với trợ từ に (駅前に集まる)."
+      }
+    ],
+    "sensesJa": [
+      "多くの人や物が一か所に寄る。"
+    ],
+    "transitivityPair": {
+      "headword": "集める",
+      "kanaReading": "あつめる",
+      "shortGlossVi": "Thu thập (Tha động từ)",
+      "entryId": "vocab-atsumeru",
+      "sinoVietnamese": "TẬP",
+      "relationNoteVi": "Tha động từ đối ứng"
+    },
+    "collocations": [
+      "駅前に集まる",
+      "人気が集まる"
+    ]
+  },
+  {
+    "id": "vocab-todokeru",
+    "kanjiHeadword": "届ける",
+    "kanaReading": "とどける",
+    "rubyNotation": "[届]{とど}ける",
+    "sinoVietnamese": "GIỚI",
+    "jlptLevel": "N4",
+    "freqRank": 184,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "とどける",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Giao tới, chuyển tới, khai báo nộp cho cơ quan"
+        ],
+        "glossesEn": [
+          "to deliver",
+          "to report (to authorities)"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[忘]{わす}れ[物]{もの}を[駅]{えき}の[事務室]{じむしつ}に[届]{とど}けました。",
+            "viText": "Tôi đã mang đồ bỏ quên nộp cho phòng trực nhà ga."
+          }
+        ],
+        "usageNoteVi": "Tha động từ (荷物を届ける, 交番に届ける). Cặp tự động từ là 届く (とどく - hàng/thư đã tới nơi)."
+      }
+    ],
+    "sensesJa": [
+      "品物を相手の所へ持っていく。役所などに申し出る。"
+    ],
+    "transitivityPair": {
+      "headword": "届く",
+      "kanaReading": "とどく",
+      "shortGlossVi": "Đến nơi, vươn tới (Tự động từ)",
+      "entryId": "vocab-todoku",
+      "sinoVietnamese": "GIỚI",
+      "relationNoteVi": "Tự động từ đối ứng"
+    },
+    "collocations": [
+      "荷物を届ける",
+      "警察に届ける"
+    ]
+  },
+  {
+    "id": "vocab-todoku",
+    "kanjiHeadword": "届く",
+    "kanaReading": "とどく",
+    "rubyNotation": "[届]{とど}く",
+    "sinoVietnamese": "GIỚI",
+    "jlptLevel": "N4",
+    "freqRank": 186,
+    "posTags": [
+      "v5k",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "とどく",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Được chuyển tới nơi (thư, bưu kiện); tay vươn tới được"
+        ],
+        "glossesEn": [
+          "to reach",
+          "to be delivered"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[日本]{にほん}の[友達]{ともだち}からすてきなハガキが[届]{とど}きました。",
+            "viText": "Một tấm bưu thiếp tuyệt đẹp từ người bạn Nhật đã được gửi tới."
+          }
+        ],
+        "usageNoteVi": "Tự động từ đi với が (メールが届く = email đã gửi tới)."
+      }
+    ],
+    "sensesJa": [
+      "送られた物が相手に着く。手が目的の場所まで達する。"
+    ],
+    "transitivityPair": {
+      "headword": "届ける",
+      "kanaReading": "とどける",
+      "shortGlossVi": "Chuyển phát tới (Tha động từ)",
+      "entryId": "vocab-todokeru",
+      "sinoVietnamese": "GIỚI",
+      "relationNoteVi": "Tha động từ đối ứng"
+    },
+    "collocations": [
+      "荷物が届く",
+      "メールが届く",
+      "手が届く"
+    ]
+  },
+  {
+    "id": "vocab-tsuzukeru",
+    "kanjiHeadword": "続ける",
+    "kanaReading": "つづける",
+    "rubyNotation": "[続]{つづ}ける",
+    "sinoVietnamese": "TỤC",
+    "jlptLevel": "N4",
+    "freqRank": 150,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "つづける",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Tiếp tục, duy trì làm không gián đoạn"
+        ],
+        "glossesEn": [
+          "to continue",
+          "to keep up"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎日]{まいにち}[十五分]{じゅうごふん}ずつ[復習]{ふくしゅう}を[続]{つづ}けています。",
+            "viText": "Tôi vẫn đang duy trì ôn tập đều đặn 15 phút mỗi ngày."
+          }
+        ],
+        "usageNoteVi": "Còn ghép sau V-ます (bỏ ます) + 続ける (書き続ける = tiếp tục viết)."
+      }
+    ],
+    "sensesJa": [
+      "同じ動作や状態を途中でやめずに行う。"
+    ],
+    "collocations": [
+      "勉強を続ける",
+      "努力を続ける"
+    ]
+  },
+  {
+    "id": "vocab-kuraberu",
+    "kanjiHeadword": "比べる",
+    "kanaReading": "くらべる",
+    "rubyNotation": "[比]{くら}べる",
+    "sinoVietnamese": "TỶ",
+    "jlptLevel": "N4",
+    "freqRank": 196,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "くらべる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "So sánh, đối chiếu"
+        ],
+        "glossesEn": [
+          "to compare",
+          "to contrast"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[先月]{せんげつ}と[比]{くら}べると、[会話]{かいわ}がずっとスムーズになりました。",
+            "viText": "So với tháng trước thì hội thoại của tôi đã trôi chảy hơn hẳn."
+          }
+        ],
+        "usageNoteVi": "Thường dùng dưới dạng 〜と比べると / 〜に比べて (so với...)."
+      }
+    ],
+    "sensesJa": [
+      "二つ以上のものを対照して違いや優劣を調べる。"
+    ],
+    "collocations": [
+      "去年と比べる",
+      "値段を比べる"
+    ]
+  },
+  {
+    "id": "vocab-tsutaeru",
+    "kanjiHeadword": "伝える",
+    "kanaReading": "つたえる",
+    "rubyNotation": "[伝]{つた}える",
+    "sinoVietnamese": "TRUYỀN",
+    "jlptLevel": "N3",
+    "freqRank": 204,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "つたえる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Truyền đạt, nhắn lại, bày tỏ tâm tư"
+        ],
+        "glossesEn": [
+          "to convey",
+          "to report",
+          "to transmit"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[田中]{たなか}さんに「[三時]{さんじ}に[伺]{うかが}います」と[伝]{つた}えてください。",
+            "viText": "Xin hãy nhắn lại với anh Tanaka rằng 3 giờ tôi sẽ ghé thăm."
+          }
+        ],
+        "usageNoteVi": "Động từ cốt lõi trong giao tiếp công sở khi truyền lời nhắn hoặc báo cáo tình hình."
+      }
+    ],
+    "sensesJa": [
+      "言葉や気持ち、情報などを相手に知らせる。"
+    ],
+    "collocations": [
+      "気持ちを伝える",
+      "伝言を伝える",
+      "正確に伝える"
+    ]
+  },
+  {
+    "id": "vocab-okiru",
+    "kanjiHeadword": "起きる",
+    "kanaReading": "おきる",
+    "rubyNotation": "[起]{お}きる",
+    "sinoVietnamese": "KHỞI",
+    "jlptLevel": "N5",
+    "freqRank": 85,
+    "posTags": [
+      "v1",
+      "vi"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "おきる",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Thức dậy; xảy ra (sự cố, vấn đề)"
+        ],
+        "glossesEn": [
+          "to wake up",
+          "to occur"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎朝]{まいあさ}[六時半]{ろくじはん}に[起]{お}きてジョギングします。",
+            "viText": "Mỗi sáng tôi dậy lúc 6 giờ rưỡi và chạy bộ."
+          }
+        ],
+        "usageNoteVi": "Mặc dù có đuôi きる nhưng là động từ nhóm II (Ichidan): 起きます, 起きない."
+      }
+    ],
+    "sensesJa": [
+      "眠りから覚める。横になっていた体を起こす。物事が生じる。"
+    ],
+    "antonyms": [
+      {
+        "headword": "寝る",
+        "kanaReading": "ねる",
+        "shortGlossVi": "Ngủ, đi ngủ",
+        "entryId": "vocab-neru",
+        "sinoVietnamese": "TẨM"
+      }
+    ],
+    "collocations": [
+      "朝早く起きる",
+      "問題が起きる"
+    ]
+  },
+  {
+    "id": "vocab-neru",
+    "kanjiHeadword": "寝る",
+    "kanaReading": "ねる",
+    "rubyNotation": "[寝]{ね}る",
+    "sinoVietnamese": "TẨM",
+    "jlptLevel": "N5",
+    "freqRank": 86,
+    "posTags": [
+      "v1",
+      "vi"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "ねる",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Đi ngủ, nằm nghỉ"
+        ],
+        "glossesEn": [
+          "to sleep",
+          "to go to bed"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[明日]{あした}は[早]{はや}いから、もう[寝]{ね}たほうがいいですよ。",
+            "viText": "Ngày mai phải dậy sớm nên bạn đi ngủ đi nhé."
+          }
+        ],
+        "usageNoteVi": "Động từ nhóm II (Ichidan) một âm tiết trước る: 寝ます, 寝ない, 寝て."
+      }
+    ],
+    "sensesJa": [
+      "眠りにつく。体を横にする。"
+    ],
+    "antonyms": [
+      {
+        "headword": "起きる",
+        "kanaReading": "おきる",
+        "shortGlossVi": "Thức dậy",
+        "entryId": "vocab-okiru",
+        "sinoVietnamese": "KHỞI"
+      }
+    ],
+    "collocations": [
+      "早く寝る",
+      "ぐっすり寝る"
+    ]
+  },
+  {
+    "id": "vocab-asobu",
+    "kanjiHeadword": "遊ぶ",
+    "kanaReading": "あそぶ",
+    "rubyNotation": "[遊]{あそ}ぶ",
+    "sinoVietnamese": "DU",
+    "jlptLevel": "N5",
+    "freqRank": 130,
+    "posTags": [
+      "v5b",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あそぶ",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Chơi, đi chơi giải trí"
+        ],
+        "glossesEn": [
+          "to play",
+          "to hang out"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[休]{やす}みの[日]{ひ}は[友達]{ともだち}と[公園]{こうえん}で[遊]{あそ}びます。",
+            "viText": "Ngày nghỉ tôi đi chơi ở công viên cùng bạn bè."
+          }
+        ],
+        "usageNoteVi": "Đuôi ぶ chia thể て/た biến âm mũi: 遊んで / 遊んだ."
+      }
+    ],
+    "sensesJa": [
+      "楽しみのために好きなことをして時間を過ごす。"
+    ],
+    "collocations": [
+      "友達と遊ぶ",
+      "家に遊びに行く"
+    ]
+  },
+  {
+    "id": "vocab-oyogu",
+    "kanjiHeadword": "泳ぐ",
+    "kanaReading": "およぐ",
+    "rubyNotation": "[泳]{およ}ぐ",
+    "sinoVietnamese": "VỊNH",
+    "jlptLevel": "N5",
+    "freqRank": 190,
+    "posTags": [
+      "v5g",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "およぐ",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Bơi, bơi lội"
+        ],
+        "glossesEn": [
+          "to swim"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[夏休]{なつやす}みに[海]{うみ}で[楽]{たの}しく[泳]{およ}ぎました。",
+            "viText": "Kỳ nghỉ hè tôi đã bơi lội vui vẻ ở biển."
+          }
+        ],
+        "usageNoteVi": "Đuôi ぐ (có tenten) chia thể て/た là 泳いで / 泳いだ."
+      }
+    ],
+    "sensesJa": [
+      "水中で手足を動かして進む。"
+    ],
+    "collocations": [
+      "プールで泳ぐ",
+      "海で泳ぐ"
+    ]
+  },
+  {
+    "id": "vocab-isogu",
+    "kanjiHeadword": "急ぐ",
+    "kanaReading": "いそぐ",
+    "rubyNotation": "[急]{いそ}ぐ",
+    "sinoVietnamese": "CẤP",
+    "jlptLevel": "N5",
+    "freqRank": 160,
+    "posTags": [
+      "v5g",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "いそぐ",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Vội vàng, khẩn trương, gấp rút"
+        ],
+        "glossesEn": [
+          "to hurry",
+          "to rush"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[電車]{でんしゃ}に[遅]{おく}れそうなので、[急]{いそ}いで[駅]{えき}へ[向]{む}かいました。",
+            "viText": "Vì sắp trễ tàu nên tôi đã vội vã hướng ra ga."
+          }
+        ],
+        "usageNoteVi": "Thể て là 急いで (Khẩn trương lên: 急いでください!)."
+      }
+    ],
+    "sensesJa": [
+      "物事を早くしようとして先を争う。"
+    ],
+    "collocations": [
+      "駅へ急ぐ",
+      "急いで準備する"
+    ]
+  },
+  {
+    "id": "vocab-erabu",
+    "kanjiHeadword": "選ぶ",
+    "kanaReading": "えらぶ",
+    "rubyNotation": "[選]{えら}ぶ",
+    "sinoVietnamese": "TUYỂN",
+    "jlptLevel": "N4",
+    "freqRank": 166,
+    "posTags": [
+      "v5b",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "えらぶ",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Chọn, lựa chọn, bầu chọn"
+        ],
+        "glossesEn": [
+          "to choose",
+          "to select"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[自分]{じぶん}のレベルに[合]{あ}った[本]{ほん}を[選]{えら}びましょう。",
+            "viText": "Hãy chọn cuốn sách phù hợp với trình độ của bản thân."
+          }
+        ],
+        "usageNoteVi": "Đuôi ぶ chia thể て/た là 選んで / 選んだ."
+      }
+    ],
+    "sensesJa": [
+      "多くのものの中からよいものや目的に合うものを取り出す。"
+    ],
+    "collocations": [
+      "プレゼントを選ぶ",
+      "言葉を選ぶ"
+    ]
+  },
+  {
+    "id": "vocab-tanomu",
+    "kanjiHeadword": "頼む",
+    "kanaReading": "たのむ",
+    "rubyNotation": "[頼]{たの}む",
+    "sinoVietnamese": "LẠI",
+    "jlptLevel": "N4",
+    "freqRank": 174,
+    "posTags": [
+      "v5m",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "たのむ",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Nhờ vả, cậy nhờ; gọi món ở quán ăn"
+        ],
+        "glossesEn": [
+          "to request",
+          "to ask a favor",
+          "to order"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[先輩]{せんぱい}にレポートのチェックを[頼]{たの}みました。",
+            "viText": "Tôi đã nhờ tiền bối kiểm tra giúp bài báo cáo."
+          }
+        ],
+        "usageNoteVi": "Rất thông dụng khi gọi đồ ăn (ラーメンを頼む) hoặc nhờ đồng nghiệp giúp việc."
+      }
+    ],
+    "sensesJa": [
+      "人に用事を依頼する。また、料理などを注文する。"
+    ],
+    "collocations": [
+      "仕事を頼む",
+      "料理を頼む"
+    ]
+  },
+  {
+    "id": "vocab-ganbaru",
+    "kanjiHeadword": "頑張る",
+    "kanaReading": "がんばる",
+    "rubyNotation": "[頑張]{がんば}る",
+    "sinoVietnamese": "NGOAN TRƯƠNG",
+    "jlptLevel": "N4",
+    "freqRank": 98,
+    "posTags": [
+      "v5r",
+      "vi"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "がんばる",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Cố gắng, nỗ lực bền bỉ đến cùng"
+        ],
+        "glossesEn": [
+          "to do one's best",
+          "to persevere"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[来月]{らいげつ}のJLPTに[合格]{ごうかく}できるように[頑張]{がんば}ります。",
+            "viText": "Tôi sẽ nỗ lực hết mình để đỗ kỳ thi JLPT tháng sau."
+          }
+        ],
+        "usageNoteVi": "Lời cổ vũ thân thuộc nhất trong tiếng Nhật: 頑張って(ください)!"
+      }
+    ],
+    "sensesJa": [
+      "困難に負けず最後まで努力し続ける。"
+    ],
+    "collocations": [
+      "最後まで頑張る",
+      "仕事を頑張る"
+    ]
+  },
+  {
+    "id": "vocab-tetsudau",
+    "kanjiHeadword": "手伝う",
+    "kanaReading": "てつだう",
+    "rubyNotation": "[手伝]{てつだ}う",
+    "sinoVietnamese": "THỦ TRUYỀN",
+    "jlptLevel": "N5",
+    "freqRank": 144,
+    "posTags": [
+      "v5u",
+      "vt"
+    ],
+    "posGroup": "godan",
+    "posLabelsVi": [
+      "Động từ nhóm I (Godan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "てつだう",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm I (Godan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Giúp đỡ, phụ giúp công việc"
+        ],
+        "glossesEn": [
+          "to help",
+          "to assist"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[母]{はは}の[晩]{ばん}ご[飯]{はん}の[準備]{じゅんび}を[手伝]{てつだ}いました。",
+            "viText": "Tôi đã phụ mẹ chuẩn bị bữa tối."
+          }
+        ],
+        "usageNoteVi": "Chỉ dùng khi phụ giúp công sức/công việc cụ thể (引越しを手伝う); cứu mạng khỏi nguy hiểm dùng 助ける."
+      }
+    ],
+    "sensesJa": [
+      "人の仕事に力を貸して助ける。"
+    ],
+    "collocations": [
+      "仕事を手伝う",
+      "準備を手伝う"
+    ]
+  },
+  {
+    "id": "vocab-hareru",
+    "kanjiHeadword": "晴れる",
+    "kanaReading": "はれる",
+    "rubyNotation": "[晴]{は}れる",
+    "sinoVietnamese": "TÌNH",
+    "jlptLevel": "N5",
+    "freqRank": 195,
+    "posTags": [
+      "v1",
+      "vi"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tự động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "はれる",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tự động từ"
+        ],
+        "glossesVi": [
+          "Trời nắng, tạnh ráo quang mây; giải tỏa nghi ngờ"
+        ],
+        "glossesEn": [
+          "to clear up",
+          "to be sunny"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[明日]{あした}が[晴]{は}れたら、[公園]{こうえん}へ[散歩]{さんぽ}に[行]{い}きましょう。",
+            "viText": "Nếu ngày mai trời nắng đẹp, chúng mình cùng đi dạo công viên nhé."
+          }
+        ],
+        "usageNoteVi": "Họ Thanh phù 青 -> 晴 (TÌNH - trời quang mây tạnh)."
+      }
+    ],
+    "sensesJa": [
+      "雲や霧が消えて空が澄み渡る。"
+    ],
+    "collocations": [
+      "空が晴れる",
+      "疑いが晴れる"
+    ]
+  },
+  {
+    "id": "vocab-motomeru",
+    "kanjiHeadword": "求める",
+    "kanaReading": "もとめる",
+    "rubyNotation": "[求]{もと}める",
+    "sinoVietnamese": "CẦU",
+    "jlptLevel": "N3",
+    "freqRank": 225,
+    "posTags": [
+      "v1",
+      "vt"
+    ],
+    "posGroup": "ichidan",
+    "posLabelsVi": [
+      "Động từ nhóm II (Ichidan)",
+      "Tha động từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "もとめる",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm II (Ichidan)",
+          "Tha động từ"
+        ],
+        "glossesVi": [
+          "Yêu cầu, đòi hỏi, tìm kiếm, mong cầu"
+        ],
+        "glossesEn": [
+          "to seek",
+          "to demand",
+          "to request"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[時代]{じだい}の[変化]{へんか}に[合]{あ}わせて[新]{あたら}しい[技術]{ぎじゅつ}が[求]{もと}められている。",
+            "viText": "Kỹ năng mới đang được đòi hỏi để bắt kịp sự thay đổi của thời đại."
+          }
+        ],
+        "usageNoteVi": "Xuất hiện rất nhiều trong bài đọc hiểu Dokkai N3–N1 (〜が求められている = điều đang được đòi hỏi là...)."
+      }
+    ],
+    "sensesJa": [
+      "欲しくて探す。相手に要求する。"
+    ],
+    "collocations": [
+      "協力を求める",
+      "人材を求める"
+    ]
+  },
+  {
+    "id": "vocab-setsumei-suru",
+    "kanjiHeadword": "説明する",
+    "kanaReading": "せつめいする",
+    "rubyNotation": "[説明]{せつめい}する",
+    "sinoVietnamese": "THUYẾT MINH",
+    "jlptLevel": "N4",
+    "freqRank": 108,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "せつめいする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Giải thích, trình bày rõ ràng"
+        ],
+        "glossesEn": [
+          "to explain",
+          "to clarify"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[新]{あたら}しいアプリの[使]{つか}い[方]{かた}を[丁寧]{ていねい}に[説明]{せつめい}しました。",
+            "viText": "Tôi đã giải thích cặn kẽ cách sử dụng ứng dụng mới."
+          }
+        ],
+        "usageNoteVi": "Danh từ là 説明 (せつめい); sách hướng dẫn sử dụng là 説明書 (せつめいしょ)."
+      }
+    ],
+    "sensesJa": [
+      "物事の内容や理由を相手によくわかるように話すこと。"
+    ],
+    "collocations": [
+      "理由を説明する",
+      "わかりやすく説明する"
+    ]
+  },
+  {
+    "id": "vocab-junbi-suru",
+    "kanjiHeadword": "準備する",
+    "kanaReading": "じゅんびする",
+    "rubyNotation": "[準備]{じゅんび}する",
+    "sinoVietnamese": "CHUẨN BỊ",
+    "jlptLevel": "N4",
+    "freqRank": 122,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "じゅんびする",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Chuẩn bị, sửa soạn sẵn sàng"
+        ],
+        "glossesEn": [
+          "to prepare",
+          "to get ready"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[旅行]{りょこう}に[行]{い}く[前]{まえ}に[荷物]{にもつ}を[準備]{じゅんび}しておきます。",
+            "viText": "Trước khi đi du lịch tôi chuẩn bị sẵn hành lý."
+          }
+        ],
+        "usageNoteVi": "Thường đi với mẫu 〜ておく (準備しておく = chuẩn bị sẵn từ trước)."
+      }
+    ],
+    "sensesJa": [
+      "必要なものを前もってそろえ整えること。"
+    ],
+    "collocations": [
+      "会議の準備をする",
+      "資料を準備する"
+    ]
+  },
+  {
+    "id": "vocab-renraku-suru",
+    "kanjiHeadword": "連絡する",
+    "kanaReading": "れんらくする",
+    "rubyNotation": "[連絡]{れんらく}する",
+    "sinoVietnamese": "LIÊN LẠC",
+    "jlptLevel": "N4",
+    "freqRank": 116,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "れんらくする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Liên lạc, báo tin"
+        ],
+        "glossesEn": [
+          "to contact",
+          "to get in touch"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[駅]{えき}に[着]{つ}いたら、すぐ[私]{わたし}に[連絡]{れんらく}してください。",
+            "viText": "Khi nào tới ga hãy liên lạc ngay cho tôi nhé."
+          }
+        ],
+        "usageNoteVi": "Mảnh ghép thứ hai trong 報・連・相 (Hou-Ren-Sou): đối tượng nhận liên lạc đi với trợ từ に."
+      }
+    ],
+    "sensesJa": [
+      "情報や用件を相手に知らせること。"
+    ],
+    "collocations": [
+      "メールで連絡する",
+      "会社に連絡する"
+    ]
+  },
+  {
+    "id": "vocab-kakunin-suru",
+    "kanjiHeadword": "確認する",
+    "kanaReading": "かくにんする",
+    "rubyNotation": "[確認]{かくにん}する",
+    "sinoVietnamese": "XÁC NHẬN",
+    "jlptLevel": "N3",
+    "freqRank": 132,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "かくにんする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Xác nhận, kiểm tra đối chiếu lại cho chắc chắn"
+        ],
+        "glossesEn": [
+          "to confirm",
+          "to verify"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[予約]{よやく}の[時間]{じかん}をもう[一度]{いちど}[確認]{かくにん}しましょう。",
+            "viText": "Chúng ta hãy kiểm tra lại giờ đặt chỗ một lần nữa nhé."
+          }
+        ],
+        "usageNoteVi": "Từ vựng tần suất số 1 trong email công sở Nhật Bản: ご確認のほどよろしくお願いいたします."
+      }
+    ],
+    "sensesJa": [
+      "間違いがないかどうかはっきりと確かめること。"
+    ],
+    "collocations": [
+      "予定を確認する",
+      "内容を確認する"
+    ]
+  },
+  {
+    "id": "vocab-yakusoku-suru",
+    "kanjiHeadword": "約束する",
+    "kanaReading": "やくそくする",
+    "rubyNotation": "[約束]{やくそく}する",
+    "sinoVietnamese": "ƯỚC THÚC",
+    "jlptLevel": "N4",
+    "freqRank": 135,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "やくそくする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Hứa, hẹn gặp, giao ước"
+        ],
+        "glossesEn": [
+          "to promise",
+          "to make an appointment"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[友達]{ともだち}と[土曜日]{どようび}に[映画]{えいが}を[見]{み}る[約束]{やくそく}をしました。",
+            "viText": "Tôi đã hẹn với bạn Thứ Bảy cùng đi xem phim."
+          }
+        ],
+        "usageNoteVi": "Giữ lời hứa là 約束を守る; thất hứa/hủy hẹn là 約束を破る."
+      }
+    ],
+    "sensesJa": [
+      "当事者の間で取り決めをして守ることを誓うこと。"
+    ],
+    "collocations": [
+      "約束を守る",
+      "時間を約束する"
+    ]
+  },
+  {
+    "id": "vocab-keiken-suru",
+    "kanjiHeadword": "経験する",
+    "kanaReading": "けいけんする",
+    "rubyNotation": "[経験]{けいけん}する",
+    "sinoVietnamese": "KINH NGHIỆM",
+    "jlptLevel": "N4",
+    "freqRank": 154,
+    "posTags": [
+      "vs",
+      "n"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Động từ nhóm III (〜する)",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "けいけんする",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Động từ nhóm III (〜する)",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Kinh nghiệm, trải nghiệm thực tế"
+        ],
+        "glossesEn": [
+          "to experience"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[若]{わか}いうちにいろいろな[仕事]{しごと}を[経験]{けいけん}したいです。",
+            "viText": "Khi còn trẻ tôi muốn trải nghiệm nhiều công việc khác nhau."
+          }
+        ],
+        "usageNoteVi": "Hỏi kinh nghiệm từng làm gì kết hợp với V-たことがある."
+      }
+    ],
+    "sensesJa": [
+      "実際に自分で体験して知識や技能を得ること。"
+    ],
+    "collocations": [
+      "豊かな経験",
+      "海外生活を経験する"
+    ]
+  },
+  {
+    "id": "vocab-takai",
+    "kanjiHeadword": "高い",
+    "kanaReading": "たかい",
+    "rubyNotation": "[高]{たか}い",
+    "sinoVietnamese": "CAO",
+    "jlptLevel": "N5",
+    "freqRank": 48,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "たかい",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Cao (chiều cao, trình độ); đắt (giá cả)"
+        ],
+        "glossesEn": [
+          "high",
+          "tall",
+          "expensive"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[富士山]{ふじさん}は[日本]{にほん}でいちばん[高]{たか}い[山]{やま}です。",
+            "viText": "Núi Phú Sĩ là ngọn núi cao nhất Nhật Bản."
+          }
+        ],
+        "usageNoteVi": "Với giá cả (値段が高い), trái nghĩa là 安い (rẻ); với chiều cao (背が高い), trái nghĩa là 低い (thấp)."
+      }
+    ],
+    "sensesJa": [
+      "下から上までの距離が大きい。また、値段や程度が上である。"
+    ],
+    "antonyms": [
+      {
+        "headword": "安い",
+        "kanaReading": "やすい",
+        "shortGlossVi": "Rẻ (về giá cả)",
+        "entryId": "vocab-yasui",
+        "sinoVietnamese": "AN"
+      }
+    ],
+    "collocations": [
+      "値段が高い",
+      "背が高い",
+      "レベルが高い"
+    ]
+  },
+  {
+    "id": "vocab-ii",
+    "kanjiHeadword": "いい",
+    "kanaReading": "いい",
+    "rubyNotation": "いい",
+    "sinoVietnamese": "LƯƠNG",
+    "jlptLevel": "N5",
+    "freqRank": 9,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i (Bất quy tắc よい)"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "いい",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i (Bất quy tắc よい)"
+        ],
+        "glossesVi": [
+          "Tốt, hay, đẹp, được phép"
+        ],
+        "glossesEn": [
+          "good",
+          "fine",
+          "nice"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[天気]{てんき}がいいですから、[外]{そと}で[昼]{ひる}ご[飯]{はん}を[食]{た}べましょう。",
+            "viText": "Vì thời tiết đẹp nên chúng ta ra ngoài ăn trưa đi."
+          }
+        ],
+        "usageNoteVi": "QUY TẮC SỐNG CÒN: いい giữ nguyên ở hiện tại khẳng định, nhưng MỌI thể chia khác phải đổi gốc sang よ- (よくない, よかった, よければ, よさそうだ)!"
+      }
+    ],
+    "sensesJa": [
+      "性質・状態・能力などが優れている。好ましい。"
+    ],
+    "collocations": [
+      "天気がいい",
+      "気持ちがいい",
+      "ちょうどいい"
+    ]
+  },
+  {
+    "id": "vocab-yasui",
+    "kanjiHeadword": "安い",
+    "kanaReading": "やすい",
+    "rubyNotation": "[安]{やす}い",
+    "sinoVietnamese": "AN",
+    "jlptLevel": "N5",
+    "freqRank": 88,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "やすい",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Rẻ, giá bình dân"
+        ],
+        "glossesEn": [
+          "cheap",
+          "inexpensive"
+        ],
+        "examples": [
+          {
+            "jpRuby": "この[店]{みせ}のランチはおいしくて[安]{やす}いです。",
+            "viText": "Bữa trưa ở quán này vừa ngon vừa rẻ."
+          }
+        ],
+        "usageNoteVi": "Khi ghép sau V-ます (bỏ ます) + やすい (わかりやすい, 読みやすい) lại mang nghĩa 'dễ làm gì'."
+      }
+    ],
+    "sensesJa": [
+      "値段や費用が少ない。"
+    ],
+    "antonyms": [
+      {
+        "headword": "高い",
+        "kanaReading": "たかい",
+        "shortGlossVi": "Đắt",
+        "entryId": "vocab-takai",
+        "sinoVietnamese": "CAO"
+      }
+    ],
+    "collocations": [
+      "値段が安い",
+      "安いアパート"
+    ]
+  },
+  {
+    "id": "vocab-atarashii",
+    "kanjiHeadword": "新しい",
+    "kanaReading": "あたらしい",
+    "rubyNotation": "[新]{あたら}しい",
+    "sinoVietnamese": "TÂN",
+    "jlptLevel": "N5",
+    "freqRank": 54,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あたらしい",
+        "dropAfterMora": 4,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Mới, tươi mới, tân tiến"
+        ],
+        "glossesEn": [
+          "new",
+          "fresh"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[新]{あたら}しいノートを[買]{か}って、[漢字]{かんじ}の[練習]{れんしゅう}を[始]{はじ}めました。",
+            "viText": "Tôi đã mua quyển vở mới và bắt đầu luyện viết chữ Hán."
+          }
+        ],
+        "usageNoteVi": "Okurigana bắt đầu từ しい (新しい, KHÔNG viết 新らしい!)."
+      }
+    ],
+    "sensesJa": [
+      "物事が始まってから時間がたっていない。新鮮である。"
+    ],
+    "antonyms": [
+      {
+        "headword": "古い",
+        "kanaReading": "ふるい",
+        "shortGlossVi": "Cũ, cổ",
+        "entryId": "vocab-furui",
+        "sinoVietnamese": "CỔ"
+      }
+    ],
+    "collocations": [
+      "新しい言葉",
+      "新しい生活"
+    ]
+  },
+  {
+    "id": "vocab-furui",
+    "kanjiHeadword": "古い",
+    "kanaReading": "ふるい",
+    "rubyNotation": "[古]{ふる}い",
+    "sinoVietnamese": "CỔ",
+    "jlptLevel": "N5",
+    "freqRank": 104,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "ふるい",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Cũ, cổ kính, lỗi thời (chỉ dùng cho đồ vật/tư tưởng, không dùng chỉ tuổi người)"
+        ],
+        "glossesEn": [
+          "old (things)",
+          "ancient"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[京都]{きょうと}の[古]{ふる}い[町並]{まちな}みを[歩]{ある}くのが[好]{す}きです。",
+            "viText": "Tôi thích dạo bước qua những con phố cổ ở Kyoto."
+          }
+        ],
+        "usageNoteVi": "Không dùng 古い人 để chỉ người lớn tuổi (phải dùng 年上の人 / お年寄り)."
+      }
+    ],
+    "sensesJa": [
+      "作られてから長い年月がたっている。"
+    ],
+    "antonyms": [
+      {
+        "headword": "新しい",
+        "kanaReading": "あたらしい",
+        "shortGlossVi": "Mới",
+        "entryId": "vocab-atarashii",
+        "sinoVietnamese": "TÂN"
+      }
+    ],
+    "collocations": [
+      "古いお寺",
+      "古い本"
+    ]
+  },
+  {
+    "id": "vocab-aoi",
+    "kanjiHeadword": "青い",
+    "kanaReading": "あおい",
+    "rubyNotation": "[青]{あお}い",
+    "sinoVietnamese": "THANH",
+    "jlptLevel": "N5",
+    "freqRank": 146,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あおい",
+        "dropAfterMora": 2,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Xanh da trời, xanh lục (đèn giao thông, rau lá); còn non trẻ"
+        ],
+        "glossesEn": [
+          "blue",
+          "green (traffic light)",
+          "unripe"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[晴]{は}れた[日]{ひ}の[青]{あお}い[空]{そら}はとても[気持]{きも}ちがいいです。",
+            "viText": "Bầu trời xanh ngày nắng trông thật sảng khoái dễ chịu."
+          }
+        ],
+        "usageNoteVi": "Trong văn hóa Nhật, đèn xanh giao thông gọi là 青信号 và táo xanh là 青りんご."
+      }
+    ],
+    "sensesJa": [
+      "晴れた空のような色である。また、未熟である。"
+    ],
+    "collocations": [
+      "青い空",
+      "青信号"
+    ]
+  },
+  {
+    "id": "vocab-omoshiroi",
+    "kanjiHeadword": "面白い",
+    "kanaReading": "おもしろい",
+    "rubyNotation": "[面白]{おもしろ}い",
+    "sinoVietnamese": "DIỆN BẠCH",
+    "jlptLevel": "N5",
+    "freqRank": 78,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "おもしろい",
+        "dropAfterMora": 4,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Thú vị, hấp dẫn, hài hước"
+        ],
+        "glossesEn": [
+          "interesting",
+          "funny",
+          "amusing"
+        ],
+        "examples": [
+          {
+            "jpRuby": "この[日本語]{にほんご}の[小説]{しょうせつ}はとても[面白]{おもしろ}かったです。",
+            "viText": "Cuốn tiểu thuyết tiếng Nhật này rất thú vị."
+          }
+        ],
+        "usageNoteVi": "Quá khứ lịch sự là 面白かったです (TUYỆT ĐỐI KHÔNG nói 面白いでした!)."
+      }
+    ],
+    "sensesJa": [
+      "興味をひかれて楽しい。心がひかれる。"
+    ],
+    "collocations": [
+      "面白い本",
+      "面白い話"
+    ]
+  },
+  {
+    "id": "vocab-muzukashii",
+    "kanjiHeadword": "難しい",
+    "kanaReading": "むずかしい",
+    "rubyNotation": "[難]{むずか}しい",
+    "sinoVietnamese": "NAN",
+    "jlptLevel": "N5",
+    "freqRank": 80,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "むずかしい",
+        "dropAfterMora": 4,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Khó, phức tạp, nan giải"
+        ],
+        "glossesEn": [
+          "difficult",
+          "hard"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[最初]{さいしょ}は[漢字]{かんじ}が[難]{むずか}しかったですが、[今]{いま}は[楽]{たの}しいです。",
+            "viText": "Ban đầu chữ Hán khá khó nhưng giờ tôi thấy rất vui."
+          }
+        ],
+        "usageNoteVi": "Trong công sở còn dùng để từ chối khéo: ちょっと難しいです (E là hơi khó đáp ứng được ạ)."
+      }
+    ],
+    "sensesJa": [
+      "理解や実現が容易でない。困難である。"
+    ],
+    "collocations": [
+      "難しい問題",
+      "発音が難しい"
+    ]
+  },
+  {
+    "id": "vocab-isogashii",
+    "kanjiHeadword": "忙しい",
+    "kanaReading": "いそがしい",
+    "rubyNotation": "[忙]{いそが}しい",
+    "sinoVietnamese": "MANG",
+    "jlptLevel": "N5",
+    "freqRank": 90,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "いそがしい",
+        "dropAfterMora": 4,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Bận, bận rộn"
+        ],
+        "glossesEn": [
+          "busy"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[今週]{こんしゅう}は[仕事]{しごと}が[忙]{いそが}しくて、[休]{やす}む[時間]{じかん}がありません。",
+            "viText": "Tuần này công việc bận quá nên tôi chưa có thời gian nghỉ."
+          }
+        ],
+        "usageNoteVi": "Bộ Tâm đứng 忄 + chữ Vong 亡: bận tới mức 'quên mất cả tâm trí'."
+      }
+    ],
+    "sensesJa": [
+      "用事が多くて暇がない。"
+    ],
+    "collocations": [
+      "仕事が忙しい",
+      "お忙しいところ恐れ入ります"
+    ]
+  },
+  {
+    "id": "vocab-yasashii",
+    "kanjiHeadword": "優しい",
+    "kanaReading": "やさしい",
+    "rubyNotation": "[優]{やさ}しい",
+    "sinoVietnamese": "ƯU",
+    "jlptLevel": "N5",
+    "freqRank": 96,
+    "posTags": [
+      "adj-i"
+    ],
+    "posGroup": "adj-i",
+    "posLabelsVi": [
+      "Tính từ đuôi -i"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "やさしい",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -i"
+        ],
+        "glossesVi": [
+          "Hiền lành, dịu dàng, tử tế, thân thiện"
+        ],
+        "glossesEn": [
+          "gentle",
+          "kind",
+          "tender"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[先生]{せんせい}はいつも[優]{やさ}しく[文法]{ぶんぽう}を[教]{おし}えてくれます。",
+            "viText": "Thầy giáo lúc nào cũng dịu dàng chỉ dạy ngữ pháp cho chúng em."
+          }
+        ],
+        "usageNoteVi": "Phân biệt chữ Hán cùng âm やさしい: 優しい (tử tế, dịu dàng) vs 易しい (dễ hiểu)."
+      }
+    ],
+    "sensesJa": [
+      "他人に対して思いやりがあり、温かく親切である。"
+    ],
+    "collocations": [
+      "優しい人",
+      "環境に優しい"
+    ]
+  },
+  {
+    "id": "vocab-shizuka",
+    "kanjiHeadword": "静か",
+    "kanaReading": "しずか",
+    "rubyNotation": "[静]{しず}か",
+    "sinoVietnamese": "TĨNH",
+    "jlptLevel": "N5",
+    "freqRank": 94,
+    "posTags": [
+      "adj-na"
+    ],
+    "posGroup": "adj-na",
+    "posLabelsVi": [
+      "Tính từ đuôi -na"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "しずか",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -na"
+        ],
+        "glossesVi": [
+          "Yên tĩnh, tĩnh lặng, thanh bình"
+        ],
+        "glossesEn": [
+          "quiet",
+          "peaceful",
+          "calm"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[静]{しず}かなカフェでコーヒーを[飲]{の}みながら[読書]{どくしょ}します。",
+            "viText": "Tôi vừa uống cà phê vừa đọc sách trong một quán nhỏ yên tĩnh."
+          }
+        ],
+        "usageNoteVi": "Có chứa thanh phù 青 bên phải! Bổ nghĩa cho danh từ phải thêm な: 静かな部屋."
+      }
+    ],
+    "sensesJa": [
+      "物音がせず落ち着いているさま。"
+    ],
+    "collocations": [
+      "静かな場所",
+      "静かにする"
+    ]
+  },
+  {
+    "id": "vocab-kirei",
+    "kanjiHeadword": "きれい",
+    "kanaReading": "きれい",
+    "rubyNotation": "きれい",
+    "sinoVietnamese": "KỲ LỆ",
+    "jlptLevel": "N5",
+    "freqRank": 68,
+    "posTags": [
+      "adj-na"
+    ],
+    "posGroup": "adj-na",
+    "posLabelsVi": [
+      "Tính từ đuôi -na (Bẫy đuôi い!)"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "きれい",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -na (Bẫy đuôi い!)"
+        ],
+        "glossesVi": [
+          "Đẹp, xinh đẹp; sạch sẽ, gọn gàng"
+        ],
+        "glossesEn": [
+          "pretty",
+          "beautiful",
+          "clean",
+          "neat"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[部屋]{へや}をきれいに[掃除]{そうじ}してから[勉強]{べんきょう}を[始]{はじ}めます。",
+            "viText": "Tôi dọn phòng thật sạch sẽ rồi mới bắt đầu học bài."
+          }
+        ],
+        "usageNoteVi": "BẪY NGỮ PHÁP N5 SỐ 1: Kết thúc bằng い nhưng là TÍNH TỪ ĐUÔI -NA (きれいな花, きれいじゃない, きれいでした)!"
+      }
+    ],
+    "sensesJa": [
+      "見た目が美しいさま。また、汚れがなく清潔なさま。"
+    ],
+    "collocations": [
+      "きれいな景色",
+      "部屋をきれいにする",
+      "字がきれい"
+    ]
+  },
+  {
+    "id": "vocab-benri",
+    "kanjiHeadword": "便利",
+    "kanaReading": "べんり",
+    "rubyNotation": "[便利]{べんり}",
+    "sinoVietnamese": "TIỆN LỢI",
+    "jlptLevel": "N5",
+    "freqRank": 100,
+    "posTags": [
+      "adj-na"
+    ],
+    "posGroup": "adj-na",
+    "posLabelsVi": [
+      "Tính từ đuôi -na"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "べんり",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -na"
+        ],
+        "glossesVi": [
+          "Tiện lợi, thuận tiện, hữu ích"
+        ],
+        "glossesEn": [
+          "convenient",
+          "handy",
+          "useful"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[駅]{えき}の[近]{ちか}くはスーパーが多くて[生活]{せいかつ}に[便利]{べんり}です。",
+            "viText": "Gần nhà ga có nhiều siêu thị nên rất thuận tiện cho sinh hoạt."
+          }
+        ],
+        "usageNoteVi": "Trái nghĩa là 不便 (ふべん - bất tiện)."
+      }
+    ],
+    "sensesJa": [
+      "目的にかなっていて都合がよく役に立つさま。"
+    ],
+    "collocations": [
+      "交通が便利",
+      "便利なアプリ"
+    ]
+  },
+  {
+    "id": "vocab-taisetsu",
+    "kanjiHeadword": "大切",
+    "kanaReading": "たいせつ",
+    "rubyNotation": "[大切]{たいせつ}",
+    "sinoVietnamese": "ĐẠI THIẾT",
+    "jlptLevel": "N5",
+    "freqRank": 72,
+    "posTags": [
+      "adj-na",
+      "n"
+    ],
+    "posGroup": "adj-na",
+    "posLabelsVi": [
+      "Tính từ đuôi -na"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "たいせつ",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -na"
+        ],
+        "glossesVi": [
+          "Quan trọng, quý giá, trân trọng"
+        ],
+        "glossesEn": [
+          "important",
+          "precious",
+          "cherished"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎日]{まいにち}の[復習]{ふくしゅう}が[記憶]{きおく}を[守]{まも}るためにいちばん[大切]{たいせつ}です。",
+            "viText": "Việc ôn tập hằng ngày là điều quan trọng nhất để giữ vững trí nhớ."
+          }
+        ],
+        "usageNoteVi": "大切にする = nâng niu, trân trọng (gia đình, sức khỏe, thời gian)."
+      }
+    ],
+    "sensesJa": [
+      "最も重要で丁寧に扱うべきさま。"
+    ],
+    "collocations": [
+      "大切な人",
+      "時間を大切にする"
+    ]
+  },
+  {
+    "id": "vocab-teinei",
+    "kanjiHeadword": "丁寧",
+    "kanaReading": "ていねい",
+    "rubyNotation": "[丁寧]{ていねい}",
+    "sinoVietnamese": "ĐINH NINH",
+    "jlptLevel": "N4",
+    "freqRank": 158,
+    "posTags": [
+      "adj-na"
+    ],
+    "posGroup": "adj-na",
+    "posLabelsVi": [
+      "Tính từ đuôi -na"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "ていねい",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -na"
+        ],
+        "glossesVi": [
+          "Lịch sự, lễ phép (丁寧語); tỉ mỉ, cẩn thận chu đáo"
+        ],
+        "glossesEn": [
+          "polite",
+          "courteous",
+          "careful",
+          "thorough"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[一画]{いっかく}ずつ[丁寧]{ていねい}に[漢字]{かんじ}を[書]{か}く[練習]{れんしゅう}をしています。",
+            "viText": "Tôi đang luyện viết chữ Hán thật tỉ mỉ từng nét một."
+          }
+        ],
+        "usageNoteVi": "Dùng cho cả lời ăn tiếng nói lịch sự (丁寧な言葉) lẫn nét chữ/công việc tỉ mỉ (丁寧に書く)."
+      }
+    ],
+    "sensesJa": [
+      "言葉遣いや態度が礼儀正しいさま。また、注意深く念入りなさま。"
+    ],
+    "collocations": [
+      "丁寧な説明",
+      "丁寧に書く",
+      "丁寧語"
+    ]
+  },
+  {
+    "id": "vocab-fukuzatsu",
+    "kanjiHeadword": "複雑",
+    "kanaReading": "ふくざつ",
+    "rubyNotation": "[複雑]{ふくざつ}",
+    "sinoVietnamese": "PHỨC TẠP",
+    "jlptLevel": "N3",
+    "freqRank": 238,
+    "posTags": [
+      "adj-na"
+    ],
+    "posGroup": "adj-na",
+    "posLabelsVi": [
+      "Tính từ đuôi -na"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "ふくざつ",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -na"
+        ],
+        "glossesVi": [
+          "Phức tạp, rắc rối; tâm trạng ngổn ngang"
+        ],
+        "glossesEn": [
+          "complex",
+          "complicated",
+          "mixed (feelings)"
+        ],
+        "examples": [
+          {
+            "jpRuby": "この[漢字]{かんじ}は[画数]{かくすう}が[多]{おお}くて[少]{すこ}し[複雑]{ふくざつ}です。",
+            "viText": "Chữ Hán này nhiều nét nên hơi phức tạp một chút."
+          }
+        ],
+        "usageNoteVi": "複雑な気持ち = tâm trạng buồn vui lẫn lộn khó tả."
+      }
+    ],
+    "sensesJa": [
+      "物事の事情や構成が入り組んでいて簡単でないさま。"
+    ],
+    "collocations": [
+      "複雑な手続き",
+      "複雑な気持ち"
+    ]
+  },
+  {
+    "id": "vocab-seiketsu",
+    "kanjiHeadword": "清潔",
+    "kanaReading": "せいけつ",
+    "rubyNotation": "[清潔]{せいけつ}",
+    "sinoVietnamese": "THANH KHIẾT",
+    "jlptLevel": "N3",
+    "freqRank": 268,
+    "posTags": [
+      "adj-na",
+      "n"
+    ],
+    "posGroup": "adj-na",
+    "posLabelsVi": [
+      "Tính từ đuôi -na",
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "せいけつ",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Tính từ đuôi -na",
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Sạch sẽ, hợp vệ sinh, tinh tươm"
+        ],
+        "glossesEn": [
+          "clean",
+          "hygienic",
+          "sanitary"
+        ],
+        "examples": [
+          {
+            "jpRuby": "このホテルの[部屋]{へや}はとても[清潔]{せいけつ}で[気持]{きも}ちよく[泊]{と}まれました。",
+            "viText": "Phòng khách sạn này rất sạch sẽ tinh tươm nên tôi nghỉ lại vô cùng thoải mái."
+          }
+        ],
+        "usageNoteVi": "Thuộc họ Thanh phù 青 -> 清 (THANH -> セイ). Nhấn mạnh sự sạch sẽ hợp vệ sinh y tế/ẩm thực."
+      }
+    ],
+    "sensesJa": [
+      "汚れがなく衛生的できれいなさま。"
+    ],
+    "collocations": [
+      "清潔な服装",
+      "清潔に保つ"
+    ]
+  },
+  {
+    "id": "vocab-nihongo",
+    "kanjiHeadword": "日本語",
+    "kanaReading": "にほんご",
+    "rubyNotation": "[日本語]{にほんご}",
+    "sinoVietnamese": "NHẬT BẢN NGỮ",
+    "jlptLevel": "N5",
+    "freqRank": 15,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "にほんご",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Tiếng Nhật, Nhật ngữ"
+        ],
+        "glossesEn": [
+          "Japanese language"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[日本語]{にほんご}の[新聞]{しんぶん}が[読]{よ}めるようになりたいです。",
+            "viText": "Tôi muốn trở nên có thể đọc được báo tiếng Nhật."
+          }
+        ],
+        "usageNoteVi": "Trọng âm Heiban (0): lên giọng từ ほ và giữ ngang tới hết ご(が)."
+      }
+    ],
+    "sensesJa": [
+      "日本を中心に使われている言語。"
+    ],
+    "collocations": [
+      "日本語を話す",
+      "日本語能力試験"
+    ]
+  },
+  {
+    "id": "vocab-gakkou",
+    "kanjiHeadword": "学校",
+    "kanaReading": "がっこう",
+    "rubyNotation": "[学校]{がっこう}",
+    "sinoVietnamese": "HỌC HIỆU",
+    "jlptLevel": "N5",
+    "freqRank": 26,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "がっこう",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Trường học"
+        ],
+        "glossesEn": [
+          "school"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎朝]{まいあさ}[八時]{はちじ}に[家]{いえ}を[出]{で}て[学校]{がっこう}へ[行]{い}きます。",
+            "viText": "Mỗi sáng tôi rời nhà lúc 8 giờ để đi đến trường."
+          }
+        ],
+        "usageNoteVi": "Biến âm xúc âm: ガク (HỌC) + コウ (HIỆU) -> がっこう (nhớ có chữ っ nhỏ!)."
+      }
+    ],
+    "sensesJa": [
+      "教師が生徒や学生に教育を行う施設。"
+    ],
+    "collocations": [
+      "学校に通う",
+      "日本語学校"
+    ]
+  },
+  {
+    "id": "vocab-sensei",
+    "kanjiHeadword": "先生",
+    "kanaReading": "せんせい",
+    "rubyNotation": "[先生]{せんせい}",
+    "sinoVietnamese": "TIÊN SINH",
+    "jlptLevel": "N5",
+    "freqRank": 25,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "せんせい",
+        "dropAfterMora": 3,
+        "patternTag": "nakadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Thầy giáo, cô giáo; bác sĩ, luật sư, tác giả"
+        ],
+        "glossesEn": [
+          "teacher",
+          "instructor",
+          "doctor",
+          "master"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[先生]{せんせい}のおかげで[漢字]{かんじ}が[好]{す}きになりました。",
+            "viText": "Nhờ có thầy cô mà em đã trở nên yêu thích chữ Hán."
+          }
+        ],
+        "usageNoteVi": "Trường âm えい được viết bằng い (せんせい, KHÔNG viết せんせえ)."
+      }
+    ],
+    "sensesJa": [
+      "学問や技芸を教える人。また、医師・弁護士などへの敬称。"
+    ],
+    "collocations": [
+      "日本語の先生",
+      "先生に相談する"
+    ]
+  },
+  {
+    "id": "vocab-jouhou",
+    "kanjiHeadword": "情報",
+    "kanaReading": "じょうほう",
+    "rubyNotation": "[情報]{じょうほう}",
+    "sinoVietnamese": "TÌNH BÁO",
+    "jlptLevel": "N3",
+    "freqRank": 110,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "じょうほう",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Thông tin, dữ liệu, tin tức"
+        ],
+        "glossesEn": [
+          "information",
+          "data",
+          "news"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[正]{ただ}しい[情報]{じょうほう}を[集]{あつ}めてから[判断]{はんだん}することが[大切]{たいせつ}だ。",
+            "viText": "Việc thu thập thông tin chính xác trước khi đưa ra phán đoán là rất quan trọng."
+          }
+        ],
+        "usageNoteVi": "CẨN THẬN BẪY HÁN VIỆT: Âm Hán Việt là TÌNH BÁO nhưng nghĩa hiện đại là 'thông tin / Công nghệ thông tin (情報技術 - IT)'!"
+      }
+    ],
+    "sensesJa": [
+      "ある物事についての知らせや判断の材料となる知識。"
+    ],
+    "collocations": [
+      "情報を集める",
+      "個人情報",
+      "最新情報"
+    ]
+  },
+  {
+    "id": "vocab-seishin",
+    "kanjiHeadword": "精神",
+    "kanaReading": "せいしん",
+    "rubyNotation": "[精神]{せいしん}",
+    "sinoVietnamese": "TINH THẦN",
+    "jlptLevel": "N3",
+    "freqRank": 218,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "せいしん",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Tinh thần, tâm trí, ý chí"
+        ],
+        "glossesEn": [
+          "spirit",
+          "mind",
+          "soul",
+          "mentality"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[忙]{いそが}しいときこそ、[精神]{せいしん}のバランスを[大切]{たいせつ}にしたい。",
+            "viText": "Càng những lúc bận rộn, tôi càng muốn trân trọng sự cân bằng tinh thần."
+          }
+        ],
+        "usageNoteVi": "Minh chứng hoàn hảo cho quy tắc chuyển âm Hán Việt: TINH (精 -> セイ) + THẦN (神 -> シン) = せいしん!"
+      }
+    ],
+    "sensesJa": [
+      "人間の心や意識、知性・理性などの働き。"
+    ],
+    "collocations": [
+      "精神的な支え",
+      "チャレンジ精神"
+    ]
+  },
+  {
+    "id": "vocab-seiten",
+    "kanjiHeadword": "晴天",
+    "kanaReading": "せいてん",
+    "rubyNotation": "[晴天]{せいてん}",
+    "sinoVietnamese": "TÌNH THIÊN",
+    "jlptLevel": "N3",
+    "freqRank": 262,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "せいてん",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Trời nắng đẹp quang đãng, bầu trời không gợn mây"
+        ],
+        "glossesEn": [
+          "fine weather",
+          "clear sky"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[週末]{しゅうまつ}は[全国的]{ぜんこくてき}に[晴天]{せいてん}が[続]{つづ}くでしょう。",
+            "viText": "Cuối tuần trên toàn quốc dự báo trời sẽ tiếp tục nắng đẹp."
+          }
+        ],
+        "usageNoteVi": "Họ Thanh phù 青 -> 晴 (TÌNH -> セイ) + 天 (THIÊN -> テン)."
+      }
+    ],
+    "sensesJa": [
+      "雲がなくよく晴れた空。よい天気。"
+    ],
+    "collocations": [
+      "晴天に恵まれる",
+      "秋の晴天"
+    ]
+  },
+  {
+    "id": "vocab-seikyuu",
+    "kanjiHeadword": "請求",
+    "kanaReading": "せいきゅう",
+    "rubyNotation": "[請求]{せいきゅう}",
+    "sinoVietnamese": "THỈNH CẦU",
+    "jlptLevel": "N3",
+    "freqRank": 275,
+    "posTags": [
+      "n",
+      "vs"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Danh từ",
+      "Động từ nhóm III (〜する)"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "せいきゅう",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ",
+          "Động từ nhóm III (〜する)"
+        ],
+        "glossesVi": [
+          "Yêu cầu thanh toán, đòi bồi thường, yêu cầu cấp tài liệu"
+        ],
+        "glossesEn": [
+          "billing",
+          "claim",
+          "demand",
+          "request"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[資料]{しりょう}を[請求]{せいきゅう}したら、[三日]{みっか}で[家]{いえ}に[届]{とど}きました。",
+            "viText": "Sau khi tôi đăng ký xin gửi tài liệu giới thiệu, chỉ 3 ngày là tài liệu đã về tới nhà."
+          }
+        ],
+        "usageNoteVi": "請求書 (せいきゅうしょ) = hóa đơn yêu cầu thanh toán trong kế toán/doanh nghiệp Nhật."
+      }
+    ],
+    "sensesJa": [
+      "権利として金銭や書類などの引き渡しを求めること。"
+    ],
+    "collocations": [
+      "請求書を送る",
+      "費用を請求する",
+      "資料請求"
+    ]
+  },
+  {
+    "id": "vocab-jikan",
+    "kanjiHeadword": "時間",
+    "kanaReading": "じかん",
+    "rubyNotation": "[時間]{じかん}",
+    "sinoVietnamese": "THỜI GIAN",
+    "jlptLevel": "N5",
+    "freqRank": 20,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "じかん",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Thời gian, giờ giấc; tiếng đồng hồ"
+        ],
+        "glossesEn": [
+          "time",
+          "hour"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[約束]{やくそく}の[時間]{じかん}の[五分前]{ごふんまえ}に[着]{つ}きました。",
+            "viText": "Tôi đã đến nơi trước giờ hẹn 5 phút."
+          }
+        ],
+        "usageNoteVi": "時間 (じかん) vừa là thời gian nói chung, vừa là đơn vị đếm khoảng giờ (二時間 = 2 tiếng đồng hồ)."
+      }
+    ],
+    "sensesJa": [
+      "時の流れのある一点や長さ。"
+    ],
+    "collocations": [
+      "時間がある",
+      "時間を守る",
+      "二時間かかる"
+    ]
+  },
+  {
+    "id": "vocab-kitai",
+    "kanjiHeadword": "期待",
+    "kanaReading": "きたい",
+    "rubyNotation": "[期待]{きたい}",
+    "sinoVietnamese": "KỲ ĐÃI",
+    "jlptLevel": "N3",
+    "freqRank": 188,
+    "posTags": [
+      "n",
+      "vs"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Danh từ",
+      "Động từ nhóm III (〜する)"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "きたい",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ",
+          "Động từ nhóm III (〜する)"
+        ],
+        "glossesVi": [
+          "Kỳ vọng, mong đợi, đặt niềm tin"
+        ],
+        "glossesEn": [
+          "expectation",
+          "anticipation",
+          "hope"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[新]{あたら}しいチームの[活躍]{かつやく}に[大]{おお}きく[期待]{きたい}しています。",
+            "viText": "Tôi đặt kỳ vọng rất lớn vào sự tỏa sáng của đội ngũ mới."
+          }
+        ],
+        "usageNoteVi": "Họ 寺 -> 待 (ĐÃI -> タイ): 期待に応える = đáp lại sự kỳ vọng."
+      }
+    ],
+    "sensesJa": [
+      "良い結果になることを当てにして心待ちにすること。"
+    ],
+    "collocations": [
+      "期待に応える",
+      "活躍を期待する"
+    ]
+  },
+  {
+    "id": "vocab-kimochi",
+    "kanjiHeadword": "気持ち",
+    "kanaReading": "きもち",
+    "rubyNotation": "[気持]{きも}ち",
+    "sinoVietnamese": "KHÍ TRÌ",
+    "jlptLevel": "N4",
+    "freqRank": 102,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "きもち",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Cảm giác, tâm trạng, tấm lòng"
+        ],
+        "glossesEn": [
+          "feeling",
+          "sensation",
+          "mood"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[感謝]{かんしゃ}の[気持]{きも}ちを[手紙]{てがみ}に[書]{か}いて[伝]{つた}えました。",
+            "viText": "Tôi đã viết thư bày tỏ tấm lòng biết ơn của mình."
+          }
+        ],
+        "usageNoteVi": "気持ちがいい = cảm giác sảng khoái dễ chịu; 気持ちが悪い = khó chịu/buồn nôn."
+      }
+    ],
+    "sensesJa": [
+      "物事に接したときに心に生じる感じや気分。"
+    ],
+    "collocations": [
+      "気持ちがいい",
+      "感謝の気持ち"
+    ]
+  },
+  {
+    "id": "vocab-mirai",
+    "kanjiHeadword": "未来",
+    "kanaReading": "みらい",
+    "rubyNotation": "[未来]{みらい}",
+    "sinoVietnamese": "VỊ LAI",
+    "jlptLevel": "N4",
+    "freqRank": 178,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "みらい",
+        "dropAfterMora": 1,
+        "patternTag": "atamadaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Tương lai (thế giới phía trước, thời đại mai sau)"
+        ],
+        "glossesEn": [
+          "future (time to come)"
+        ],
+        "examples": [
+          {
+            "jpRuby": "AIが[私]{わたし}たちの[未来]{みらい}の[生活]{せいかつ}をどう[変]{か}えるか[考]{かんが}える。",
+            "viText": "Cùng suy ngẫm xem AI sẽ thay đổi cuộc sống tương lai của chúng ta ra sao."
+          }
+        ],
+        "usageNoteVi": "Phân biệt chữ 未 (VỊ - chưa tới) với 末 (MẠT - cuối). Nói về tương lai cá nhân gần thường dùng 将来."
+      }
+    ],
+    "sensesJa": [
+      "現在のあとからやってくる時。将来。"
+    ],
+    "collocations": [
+      "明るい未来",
+      "未来を描く"
+    ]
+  },
+  {
+    "id": "vocab-shuumatsu",
+    "kanjiHeadword": "週末",
+    "kanaReading": "しゅうまつ",
+    "rubyNotation": "[週末]{しゅうまつ}",
+    "sinoVietnamese": "CHU MẠT",
+    "jlptLevel": "N4",
+    "freqRank": 136,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "しゅうまつ",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Cuối tuần (Thứ Bảy & Chủ Nhật)"
+        ],
+        "glossesEn": [
+          "weekend"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[週末]{しゅうまつ}は[家族]{かぞく}と[静]{しず}かな[海]{うみ}へ[出]{で}かけます。",
+            "viText": "Cuối tuần tôi cùng gia đình đi chơi ở một vùng biển yên bình."
+          }
+        ],
+        "usageNoteVi": "Dùng chữ 末 (MẠT - điểm cuối của tuần lễ, nét ngang đầu dài hơn nét ngang thứ hai!)."
+      }
+    ],
+    "sensesJa": [
+      "一週間の終わり。特に土曜日から日曜日にかけて。"
+    ],
+    "collocations": [
+      "今度の週末",
+      "良い週末を"
+    ]
+  },
+  {
+    "id": "vocab-shigoto",
+    "kanjiHeadword": "仕事",
+    "kanaReading": "しごと",
+    "rubyNotation": "[仕事]{しごと}",
+    "sinoVietnamese": "SĨ SỰ",
+    "jlptLevel": "N5",
+    "freqRank": 30,
+    "posTags": [
+      "n",
+      "vs"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Danh từ",
+      "Động từ nhóm III (〜する)"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "しごと",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ",
+          "Động từ nhóm III (〜する)"
+        ],
+        "glossesVi": [
+          "Công việc, nghề nghiệp"
+        ],
+        "glossesEn": [
+          "work",
+          "job",
+          "occupation"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[仕事]{しごと}を[始]{はじ}める[前]{まえ}に、[今日]{きょう}の[予定]{よてい}を[確認]{かくにん}します。",
+            "viText": "Trước khi bắt đầu làm việc, tôi kiểm tra lịch trình hôm nay."
+          }
+        ],
+        "usageNoteVi": "Chữ 仕 có chứa bộ 士 (SĨ - nét ngang trên dài hơn nét đáy)."
+      }
+    ],
+    "sensesJa": [
+      "生計を立てるための職業や業務。"
+    ],
+    "collocations": [
+      "仕事を探す",
+      "仕事が終わる"
+    ]
+  },
+  {
+    "id": "vocab-kotoba",
+    "kanjiHeadword": "言葉",
+    "kanaReading": "ことば",
+    "rubyNotation": "[言葉]{ことば}",
+    "sinoVietnamese": "NGÔN DIỆP",
+    "jlptLevel": "N5",
+    "freqRank": 60,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "ことば",
+        "dropAfterMora": 3,
+        "patternTag": "odaka"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Từ ngữ, lời nói, ngôn ngữ"
+        ],
+        "glossesEn": [
+          "word",
+          "language",
+          "expression"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[優]{やさ}しい[言葉]{ことば}ひとつで、[人]{ひと}の[心]{こころ}は[温]{あたた}かくなります。",
+            "viText": "Chỉ một lời nói dịu dàng cũng đủ làm ấm lòng người khác."
+          }
+        ],
+        "usageNoteVi": "Hình ảnh thi vị: mỗi lời nói (言) tựa như một chiếc lá (葉) gửi gắm tâm ý."
+      }
+    ],
+    "sensesJa": [
+      "人が思想や感情を表すために口に出したり文字に書いたりするもの。"
+    ],
+    "collocations": [
+      "新しい言葉を覚える",
+      "丁寧な言葉"
+    ]
+  },
+  {
+    "id": "vocab-tomodachi",
+    "kanjiHeadword": "友達",
+    "kanaReading": "ともだち",
+    "rubyNotation": "[友達]{ともだち}",
+    "sinoVietnamese": "HỮU ĐẠT",
+    "jlptLevel": "N5",
+    "freqRank": 42,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "ともだち",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Bạn, bạn bè"
+        ],
+        "glossesEn": [
+          "friend",
+          "companion"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[大学]{だいがく}でたくさんの[日本]{にほん}の[友達]{ともだち}ができました。",
+            "viText": "Ở trường đại học tôi đã kết thân được với rất nhiều bạn người Nhật."
+          }
+        ],
+        "usageNoteVi": "Trong văn viết trang trọng hơn dùng 友人 (ゆうじん)."
+      }
+    ],
+    "sensesJa": [
+      "親しく交わっている仲間。友人。"
+    ],
+    "collocations": [
+      "友達ができる",
+      "親しい友達"
+    ]
+  },
+  {
+    "id": "vocab-densha",
+    "kanjiHeadword": "電車",
+    "kanaReading": "でんしゃ",
+    "rubyNotation": "[電車]{でんしゃ}",
+    "sinoVietnamese": "ĐIỆN XA",
+    "jlptLevel": "N5",
+    "freqRank": 50,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "でんしゃ",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Tàu điện"
+        ],
+        "glossesEn": [
+          "electric train",
+          "commuter train"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[東京]{とうきょう}では[電車]{でんしゃ}がいちばん[便利]{べんり}な[乗り物]{のりもの}です。",
+            "viText": "Ở Tokyo thì tàu điện là phương tiện đi lại tiện lợi nhất."
+          }
+        ],
+        "usageNoteVi": "Lên tàu dùng 電車に乗る; xuống tàu dùng 電車を降りる."
+      }
+    ],
+    "sensesJa": [
+      "電気を動力としてレールの上を走る車両。"
+    ],
+    "collocations": [
+      "電車に乗る",
+      "電車が遅れる"
+    ]
+  },
+  {
+    "id": "vocab-mizu",
+    "kanjiHeadword": "水",
+    "kanaReading": "みず",
+    "rubyNotation": "[水]{みず}",
+    "sinoVietnamese": "THỦY",
+    "jlptLevel": "N5",
+    "freqRank": 56,
+    "posTags": [
+      "n"
+    ],
+    "posGroup": "noun",
+    "posLabelsVi": [
+      "Danh từ"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "みず",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ"
+        ],
+        "glossesVi": [
+          "Nước (thường chỉ nước mát/nước lọc ở nhiệt độ phòng)"
+        ],
+        "glossesEn": [
+          "water (cold/room-temp)"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[毎朝]{まいあさ}[起]{お}きたらコップ[一杯]{いっぱい}の[水]{みず}を[飲]{の}みます。",
+            "viText": "Mỗi sáng thức dậy tôi đều uống một cốc nước."
+          }
+        ],
+        "usageNoteVi": "Trong tiếng Nhật, 水 chỉ nước lạnh/nước thường, còn nước nóng có từ riêng là お湯 (おゆ)."
+      }
+    ],
+    "sensesJa": [
+      "無色透明の液体。特に冷たい飲料水。"
+    ],
+    "collocations": [
+      "冷たい水",
+      "水を飲む"
+    ]
+  },
+  {
+    "id": "vocab-anshin",
+    "kanjiHeadword": "安心",
+    "kanaReading": "あんしん",
+    "rubyNotation": "[安心]{あんしん}",
+    "sinoVietnamese": "AN TÂM",
+    "jlptLevel": "N4",
+    "freqRank": 164,
+    "posTags": [
+      "n",
+      "vs",
+      "adj-na"
+    ],
+    "posGroup": "suru",
+    "posLabelsVi": [
+      "Danh từ",
+      "Động từ nhóm III (〜する)"
+    ],
+    "pitchAccents": [
+      {
+        "kana": "あんしん",
+        "dropAfterMora": 0,
+        "patternTag": "heiban"
+      }
+    ],
+    "sensesVi": [
+      {
+        "index": 1,
+        "posTagsVi": [
+          "Danh từ",
+          "Động từ nhóm III (〜する)"
+        ],
+        "glossesVi": [
+          "An tâm, yên tâm, nhẹ nhõm trong lòng"
+        ],
+        "glossesEn": [
+          "relief",
+          "peace of mind"
+        ],
+        "examples": [
+          {
+            "jpRuby": "[無事]{ぶじ}に[家]{いえ}に[着]{つ}いたという[連絡]{れんらく}を[聞]{き}いて[安心]{あんしん}しました。",
+            "viText": "Nghe tin liên lạc đã về tới nhà bình an, tôi yên tâm hẳn."
+          }
+        ],
+        "usageNoteVi": "Trái nghĩa là 心配 (しんぱい - lo lắng)."
+      }
+    ],
+    "sensesJa": [
+      "気がかりなことがなく心が落ち着くこと。"
+    ],
+    "collocations": [
+      "安心する",
+      "安心して使える"
+    ]
+  }
+]

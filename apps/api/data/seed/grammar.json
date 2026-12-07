@@ -1,0 +1,495 @@
+[
+  {
+    "id": "gram-to-cond",
+    "title": "〜と",
+    "rubyTitle": "〜と",
+    "jlptLevel": "N4",
+    "functionAxis": "condition",
+    "functionLabelVi": "Điều kiện & Giả định",
+    "register": "all",
+    "formationRules": ["V-る / V-ない + と", "A-い + と", "A-な / N + だと"],
+    "meaningVi": "Hễ mà..., cứ... là... (điều kiện tất yếu, quy luật tự nhiên)",
+    "explanationVi": "Diễn tả kết quả xảy ra một cách tự động, tất yếu (hiện tượng thiên nhiên, thao tác máy móc, chỉ đường, thói quen lặp lại) ngay sau khi điều kiện ở vế trước xuất hiện.",
+    "commonMistakeVi": "Tuyệt đối KHÔNG dùng mệnh lệnh (〜てください), rủ rê (〜ましょう), hay mong muốn (〜たい) ở vế sau của 〜と. Hãy đổi sang 〜たら!",
+    "contrastClusterId": "cluster-cond",
+    "examples": [
+      { "jpRuby": "このボタンを[押]{お}すと、[切符]{きっぷ}が[出]{で}ます。", "viText": "Hễ ấn nút này là vé sẽ nhả ra." },
+      { "jpRuby": "[右]{みぎ}に[曲]{ま}がると、[駅]{えき}が[見]{み}えます。", "viText": "Cứ rẽ phải là sẽ nhìn thấy nhà ga." }
+    ],
+    "relatedPatterns": [
+      { "grammarId": "gram-tara", "title": "〜たら", "shortNuanceVi": "Dùng được với mệnh lệnh/ý chí ở vế sau" },
+      { "grammarId": "gram-ba-cond", "title": "〜ば", "shortNuanceVi": "Giả định điều kiện logic chung" }
+    ]
+  },
+  {
+    "id": "gram-ba-cond",
+    "title": "〜ば",
+    "rubyTitle": "〜ば",
+    "jlptLevel": "N4",
+    "functionAxis": "condition",
+    "functionLabelVi": "Điều kiện & Giả định",
+    "register": "all",
+    "formationRules": ["V-えば (Thể điều kiện)", "A-い -> A-ければ (いい -> よければ)", "A-な / N + であれば (なら)"],
+    "meaningVi": "Nếu..., chỉ cần... thì... (điều kiện giả định logic)",
+    "explanationVi": "Nhấn mạnh điều kiện cần và đủ về mặt logic để dẫn đến kết quả thuận lợi ở vế sau, rất phổ biến trong câu tục ngữ, quy tắc chung và cấu trúc hỏi xin lời khuyên (〜ばいいですか).",
+    "commonMistakeVi": "Khi hai vế cùng chủ ngữ và vế trước là động từ hành động (như 行く, 食べる), vế sau KHÔNG dùng mệnh lệnh hay ý chí (SAI: 日本へ行けば買ってください -> ĐÚNG: 日本へ行ったら買ってください).",
+    "contrastClusterId": "cluster-cond",
+    "examples": [
+      { "jpRuby": "[安]{やす}ければ、[買]{か}いたいです。", "viText": "Nếu rẻ thì tôi muốn mua." },
+      { "jpRuby": "どうすれば[日本語]{にほんご}が[上手]{じょうず}になりますか。", "viText": "Làm thế nào thì tiếng Nhật sẽ giỏi lên được ạ?" }
+    ]
+  },
+  {
+    "id": "gram-tara",
+    "title": "〜たら",
+    "rubyTitle": "〜たら",
+    "jlptLevel": "N4",
+    "functionAxis": "condition",
+    "functionLabelVi": "Điều kiện & Giả định",
+    "register": "all",
+    "formationRules": ["V-た / V-なかった + ら", "A-かった + ら", "A-な / N + だったら"],
+    "meaningVi": "Nếu..., sau khi... xong thì...",
+    "explanationVi": "Mẫu câu điều kiện linh hoạt nhất trong tiếng Nhật hội thoại: dùng cho cả giả định chưa xảy ra ('nếu') lẫn mốc thời gian hoàn tất chắc chắn trong tương lai ('khi nào xong A thì làm B'). Vế sau tự do dùng mệnh lệnh, nhờ vả, ý chí.",
+    "commonMistakeVi": "Tránh lạm dụng 〜たら cho quy luật máy móc bật công tắc (nên ưu tiên 〜と).",
+    "contrastClusterId": "cluster-cond",
+    "examples": [
+      { "jpRuby": "[駅]{えき}に[着]{つ}いたら、[電話]{でんわ}してください。", "viText": "Khi nào tới ga thì hãy gọi điện cho tôi nhé." },
+      { "jpRuby": "[時間]{じかん}があったら、[映画]{えいが}を[見]{み}に[行]{い}きませんか。", "viText": "Nếu có thời gian, cùng đi xem phim không?" }
+    ]
+  },
+  {
+    "id": "gram-nara",
+    "title": "〜なら",
+    "rubyTitle": "〜なら",
+    "jlptLevel": "N4",
+    "functionAxis": "condition",
+    "functionLabelVi": "Điều kiện & Giả định",
+    "register": "all",
+    "formationRules": ["V / A-い (Thể thông thường) + なら", "A-な / N (bỏ だ) + なら"],
+    "meaningVi": "Nếu là chuyện... thì..., nếu định... thì...",
+    "explanationVi": "Tiếp nhận thông tin hoặc ý định mà người đối thoại vừa nhắc tới làm chủ đề, từ đó đưa ra lời khuyên, đề xuất hoặc nhận định. Đặc biệt, hành động ở vế sau có thể thực hiện TRƯỚC cả hành động ở vế 〜なら.",
+    "commonMistakeVi": "Không dùng 〜なら cho hai hành động nối tiếp theo trình tự thời gian tự nhiên (SAI: 春になら桜が咲く).",
+    "contrastClusterId": "cluster-cond",
+    "examples": [
+      { "jpRuby": "パソコンを[買]{か}うなら、この[店]{みせ}が[安]{やす}いですよ。", "viText": "Nếu bạn định mua máy tính thì cửa hàng này rẻ đấy." },
+      { "jpRuby": "[漢字]{かんじ}を[勉強]{べんきょう}するなら、[毎日]{まいにち}[書]{か}くことが[大切]{たいせつ}です。", "viText": "Nếu học chữ Hán thì việc viết mỗi ngày rất quan trọng." }
+    ]
+  },
+  {
+    "id": "gram-kara-reason",
+    "title": "〜から",
+    "rubyTitle": "〜から",
+    "jlptLevel": "N5",
+    "functionAxis": "cause_reason",
+    "functionLabelVi": "Nguyên nhân & Lý do",
+    "register": "all",
+    "formationRules": ["Câu thể thông thường / thể lịch sự + から"],
+    "meaningVi": "Vì..., bởi vì... (lý do chủ quan)",
+    "explanationVi": "Nêu trực tiếp lý do theo góc nhìn chủ quan của người nói. Vì mang tính khẳng định nguyên nhân mạnh nên vế sau rất hợp đi với câu rủ rê, mệnh lệnh, ý định hoặc phán đoán.",
+    "commonMistakeVi": "Trong môi trường công sở, khi xin lỗi hoặc nhờ vả cấp trên, dùng 〜から dễ tạo cảm giác đổ lỗi/biện minh; hãy dùng 〜ので mềm mỏng hơn.",
+    "contrastClusterId": "cluster-cause",
+    "examples": [
+      { "jpRuby": "[明日]{あした}は[試験]{しけん}があるから、[今夜]{こんや}は[勉強]{べんきょう}します。", "viText": "Vì ngày mai có kỳ thi nên tối nay tôi sẽ học bài." }
+    ]
+  },
+  {
+    "id": "gram-node",
+    "title": "〜ので",
+    "rubyTitle": "〜ので",
+    "jlptLevel": "N4",
+    "functionAxis": "cause_reason",
+    "functionLabelVi": "Nguyên nhân & Lý do",
+    "register": "polite",
+    "formationRules": ["V / A-い (Thể thông thường) + ので", "A-な / N + なので"],
+    "meaningVi": "Do..., vì... nên... (lý do khách quan, lịch sự)",
+    "explanationVi": "Diễn tả mối quan hệ nhân quả khách quan, nhẹ nhàng, khiêm tốn. Là mẫu câu vàng khi viết email xin nghỉ phép, từ chối khéo, giải thích lý do trễ hẹn hoặc nhờ vả người khác.",
+    "commonMistakeVi": "Danh từ và Tính từ đuôi -na phải biến だ thành な trước ので (静かなので, 日曜日なので — KHÔNG viết 静かだので!).",
+    "contrastClusterId": "cluster-cause",
+    "examples": [
+      { "jpRuby": "[気分]{きぶん}が[悪]{わる}いので、[先]{さき}に[帰]{かえ}ってもいいですか。", "viText": "Do cảm thấy không khỏe nên tôi xin phép về trước có được không ạ?" }
+    ]
+  },
+  {
+    "id": "gram-okagede",
+    "title": "〜おかげで",
+    "rubyTitle": "〜おかげで",
+    "jlptLevel": "N3",
+    "functionAxis": "cause_reason",
+    "functionLabelVi": "Nguyên nhân & Lý do",
+    "register": "all",
+    "formationRules": ["V / A-い + おかげで", "A-な + な + おかげで", "N + の + おかげで"],
+    "meaningVi": "Nhờ có..., nhờ ơn... (kết quả tích cực)",
+    "explanationVi": "Nêu nguyên nhân mang lại kết quả tốt đẹp, kèm theo lòng biết ơn hoặc sự trân trọng đối với người hay yếu tố đã giúp đỡ mình.",
+    "commonMistakeVi": "Không dùng cho kết quả xấu (nếu dùng cho kết quả xấu sẽ biến thành lời mỉa mai châm biếm nặng nề).",
+    "contrastClusterId": "cluster-cause",
+    "examples": [
+      { "jpRuby": "[毎日]{まいにち}[運動]{うんどう}したおかげで、[健康]{けんこう}になりました。", "viText": "Nhờ tập thể dục mỗi ngày mà tôi đã trở nên khỏe mạnh." }
+    ]
+  },
+  {
+    "id": "gram-seide",
+    "title": "〜せいで",
+    "rubyTitle": "〜せいで",
+    "jlptLevel": "N3",
+    "functionAxis": "cause_reason",
+    "functionLabelVi": "Nguyên nhân & Lý do",
+    "register": "casual",
+    "formationRules": ["V / A-い + せいで", "A-な + な + せいで", "N + の + せいで"],
+    "meaningVi": "Tại vì..., do lỗi của... (hậu quả tiêu cực)",
+    "explanationVi": "Quy kết nguyên nhân dẫn đến kết quả không mong muốn, thất bại hoặc phiền toái, hàm chứa cảm xúc tiếc nuối hoặc trách móc.",
+    "commonMistakeVi": "Tránh dùng '〜さんのせいで' trước mặt đối tác hoặc cấp trên trong công việc.",
+    "contrastClusterId": "cluster-cause",
+    "examples": [
+      { "jpRuby": "バスが[遅]{おく}れたせいで、[会議]{かいぎ}に[間]{ま}に[合]{あ}いませんでした。", "viText": "Tại xe buýt đến muộn mà tôi đã không kịp giờ họp." }
+    ]
+  },
+  {
+    "id": "gram-dake",
+    "title": "〜だけ",
+    "rubyTitle": "〜だけ",
+    "jlptLevel": "N5",
+    "functionAxis": "limit_scope",
+    "functionLabelVi": "Giới hạn & Phạm vi",
+    "register": "all",
+    "formationRules": ["N + だけ", "V / A-い + だけ", "A-な + な + だけ"],
+    "meaningVi": "Chỉ..., chỉ chừng ấy (giới hạn khách quan)",
+    "explanationVi": "Giới hạn phạm vi, số lượng hoặc mức độ một cách trung tính, khách quan, đi được với cả động từ khẳng định lẫn phủ định.",
+    "contrastClusterId": "cluster-scope",
+    "examples": [
+      { "jpRuby": "[休]{やす}みの[日]{ひ}は[家]{いえ}で[本]{ほん}を[読]{よ}むだけです。", "viText": "Ngày nghỉ tôi chỉ đọc sách ở nhà thôi." }
+    ]
+  },
+  {
+    "id": "gram-shika",
+    "title": "〜しか（〜ない）",
+    "rubyTitle": "〜しか（〜ない）",
+    "jlptLevel": "N4",
+    "functionAxis": "limit_scope",
+    "functionLabelVi": "Giới hạn & Phạm vi",
+    "register": "all",
+    "formationRules": ["N + しか + V-ない"],
+    "meaningVi": "Chỉ có... mà thôi (nhấn mạnh ít ỏi, không còn lựa chọn khác)",
+    "explanationVi": "Luôn kết hợp với vị ngữ phủ định để nhấn mạnh rằng ngoài đối tượng nêu ra thì không còn gì khác, thể hiện cảm giác ít ỏi hoặc quyết tâm 'chỉ còn cách làm vậy'.",
+    "commonMistakeVi": "Quên chia phủ định ở cuối câu (SAI: 少ししかわかります -> ĐÚNG: 少ししかわかりません).",
+    "contrastClusterId": "cluster-scope",
+    "examples": [
+      { "jpRuby": "ひらがなしか[書]{か}けません。", "viText": "Tôi mới chỉ viết được mỗi chữ Hiragana thôi." }
+    ]
+  },
+  {
+    "id": "gram-bakari",
+    "title": "〜ばかり",
+    "rubyTitle": "〜ばかり",
+    "jlptLevel": "N4",
+    "functionAxis": "limit_scope",
+    "functionLabelVi": "Giới hạn & Phạm vi",
+    "register": "all",
+    "formationRules": ["N + ばかり", "V-て + ばかりいる"],
+    "meaningVi": "Suốt ngày chỉ toàn..., toàn là...",
+    "explanationVi": "Diễn tả một hành động hoặc sự vật lặp đi lặp lại thiên lệch một chiều, thường kèm sắc thái phê bình hoặc không hài lòng nhẹ (Lưu ý: V-たばかり lại mang nghĩa 'vừa mới làm xong').",
+    "contrastClusterId": "cluster-scope",
+    "examples": [
+      { "jpRuby": "[甘]{あま}いものばかり[食]{た}べると、[体]{からだ}によくありません。", "viText": "Nếu cứ ăn toàn đồ ngọt thôi thì không tốt cho sức khỏe đâu." }
+    ]
+  },
+  {
+    "id": "gram-souda-look",
+    "title": "〜そうだ (Dáng vẻ)",
+    "rubyTitle": "〜そうだ",
+    "jlptLevel": "N4",
+    "functionAxis": "conjecture_hearsay",
+    "functionLabelVi": "Phỏng đoán & Truyền đạt",
+    "register": "all",
+    "formationRules": ["V-ます (bỏ ます) + そうだ", "A-い (bỏ い) + そうだ (いい -> よさそうだ, ない -> なさそうだ)", "A-な (bỏ な) + そうだ"],
+    "meaningVi": "Trông có vẻ..., sắp sửa...",
+    "explanationVi": "Phán đoán trực quan dựa vào hình ảnh nhìn thấy ngay trước mắt: với tính từ là vẻ ngoài toát ra, với động từ là sự việc sắp sửa xảy ra tới nơi.",
+    "commonMistakeVi": "Ngoại lệ quan trọng: いい -> よさそうだ; tính từ chỉ màu sắc thuần như 赤い/青い hoặc きれい (có đuôi い nhưng là A-na -> きれいそうだ!). Không nối trực tiếp với Danh từ.",
+    "contrastClusterId": "cluster-evidential",
+    "examples": [
+      { "jpRuby": "[空]{そら}が[暗]{くら}いですね。[雨]{あめ}が[降]{ふ}りそうです。", "viText": "Trời tối sầm nhỉ. Trông có vẻ sắp mưa rồi." }
+    ]
+  },
+  {
+    "id": "gram-youda",
+    "title": "〜ようだ",
+    "rubyTitle": "〜ようだ",
+    "jlptLevel": "N4",
+    "functionAxis": "conjecture_hearsay",
+    "functionLabelVi": "Phỏng đoán & Truyền đạt",
+    "register": "polite",
+    "formationRules": ["V / A-い + ようだ", "A-な + な + ようだ", "N + の + ようだ"],
+    "meaningVi": "Hình như..., dường như..., giống như...",
+    "explanationVi": "Suy đoán chủ quan dựa trên sự quan sát tổng hợp từ ngữ cảnh, giác quan, hoặc dùng để ví von so sánh sự vật này giống sự vật khác.",
+    "contrastClusterId": "cluster-evidential",
+    "examples": [
+      { "jpRuby": "[彼]{かれ}は[仕事]{しごと}がとても[忙]{いそが}しいようです。", "viText": "Dường như công việc của anh ấy rất bận rộn." }
+    ]
+  },
+  {
+    "id": "gram-rashii",
+    "title": "〜らしい",
+    "rubyTitle": "〜らしい",
+    "jlptLevel": "N3",
+    "functionAxis": "conjecture_hearsay",
+    "functionLabelVi": "Phỏng đoán & Truyền đạt",
+    "register": "all",
+    "formationRules": ["V / A-い (Thể thông thường) + らしい", "A-な / N (bỏ だ) + らしい"],
+    "meaningVi": "Nghe nói hình như..., có vẻ...; đúng chất...",
+    "explanationVi": "Suy đoán có căn cứ khách quan từ tin tức nghe được bên ngoài; khi gắn thẳng sau Danh từ làm hậu tố (男らしい, 春らしい) mang nghĩa 'mang đậm phẩm chất điển hình của N'.",
+    "contrastClusterId": "cluster-evidential",
+    "examples": [
+      { "jpRuby": "あの[新]{あたら}しいレストランはとても[有名]{ゆうめい}らしいです。", "viText": "Nghe nói nhà hàng mới kia rất nổi tiếng." }
+    ]
+  },
+  {
+    "id": "gram-teageru",
+    "title": "〜てあげる",
+    "rubyTitle": "〜てあげる",
+    "jlptLevel": "N4",
+    "functionAxis": "giving_receiving",
+    "functionLabelVi": "Cho – Nhận ân huệ",
+    "register": "all",
+    "formationRules": ["V-て + あげる / さしあげる"],
+    "meaningVi": "Làm gì đó giúp/cho người khác",
+    "explanationVi": "Diễn tả hành động người nói (hoặc người thân mình) chủ động làm vì lợi ích của người khác.",
+    "commonMistakeVi": "Không nói '手伝ってあげましょうか' với thầy cô hay cấp trên (nghe bề trên); hãy nói 'お手伝いしましょうか'.",
+    "contrastClusterId": "cluster-benefactive",
+    "examples": [
+      { "jpRuby": "[母]{はは}の[誕生日]{たんじょうび}に[料理]{りょうり}を[作]{つく}ってあげました。", "viText": "Vào sinh nhật mẹ, tôi đã nấu ăn cho mẹ." }
+    ]
+  },
+  {
+    "id": "gram-tekureru",
+    "title": "〜てくれる",
+    "rubyTitle": "〜てくれる",
+    "jlptLevel": "N4",
+    "functionAxis": "giving_receiving",
+    "functionLabelVi": "Cho – Nhận ân huệ",
+    "register": "all",
+    "formationRules": ["V-て + くれる / くださる"],
+    "meaningVi": "(Người khác) làm gì đó cho tôi",
+    "explanationVi": "Người làm hành động là chủ ngữ (đi với が/は), thực hiện điều có ích hướng về phía người nói hoặc gia đình người nói, thể hiện sự biết ơn tự nhiên.",
+    "contrastClusterId": "cluster-benefactive",
+    "examples": [
+      { "jpRuby": "[友達]{ともだち}が[駅]{えき}まで[迎]{むか}えに[来]{き}てくれました。", "viText": "Bạn tôi đã ra tận nhà ga đón tôi." }
+    ]
+  },
+  {
+    "id": "gram-temorau",
+    "title": "〜てもらう",
+    "rubyTitle": "〜てもらう",
+    "jlptLevel": "N4",
+    "functionAxis": "giving_receiving",
+    "functionLabelVi": "Cho – Nhận ân huệ",
+    "register": "all",
+    "formationRules": ["V-て + もらう / いただく"],
+    "meaningVi": "Được (ai đó) làm giúp cho, nhờ (ai) làm giúp",
+    "explanationVi": "Người nhận sự giúp đỡ làm chủ ngữ, đối tượng thực hiện hành động đi với trợ từ に. Dạng khiêm nhường 〜ていただく cực kỳ quan trọng trong giao tiếp thương mại.",
+    "contrastClusterId": "cluster-benefactive",
+    "examples": [
+      { "jpRuby": "[日本]{にほん}の[友達]{ともだち}に[発音]{はつおん}を[直]{なお}してもらいました。", "viText": "Tôi đã nhờ người bạn Nhật sửa phát âm giúp mình." }
+    ]
+  },
+  {
+    "id": "gram-nakereba",
+    "title": "〜なければならない",
+    "rubyTitle": "〜なければならない",
+    "jlptLevel": "N5",
+    "functionAxis": "obligation_permission",
+    "functionLabelVi": "Nghĩa vụ & Cho phép",
+    "register": "all",
+    "formationRules": ["V-ない (bỏ い) + ければならない / ければなりません"],
+    "meaningVi": "Phải..., bắt buộc phải...",
+    "explanationVi": "Biểu thị nghĩa vụ bắt buộc theo quy định, luật lệ hoặc trách nhiệm không thể không làm. Trong khẩu ngữ thân mật thường rút gọn thành 〜なきゃ hoặc 〜なくちゃ.",
+    "contrastClusterId": "cluster-obligation",
+    "examples": [
+      { "jpRuby": "[来週]{らいしゅう}までにレポートを[出]{だ}さなければなりません。", "viText": "Tôi phải nộp báo cáo trước tuần sau." }
+    ]
+  },
+  {
+    "id": "gram-bekida",
+    "title": "〜べきだ",
+    "rubyTitle": "〜べきだ",
+    "jlptLevel": "N3",
+    "functionAxis": "obligation_permission",
+    "functionLabelVi": "Nghĩa vụ & Cho phép",
+    "register": "formal",
+    "formationRules": ["V-る + べきだ (する -> するべきだ / すべきだ)"],
+    "meaningVi": "Nên..., đáng lẽ phải... (theo lẽ thường, trách nhiệm)",
+    "explanationVi": "Khẳng định việc đương nhiên nên làm xét theo lương tâm, chuẩn mực xã hội hoặc trách nhiệm nghề nghiệp. Phủ định là 〜べきではない (không nên làm).",
+    "contrastClusterId": "cluster-obligation",
+    "examples": [
+      { "jpRuby": "[個人情報]{こじんじょうほう}は[大切]{たいせつ}に[守]{まも}るべきだ。", "viText": "Thông tin cá nhân cần phải được bảo vệ cẩn trọng." }
+    ]
+  },
+  {
+    "id": "gram-tahougaii",
+    "title": "〜たほうがいい",
+    "rubyTitle": "〜たほうがいい",
+    "jlptLevel": "N5",
+    "functionAxis": "obligation_permission",
+    "functionLabelVi": "Nghĩa vụ & Cho phép",
+    "register": "all",
+    "formationRules": ["V-た + ほうがいい (Khuyên nên làm)", "V-ない + ほうがいい (Khuyên không nên làm)"],
+    "meaningVi": "Nên..., tốt hơn hết là...",
+    "explanationVi": "Đưa ra lời khuyên thiết thực cho đối phương trong một tình huống cụ thể. Lưu ý ở dạng khẳng định dùng V-た (quá khứ) chứ không dùng V-る để lời khuyên dứt khoát, tự nhiên.",
+    "contrastClusterId": "cluster-obligation",
+    "examples": [
+      { "jpRuby": "[暗]{くら}くなる[前]{まえ}に[帰]{かえ}ったほうがいいですよ。", "viText": "Bạn nên về trước khi trời tối nhé." }
+    ]
+  },
+  {
+    "id": "gram-teiru",
+    "title": "〜ている",
+    "rubyTitle": "〜ている",
+    "jlptLevel": "N5",
+    "functionAxis": "time_aspect",
+    "functionLabelVi": "Thời gian & Thể tiếp diễn",
+    "register": "all",
+    "formationRules": ["V-て + いる / います"],
+    "meaningVi": "Đang...; vẫn đang ở trạng thái...; thường xuyên...",
+    "explanationVi": "Có 3 chức năng cốt lõi tùy loại động từ: (1) Hành động đang diễn ra ngay lúc nói (食べている), (2) Trạng thái kết quả còn lưu giữ của tự động từ tức thời (結婚している, 窓が開いている, 知っている), (3) Thói quen/nghề nghiệp lặp lại mỗi ngày.",
+    "commonMistakeVi": "Phủ định của 知っています (biết) là 知りません (không biết), KHÔNG nói 知っていません!",
+    "examples": [
+      { "jpRuby": "[今]{いま}、[図書館]{としょかん}で[日本語]{にほんご}を[勉強]{べんきょう}しています。", "viText": "Bây giờ tôi đang học tiếng Nhật ở thư viện." },
+      { "jpRuby": "ドアが[開]{あ}いていますよ。", "viText": "Cửa đang mở kìa." }
+    ]
+  },
+  {
+    "id": "gram-tabakari",
+    "title": "〜たばかり",
+    "rubyTitle": "〜たばかり",
+    "jlptLevel": "N4",
+    "functionAxis": "time_aspect",
+    "functionLabelVi": "Thời gian & Thể tiếp diễn",
+    "register": "all",
+    "formationRules": ["V-た + ばかりだ"],
+    "meaningVi": "Vừa mới... xong (theo cảm nhận chủ quan)",
+    "explanationVi": "Diễn tả cảm nhận chủ quan của người nói rằng sự việc mới diễn ra cách đây chưa lâu (dù thực tế đã qua vài tháng như 'vừa mới sang Nhật tháng trước' vẫn dùng được, khác với 〜たところ chỉ tính bằng giây/phút ngay tức thì).",
+    "examples": [
+      { "jpRuby": "[先月]{せんげつ}[日本]{にほん}に[来]{き}たばかりです。", "viText": "Tôi vừa mới sang Nhật hồi tháng trước." }
+    ]
+  },
+  {
+    "id": "gram-noni",
+    "title": "〜のに",
+    "rubyTitle": "〜のに",
+    "jlptLevel": "N4",
+    "functionAxis": "contrast_concession",
+    "functionLabelVi": "Tương phản & Nhượng bộ",
+    "register": "all",
+    "formationRules": ["V / A-い + のに", "A-な / N + な + のに"],
+    "meaningVi": "Mặc dù... thế mà lại... (bất ngờ, tiếc nuối)",
+    "explanationVi": "Nối hai mệnh đề trái ngược với kỳ vọng thông thường, hàm chứa cảm xúc ngạc nhiên, bất mãn hoặc đáng tiếc đối với sự việc đã xảy ra thực tế.",
+    "commonMistakeVi": "Vì vế sau của 〜のに là sự thật trái kỳ vọng đã xảy ra, KHÔNG đặt câu hỏi, mệnh lệnh hay ý chí rủ rê ở vế sau (khi đó phải dùng 〜けれども / 〜ても).",
+    "examples": [
+      { "jpRuby": "[一生懸命]{いっしょうけんめい}[探]{さが}したのに、[見]{み}つかりませんでした。", "viText": "Mặc dù đã tìm kiếm hết sức thế mà vẫn không tìm thấy." }
+    ]
+  },
+  {
+    "id": "gram-temo",
+    "title": "〜ても",
+    "rubyTitle": "〜ても",
+    "jlptLevel": "N5",
+    "functionAxis": "contrast_concession",
+    "functionLabelVi": "Tương phản & Nhượng bộ",
+    "register": "all",
+    "formationRules": ["V-て + も", "A-くて + も", "A-な / N + でも"],
+    "meaningVi": "Cho dù... thì vẫn...",
+    "explanationVi": "Giả định nhượng bộ rằng dù điều kiện vế trước có xảy ra thì kết quả vế sau cũng không thay đổi.",
+    "examples": [
+      { "jpRuby": "どんなに[難]{むずか}しくても、[最後]{さいご}まで[諦]{あきら}めません。", "viText": "Cho dù khó đến đâu tôi cũng không bỏ cuộc đến phút cuối cùng." }
+    ]
+  },
+  {
+    "id": "gram-tameni",
+    "title": "〜ために",
+    "rubyTitle": "〜ために",
+    "jlptLevel": "N4",
+    "functionAxis": "purpose_means",
+    "functionLabelVi": "Mục đích & Phương tiện",
+    "register": "all",
+    "formationRules": ["V-る (Động từ có ý chí) + ために", "N + の + ために"],
+    "meaningVi": "Để..., vì mục đích...",
+    "explanationVi": "Chỉ mục đích rõ ràng mà chủ ngữ chủ động hướng tới (hai vế phải cùng một chủ ngữ; động từ trước ために phải là động từ ý chí, không dùng thể khả năng — nếu là thể khả năng/tự động từ thì dùng 〜ように!).",
+    "commonMistakeVi": "Với động từ thể khả năng như 話せる, 見える, わかる: KHÔNG dùng ために, bắt buộc dùng 〜ように (日本語が話せるように毎日練習します).",
+    "examples": [
+      { "jpRuby": "[日本]{にほん}で[働]{はたら}くために、[日本語]{にほんご}を[勉強]{べんきょう}しています。", "viText": "Tôi đang học tiếng Nhật để làm việc tại Nhật Bản." }
+    ]
+  },
+  {
+    "id": "gram-youni-purpose",
+    "title": "〜ように",
+    "rubyTitle": "〜ように",
+    "jlptLevel": "N4",
+    "functionAxis": "purpose_means",
+    "functionLabelVi": "Mục đích & Phương tiện",
+    "register": "all",
+    "formationRules": ["V-る (Khả năng / Phi ý chí) + ように", "V-ない + ように"],
+    "meaningVi": "Để có thể..., để không bị...",
+    "explanationVi": "Nêu mục tiêu trạng thái (thường là động từ khả năng, tự động từ hoặc thể phủ định 〜ないように) mà chủ ngữ nỗ lực để đạt tới.",
+    "examples": [
+      { "jpRuby": "[忘]{わす}れないように、ノートに[書]{か}いておきます。", "viText": "Tôi viết sẵn vào sổ để không bị quên." }
+    ]
+  },
+  {
+    "id": "gram-youni-naru",
+    "title": "〜ようになる",
+    "rubyTitle": "〜ようになる",
+    "jlptLevel": "N4",
+    "functionAxis": "change_state",
+    "functionLabelVi": "Biến đổi & Trạng thái",
+    "register": "all",
+    "formationRules": ["V-る (Khả năng / Thói quen) + ようになる", "V-ない + ようになる"],
+    "meaningVi": "Trở nên có thể..., bắt đầu hình thành thói quen...",
+    "explanationVi": "Diễn tả sự chuyển biến dần dần từ chỗ trước kia chưa làm được (hoặc chưa có thói quen) nay đã làm được.",
+    "examples": [
+      { "jpRuby": "[新聞]{しんぶん}が[辞書]{じしょ}なしで[読]{よ}めるようになりました。", "viText": "Tôi đã trở nên có thể đọc báo mà không cần từ điển." }
+    ]
+  },
+  {
+    "id": "gram-tsumori",
+    "title": "〜つもりだ",
+    "rubyTitle": "〜つもりだ",
+    "jlptLevel": "N4",
+    "functionAxis": "desire_intention",
+    "functionLabelVi": "Mong muốn & Ý định",
+    "register": "all",
+    "formationRules": ["V-る + つもりだ", "V-ない + つもりだ"],
+    "meaningVi": "Dự định sẽ..., có ý định...",
+    "explanationVi": "Bày tỏ quyết định hoặc dự định khá chắc chắn của bản thân người nói đối với hành động tương lai.",
+    "examples": [
+      { "jpRuby": "[来年]{らいねん}、JLPTのN2を[受]{う}けるつもりです。", "viText": "Năm sau tôi dự định sẽ thi JLPT N2." }
+    ]
+  },
+  {
+    "id": "gram-toori-ni",
+    "title": "〜とおりに",
+    "rubyTitle": "〜とおりに",
+    "jlptLevel": "N3",
+    "functionAxis": "emphasis_evaluation",
+    "functionLabelVi": "Chuẩn mực, Nhấn mạnh & Đánh giá",
+    "register": "polite",
+    "formationRules": ["V-る / V-た + とおりに", "N + の + とおりに (hoặc N + どおりに)"],
+    "meaningVi": "Đúng theo như..., y hệt như...",
+    "explanationVi": "Thực hiện hành động phỏng theo chính xác hướng dẫn, kế hoạch hoặc lời dặn dò trước đó.",
+    "examples": [
+      { "jpRuby": "[先生]{せんせい}が[説明]{せつめい}したとおりに、[書]{か}いてみてください。", "viText": "Hãy thử viết đúng theo như thầy giáo đã giải thích nhé." }
+    ]
+  },
+  {
+    "id": "gram-nikanshite",
+    "title": "〜に関して",
+    "rubyTitle": "〜に[関]{かん}して",
+    "jlptLevel": "N2",
+    "functionAxis": "emphasis_evaluation",
+    "functionLabelVi": "Chuẩn mực, Nhấn mạnh & Đánh giá",
+    "register": "formal",
+    "formationRules": ["N + に関して / に関しまして", "N + に関する + N2"],
+    "meaningVi": "Liên quan đến..., về vấn đề...",
+    "explanationVi": "Dạng trang trọng của 〜について, dùng phổ biến trong báo chí, thuyết trình học thuật và email công sở khi bàn rộng về mọi khía cạnh xoay quanh một chủ đề.",
+    "examples": [
+      { "jpRuby": "この[件]{けん}に[関]{かん}して、[明日]{あした}もう[一度]{いちど}[相談]{そうだん}しましょう。", "viText": "Liên quan đến vụ việc này, ngày mai chúng ta hãy trao đổi lại một lần nữa." }
+    ]
+  }
+]

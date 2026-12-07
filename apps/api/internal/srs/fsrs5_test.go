@@ -1,0 +1,147 @@
+package srs
+
+import (
+	"math"
+	"testing"
+	"time"
+)
+
+func TestRetrievabilityPowerLawFormula(t *testing.T) {
+	t.Parallel()
+
+	// R(t, S) = (1 + (19/81) * (t / S))^(-0.5)
+	// When t == S, R(S, S) MUST equal 0.90 exactly within floating-point precision.
+	for _, s := range []float64{0.4, 1.5, 3.173, 15.69, 42.0, 180.0} {
+		rAtS := Retrievability(s, s)
+		if math.Abs(rAtS-0.90) > 1e-12 {
+			t.Fatalf("Retrievability(S=%v, S=%v) = %.15f, want 0.9", s, s, rAtS)
+		}
+	}
+
+	if got := Retrievability(0, 10.0); got != 1.0 {
+		t.Fatalf("Retrievability(0, 10) = %v, want 1.0", got)
+	}
+	if got := Retrievability(5.0, 0); got != 0.0 {
+		t.Fatalf("Retrievability(5, 0) = %v, want 0.0", got)
+	}
+
+	// Direct check against manual equation for t=27, S=9:
+	// (1 + (19/81)*3)^(-0.5) = (1 + 57/81)^(-0.5) = (138/81)^(-0.5)
+	want := math.Pow(1.0+(19.0/81.0)*(27.0/9.0), -0.5)
+	got := Retrievability(27.0, 9.0)
+	if math.Abs(got-want) > 1e-15 {
+		t.Fatalf("Retrievability(27, 9) = %.15f, want %.15f", got, want)
+	}
+}
+
+func TestNextIntervalInvertsRetrievability(t *testing.T) {
+	t.Parallel()
+
+	// At requestRetention = 0.90, NextIntervalFloat(S, 0.90) == S.
+	for _, s := range []float64{1.0, 3.173, 10.0, 45.5, 120.0} {
+		ivlFloat := NextIntervalFloat(s, 0.90)
+		if math.Abs(ivlFloat-s) > 1e-11 {
+			t.Fatalf("NextIntervalFloat(%v, 0.90) = %.12f, want %v", s, ivlFloat, s)
+		}
+	}
+
+	// Higher retention (0.93) produces shorter interval than 0.90; lower retention (0.85) produces longer.
+	ivl93 := NextInterval(30.0, 0.93, 365)
+	ivl90 := NextInterval(30.0, 0.90, 365)
+	ivl85 := NextInterval(30.0, 0.85, 365)
+	if !(ivl93 < ivl90 && ivl90 < ivl85) {
+		t.Fatalf("expected ivl93(%d) < ivl90(%d) < ivl85(%d)", ivl93, ivl90, ivl85)
+	}
+
+	// Clamping to [1, maxInterval].
+	if got := NextInterval(0.05, 0.90, 365); got != 1 {
+		t.Fatalf("expected minimum interval 1, got %d", got)
+	}
+	if got := NextInterval(900.0, 0.90, 365); got != 365 {
+		t.Fatalf("expected maximum interval 365, got %d", got)
+	}
+}
+
+func TestStepReviewRatings1To4AndMeanReversion(t *testing.T) {
+	t.Parallel()
+
+	params := DefaultParameters()
+	t0 := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
+	base := NewCard("vocab:taberu", t0)
+
+	c1, _ := StepReview(base, RatingAgain, t0, params)
+	c2, _ := StepReview(base, RatingHard, t0, params)
+	c3, _ := StepReview(base, RatingGood, t0, params)
+	c4, _ := StepReview(base, RatingEasy, t0, params)
+
+	if !(c1.Stability < c2.Stability && c2.Stability < c3.Stability && c3.Stability < c4.Stability) {
+		t.Fatalf("initial stabilities not strictly increasing: %.4f, %.4f, %.4f, %.4f",
+			c1.Stability, c2.Stability, c3.Stability, c4.Stability)
+	}
+	if !(c1.Difficulty > c2.Difficulty && c2.Difficulty > c3.Difficulty && c3.Difficulty > c4.Difficulty) {
+		t.Fatalf("initial difficulties not strictly decreasing: %.4f, %.4f, %.4f, %.4f",
+			c1.Difficulty, c2.Difficulty, c3.Difficulty, c4.Difficulty)
+	}
+	if c4.State != StateReview || c4.ScheduledDays < 15 {
+		t.Fatalf("Easy rating on new card should graduate directly to Review (>=15d), got state=%v days=%d",
+			c4.State, c4.ScheduledDays)
+	}
+
+	// Graduate Good card from Learning -> Review after 10 minutes
+	c3Grad, _ := StepReview(c3, RatingGood, t0.Add(10*time.Minute), params)
+	if c3Grad.State != StateReview || c3Grad.ScheduledDays < 1 {
+		t.Fatalf("expected Learning + Good to graduate to Review, got state=%v days=%d",
+			c3Grad.State, c3Grad.ScheduledDays)
+	}
+
+	// Review on due date -> stability grows; Lapse (Again) -> Relearning + lapses incremented
+	dueTime := c3Grad.Due
+	cReviewed, _ := StepReview(c3Grad, RatingGood, dueTime, params)
+	if cReviewed.Stability <= c3Grad.Stability {
+		t.Fatalf("expected recall stability %.4f > %.4f", cReviewed.Stability, c3Grad.Stability)
+	}
+
+	cLapsed, _ := StepReview(cReviewed, RatingAgain, cReviewed.Due, params)
+	if cLapsed.State != StateRelearning || cLapsed.Lapses != 1 || cLapsed.Stability >= cReviewed.Stability {
+		t.Fatalf("unexpected lapse transition: %+v (prev S=%.4f)", cLapsed, cReviewed.Stability)
+	}
+
+	// Verify anti-Ease-Hell: repeated Easy/Good reviews bring high Difficulty down cleanly
+	d := 9.6
+	for i := 0; i < 8; i++ {
+		d = params.NextDifficulty(d, RatingEasy)
+	}
+	if d >= 8.5 || d < 1.0 {
+		t.Fatalf("expected FSRS-5 linear damping + mean reversion to reduce difficulty from 9.6, got %.4f", d)
+	}
+}
+
+func TestDeterministicReplayOutOfOrderLogs(t *testing.T) {
+	t.Parallel()
+
+	params := DefaultParameters()
+	t0 := time.Date(2026, 6, 1, 8, 0, 0, 0, time.UTC)
+
+	logsOrdered := []ReviewLog{
+		{ID: "log-1", Rating: RatingGood, ReviewedAt: t0},
+		{ID: "log-2", Rating: RatingGood, ReviewedAt: t0.Add(15 * time.Minute)},
+		{ID: "log-3", Rating: RatingHard, ReviewedAt: t0.AddDate(0, 0, 4)},
+		{ID: "log-4", Rating: RatingEasy, ReviewedAt: t0.AddDate(0, 0, 10)},
+	}
+	logsShuffled := []ReviewLog{
+		logsOrdered[3],
+		logsOrdered[1],
+		logsOrdered[0],
+		logsOrdered[2],
+	}
+
+	cA := ReplayReviews("kanji:青", logsOrdered, params)
+	cB := ReplayReviews("kanji:青", logsShuffled, params)
+
+	if math.Abs(cA.Stability-cB.Stability) > 1e-12 ||
+		math.Abs(cA.Difficulty-cB.Difficulty) > 1e-12 ||
+		!cA.Due.Equal(cB.Due) ||
+		cA.Reps != cB.Reps {
+		t.Fatalf("replay mismatch:\nordered=%+v\nshuffled=%+v", cA, cB)
+	}
+}

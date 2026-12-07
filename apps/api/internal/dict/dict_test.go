@@ -1,0 +1,332 @@
+package dict_test
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"runtime/debug"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/BenWork17/duro/apps/api/internal/contracts"
+	"github.com/BenWork17/duro/apps/api/internal/dict"
+	"github.com/BenWork17/duro/apps/api/internal/platform/sqlitepool"
+)
+
+func setupTestDictRepo(t *testing.T) (*dict.Repository, *sql.DB) {
+	t.Helper()
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "duro_dict_test.db")
+	if err := dict.EnsureSeedDB(dbPath, ""); err != nil {
+		t.Fatalf("EnsureSeedDB failed: %v", err)
+	}
+	roDB, err := sqlitepool.OpenDictRO(dbPath)
+	if err != nil {
+		t.Fatalf("OpenDictRO failed: %v", err)
+	}
+	t.Cleanup(func() { _ = roDB.Close() })
+	return dict.NewRepository(roDB), roDB
+}
+
+func TestSQLitePools_ROAndRuntimeWAL(t *testing.T) {
+	_, roDB := setupTestDictRepo(t)
+
+	// Read-only enforcement on DictRO pool
+	if _, err := roDB.Exec(`CREATE TABLE illegal_write (id INT)`); err == nil {
+		t.Fatalf("expected OpenDictRO to reject write statements")
+	}
+
+	// Runtime WAL 1-writer / N-readers concurrency check
+	walPath := filepath.Join(t.TempDir(), "duro_runtime_test.db")
+	writer, reader, err := sqlitepool.OpenRuntimeWAL(walPath)
+	if err != nil {
+		t.Fatalf("OpenRuntimeWAL failed: %v", err)
+	}
+	defer func() {
+		_ = reader.Close()
+		_ = writer.Close()
+	}()
+
+	var journalMode string
+	if err := writer.QueryRow(`PRAGMA journal_mode`).Scan(&journalMode); err != nil {
+		t.Fatalf("query journal_mode: %v", err)
+	}
+	if journalMode != "wal" {
+		t.Fatalf("expected WAL journal_mode, got %q", journalMode)
+	}
+
+	if _, err := writer.Exec(`CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT)`); err != nil {
+		t.Fatalf("create kv table: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(2)
+		go func(n int) {
+			defer wg.Done()
+			_, err := writer.Exec(`INSERT OR REPLACE INTO kv(k, v) VALUES (?, ?)`, "key", "val")
+			if err != nil {
+				t.Errorf("concurrent WAL write failed: %v", err)
+			}
+		}(i)
+		go func() {
+			defer wg.Done()
+			var cnt int
+			if err := reader.QueryRow(`SELECT COUNT(*) FROM kv`).Scan(&cnt); err != nil {
+				t.Errorf("concurrent WAL read failed: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestFoldVietnameseAndRomaji(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"đồng", "dong"},
+		{"ĐỒNG HỒ", "dong ho"},
+		{"MIỄN CƯỜNG", "mien cuong"},
+		{"  Học   tập  tiếng   Nhật ", "hoc tap tieng nhat"},
+		{"đo\u0302\u0300ng", "dong"}, // NFD decomposed
+		{"Trường Đại học", "truong dai hoc"},
+	}
+	for _, tc := range cases {
+		got := dict.FoldVietnamese(tc.in)
+		if got != tc.want {
+			t.Errorf("FoldVietnamese(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+
+	romajiCases := map[string]string{
+		"benkyou":    "べんきょう",
+		"gakkou":     "がっこう",
+		"nihongo":    "にほんご",
+		"konnichiwa": "こんにちわ",
+		"shinbun":    "しんぶん",
+		"chotto":     "ちょっと",
+	}
+	for rom, wantHira := range romajiCases {
+		if got := dict.RomajiToHiragana(rom); got != wantHira {
+			t.Errorf("RomajiToHiragana(%q) = %q, want %q", rom, got, wantHira)
+		}
+	}
+}
+
+func isRaceDetectorEnabled() bool {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range info.Settings {
+			if s.Key == "-race" && s.Value == "true" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func TestFTS5Search_AccuracyAndSub2msLatency(t *testing.T) {
+	repo, _ := setupTestDictRepo(t)
+	ctx := context.Background()
+
+	// Warm up SQLite mmap pages & FTS5 virtual table constructors once before measuring steady-state query SLA
+	_, _ = repo.Search(ctx, "vocab", "benkyou", "auto", "", "", nil, 10)
+	_, _ = repo.Search(ctx, "vocab", "hoc tap", "auto", "", "", nil, 10)
+	_, _ = repo.Search(ctx, "kanji", "日本語", "auto", "", "", nil, 10)
+
+	// 1. Romaji search: "benkyou" -> 勉強
+	start := time.Now()
+	resRom, err := repo.Search(ctx, "vocab", "benkyou", "auto", "", "", nil, 10)
+	romDur := time.Since(start)
+	if err != nil {
+		t.Fatalf("Search romaji failed: %v", err)
+	}
+	if resRom.RomajiConverted != "べんきょう" {
+		t.Errorf("expected RomajiConverted='べんきょう', got %q", resRom.RomajiConverted)
+	}
+	if len(resRom.VocabItems) == 0 || resRom.VocabItems[0].KanjiHeadword != "勉強" {
+		t.Fatalf("expected top hit '勉強' for query 'benkyou', got %+v", resRom.VocabItems)
+	}
+
+	// 2. Unaccented Vietnamese search: "hoc tap" -> 勉強
+	start = time.Now()
+	resVi, err := repo.Search(ctx, "vocab", "hoc tap", "auto", "", "", nil, 10)
+	viDur := time.Since(start)
+	if err != nil {
+		t.Fatalf("Search unaccented Vi failed: %v", err)
+	}
+	foundBenkyou := false
+	for _, it := range resVi.VocabItems {
+		if it.KanjiHeadword == "勉強" || it.KanjiHeadword == "勉強する" {
+			foundBenkyou = true
+			break
+		}
+	}
+	if !foundBenkyou {
+		t.Fatalf("expected '勉強' in unaccented Vietnamese search 'hoc tap', got %d hits", len(resVi.VocabItems))
+	}
+
+	// 3. Sino-Vietnamese (Hán Việt) search: "MIEN CUONG" -> 勉強
+	start = time.Now()
+	resSino, err := repo.Search(ctx, "vocab", "MIEN CUONG", "auto", "", "", nil, 10)
+	sinoDur := time.Since(start)
+	if err != nil {
+		t.Fatalf("Search Sino-Vietnamese failed: %v", err)
+	}
+	if len(resSino.VocabItems) == 0 || resSino.VocabItems[0].KanjiHeadword != "勉強" {
+		t.Fatalf("expected top hit '勉強' for Sino-Vietnamese 'MIEN CUONG', got %+v", resSino.VocabItems)
+	}
+
+	// 4. Multi-Kanji extraction on kanji tab: "日本語" -> ["日", "本", "語"]
+	start = time.Now()
+	resKanji, err := repo.Search(ctx, "kanji", "日本語", "auto", "", "", nil, 10)
+	kanjiDur := time.Since(start)
+	if err != nil {
+		t.Fatalf("Search multi-kanji failed: %v", err)
+	}
+	if len(resKanji.KanjiItems) != 3 ||
+		resKanji.KanjiItems[0].Char != "日" ||
+		resKanji.KanjiItems[1].Char != "本" ||
+		resKanji.KanjiItems[2].Char != "語" {
+		t.Fatalf("expected exact multi-kanji decomposition [日, 本, 語], got %d items", len(resKanji.KanjiItems))
+	}
+
+	avgUs := (romDur.Microseconds() + viDur.Microseconds() + sinoDur.Microseconds() + kanjiDur.Microseconds()) / 4
+	maxAllowedUs := int64(2000) // Strict < 2.0ms SLA on pure-Go production binary
+	if isRaceDetectorEnabled() {
+		// ThreadSanitizer (-race) instruments every pointer access inside modernc.org/libc (~40x overhead)
+		maxAllowedUs = 120000
+	}
+	t.Logf("Measured steady-state FTS5 search latencies (race=%v): romaji=%s, vi_folded=%s, sino_vi=%s, multi_kanji=%s (avg=%dµs)",
+		isRaceDetectorEnabled(), romDur, viDur, sinoDur, kanjiDur, avgUs)
+	if avgUs > maxAllowedUs {
+		t.Errorf("expected average FTS5 search <= %dµs, got %dµs", maxAllowedUs, avgUs)
+	}
+
+	// Concurrent FTS5 reader goroutine stress test (verifies zero data races across pool connections)
+	var wg sync.WaitGroup
+	queries := []string{"benkyou", "hoc tap", "MIEN CUONG", "食べる", "晴天", "納得"}
+	for g := 0; g < 12; g++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			q := queries[idx%len(queries)]
+			res, err := repo.Search(ctx, "vocab", q, "auto", "", "", nil, 5)
+			if err != nil || len(res.VocabItems) == 0 {
+				t.Errorf("concurrent search(%q) failed: err=%v, count=%d", q, err, len(res.VocabItems))
+			}
+		}(g)
+	}
+	wg.Wait()
+
+	// 5. Deinflector & Conjugator hook integration
+	repo.SetDeinflector(func(q string) *contracts.DeinflectionChain {
+		if q == "食べさせられなかった" {
+			return &contracts.DeinflectionChain{
+				Surface:         q,
+				MatchedBaseForm: "食べる",
+				ChainVi:         []string{"Quá khứ phủ định", "Bị động sai khiến", "食べる"},
+			}
+		}
+		return nil
+	})
+	repo.SetConjugator(func(headword, readingHira, posGroup, posTag string) []contracts.ConjugationForm {
+		return []contracts.ConjugationForm{
+			{FormKey: "polite", LabelJp: "ます形", LabelVi: "Lịch sự", Surface: "食べます", ReadingHira: "たべます", RubyNotation: "[食]{た}べます"},
+		}
+	})
+
+	resDeinf, err := repo.Search(ctx, "vocab", "食べさせられなかった", "javi", "", "", nil, 5)
+	if err != nil {
+		t.Fatalf("Deinflected search failed: %v", err)
+	}
+	if resDeinf.DeinflectionHint == nil || resDeinf.DeinflectionHint.MatchedBaseForm != "食べる" {
+		t.Fatalf("expected DeinflectionHint for 食べさせられなかった -> 食べる, got %+v", resDeinf.DeinflectionHint)
+	}
+	if len(resDeinf.VocabItems) == 0 || len(resDeinf.VocabItems[0].Conjugations) == 0 {
+		t.Fatalf("expected conjugations populated on deinflected 食べる result")
+	}
+}
+
+func TestConvertVietnameseName(t *testing.T) {
+	res := dict.ConvertVietnameseName("Nguyễn Minh Tuấn")
+	if res.Katakana != "グエン・ミン・トゥアン" {
+		t.Fatalf("ConvertVietnameseName Katakana = %q, want 'グエン・ミン・トゥアン'", res.Katakana)
+	}
+	if res.KatakanaSpaced != "グエン ミン トゥアン" {
+		t.Errorf("KatakanaSpaced = %q, want 'グエン ミン トゥアン'", res.KatakanaSpaced)
+	}
+	if len(res.Syllables) != 3 {
+		t.Fatalf("expected 3 syllables, got %d", len(res.Syllables))
+	}
+	if len(res.KanjiSuggestions) < 3 {
+		t.Errorf("expected KanjiSuggestions for Nguyễn Minh Tuấn, got %+v", res.KanjiSuggestions)
+	}
+
+	// Unaccented input & Đỗ / Phạm check
+	res2 := dict.ConvertVietnameseName("Đỗ Phạm Thảo Linh")
+	if res2.Katakana != "ドー・ファム・タオ・リン" {
+		t.Errorf("ConvertVietnameseName('Đỗ Phạm Thảo Linh') = %q, want 'ドー・ファム・タオ・リン'", res2.Katakana)
+	}
+}
+
+func TestDictHTTPHandlers(t *testing.T) {
+	repo, _ := setupTestDictRepo(t)
+	router := dict.NewHandler(repo).Routes()
+
+	endpoints := []string{
+		"/search?tab=vocab&q=benkyou",
+		"/search?tab=jaja&q=食べる",
+		"/search?tab=grammar&q=たら&axis=condition",
+		"/search?tab=examples&q=図書館",
+		"/suggest?q=hoc+tap&limit=5",
+		"/entry/vocab/vocab-benkyou",
+		"/entry/kanji/青",
+		"/entry/grammar/gram-tara",
+		"/radicals",
+		"/grammar-clusters",
+		"/reading",
+		"/reading/mua-hoa-anh-dao-va-van-hoa-hanami",
+		"/jlpt",
+		"/jlpt/jlpt-n5-mock-01",
+	}
+
+	for _, ep := range endpoints {
+		req := httptest.NewRequest(http.MethodGet, ep, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s returned status %d: %s", ep, rec.Code, rec.Body.String())
+		}
+	}
+
+	// POST /convert-name
+	body, _ := json.Marshal(contracts.NameConvertRequest{FullName: "Nguyễn Minh Tuấn"})
+	req := httptest.NewRequest(http.MethodPost, "/convert-name", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /convert-name returned %d", rec.Code)
+	}
+	var convResp contracts.NameConvertResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &convResp); err != nil {
+		t.Fatalf("decode NameConvertResponse: %v", err)
+	}
+	if convResp.Katakana != "グエン・ミン・トゥアン" {
+		t.Errorf("POST /convert-name Katakana = %q", convResp.Katakana)
+	}
+
+	// 404 ProblemDetail check
+	req404 := httptest.NewRequest(http.MethodGet, "/entry/vocab/does-not-exist", nil)
+	rec404 := httptest.NewRecorder()
+	router.ServeHTTP(rec404, req404)
+	if rec404.Code != http.StatusNotFound {
+		t.Errorf("expected 404 for unknown vocab entry, got %d", rec404.Code)
+	}
+}

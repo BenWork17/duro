@@ -1,0 +1,316 @@
+[
+  {
+    "id": "cluster-cond",
+    "axisCode": "condition",
+    "axisTitleVi": "Trục 1: Điều kiện & Giả định (〜と / 〜ば / 〜たら / 〜なら)",
+    "summaryVi": "4 mẫu câu điều kiện kinh điển dễ nhầm nhất từ N4–N3: phân biệt theo tính tất yếu tự nhiên, giả định logic, thứ tự hoàn tất thời gian và tiếp nhận chủ đề lời khuyên.",
+    "dimensionLabelsVi": ["Bản chất cốt lõi", "Vế sau dùng Mệnh lệnh/Ý chí?", "Sắc thái thời gian"],
+    "items": [
+      {
+        "grammarId": "gram-to-cond",
+        "pattern": "〜と",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Quy luật tự nhiên, máy móc vận hành hoặc thói quen tất yếu (hễ A là tự khắc B xảy ra).",
+        "dimensionValues": {
+          "Bản chất cốt lõi": "Tất yếu khách quan / Quy luật",
+          "Vế sau dùng Mệnh lệnh/Ý chí?": "KHÔNG (Cấm dùng ～てください / ～たい / ～ましょう)",
+          "Sắc thái thời gian": "B xảy ra ngay tức khắc theo sau A"
+        },
+        "sampleJpRuby": "[春]{はる}になると、[桜]{さくら}が[咲]{さ}きます。",
+        "sampleVi": "Hễ sang xuân là hoa anh đào nở."
+      },
+      {
+        "grammarId": "gram-ba-cond",
+        "pattern": "〜ば",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Điều kiện đủ mang tính logic, châm ngôn hoặc giả định chung (chỉ cần thỏa A thì kết quả B thuận lợi).",
+        "dimensionValues": {
+          "Bản chất cốt lõi": "Điều kiện logic / Giả thiết chung",
+          "Vế sau dùng Mệnh lệnh/Ý chí?": "Hạn chế (Chỉ dùng được khi chủ ngữ 2 vế khác nhau hoặc vế trước là trạng thái/tính từ)",
+          "Sắc thái thời gian": "Phi thời gian (nhấn mạnh mối quan hệ nhân – quả giả định)"
+        },
+        "sampleJpRuby": "[毎日]{まいにち}[練習]{れんしゅう}すれば、[上手]{じょうず}になります。",
+        "sampleVi": "Chỉ cần luyện tập mỗi ngày thì sẽ giỏi lên."
+      },
+      {
+        "grammarId": "gram-tara",
+        "pattern": "〜たら",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Đa năng nhất trong hội thoại: giả định một sự việc cụ thể hoàn tất xong rồi mới làm B, hoặc phát hiện bất ngờ.",
+        "dimensionValues": {
+          "Bản chất cốt lõi": "Hoàn tất A rồi tới B / Tình huống đơn lẻ",
+          "Vế sau dùng Mệnh lệnh/Ý chí?": "ĐƯỢC TỰ DO (～てください, ～ましょう, ～たい đều chuẩn)",
+          "Sắc thái thời gian": "A chắc chắn hoàn tất trước rồi mới tới B"
+        },
+        "sampleJpRuby": "[家]{いえ}に[着]{つ}いたら、[連絡]{れんらく}してください。",
+        "sampleVi": "Khi nào về đến nhà thì hãy liên lạc cho tôi nhé."
+      },
+      {
+        "grammarId": "gram-nara",
+        "pattern": "〜なら",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Bắt lấy thông tin/chủ đề đối phương vừa nêu để đưa ra lời khuyên, gợi ý hoặc nhận định.",
+        "dimensionValues": {
+          "Bản chất cốt lõi": "Tiếp nhận chủ đề đối thoại -> Khuyên bảo",
+          "Vế sau dùng Mệnh lệnh/Ý chí?": "RẤT TỰ NHIÊN (chuyên dùng để khuyên, đề xuất)",
+          "Sắc thái thời gian": "Vế sau B có thể xảy ra TRƯỚC cả hành động ở vế A"
+        },
+        "sampleJpRuby": "[日本]{にほん}へ[行]{い}くなら、[秋]{あき}がいちばんいいですよ。",
+        "sampleVi": "Nếu bạn định đi Nhật thì mùa thu là tuyệt nhất đấy."
+      }
+    ]
+  },
+  {
+    "id": "cluster-cause",
+    "axisCode": "cause_reason",
+    "axisTitleVi": "Trục 2: Nguyên nhân & Lý do (〜から / 〜ので / 〜おかげで / 〜せいで)",
+    "summaryVi": "Phân biệt cách nêu lý do chủ quan hay khách quan lịch sự, cùng cách bày tỏ lòng biết ơn hay đổ lỗi trước kết quả tốt/xấu.",
+    "dimensionLabelsVi": ["Sắc thái chủ đạo", "Đánh giá kết quả vế sau", "Mức độ lịch sự / Văn phong"],
+    "items": [
+      {
+        "grammarId": "gram-kara-reason",
+        "pattern": "〜から",
+        "jlptLevel": "N5",
+        "coreNuanceVi": "Nêu lý do chủ quan trực tiếp của người nói; theo sau thường là ý chí, mệnh lệnh, rủ rê.",
+        "dimensionValues": {
+          "Sắc thái chủ đạo": "Lý do chủ quan, nhấn mạnh lập trường cá nhân",
+          "Đánh giá kết quả vế sau": "Trung tính (mọi kết quả hoặc yêu cầu)",
+          "Mức độ lịch sự / Văn phong": "Thân mật tới thông thường (dùng xin lỗi dễ nghe hơi biện hộ)"
+        },
+        "sampleJpRuby": "[時間]{じかん}がないから、[急]{いそ}ぎましょう。",
+        "sampleVi": "Vì không có thời gian nên chúng ta mau lên nào."
+      },
+      {
+        "grammarId": "gram-node",
+        "pattern": "〜ので",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Trình bày nguyên nhân khách quan, mềm mỏng, rất lịch sự khi xin phép, từ chối hoặc xin lỗi.",
+        "dimensionValues": {
+          "Sắc thái chủ đạo": "Nguyên nhân khách quan, khiêm nhường",
+          "Đánh giá kết quả vế sau": "Trung tính (tránh mệnh lệnh thô ở vế sau)",
+          "Mức độ lịch sự / Văn phong": "Lịch sự, chuẩn công sở (Teineigo / Keigo)"
+        },
+        "sampleJpRuby": "[電車]{でんしゃ}が[遅]{おく}れたので、[少]{すこ}し[遅刻]{ちこく}します。",
+        "sampleVi": "Do tàu bị trễ nên tôi xin phép đến muộn một chút ạ."
+      },
+      {
+        "grammarId": "gram-okagede",
+        "pattern": "〜おかげで",
+        "jlptLevel": "N3",
+        "coreNuanceVi": "Nhờ ơn / nhờ có A mà đạt được kết quả tích cực đáng mừng ở B.",
+        "dimensionValues": {
+          "Sắc thái chủ đạo": "Biết ơn, ghi nhận công lao / thuận lợi",
+          "Đánh giá kết quả vế sau": "TÍCH CỰC (thành công, khỏi bệnh, đỗ kỳ thi)",
+          "Mức độ lịch sự / Văn phong": "Tự nhiên, trân trọng cả trong nói và viết"
+        },
+        "sampleJpRuby": "[先生]{せんせい}のおかげで、[試験]{しけん}に[合格]{ごうかく}できました。",
+        "sampleVi": "Nhờ có thầy cô mà em đã thi đỗ kỳ thi."
+      },
+      {
+        "grammarId": "gram-seide",
+        "pattern": "〜せいで",
+        "jlptLevel": "N3",
+        "coreNuanceVi": "Tại vì / do lỗi của A mà dẫn tới hậu quả tiêu cực đáng tiếc ở B.",
+        "dimensionValues": {
+          "Sắc thái chủ đạo": "Trách móc, tiếc nuối, quy kết nguyên nhân xấu",
+          "Đánh giá kết quả vế sau": "TIÊU CỰC (thất bại, trễ giờ, ốm, thiệt hại)",
+          "Mức độ lịch sự / Văn phong": "Hội thoại / cảm thán (tránh dùng đổ lỗi trực tiếp cho cấp trên)"
+        },
+        "sampleJpRuby": "[雨]{あめ}のせいで、[試合]{しあい}が[中止]{ちゅうし}になりました。",
+        "sampleVi": "Tại trời mưa mà trận đấu đã bị hủy bỏ."
+      }
+    ]
+  },
+  {
+    "id": "cluster-scope",
+    "axisCode": "limit_scope",
+    "axisTitleVi": "Trục 3: Giới hạn & Phạm vi (〜だけ / 〜しか / 〜ばかり)",
+    "summaryVi": "Cùng dịch sang tiếng Việt là 'chỉ / toàn là', nhưng khác biệt hoàn toàn về cấu trúc khẳng định/phủ định và thái độ người nói.",
+    "dimensionLabelsVi": ["Đuôi động từ đi kèm", "Cảm xúc người nói", "Ý nghĩa trọng tâm"],
+    "items": [
+      {
+        "grammarId": "gram-dake",
+        "pattern": "〜だけ",
+        "jlptLevel": "N5",
+        "coreNuanceVi": "Giới hạn khách quan ('chỉ ngần ấy, không thêm'), không hàm ý chê ít hay nhiều.",
+        "dimensionValues": {
+          "Đuôi động từ đi kèm": "Khẳng định hoặc Phủ định đều được",
+          "Cảm xúc người nói": "Khách quan, trung tính",
+          "Ý nghĩa trọng tâm": "Đúng số lượng/phạm vi đó là đủ hoặc thực tế chỉ có vậy"
+        },
+        "sampleJpRuby": "[今日]{きょう}は[水]{みず}だけ[飲]{の}みます。",
+        "sampleVi": "Hôm nay tôi chỉ uống nước lọc thôi."
+      },
+      {
+        "grammarId": "gram-shika",
+        "pattern": "〜しか（〜ない）",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Nhấn mạnh chủ quan là 'chỉ có bấy nhiêu thôi (ít ỏi, chưa đủ so với mong đợi)'.",
+        "dimensionValues": {
+          "Đuôi động từ đi kèm": "BẮT BUỘC đi với thể Phủ định (〜ない / 〜ません)",
+          "Cảm xúc người nói": "Chủ quan thấy ít, thiếu, tiếc nuối",
+          "Ý nghĩa trọng tâm": "Ngoài cái đó ra thì không còn gì khác cả"
+        },
+        "sampleJpRuby": "[財布]{さいふ}に[千円]{せんえん}しかありません。",
+        "sampleVi": "Trong ví chỉ còn đúng 1.000 yên thôi (ít quá)."
+      },
+      {
+        "grammarId": "gram-bakari",
+        "pattern": "〜ばかり",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Lặp đi lặp lại một thứ thiên lệch ('suốt ngày chỉ toàn làm A', thường mang sắc thái phàn nàn nhẹ).",
+        "dimensionValues": {
+          "Đuôi động từ đi kèm": "Thường đi với Khẳng định (hoặc ～てばかりいる)",
+          "Cảm xúc người nói": "Thấy mất cân đối, hơi phàn nàn",
+          "Ý nghĩa trọng tâm": "Toàn một loại lặp lại liên tục"
+        },
+        "sampleJpRuby": "[弟]{おとうと}はゲームばかりしています。",
+        "sampleVi": "Em trai tôi suốt ngày chỉ toàn chơi game."
+      }
+    ]
+  },
+  {
+    "id": "cluster-evidential",
+    "axisCode": "conjecture_hearsay",
+    "axisTitleVi": "Trục 4: Phỏng đoán & Truyền đạt (〜そうだ / 〜ようだ / 〜らしい)",
+    "summaryVi": "Hệ thống bằng chứng thông tin (Evidentiality) đặc trưng của tiếng Nhật: nhìn trực tiếp bằng mắt, suy luận từ giác quan hay nghe từ nguồn tin khách quan.",
+    "dimensionLabelsVi": ["Nguồn căn cứ", "Độ tin cậy khách quan", "Cách nối với Danh từ"],
+    "items": [
+      {
+        "grammarId": "gram-souda-look",
+        "pattern": "〜そうだ (Dáng vẻ)",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Nhìn trực quan bằng mắt thấy sắp sửa xảy ra hoặc toát lên vẻ như vậy ngay trước mặt.",
+        "dimensionValues": {
+          "Nguồn căn cứ": "Thị giác trực tiếp ngay tại hiện trường",
+          "Độ tin cậy khách quan": "Ấn tượng tức thì (chưa kiểm chứng thực tế)",
+          "Cách nối với Danh từ": "KHÔNG nối trực tiếp với Danh từ!"
+        },
+        "sampleJpRuby": "このケーキはとてもおいしそうですね。",
+        "sampleVi": "Chiếc bánh kem này trông ngon quá nhỉ."
+      },
+      {
+        "grammarId": "gram-youda",
+        "pattern": "〜ようだ / 〜みたいだ",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Người nói tự tổng hợp nhiều dấu hiệu (âm thanh, bối cảnh, cảm nhận) rồi suy luận chủ quan.",
+        "dimensionValues": {
+          "Nguồn căn cứ": "Ngũ quan + Suy luận logic của chính người nói",
+          "Độ tin cậy khách quan": "Phán đoán cá nhân có cơ sở",
+          "Cách nối với Danh từ": "N + のようだ (văn viết/lịch sự) / N + みたいだ (hội thoại)"
+        },
+        "sampleJpRuby": "[部屋]{へや}が[暗]{くら}いから、[誰]{だれ}もいないようです。",
+        "sampleVi": "Vì phòng tối đèn nên có vẻ như không có ai ở nhà."
+      },
+      {
+        "grammarId": "gram-rashii",
+        "pattern": "〜らしい",
+        "jlptLevel": "N3",
+        "coreNuanceVi": "Phỏng đoán dựa trên tin đồn, báo đài hoặc thông tin khách quan nghe được từ bên ngoài.",
+        "dimensionValues": {
+          "Nguồn căn cứ": "Thông tin gián tiếp / Nguồn tin bên ngoài đáng tin",
+          "Độ tin cậy khách quan": "Cao (người nói giữ khoảng cách khách quan)",
+          "Cách nối với Danh từ": "N + らしい (còn mang nghĩa 'đúng chất N' khi là hậu tố)"
+        },
+        "sampleJpRuby": "[天気予報]{てんきよほう}によると、[明日]{あした}は[晴]{は}れるらしいです。",
+        "sampleVi": "Theo dự báo thời tiết thì nghe nói ngày mai trời sẽ nắng."
+      }
+    ]
+  },
+  {
+    "id": "cluster-benefactive",
+    "axisCode": "giving_receiving",
+    "axisTitleVi": "Trục 5: Cho – Nhận Hành động & Ân huệ (〜てあげる / 〜てくれる / 〜てもらう)",
+    "summaryVi": "Hệ quy chiếu hướng ân huệ sống còn trong giao tiếp Nhật Bản (Uchi/Soto): ai là chủ ngữ và hành động hướng về ai.",
+    "dimensionLabelsVi": ["Chủ ngữ thực hiện hành động", "Hướng mũi tên ân huệ", "Lưu ý văn hóa lịch sự"],
+    "items": [
+      {
+        "grammarId": "gram-teageru",
+        "pattern": "〜てあげる",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Tôi (hoặc người phe mình) làm giúp điều gì cho người khác.",
+        "dimensionValues": {
+          "Chủ ngữ thực hiện hành động": "Tôi (A は B に V-てあげる)",
+          "Hướng mũi tên ân huệ": "Từ Tôi/Phe trong -> Ra người ngoài",
+          "Lưu ý văn hóa lịch sự": "CẤM nói trực tiếp với cấp trên vì mang sắc thái ban ơn (thay bằng ～ましょうか)"
+        },
+        "sampleJpRuby": "[友達]{ともだち}に[日本語]{にほんご}の[本]{ほん}を[貸]{か}してあげました。",
+        "sampleVi": "Tôi đã cho bạn mượn cuốn sách tiếng Nhật."
+      },
+      {
+        "grammarId": "gram-tekureru",
+        "pattern": "〜てくれる",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Người khác chủ động làm điều tốt đẹp cho tôi (hoặc người thân của tôi).",
+        "dimensionValues": {
+          "Chủ ngữ thực hiện hành động": "Người khác (A が [私に] V-てくれる)",
+          "Hướng mũi tên ân huệ": "Từ Người ngoài -> Hướng về Tôi/Phe trong",
+          "Lưu ý văn hóa lịch sự": "Thể hiện lòng cảm kích tự nhiên vì đối phương tự nguyện giúp"
+        },
+        "sampleJpRuby": "[先生]{せんせい}が[丁寧]{ていねい}に[説明]{せつめい}してくれました。",
+        "sampleVi": "Thầy giáo đã tận tình giải thích cho tôi."
+      },
+      {
+        "grammarId": "gram-temorau",
+        "pattern": "〜てもらう",
+        "jlptLevel": "N4",
+        "coreNuanceVi": "Tôi nhận được sự giúp đỡ từ người khác (thường do tôi chủ động nhờ vả).",
+        "dimensionValues": {
+          "Chủ ngữ thực hiện hành động": "Người nhận ơn làm chủ ngữ (私は B に V-てもらう)",
+          "Hướng mũi tên ân huệ": "Tôi đón nhận ân huệ từ B (B に/から)",
+          "Lưu ý văn hóa lịch sự": "Dạng khiêm nhường ～ていただく dùng cực nhiều trong email công sở"
+        },
+        "sampleJpRuby": "[先輩]{せんぱい}に[書類]{しょるい}を[確認]{かくにん}してもらいました。",
+        "sampleVi": "Tôi đã nhờ tiền bối kiểm tra giúp tài liệu."
+      }
+    ]
+  },
+  {
+    "id": "cluster-obligation",
+    "axisCode": "obligation_permission",
+    "axisTitleVi": "Trục 6: Nghĩa vụ, Lời khuyên & Trách nhiệm (〜なければならない / 〜べきだ / 〜たほうがいい)",
+    "summaryVi": "Phân biệt mức độ bắt buộc theo quy định pháp luật, chuẩn mực đạo lý hay lời khuyên hữu ích trong tình huống cụ thể.",
+    "dimensionLabelsVi": ["Mức độ bắt buộc", "Nguồn gốc chuẩn mực", "Dùng khuyên người trên được không?"],
+    "items": [
+      {
+        "grammarId": "gram-nakereba",
+        "pattern": "〜なければならない",
+        "jlptLevel": "N5",
+        "coreNuanceVi": "Bắt buộc phải làm theo quy định, luật lệ hoặc hoàn cảnh khách quan không thể tránh.",
+        "dimensionValues": {
+          "Mức độ bắt buộc": "Cao nhất (Bắt buộc 100%)",
+          "Nguồn gốc chuẩn mực": "Nội quy, pháp luật, nghĩa vụ tất yếu",
+          "Dùng khuyên người trên được không?": "Không dùng để khuyên người khác (thường nói về nghĩa vụ bản thân/quy chế)"
+        },
+        "sampleJpRuby": "[毎日]{まいにち}[薬]{くすり}を[飲]{の}まなければなりません。",
+        "sampleVi": "Tôi bắt buộc phải uống thuốc mỗi ngày."
+      },
+      {
+        "grammarId": "gram-bekida",
+        "pattern": "〜べきだ",
+        "jlptLevel": "N3",
+        "coreNuanceVi": "Đương nhiên nên làm xét theo đạo lý, lương tâm hoặc trách nhiệm xã hội.",
+        "dimensionValues": {
+          "Mức độ bắt buộc": "Khá cao về mặt đạo lý / nguyên tắc",
+          "Nguồn gốc chuẩn mực": "Lẽ phải, đạo đức nghề nghiệp, lẽ thường",
+          "Dùng khuyên người trên được không?": "KHÔNG (mang giọng điệu giáo huấn bề trên)"
+        },
+        "sampleJpRuby": "[約束]{やくそく}はちゃんと[守]{まも}るべきです。",
+        "sampleVi": "Lời hứa thì đương nhiên cần phải giữ đúng."
+      },
+      {
+        "grammarId": "gram-tahougaii",
+        "pattern": "〜たほうがいい",
+        "jlptLevel": "N5",
+        "coreNuanceVi": "Lời khuyên thực tế chọn phương án có lợi hơn cho người nghe trong tình huống cụ thể.",
+        "dimensionValues": {
+          "Mức độ bắt buộc": "Mềm (Lời khuyên thiện chí)",
+          "Nguồn gốc chuẩn mực": "Kinh nghiệm cá nhân, lợi ích thực tế",
+          "Dùng khuyên người trên được không?": "Cần thêm ～と思いますよ để tránh nghe áp đặt với cấp trên"
+        },
+        "sampleJpRuby": "[熱]{ねつ}があるなら、[早]{はや}く[寝]{ね}たほうがいいですよ。",
+        "sampleVi": "Nếu bị sốt thì bạn nên đi ngủ sớm đi nhé."
+      }
+    ]
+  }
+]

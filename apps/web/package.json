@@ -1,0 +1,46 @@
+{
+	"name": "@duro/web",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"lint": "eslint .",
+		"test:unit": "vitest run",
+		"test:e2e": "playwright test"
+	},
+	"dependencies": {
+		"@lucide/svelte": "^1.0.0",
+		"budoux": "^0.6.2",
+		"dexie": "^4.0.11",
+		"ts-fsrs": "^4.7.1",
+		"wanakana": "^5.3.1",
+		"zod": "^3.24.2"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "^4.10.1",
+		"@eslint/js": "^9.21.0",
+		"@playwright/test": "^1.51.0",
+		"@sveltejs/adapter-auto": "^7.0.0",
+		"@sveltejs/kit": "^2.20.0",
+		"@sveltejs/vite-plugin-svelte": "^5.1.0",
+		"@tailwindcss/vite": "^4.1.0",
+		"@types/node": "^22.13.0",
+		"@vitest/browser": "^3.2.0",
+		"eslint": "^9.21.0",
+		"eslint-plugin-svelte": "^3.2.0",
+		"fake-indexeddb": "^6.0.0",
+		"globals": "^16.0.0",
+		"jsdom": "^26.0.0",
+		"svelte": "^5.28.0",
+		"svelte-check": "^4.1.5",
+		"tailwindcss": "^4.1.0",
+		"typescript": "^5.8.2",
+		"typescript-eslint": "^8.25.0",
+		"vite": "^6.2.0",
+		"vitest": "^3.2.0"
+	}
+}

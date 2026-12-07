@@ -1,0 +1,39 @@
+services:
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: duro-api
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      DURO_ENV: "production"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:4173,http://localhost:3000}"
+      DURO_DICT_DB_PATH: "/app/seed/duro_dict.db"
+      DURO_RUNTIME_DB_PATH: "/data/duro_runtime.db"
+    volumes:
+      - duro_runtime_data:/data
+    restart: unless-stopped
+
+  web:
+    image: node:22-alpine
+    container_name: duro-web
+    working_dir: /workspace
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile --prefer-offline && pnpm --filter @duro/web run build && pnpm --filter @duro/web run preview --host 0.0.0.0 --port 4173"
+    ports:
+      - "4173:4173"
+    environment:
+      PUBLIC_API_BASE_URL: "${PUBLIC_API_BASE_URL:-http://localhost:8080}"
+      GO_API_DEV_TARGET: "http://api:8080"
+    volumes:
+      - ./:/workspace
+      - duro_web_node_modules:/workspace/node_modules
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  duro_runtime_data:
+  duro_web_node_modules:

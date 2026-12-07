@@ -1,0 +1,44 @@
+app = "duro-api"
+primary_region = "sin" # Singapore (< 35ms RTT to Vietnam)
+kill_signal = "SIGINT"
+kill_timeout = "10s"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  DURO_ENV = "production"
+  DURO_PROXY_MODE = "fly"
+  DURO_DICT_DB_PATH = "/data/duro_dict.db"
+  DURO_RUNTIME_DB_PATH = "/data/duro_runtime.db"
+
+[[mounts]]
+  source = "duro_sqlite_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    hard_limit = 500
+    soft_limit = 350
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "5s"
+    method = "GET"
+    path = "/readyz"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
