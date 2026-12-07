@@ -1,3 +1,7 @@
+import {
+	cancelJapaneseSpeech,
+	speakJapaneseText as speakJapaneseTts
+} from '$japanese/tts';
 import type {
 	JlptLevel,
 	KanjiEntry,
@@ -5,6 +9,8 @@ import type {
 	KanjiVGData
 } from '$types/contracts';
 import { sampleSvgPath32 } from './spline-smoother';
+
+export { cancelJapaneseSpeech };
 
 export interface CopybookClozePrompt {
 	word: string;
@@ -1395,12 +1401,33 @@ export const PRESET_KANJI_DECKS: ReadonlyArray<{
 	}
 ];
 
-// Runtime caches for fetched /data/kanjivg-bundle.json and API responses
+interface BundleKanjiMeta {
+	sinoVietnamese?: string;
+	meaningVi?: string;
+	jlptLevel?: string;
+}
+
+type EnrichedKanjiVGData = KanjiVGData & BundleKanjiMeta;
+
+// Runtime caches for fetched /data/kanjivg-bundle.json, /data/core-seed.json, and API responses
 const vgCache = new Map<string, KanjiVGData>(
 	EMBEDDED_PROFILES_LIST.map((p) => [p.char, p.vg])
 );
 const profileCache = new Map<string, KanjiPracticeProfile>(EMBEDDED_KANJI_PROFILES);
+const bundleMetaCache = new Map<string, BundleKanjiMeta>();
+const coreSeedEntryCache = new Map<string, KanjiEntry>();
 let bundleLoadPromise: Promise<void> | null = null;
+let coreSeedLoadPromise: Promise<void> | null = null;
+
+function createEmptyVgForChar(char: string, strokeCount = 0): KanjiVGData {
+	return {
+		char,
+		unicodeHex: (char.codePointAt(0) ?? 0).toString(16).padStart(5, '0'),
+		viewBoxSize: 109,
+		strokeCount,
+		strokes: []
+	};
+}
 
 function normalizeLoadedVg(raw: KanjiVGData): KanjiVGData {
 	const strokes: KanjiStrokeVector[] = (raw.strokes ?? []).map((s, idx) => {
@@ -1419,92 +1446,208 @@ function normalizeLoadedVg(raw: KanjiVGData): KanjiVGData {
 		char: raw.char,
 		unicodeHex: raw.unicodeHex || (raw.char.codePointAt(0) ?? 0).toString(16).padStart(5, '0'),
 		viewBoxSize: raw.viewBoxSize || 109,
-		strokeCount: strokes.length,
+		strokeCount: strokes.length || raw.strokeCount || 0,
 		strokes
 	};
+}
+
+function sanitizeClozeDisplay(rawCloze: string, targetChar: string): string {
+	const trimmed = rawCloze.trim();
+	if (!trimmed) return '[ ? ]';
+	if (targetChar && trimmed.includes(targetChar)) {
+		return trimmed.split(targetChar).join('[ ? ]');
+	}
+	return trimmed;
 }
 
 function buildClozePromptsFromEntry(entry: KanjiEntry): CopybookClozePrompt[] {
 	const prompts: CopybookClozePrompt[] = [];
 	for (const group of entry.compoundsByReading ?? []) {
 		for (const item of group.items ?? []) {
-			const cloze =
+			const rawCloze =
 				item.clozePrompt && item.clozePrompt.trim()
 					? item.clozePrompt
 					: item.word.split(entry.char).join('[ ? ]');
 			prompts.push({
 				word: item.word,
-				clozeDisplay: cloze,
-				readingHiragana: item.readingHira,
-				sinoVietnamese: item.sinoVietnamese || entry.sinoVietnamese,
+				clozeDisplay: sanitizeClozeDisplay(rawCloze, entry.char),
+				readingHiragana:
+					item.readingHira && !item.readingHira.includes(entry.char) ? item.readingHira : '',
+				sinoVietnamese: item.sinoVietnamese || entry.sinoVietnamese || 'HÁN TỰ',
 				meaningVi: item.meaningVi
 			});
 		}
 	}
 	if (prompts.length > 0) return prompts;
 
-	const fallbackReading = entry.onyomi?.[0] ?? entry.kunyomi?.[0] ?? entry.char;
+	const fallbackReading = entry.onyomi?.[0] ?? entry.kunyomi?.[0] ?? '';
+	const sino = entry.sinoVietnamese || 'HÁN TỰ';
 	return [
 		{
 			word: entry.char,
-			clozeDisplay: `[ ? ] (${entry.sinoVietnamese})`,
+			clozeDisplay: `[ ? ] (${sino})`,
 			readingHiragana: fallbackReading,
-			sinoVietnamese: entry.sinoVietnamese,
-			meaningVi: entry.meaningVi
+			sinoVietnamese: sino,
+			meaningVi: entry.meaningVi || 'Viết chữ Hán tương ứng từ trí nhớ'
 		}
 	];
 }
 
+function buildProfileFromSeedOrApiEntry(
+	target: string,
+	entry: KanjiEntry,
+	vg: KanjiVGData
+): KanjiPracticeProfile {
+	const bMeta = bundleMetaCache.get(target);
+	const sino = entry.sinoVietnamese || bMeta?.sinoVietnamese || 'HÁN TỰ';
+	const meaning =
+		(entry.meaningVi && entry.meaningVi !== target ? entry.meaningVi : '') ||
+		bMeta?.meaningVi ||
+		'Chữ Hán chuẩn MEXT';
+	return {
+		char: target,
+		sinoVietnamese: sino,
+		meaningVi: meaning,
+		onyomi: entry.onyomi ?? [],
+		kunyomi: entry.kunyomi ?? [],
+		jlptLevel: entry.jlptLevel ?? bMeta?.jlptLevel ?? 'N4',
+		radical: entry.radical ?? target,
+		radicalNameVi: entry.radicalNameVi ?? `Bộ ${entry.radical ?? target}`,
+		phoneticComponent: entry.phoneticFamily?.phoneticRoot,
+		mnemonicVi: entry.mnemonicVi,
+		vg,
+		clozePrompts: buildClozePromptsFromEntry({
+			...entry,
+			char: target,
+			sinoVietnamese: sino,
+			meaningVi: meaning
+		})
+	};
+}
+
 /**
- * Lazily loads `/data/kanjivg-bundle.json` once in the browser and merges into memory cache.
+ * Registers a parsed `/data/kanjivg-bundle.json` payload into memory caches (60 Kanji strokes + metadata).
+ */
+export function registerKanjiVgBundlePayload(
+	payload:
+		| Record<string, EnrichedKanjiVGData>
+		| EnrichedKanjiVGData[]
+		| { items?: EnrichedKanjiVGData[]; kanji?: Record<string, EnrichedKanjiVGData> }
+): void {
+	const registerVg = (vgRaw: EnrichedKanjiVGData) => {
+		if (!vgRaw?.char || !Array.isArray(vgRaw.strokes) || vgRaw.strokes.length === 0) return;
+		const normalized = normalizeLoadedVg(vgRaw);
+		vgCache.set(normalized.char, normalized);
+
+		if (vgRaw.sinoVietnamese || vgRaw.meaningVi || vgRaw.jlptLevel) {
+			bundleMetaCache.set(normalized.char, {
+				sinoVietnamese: vgRaw.sinoVietnamese,
+				meaningVi: vgRaw.meaningVi,
+				jlptLevel: vgRaw.jlptLevel ? String(vgRaw.jlptLevel) : undefined
+			});
+		}
+
+		// Hydrate full profile immediately if core-seed entry is already cached and not an embedded profile
+		if (!EMBEDDED_KANJI_PROFILES.has(normalized.char)) {
+			const seedEntry = coreSeedEntryCache.get(normalized.char);
+			if (seedEntry) {
+				profileCache.set(
+					normalized.char,
+					buildProfileFromSeedOrApiEntry(normalized.char, seedEntry, normalized)
+				);
+			}
+		}
+	};
+
+	if (Array.isArray(payload)) {
+		for (const item of payload) registerVg(item);
+	} else if (payload && typeof payload === 'object') {
+		if ('items' in payload && Array.isArray(payload.items)) {
+			for (const item of payload.items) registerVg(item);
+		} else if ('kanji' in payload && payload.kanji && typeof payload.kanji === 'object') {
+			for (const item of Object.values(payload.kanji)) registerVg(item);
+		} else {
+			for (const val of Object.values(payload)) {
+				if (val && typeof val === 'object' && 'char' in val && 'strokes' in val) {
+					registerVg(val as EnrichedKanjiVGData);
+				}
+			}
+		}
+	}
+}
+
+/**
+ * Registers a parsed `/data/core-seed.json` payload into memory caches (60 rich KanjiEntry items).
+ */
+export function registerCoreSeedPayload(seedJson: {
+	kanji?: KanjiEntry[];
+	kanjiItems?: KanjiEntry[];
+}): void {
+	const kanjiList = seedJson.kanji ?? seedJson.kanjiItems ?? [];
+	for (const entry of kanjiList) {
+		if (!entry?.char) continue;
+		coreSeedEntryCache.set(entry.char, entry);
+		if (entry.kanjiVg && !vgCache.has(entry.char)) {
+			vgCache.set(entry.char, normalizeLoadedVg(entry.kanjiVg));
+		}
+		if (!EMBEDDED_KANJI_PROFILES.has(entry.char)) {
+			const vg =
+				(entry.kanjiVg ? normalizeLoadedVg(entry.kanjiVg) : null) ?? vgCache.get(entry.char);
+			if (vg && vg.strokes.length > 0) {
+				profileCache.set(entry.char, buildProfileFromSeedOrApiEntry(entry.char, entry, vg));
+			}
+		}
+	}
+}
+
+/**
+ * Lazily loads `/data/kanjivg-bundle.json` once and merges into memory cache.
  */
 export async function preloadKanjiVgBundle(fetchFn?: typeof fetch): Promise<void> {
 	if (typeof window === 'undefined' && !fetchFn) return;
 	if (bundleLoadPromise) return bundleLoadPromise;
 
 	bundleLoadPromise = (async () => {
-		try {
-			const f = fetchFn ?? fetch;
-			const res = await f('/data/kanjivg-bundle.json', {
-				headers: { Accept: 'application/json' }
-			});
-			if (!res.ok) return;
-			const payload = (await res.json()) as
-				| Record<string, KanjiVGData>
-				| KanjiVGData[]
-				| { items?: KanjiVGData[]; kanji?: Record<string, KanjiVGData> };
-
-			const registerVg = (vgRaw: KanjiVGData) => {
-				if (!vgRaw?.char || !Array.isArray(vgRaw.strokes) || vgRaw.strokes.length === 0) return;
-				const normalized = normalizeLoadedVg(vgRaw);
-				vgCache.set(normalized.char, normalized);
-				const existing = profileCache.get(normalized.char);
-				if (existing) {
-					profileCache.set(normalized.char, { ...existing, vg: normalized });
-				}
-			};
-
-			if (Array.isArray(payload)) {
-				for (const item of payload) registerVg(item);
-			} else if (payload && typeof payload === 'object') {
-				if ('items' in payload && Array.isArray(payload.items)) {
-					for (const item of payload.items) registerVg(item);
-				} else if ('kanji' in payload && payload.kanji && typeof payload.kanji === 'object') {
-					for (const item of Object.values(payload.kanji)) registerVg(item);
-				} else {
-					for (const val of Object.values(payload)) {
-						if (val && typeof val === 'object' && 'char' in val && 'strokes' in val) {
-							registerVg(val as KanjiVGData);
-						}
-					}
-				}
-			}
-		} catch {
-			// Offline fallback remains active with EMBEDDED_KANJI_PROFILES
-		}
-	})();
+		const f = fetchFn ?? fetch;
+		const res = await f('/data/kanjivg-bundle.json', {
+			headers: { Accept: 'application/json' }
+		});
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const payload = (await res.json()) as
+			| Record<string, EnrichedKanjiVGData>
+			| EnrichedKanjiVGData[]
+			| { items?: EnrichedKanjiVGData[]; kanji?: Record<string, EnrichedKanjiVGData> };
+		registerKanjiVgBundlePayload(payload);
+	})().catch(() => {
+		bundleLoadPromise = null;
+	});
 
 	return bundleLoadPromise;
+}
+
+/**
+ * Lazily loads `/data/core-seed.json` once for offline compound/reading metadata of all 60 Kanji.
+ */
+export async function preloadCoreSeedProfiles(fetchFn?: typeof fetch): Promise<void> {
+	if (typeof window === 'undefined' && !fetchFn) return;
+	if (coreSeedLoadPromise) return coreSeedLoadPromise;
+
+	coreSeedLoadPromise = (async () => {
+		const f = fetchFn ?? fetch;
+		const res = await f('/data/core-seed.json', {
+			headers: { Accept: 'application/json' }
+		});
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const seedJson = (await res.json()) as {
+			kanji?: KanjiEntry[];
+			kanjiItems?: KanjiEntry[];
+		};
+		registerCoreSeedPayload(seedJson);
+	})().catch(() => {
+		coreSeedLoadPromise = null;
+	});
+
+	return coreSeedLoadPromise;
 }
 
 /**
@@ -1514,6 +1657,49 @@ export function getKanjiProfileSync(char: string): KanjiPracticeProfile | null {
 	const first = Array.from(char.trim())[0];
 	if (!first) return null;
 	return profileCache.get(first) ?? null;
+}
+
+/**
+ * Builds a safe, non-leaking fallback `KanjiPracticeProfile` for `char` WITHOUT ever replacing
+ * the character with `'勉'` (preventing `each_key_duplicate` crashes and wrong-Kanji teaching).
+ */
+export function createFallbackKanjiProfile(char: string): KanjiPracticeProfile {
+	const target = Array.from(char.trim())[0] || '勉';
+	const cached = profileCache.get(target);
+	if (cached) return cached;
+
+	const vg = vgCache.get(target) ?? createEmptyVgForChar(target, 0);
+	const seedEntry = coreSeedEntryCache.get(target);
+	if (seedEntry) {
+		return buildProfileFromSeedOrApiEntry(target, seedEntry, vg);
+	}
+
+	const bMeta = bundleMetaCache.get(target);
+	const sino = bMeta?.sinoVietnamese || 'HÁN TỰ';
+	const meaning = bMeta?.meaningVi || 'Viết chữ Hán tương ứng từ trí nhớ';
+	const jlpt = bMeta?.jlptLevel || 'N3';
+	const strokeLabel = vg.strokeCount > 0 ? `${vg.strokeCount} nét` : sino;
+
+	return {
+		char: target,
+		sinoVietnamese: sino,
+		meaningVi: bMeta?.meaningVi || 'Chữ Hán ngoài kho ngoại tuyến',
+		onyomi: [],
+		kunyomi: [],
+		jlptLevel: jlpt,
+		radical: target,
+		radicalNameVi: 'Chữ Hán chuẩn MEXT',
+		vg,
+		clozePrompts: [
+			{
+				word: target,
+				clozeDisplay: `[ ? ] (${strokeLabel})`,
+				readingHiragana: '',
+				sinoVietnamese: sino,
+				meaningVi: meaning
+			}
+		]
+	};
 }
 
 /**
@@ -1530,21 +1716,25 @@ export async function fetchKanjiVGData(
 	if (!target) return null;
 
 	const cached = vgCache.get(target);
-	if (cached) return cached;
+	if (cached && cached.strokes.length > 0) return cached;
 
 	await preloadKanjiVgBundle(fetchFn);
 	const afterBundle = vgCache.get(target);
-	if (afterBundle) return afterBundle;
+	if (afterBundle && afterBundle.strokes.length > 0) return afterBundle;
 
 	try {
-		const f = fetchFn ?? fetch;
-		const res = await f(`/api/v1/kanji/${encodeURIComponent(target)}/vg`, {
-			headers: { Accept: 'application/json' }
-		});
-		if (res.ok) {
-			const data = normalizeLoadedVg((await res.json()) as KanjiVGData);
-			vgCache.set(target, data);
-			return data;
+		const f = fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+		if (f) {
+			const res = await f(`/api/v1/kanji/${encodeURIComponent(target)}/vg`, {
+				headers: { Accept: 'application/json' }
+			});
+			if (res.ok) {
+				const data = normalizeLoadedVg((await res.json()) as KanjiVGData);
+				if (data.strokes.length > 0) {
+					vgCache.set(target, data);
+					return data;
+				}
+			}
 		}
 	} catch {
 		// Fall through
@@ -1555,66 +1745,82 @@ export async function fetchKanjiVGData(
 
 /**
  * Loads full `KanjiPracticeProfile` (KanjiVG vectors + Sino-Vietnamese + Stage-3 Cloze compounds).
+ * Preserves 100% metadata for all 60 static Kanji and never silently coerces unknown Kanji into `'勉'`.
  */
 export async function loadKanjiPracticeProfile(
 	char: string,
 	fetchFn?: typeof fetch
 ): Promise<KanjiPracticeProfile> {
-	const target = Array.from(char.trim())[0] || '勉';
+	const target = Array.from(char.trim())[0];
+	if (!target) {
+		return EMBEDDED_KANJI_PROFILES.get('勉')!;
+	}
 
-	// Try enriching from Go API if not already in profileCache
 	const existing = profileCache.get(target);
-	if (existing) {
-		// Opportunistically check if bundle has higher-detail strokes without blocking
+	if (existing && existing.vg.strokes.length > 0) {
 		void preloadKanjiVgBundle(fetchFn);
 		return existing;
 	}
 
 	await preloadKanjiVgBundle(fetchFn);
 
-	try {
-		const f = fetchFn ?? fetch;
-		const res = await f(`/api/v1/kanji/${encodeURIComponent(target)}`, {
-			headers: { Accept: 'application/json' }
-		});
-		if (res.ok) {
-			const entry = (await res.json()) as KanjiEntry;
-			const vg =
-				(entry.kanjiVg ? normalizeLoadedVg(entry.kanjiVg) : null) ??
-				(await fetchKanjiVGData(target, fetchFn)) ??
-				EMBEDDED_PROFILES_LIST[0]!.vg;
+	const afterBundleProfile = profileCache.get(target);
+	if (afterBundleProfile && afterBundleProfile.vg.strokes.length > 0) {
+		return afterBundleProfile;
+	}
 
-			const profile: KanjiPracticeProfile = {
-				char: target,
-				sinoVietnamese: entry.sinoVietnamese || 'HÁN TỰ',
-				meaningVi: entry.meaningVi || target,
-				onyomi: entry.onyomi ?? [],
-				kunyomi: entry.kunyomi ?? [],
-				jlptLevel: entry.jlptLevel ?? 'N4',
-				radical: entry.radical ?? target,
-				radicalNameVi: entry.radicalNameVi ?? `Bộ ${entry.radical ?? target}`,
-				phoneticComponent: entry.phoneticFamily?.phoneticRoot,
-				mnemonicVi: entry.mnemonicVi,
-				vg,
-				clozePrompts: buildClozePromptsFromEntry(entry)
-			};
-			vgCache.set(target, vg);
-			profileCache.set(target, profile);
-			return profile;
+	// 1. Try Go API `/api/v1/kanji/{char}`
+	try {
+		const f = fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+		if (f) {
+			const res = await f(`/api/v1/kanji/${encodeURIComponent(target)}`, {
+				headers: { Accept: 'application/json' }
+			});
+			if (res.ok) {
+				const entry = (await res.json()) as KanjiEntry;
+				const vg =
+					(entry.kanjiVg ? normalizeLoadedVg(entry.kanjiVg) : null) ??
+					(await fetchKanjiVGData(target, fetchFn)) ??
+					createEmptyVgForChar(target, entry.strokeCount ?? 0);
+
+				const profile = buildProfileFromSeedOrApiEntry(target, entry, vg);
+				if (vg.strokes.length > 0) {
+					vgCache.set(target, vg);
+					profileCache.set(target, profile);
+				}
+				return profile;
+			}
 		}
 	} catch {
 		// Offline fallback below
 	}
 
+	// 2. Offline enrichment from `/data/core-seed.json` + `/data/kanjivg-bundle.json`
+	await preloadCoreSeedProfiles(fetchFn);
+	const hydratedFromSeed = profileCache.get(target);
+	if (hydratedFromSeed && hydratedFromSeed.vg.strokes.length > 0) {
+		return hydratedFromSeed;
+	}
+
 	const vgOnly = await fetchKanjiVGData(target, fetchFn);
+	const seedEntry = coreSeedEntryCache.get(target);
+	if (seedEntry && vgOnly) {
+		const profile = buildProfileFromSeedOrApiEntry(target, seedEntry, vgOnly);
+		profileCache.set(target, profile);
+		return profile;
+	}
+
 	if (vgOnly) {
+		const bMeta = bundleMetaCache.get(target);
+		const sino = bMeta?.sinoVietnamese || 'HÁN TỰ';
+		const meaning = bMeta?.meaningVi || 'Viết chữ Hán tương ứng từ trí nhớ';
 		const synth: KanjiPracticeProfile = {
 			char: target,
-			sinoVietnamese: 'HÁN TỰ',
-			meaningVi: `Chữ Hán ${target}`,
+			sinoVietnamese: sino,
+			meaningVi: bMeta?.meaningVi || 'Chữ Hán chuẩn MEXT',
 			onyomi: [],
 			kunyomi: [],
-			jlptLevel: 'N3',
+			jlptLevel: bMeta?.jlptLevel || 'N3',
 			radical: target,
 			radicalNameVi: 'Chữ Hán chuẩn MEXT',
 			vg: vgOnly,
@@ -1622,9 +1828,9 @@ export async function loadKanjiPracticeProfile(
 				{
 					word: target,
 					clozeDisplay: `[ ? ] (${vgOnly.strokeCount} nét)`,
-					readingHiragana: target,
-					sinoVietnamese: 'HÁN TỰ',
-					meaningVi: `Viết chữ ${target} từ trí nhớ`
+					readingHiragana: '',
+					sinoVietnamese: sino,
+					meaningVi: meaning
 				}
 			]
 		};
@@ -1632,7 +1838,16 @@ export async function loadKanjiPracticeProfile(
 		return synth;
 	}
 
-	return EMBEDDED_KANJI_PROFILES.get('勉')!;
+	if (seedEntry) {
+		return buildProfileFromSeedOrApiEntry(
+			target,
+			seedEntry,
+			createEmptyVgForChar(target, seedEntry.strokeCount ?? 0)
+		);
+	}
+
+	// 3. Unknown character outside offline corpus: keep true `target` char with empty strokes (never `'勉'`)
+	return createFallbackKanjiProfile(target);
 }
 
 /**
@@ -1644,7 +1859,8 @@ export function parseKanjiQueryList(rawParam: string | null | undefined): string
 	const out: string[] = [];
 	for (const ch of Array.from(rawParam)) {
 		const cp = ch.codePointAt(0) ?? 0;
-		const isKanji = (cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0x3400 && cp <= 0x4dbf);
+		const isKanji =
+			(cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0x3400 && cp <= 0x4dbf) || cp === 0x3005;
 		if (isKanji && !seen.has(ch)) {
 			seen.add(ch);
 			out.push(ch);
@@ -1661,42 +1877,35 @@ export function listAllCachedKanjiProfiles(): KanjiPracticeProfile[] {
 }
 
 /**
- * Speaks Japanese text using Web Speech API (`ja-JP`), respecting `duro:ui-prefs:v1` speed/voice.
+ * Speaks Japanese text via centralized `$japanese/tts` (`voiceschanged` cache + V8 GC pinning),
+ * respecting `duro:ui-prefs:v1` speed/voice preferences.
  */
 export function speakJapaneseText(text: string, customRate?: number): void {
-	if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 	const cleaned = text.replace(/\[|\]|\{|\}|\?/g, '').trim();
 	if (!cleaned) return;
 
 	let rate = customRate ?? 0.95;
 	let voiceURI: string | null = null;
-	try {
-		const raw = localStorage.getItem('duro:ui-prefs:v1');
-		if (raw) {
-			const parsed = JSON.parse(raw) as { ttsRate?: number; ttsVoiceURI?: string | null };
-			if (customRate === undefined && typeof parsed.ttsRate === 'number') {
-				rate = parsed.ttsRate;
+	if (typeof localStorage !== 'undefined') {
+		try {
+			const raw = localStorage.getItem('duro:ui-prefs:v1');
+			if (raw) {
+				const parsed = JSON.parse(raw) as { ttsRate?: number; ttsVoiceURI?: string | null };
+				if (customRate === undefined && typeof parsed.ttsRate === 'number') {
+					rate = parsed.ttsRate;
+				}
+				if (typeof parsed.ttsVoiceURI === 'string') {
+					voiceURI = parsed.ttsVoiceURI;
+				}
 			}
-			if (typeof parsed.ttsVoiceURI === 'string') {
-				voiceURI = parsed.ttsVoiceURI;
-			}
+		} catch {
+			// Ignore storage error
 		}
-	} catch {
-		// Ignore storage error
 	}
 
-	try {
-		window.speechSynthesis.cancel();
-		const utter = new SpeechSynthesisUtterance(cleaned);
-		utter.lang = 'ja-JP';
-		utter.rate = Math.min(1.5, Math.max(0.6, rate));
-		const voices = window.speechSynthesis.getVoices();
-		const matched =
-			(voiceURI && voices.find((v) => v.voiceURI === voiceURI)) ||
-			voices.find((v) => v.lang === 'ja-JP' || v.lang.startsWith('ja'));
-		if (matched) utter.voice = matched;
-		window.speechSynthesis.speak(utter);
-	} catch {
-		// Ignore speech synthesis failures on headless browsers
-	}
+	speakJapaneseTts(cleaned, {
+		rate: Math.min(1.5, Math.max(0.6, rate)),
+		voiceURI
+	});
 }
+

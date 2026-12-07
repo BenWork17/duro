@@ -6,9 +6,14 @@
 	import MultiModalStudyPlayer from '$components/study/MultiModalStudyPlayer.svelte';
 	import StudyRubyText from '$components/study/StudyRubyText.svelte';
 	import StudySubNav from '$components/study/StudySubNav.svelte';
-	import { composeDaily15MinSession, type StudyQueueItem } from '$db/daily-queue-builder';
+	import {
+		buildClozePromptForCard,
+		composeDaily15MinSession,
+		type StudyQueueItem
+	} from '$db/daily-queue-builder';
 	import {
 		deleteSrsCard,
+		KANJI_CHAR_RE,
 		saveItemToSrs,
 		SYSTEM_DEFAULT_FOLDER_ID,
 		updateSrsCardMetadata,
@@ -17,6 +22,8 @@
 	} from '$db/duro-db';
 	import {
 		computeMasteryVisualState,
+		computeRetrievability,
+		extractPrimaryKanjiChar,
 		MASTERY_STATE_META,
 		MODALITY_LADDER_META
 	} from '$db/fsrs-scheduler';
@@ -105,7 +112,7 @@
 			return basePlan.items;
 		}
 
-		// Include all cards in folder for on-demand cram/drill
+		// Include all cards in folder for on-demand cram/drill with proper Cloze blanking & primary Kanji extraction
 		return activeCards.map((card) => ({
 			queueKey: `folder-drill:${card.id}:${activePracticeTab}`,
 			bucketRole: 'due_70',
@@ -113,7 +120,7 @@
 			card,
 			modality,
 			estimatedSeconds: MODALITY_LADDER_META[modality].estimatedSeconds,
-			retrievabilityPct: 90,
+			retrievabilityPct: card.reps === 0 ? 0 : Math.round(computeRetrievability(card) * 100),
 			mcqOptions: buildSmartMcqOptions(
 				{
 					id: card.id,
@@ -126,14 +133,8 @@
 				},
 				siblingPool
 			),
-			clozeSpec: {
-				promptRubyWithBlank: card.exampleRuby ?? card.headword,
-				fullSentenceRuby: card.exampleRuby ?? card.headword,
-				translationVi: card.exampleVi ?? card.meaningVi,
-				nuanceHintVi: card.meaningVi,
-				acceptedAnswers: [card.headword, card.reading]
-			},
-			primaryKanjiChar: null
+			clozeSpec: buildClozePromptForCard(card),
+			primaryKanjiChar: extractPrimaryKanjiChar(card.headword)
 		}));
 	});
 
@@ -155,7 +156,14 @@
 	let matchMoves = $state(0);
 
 	function initMatchingGame(sourceCards: SrsCard[]) {
-		const sample = sourceCards.filter((c) => !c.isSuspended).slice(0, 6);
+		const pool = [...sourceCards.filter((c) => !c.isSuspended)];
+		for (let i = pool.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			const tmp = pool[i]!;
+			pool[i] = pool[j]!;
+			pool[j] = tmp;
+		}
+		const sample = pool.slice(0, 6);
 		const tiles: MatchTile[] = [];
 		for (const c of sample) {
 			tiles.push({
@@ -173,7 +181,7 @@
 				subLabel: c.sinoVi
 			});
 		}
-		// Deterministic-friendly shuffle
+		// Fisher-Yates shuffle of the 12 tiles
 		for (let i = tiles.length - 1; i > 0; i--) {
 			const j = Math.floor(Math.random() * (i + 1));
 			const tmp = tiles[i]!;
@@ -245,9 +253,9 @@
 
 <div class="mx-auto max-w-5xl space-y-5 pb-10">
 	<StudySubNav
-		dueCount={snap.masteryCounts.fading_due}
+		dueCount={snap.dueCardCount}
 		ghostCount={snap.activeGhosts.length}
-		leechCount={snap.errors.filter((e) => e.isLeech).length}
+		leechCount={snap.activeLeechCount}
 		foldersCount={snap.folders.length}
 		isFrozen={snap.settings.vacationFreeze.isActive}
 	/>
@@ -605,7 +613,7 @@
 								>
 									<Volume2 class="h-4 w-4" />
 								</button>
-								{#if /[\u4e00-\u9faf]/.test(card.headword)}
+								{#if KANJI_CHAR_RE.test(card.headword)}
 									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 									<a href="/kanji-studio?kanji={encodeURIComponent(card.headword)}"
 										class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"

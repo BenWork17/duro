@@ -994,11 +994,22 @@ func cleanGrammarTitle(t string) string {
 	return strings.TrimSpace(s)
 }
 
+func escapeSQLiteLike(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
+}
+
+func btreePrefixUpper(s string) string {
+	return s + "\U0010ffff"
+}
+
 func buildFTS5UnicodeQuery(folded string) string {
+	cleaned := strings.ReplaceAll(folded, "\x00", "")
 	var tokens []string
 	var cur strings.Builder
-	for _, r := range folded {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+	for _, r := range cleaned {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') ||
+			IsKanjiRune(r) || IsHiraganaRune(r) || IsKatakanaRune(r) {
 			cur.WriteRune(r)
 		} else if cur.Len() > 0 {
 			tokens = append(tokens, cur.String())
@@ -1019,7 +1030,8 @@ func buildFTS5UnicodeQuery(folded string) string {
 }
 
 func buildFTS5TrigramQuery(q string) string {
-	trimmed := strings.TrimSpace(q)
+	cleaned := strings.ReplaceAll(q, "\x00", "")
+	trimmed := strings.TrimSpace(cleaned)
 	if utf8.RuneCountInString(trimmed) < 3 {
 		return ""
 	}
@@ -1031,7 +1043,7 @@ func buildFTS5TrigramQuery(q string) string {
 // Repository (Read-Only FTS5 + B-Tree Concurrent Reader)
 // =============================================================================
 
-type DeinflectFunc func(q string) *contracts.DeinflectionChain
+type DeinflectFunc func(ctx context.Context, q string) *contracts.DeinflectionChain
 type ConjugateFunc func(headword, readingHira, posGroup, posTag string) []contracts.ConjugationForm
 
 type Repository struct {
@@ -1045,7 +1057,7 @@ func NewRepository(roDB *sql.DB) *Repository {
 	return &Repository{db: roDB}
 }
 
-func (r *Repository) SetDeinflector(fn func(q string) *contracts.DeinflectionChain) {
+func (r *Repository) SetDeinflector(fn func(ctx context.Context, q string) *contracts.DeinflectionChain) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.deinflector = fn
@@ -1079,10 +1091,7 @@ func (r *Repository) enrichVocabConjugations(v *contracts.VocabEntry) {
 	}
 	switch v.PosGroup {
 	case "godan", "ichidan", "suru", "kuru", "adj-i", "adj-na":
-		posTag := ""
-		if len(v.PosTags) > 0 {
-			posTag = v.PosTags[0]
-		}
+		posTag := strings.Join(v.PosTags, ",")
 		v.Conjugations = fn(v.KanjiHeadword, v.KanaReading, v.PosGroup, posTag)
 	}
 }
@@ -1114,6 +1123,9 @@ func (r *Repository) Search(
 	radicals []string,
 	limit int,
 ) (*contracts.SearchResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	start := time.Now()
 	tab = strings.ToLower(strings.TrimSpace(tab))
 	if tab == "" {
@@ -1125,7 +1137,8 @@ func (r *Repository) Search(
 	}
 	jlptNorm := normalizeJLPT(jlpt)
 	limit = clampLimit(limit, 20, 100)
-	trimmed := strings.TrimSpace(query)
+	cleanedQuery := strings.ReplaceAll(query, "\x00", "")
+	trimmed := strings.TrimSpace(cleanedQuery)
 
 	script := DetectScript(trimmed)
 	romajiHira := ""
@@ -1134,7 +1147,7 @@ func (r *Repository) Search(
 	}
 
 	resp := &contracts.SearchResponse{
-		Query:           query,
+		Query:           cleanedQuery,
 		Tab:             tab,
 		Direction:       dir,
 		DetectedScript:  script,
@@ -1250,36 +1263,49 @@ func (r *Repository) searchVocab(
 		sqlPrefix := `SELECT v.id, v.kanji_headword, v.kana_reading, v.romaji_norm, v.freq_rank, v.payload_json
 			FROM vocab_entries v
 			WHERE (
-				v.kanji_headword LIKE ? || '%'
-				OR v.kana_reading LIKE ? || '%'
-				OR v.romaji_norm LIKE ? || '%'
+				(v.kanji_headword >= ? AND v.kanji_headword < ?)
+				OR (? != '' AND v.kana_reading >= ? AND v.kana_reading < ?)
+				OR (? != '' AND v.romaji_norm >= ? AND v.romaji_norm < ?)
 			)` + jaFilter + jlptFilter + ` ORDER BY v.freq_rank ASC LIMIT ?`
 
-		args := []any{q, searchHira, romNorm}
+		args := []any{
+			q, btreePrefixUpper(q),
+			searchHira, searchHira, btreePrefixUpper(searchHira),
+			romNorm, romNorm, btreePrefixUpper(romNorm),
+		}
 		args = append(args, baseArgs...)
 		args = append(args, limit*2)
 
-		rows, err := r.db.QueryContext(ctx, sqlPrefix, args...)
-		if err != nil {
+		if err := func() error {
+			rows, err := r.db.QueryContext(ctx, sqlPrefix, args...)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var id, hw, kana, rom string
+				var freq int
+				var payload string
+				if err := rows.Scan(&id, &hw, &kana, &rom, &freq, &payload); err == nil {
+					score := 600.0
+					if hw == q || kana == q || kana == searchHira || (romNorm != "" && rom == romNorm) {
+						score = 1000.0
+						hasExactDirect = true
+					}
+					addCandidate(id, freq, payload, score)
+				}
+			}
+			return rows.Err()
+		}(); err != nil {
 			return nil, nil, err
 		}
-		for rows.Next() {
-			var id, hw, kana, rom string
-			var freq int
-			var payload string
-			if err := rows.Scan(&id, &hw, &kana, &rom, &freq, &payload); err == nil {
-				score := 600.0
-				if hw == q || kana == q || kana == searchHira || (romNorm != "" && rom == romNorm) {
-					score = 1000.0
-					hasExactDirect = true
-				}
-				addCandidate(id, freq, payload, score)
-			}
-		}
-		_ = rows.Close()
 
 		// Trigram FTS5 substring match for >= 3-rune Japanese queries
-		if trigramQ := buildFTS5TrigramQuery(searchHira); trigramQ != "" && len(candidates) < limit {
+		runVocabTrigram := func(probeStr string) error {
+			trigramQ := buildFTS5TrigramQuery(probeStr)
+			if trigramQ == "" || len(candidates) >= limit {
+				return nil
+			}
 			sqlTri := `SELECT v.id, v.freq_rank, v.payload_json
 				FROM vocab_fts_ja f
 				JOIN vocab_entries v ON v.id = f.entry_id
@@ -1287,36 +1313,27 @@ func (r *Repository) searchVocab(
 			tArgs := []any{trigramQ}
 			tArgs = append(tArgs, baseArgs...)
 			tArgs = append(tArgs, limit)
-			if tRows, err := r.db.QueryContext(ctx, sqlTri, tArgs...); err == nil {
-				for tRows.Next() {
-					var id, payload string
-					var freq int
-					if err := tRows.Scan(&id, &freq, &payload); err == nil {
-						addCandidate(id, freq, payload, 450.0)
-					}
-				}
-				_ = tRows.Close()
+			tRows, err := r.db.QueryContext(ctx, sqlTri, tArgs...)
+			if err != nil {
+				return err
 			}
+			defer func() { _ = tRows.Close() }()
+			for tRows.Next() {
+				var id, payload string
+				var freq int
+				if err := tRows.Scan(&id, &freq, &payload); err == nil {
+					addCandidate(id, freq, payload, 450.0)
+				}
+			}
+			return tRows.Err()
+		}
+
+		if err := runVocabTrigram(searchHira); err != nil {
+			return nil, nil, err
 		}
 		if q != searchHira {
-			if trigramQ := buildFTS5TrigramQuery(q); trigramQ != "" && len(candidates) < limit {
-				sqlTri := `SELECT v.id, v.freq_rank, v.payload_json
-					FROM vocab_fts_ja f
-					JOIN vocab_entries v ON v.id = f.entry_id
-					WHERE vocab_fts_ja MATCH ?` + jaFilter + jlptFilter + ` LIMIT ?`
-				tArgs := []any{trigramQ}
-				tArgs = append(tArgs, baseArgs...)
-				tArgs = append(tArgs, limit)
-				if tRows, err := r.db.QueryContext(ctx, sqlTri, tArgs...); err == nil {
-					for tRows.Next() {
-						var id, payload string
-						var freq int
-						if err := tRows.Scan(&id, &freq, &payload); err == nil {
-							addCandidate(id, freq, payload, 450.0)
-						}
-					}
-					_ = tRows.Close()
-				}
+			if err := runVocabTrigram(q); err != nil {
+				return nil, nil, err
 			}
 		}
 	}
@@ -1326,12 +1343,17 @@ func (r *Repository) searchVocab(
 		// Exact / prefix Sino-Vietnamese B-Tree check
 		sqlSino := `SELECT v.id, v.sino_vi_folded, v.gloss_vi_folded, v.freq_rank, v.payload_json
 			FROM vocab_entries v
-			WHERE v.sino_vi_folded = ? OR v.sino_vi_folded LIKE ? || '%'` + jaFilter + jlptFilter + ` ORDER BY v.freq_rank ASC LIMIT ?`
-		sArgs := []any{foldedVi, foldedVi}
+			WHERE (v.sino_vi_folded >= ? AND v.sino_vi_folded < ?)` + jaFilter + jlptFilter + ` ORDER BY v.freq_rank ASC LIMIT ?`
+		sArgs := []any{foldedVi, btreePrefixUpper(foldedVi)}
 		sArgs = append(sArgs, baseArgs...)
 		sArgs = append(sArgs, limit)
 
-		if sRows, err := r.db.QueryContext(ctx, sqlSino, sArgs...); err == nil {
+		if err := func() error {
+			sRows, err := r.db.QueryContext(ctx, sqlSino, sArgs...)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = sRows.Close() }()
 			for sRows.Next() {
 				var id, sinoF, glossF, payload string
 				var freq int
@@ -1344,7 +1366,9 @@ func (r *Repository) searchVocab(
 					addCandidate(id, freq, payload, score)
 				}
 			}
-			_ = sRows.Close()
+			return sRows.Err()
+		}(); err != nil {
+			return nil, nil, err
 		}
 
 		// FTS5 unicode61 Vietnamese gloss & Sino-Vietnamese search
@@ -1358,7 +1382,12 @@ func (r *Repository) searchVocab(
 			vArgs = append(vArgs, baseArgs...)
 			vArgs = append(vArgs, limit*2)
 
-			if vRows, err := r.db.QueryContext(ctx, sqlVi, vArgs...); err == nil {
+			if err := func() error {
+				vRows, err := r.db.QueryContext(ctx, sqlVi, vArgs...)
+				if err != nil {
+					return err
+				}
+				defer func() { _ = vRows.Close() }()
 				for vRows.Next() {
 					var id, sinoF, glossF, payload string
 					var freq int
@@ -1374,7 +1403,9 @@ func (r *Repository) searchVocab(
 						addCandidate(id, freq, payload, score)
 					}
 				}
-				_ = vRows.Close()
+				return vRows.Err()
+			}(); err != nil {
+				return nil, nil, err
 			}
 		}
 	}
@@ -1387,8 +1418,11 @@ func (r *Repository) searchVocab(
 			if script == "romaji" && romajiHira != "" {
 				probe = romajiHira
 			}
-			if chain := fn(probe); chain != nil && chain.MatchedBaseForm != "" {
+			if chain := fn(ctx, probe); chain != nil && chain.MatchedBaseForm != "" {
 				baseEntry, err := r.LookupTerm(ctx, chain.MatchedBaseForm)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					return nil, nil, err
+				}
 				if err == nil && baseEntry != nil {
 					if (!requireJaJa || len(baseEntry.SensesJa) > 0) && (jlpt == "" || strings.EqualFold(baseEntry.JlptLevel, jlpt)) {
 						if chain.DictEntryID == "" {
@@ -1410,6 +1444,10 @@ func (r *Repository) searchVocab(
 				}
 			}
 		}
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
 	}
 
 	results := make([]scoredVocab, 0, len(candidates))
@@ -1464,6 +1502,9 @@ func (r *Repository) listDefaultVocab(ctx context.Context, jlpt string, requireJ
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
 	return out, nil, nil
 }
 
@@ -1475,7 +1516,7 @@ func (r *Repository) searchKanji(
 ) ([]contracts.KanjiEntry, error) {
 	var cleanRads []string
 	for _, rad := range radicals {
-		t := strings.TrimSpace(rad)
+		t := strings.TrimSpace(strings.ReplaceAll(rad, "\x00", ""))
 		if t != "" {
 			cleanRads = append(cleanRads, t)
 		}
@@ -1486,32 +1527,35 @@ func (r *Repository) searchKanji(
 	if len(extractedKanji) > 0 && len(cleanRads) == 0 {
 		placeholders := make([]string, len(extractedKanji))
 		args := make([]any, 0, len(extractedKanji)+2)
-		orderMap := make(map[string]int, len(extractedKanji))
 		for i, ch := range extractedKanji {
 			placeholders[i] = "?"
 			args = append(args, ch)
-			orderMap[ch] = i
 		}
 		sqlStr := `SELECT char, payload_json FROM kanji_entries WHERE char IN (` + strings.Join(placeholders, ",") + `)`
 		if jlpt != "" {
 			sqlStr += ` AND jlpt_level = ?`
 			args = append(args, jlpt)
 		}
-		rows, err := r.db.QueryContext(ctx, sqlStr, args...)
-		if err != nil {
-			return nil, err
-		}
 		foundByChar := make(map[string]contracts.KanjiEntry)
-		for rows.Next() {
-			var ch, payload string
-			if rows.Scan(&ch, &payload) == nil {
-				var ke contracts.KanjiEntry
-				if json.Unmarshal([]byte(payload), &ke) == nil {
-					foundByChar[ch] = ke
+		if err := func() error {
+			rows, err := r.db.QueryContext(ctx, sqlStr, args...)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var ch, payload string
+				if rows.Scan(&ch, &payload) == nil {
+					var ke contracts.KanjiEntry
+					if json.Unmarshal([]byte(payload), &ke) == nil {
+						foundByChar[ch] = ke
+					}
 				}
 			}
+			return rows.Err()
+		}(); err != nil {
+			return nil, err
 		}
-		_ = rows.Close()
 
 		if len(foundByChar) > 0 {
 			out := make([]contracts.KanjiEntry, 0, len(foundByChar))
@@ -1535,8 +1579,8 @@ func (r *Repository) searchKanji(
 		args = append(args, jlpt)
 	}
 	for _, rad := range cleanRads {
-		whereClauses = append(whereClauses, "k.radicals_search LIKE ?")
-		args = append(args, "%|"+rad+"|%")
+		whereClauses = append(whereClauses, `k.radicals_search LIKE ? ESCAPE '\'`)
+		args = append(args, "%|"+escapeSQLiteLike(rad)+"|%")
 	}
 
 	if q == "" {
@@ -1556,6 +1600,9 @@ func (r *Repository) searchKanji(
 					out = append(out, ke)
 				}
 			}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
 		}
 		return out, nil
 	}
@@ -1578,35 +1625,47 @@ func (r *Repository) searchKanji(
 		WHERE (` + strings.Join(whereClauses, " AND ") + `)
 		AND (
 			k.char = ?
-			OR k.sino_vi_folded = ?
-			OR k.sino_vi_folded LIKE ? || '%'
-			OR k.onyomi_hira LIKE '%' || ? || '%'
-			OR k.kunyomi_hira LIKE '%' || ? || '%'
-			OR k.readings_romaji LIKE '%' || ? || '%'
+			OR (? != '' AND (k.sino_vi_folded = ? OR k.sino_vi_folded LIKE ? || '%' ESCAPE '\'))
+			OR k.onyomi_hira LIKE '%' || ? || '%' ESCAPE '\'
+			OR k.kunyomi_hira LIKE '%' || ? || '%' ESCAPE '\'
+			OR k.readings_romaji LIKE '%' || ? || '%' ESCAPE '\'
 		)
 		ORDER BY k.freq_rank ASC LIMIT ?`
 	dArgs := append([]any{}, args...)
-	dArgs = append(dArgs, q, folded, folded, hiraQ, hiraQ, strings.ToLower(q), limit*2)
+	dArgs = append(
+		dArgs,
+		q,
+		folded, folded, escapeSQLiteLike(folded),
+		escapeSQLiteLike(hiraQ),
+		escapeSQLiteLike(hiraQ),
+		escapeSQLiteLike(strings.ToLower(q)),
+		limit*2,
+	)
 
-	rows, err := r.db.QueryContext(ctx, directSQL, dArgs...)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var ch, sinoF, meanF, payload string
-		var freq int
-		if rows.Scan(&ch, &sinoF, &meanF, &freq, &payload) == nil {
-			var ke contracts.KanjiEntry
-			if json.Unmarshal([]byte(payload), &ke) == nil {
-				sc := 650.0 + 50.0/float64(freq+5)
-				if ch == q || sinoF == folded {
-					sc = 1000.0 + 50.0/float64(freq+5)
+	if err := func() error {
+		rows, err := r.db.QueryContext(ctx, directSQL, dArgs...)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var ch, sinoF, meanF, payload string
+			var freq int
+			if rows.Scan(&ch, &sinoF, &meanF, &freq, &payload) == nil {
+				var ke contracts.KanjiEntry
+				if json.Unmarshal([]byte(payload), &ke) == nil {
+					sc := 650.0 + 50.0/float64(freq+5)
+					if ch == q || (folded != "" && sinoF == folded) {
+						sc = 1000.0 + 50.0/float64(freq+5)
+					}
+					scored[ch] = scoredKanji{entry: ke, score: sc}
 				}
-				scored[ch] = scoredKanji{entry: ke, score: sc}
 			}
 		}
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
 	}
-	_ = rows.Close()
 
 	// FTS5 search on Kanji Vietnamese meanings & Sino-Vietnamese
 	if ftsQ := buildFTS5UnicodeQuery(folded); ftsQ != "" {
@@ -1618,7 +1677,12 @@ func (r *Repository) searchKanji(
 		fArgs := []any{ftsQ}
 		fArgs = append(fArgs, args...)
 		fArgs = append(fArgs, limit*2)
-		if fRows, err := r.db.QueryContext(ctx, ftsSQL, fArgs...); err == nil {
+		if err := func() error {
+			fRows, err := r.db.QueryContext(ctx, ftsSQL, fArgs...)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = fRows.Close() }()
 			for fRows.Next() {
 				var ch, payload string
 				var freq int
@@ -1631,7 +1695,9 @@ func (r *Repository) searchKanji(
 					}
 				}
 			}
-			_ = fRows.Close()
+			return fRows.Err()
+		}(); err != nil {
+			return nil, err
 		}
 	}
 
@@ -1687,6 +1753,9 @@ func (r *Repository) searchGrammar(
 				}
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		return out, nil
 	}
 
@@ -1699,35 +1768,52 @@ func (r *Repository) searchGrammar(
 	sqlStr := `SELECT g.id, g.title_clean, g.payload_json FROM grammar_entries g
 		WHERE (` + strings.Join(where, " AND ") + `)
 		AND (
-			g.title LIKE '%' || ? || '%'
-			OR g.title_clean LIKE '%' || ? || '%'
-			OR g.meaning_vi_folded LIKE '%' || ? || '%'
+			g.title LIKE '%' || ? || '%' ESCAPE '\'
+			OR g.title_clean LIKE '%' || ? || '%' ESCAPE '\'
+			OR (? != '' AND g.meaning_vi_folded LIKE '%' || ? || '%' ESCAPE '\')
 		)
 		ORDER BY CASE WHEN g.title_clean = ? OR g.title_clean = ? THEN 0 ELSE 1 END, g.sort_order ASC
 		LIMIT ?`
 	dArgs := append([]any{}, args...)
-	dArgs = append(dArgs, cleanQ, hiraQ, folded, cleanQ, hiraQ, limit)
+	dArgs = append(
+		dArgs,
+		escapeSQLiteLike(cleanQ),
+		escapeSQLiteLike(hiraQ),
+		folded, escapeSQLiteLike(folded),
+		cleanQ,
+		hiraQ,
+		limit,
+	)
 
-	rows, err := r.db.QueryContext(ctx, sqlStr, dArgs...)
-	if err != nil {
-		return nil, err
-	}
 	seen := make(map[string]struct{})
 	var out []contracts.GrammarEntry
-	for rows.Next() {
-		var id, tc, payload string
-		if rows.Scan(&id, &tc, &payload) == nil {
-			var ge contracts.GrammarEntry
-			if json.Unmarshal([]byte(payload), &ge) == nil {
-				seen[id] = struct{}{}
-				out = append(out, ge)
+	if err := func() error {
+		rows, err := r.db.QueryContext(ctx, sqlStr, dArgs...)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var id, tc, payload string
+			if rows.Scan(&id, &tc, &payload) == nil {
+				var ge contracts.GrammarEntry
+				if json.Unmarshal([]byte(payload), &ge) == nil {
+					seen[id] = struct{}{}
+					out = append(out, ge)
+				}
 			}
 		}
+		return rows.Err()
+	}(); err != nil {
+		return nil, err
 	}
-	_ = rows.Close()
 
 	if len(out) < limit {
-		if ftsQ := buildFTS5UnicodeQuery(folded); ftsQ != "" {
+		ftsInput := folded
+		if hiraQ != cleanQ {
+			ftsInput = folded + " " + hiraQ
+		}
+		if ftsQ := buildFTS5UnicodeQuery(ftsInput); ftsQ != "" {
 			ftsSQL := `SELECT g.id, g.payload_json FROM grammar_fts f
 				JOIN grammar_entries g ON g.id = f.grammar_id
 				WHERE grammar_fts MATCH ? AND (` + strings.Join(where, " AND ") + `)
@@ -1735,7 +1821,12 @@ func (r *Repository) searchGrammar(
 			fArgs := []any{ftsQ}
 			fArgs = append(fArgs, args...)
 			fArgs = append(fArgs, limit)
-			if fRows, err := r.db.QueryContext(ctx, ftsSQL, fArgs...); err == nil {
+			if err := func() error {
+				fRows, err := r.db.QueryContext(ctx, ftsSQL, fArgs...)
+				if err != nil {
+					return err
+				}
+				defer func() { _ = fRows.Close() }()
 				for fRows.Next() {
 					var id, payload string
 					if fRows.Scan(&id, &payload) == nil {
@@ -1748,7 +1839,9 @@ func (r *Repository) searchGrammar(
 						}
 					}
 				}
-				_ = fRows.Close()
+				return fRows.Err()
+			}(); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -1785,6 +1878,9 @@ func (r *Repository) searchExamples(
 				}
 			}
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 		return out, nil
 	}
 
@@ -1795,7 +1891,7 @@ func (r *Repository) searchExamples(
 		jpProbe = romajiHira
 	}
 
-	// Trigram FTS5 for >= 3-char Japanese query, else LIKE
+	// Trigram FTS5 for >= 3-char Japanese query, else escaped LIKE
 	if triQ := buildFTS5TrigramQuery(jpProbe); triQ != "" {
 		sqlJA := `SELECT e.id, e.payload_json FROM examples_fts_ja f
 			JOIN example_sentences e ON e.id = f.example_id
@@ -1804,7 +1900,12 @@ func (r *Repository) searchExamples(
 		jArgs := []any{triQ}
 		jArgs = append(jArgs, args...)
 		jArgs = append(jArgs, limit)
-		if rows, err := r.db.QueryContext(ctx, sqlJA, jArgs...); err == nil {
+		if err := func() error {
+			rows, err := r.db.QueryContext(ctx, sqlJA, jArgs...)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = rows.Close() }()
 			for rows.Next() {
 				var id, payload string
 				if rows.Scan(&id, &payload) == nil {
@@ -1815,15 +1916,22 @@ func (r *Repository) searchExamples(
 					}
 				}
 			}
-			_ = rows.Close()
+			return rows.Err()
+		}(); err != nil {
+			return nil, err
 		}
 	} else {
 		sqlLike := `SELECT e.id, e.payload_json FROM example_sentences e
-			WHERE (` + strings.Join(where, " AND ") + `) AND e.jp_text LIKE '%' || ? || '%'
+			WHERE (` + strings.Join(where, " AND ") + `) AND e.jp_text LIKE '%' || ? || '%' ESCAPE '\'
 			ORDER BY e.sort_order ASC LIMIT ?`
 		lArgs := append([]any{}, args...)
-		lArgs = append(lArgs, jpProbe, limit)
-		if rows, err := r.db.QueryContext(ctx, sqlLike, lArgs...); err == nil {
+		lArgs = append(lArgs, escapeSQLiteLike(jpProbe), limit)
+		if err := func() error {
+			rows, err := r.db.QueryContext(ctx, sqlLike, lArgs...)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = rows.Close() }()
 			for rows.Next() {
 				var id, payload string
 				if rows.Scan(&id, &payload) == nil {
@@ -1834,7 +1942,9 @@ func (r *Repository) searchExamples(
 					}
 				}
 			}
-			_ = rows.Close()
+			return rows.Err()
+		}(); err != nil {
+			return nil, err
 		}
 	}
 
@@ -1849,7 +1959,12 @@ func (r *Repository) searchExamples(
 			vArgs := []any{ftsQ}
 			vArgs = append(vArgs, args...)
 			vArgs = append(vArgs, limit)
-			if rows, err := r.db.QueryContext(ctx, sqlVI, vArgs...); err == nil {
+			if err := func() error {
+				rows, err := r.db.QueryContext(ctx, sqlVI, vArgs...)
+				if err != nil {
+					return err
+				}
+				defer func() { _ = rows.Close() }()
 				for rows.Next() {
 					var id, payload string
 					if rows.Scan(&id, &payload) == nil {
@@ -1862,7 +1977,9 @@ func (r *Repository) searchExamples(
 						}
 					}
 				}
-				_ = rows.Close()
+				return rows.Err()
+			}(); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -1872,12 +1989,16 @@ func (r *Repository) searchExamples(
 
 // Suggest returns sub-millisecond Omni-Search autocomplete suggestions across vocab, kanji, and grammar.
 func (r *Repository) Suggest(ctx context.Context, query string, limit int) (*contracts.SuggestResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	start := time.Now()
 	limit = clampLimit(limit, 10, 30)
-	trimmed := strings.TrimSpace(query)
+	cleanedQuery := strings.ReplaceAll(query, "\x00", "")
+	trimmed := strings.TrimSpace(cleanedQuery)
 	if trimmed == "" {
 		return &contracts.SuggestResponse{
-			Query:            query,
+			Query:            cleanedQuery,
 			TookMicroseconds: 1,
 			Hits:             []contracts.OmniSuggestItem{},
 		}, nil
@@ -1923,52 +2044,54 @@ func (r *Repository) Suggest(ctx context.Context, query string, limit int) (*con
 	// Include matching Kanji suggestions
 	if len(hits) < limit {
 		kanjiItems, err := r.searchKanji(ctx, trimmed, romajiHira, "", nil, 3)
-		if err == nil {
-			for _, k := range kanjiItems {
-				if len(hits) >= limit {
-					break
-				}
-				key := "kanji:" + k.Char
-				if _, ok := seen[key]; ok {
-					continue
-				}
-				seen[key] = struct{}{}
-				reading := strings.Join(append(append([]string{}, k.Onyomi...), k.Kunyomi...), "・")
-				hits = append(hits, contracts.OmniSuggestItem{
-					ID:             k.Char,
-					Type:           "kanji",
-					Headword:       k.Char,
-					Reading:        reading,
-					SinoVietnamese: k.SinoVietnamese,
-					JlptLevel:      k.JlptLevel,
-					ShortMeaningVi: k.MeaningVi,
-				})
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range kanjiItems {
+			if len(hits) >= limit {
+				break
 			}
+			key := "kanji:" + k.Char
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			reading := strings.Join(append(append([]string{}, k.Onyomi...), k.Kunyomi...), "・")
+			hits = append(hits, contracts.OmniSuggestItem{
+				ID:             k.Char,
+				Type:           "kanji",
+				Headword:       k.Char,
+				Reading:        reading,
+				SinoVietnamese: k.SinoVietnamese,
+				JlptLevel:      k.JlptLevel,
+				ShortMeaningVi: k.MeaningVi,
+			})
 		}
 	}
 
 	// Include matching Grammar suggestions
 	if len(hits) < limit {
 		gramItems, err := r.searchGrammar(ctx, trimmed, romajiHira, "", "", 2)
-		if err == nil {
-			for _, g := range gramItems {
-				if len(hits) >= limit {
-					break
-				}
-				key := "grammar:" + g.ID
-				if _, ok := seen[key]; ok {
-					continue
-				}
-				seen[key] = struct{}{}
-				hits = append(hits, contracts.OmniSuggestItem{
-					ID:             g.ID,
-					Type:           "grammar",
-					Headword:       g.Title,
-					Reading:        cleanGrammarTitle(g.Title),
-					JlptLevel:      g.JlptLevel,
-					ShortMeaningVi: g.MeaningVi,
-				})
+		if err != nil {
+			return nil, err
+		}
+		for _, g := range gramItems {
+			if len(hits) >= limit {
+				break
 			}
+			key := "grammar:" + g.ID
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			hits = append(hits, contracts.OmniSuggestItem{
+				ID:             g.ID,
+				Type:           "grammar",
+				Headword:       g.Title,
+				Reading:        cleanGrammarTitle(g.Title),
+				JlptLevel:      g.JlptLevel,
+				ShortMeaningVi: g.MeaningVi,
+			})
 		}
 	}
 
@@ -1977,7 +2100,7 @@ func (r *Repository) Suggest(ctx context.Context, query string, limit int) (*con
 		elapsed = 1
 	}
 	return &contracts.SuggestResponse{
-		Query:            query,
+		Query:            cleanedQuery,
 		TookMicroseconds: elapsed,
 		Hits:             hits,
 	}, nil
@@ -2143,7 +2266,30 @@ func (r *Repository) ListPhoneticFamilies(ctx context.Context) ([]contracts.Phon
 
 // ListReadingArticles returns all Duro Easy/Hard News reading articles.
 func (r *Repository) ListReadingArticles(ctx context.Context) ([]contracts.ReadingArticle, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT payload_json FROM reading_articles ORDER BY sort_order ASC`)
+	return r.ListReadingArticlesFiltered(ctx, "", "")
+}
+
+// ListReadingArticlesFiltered returns Duro Easy/Hard News reading articles filtered directly in SQL by tier & JLPT level.
+func (r *Repository) ListReadingArticlesFiltered(ctx context.Context, tier, jlpt string) ([]contracts.ReadingArticle, error) {
+	q := `SELECT payload_json FROM reading_articles WHERE 1=1`
+	var args []any
+	tierTrim := strings.TrimSpace(tier)
+	if tierTrim != "" && !strings.EqualFold(tierTrim, "all") {
+		q += ` AND LOWER(difficulty_tier) = LOWER(?)`
+		args = append(args, tierTrim)
+	}
+	jlptTrim := strings.TrimSpace(jlpt)
+	if jlptTrim != "" && !strings.EqualFold(jlptTrim, "all") {
+		if jlptNorm := normalizeJLPT(jlptTrim); jlptNorm != "" {
+			q += ` AND jlpt_level = ?`
+			args = append(args, jlptNorm)
+		} else {
+			return []contracts.ReadingArticle{}, nil
+		}
+	}
+	q += ` ORDER BY sort_order ASC`
+
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -2184,7 +2330,21 @@ func (r *Repository) GetReadingArticle(ctx context.Context, slug string) (*contr
 
 // ListJlptExams returns all JLPT CBT mock exams.
 func (r *Repository) ListJlptExams(ctx context.Context) ([]contracts.JlptExam, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT payload_json FROM jlpt_exams ORDER BY sort_order ASC`)
+	return r.ListJlptExamsFiltered(ctx, "")
+}
+
+// ListJlptExamsFiltered returns JLPT CBT mock exams filtered directly in SQL by level.
+func (r *Repository) ListJlptExamsFiltered(ctx context.Context, level string) ([]contracts.JlptExam, error) {
+	q := `SELECT payload_json FROM jlpt_exams WHERE 1=1`
+	var args []any
+	lvl := strings.ToUpper(strings.TrimSpace(level))
+	if lvl != "" && lvl != "ALL" {
+		q += ` AND UPPER(level) = ?`
+		args = append(args, lvl)
+	}
+	q += ` ORDER BY sort_order ASC`
+
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -166,4 +166,22 @@ func TestKanjiHTTPHandlers(t *testing.T) {
 	if rec404.Code != http.StatusNotFound {
 		t.Errorf("expected 404 for unseeded KanjiVG, got %d", rec404.Code)
 	}
+
+	// 5. DB error on HandleGetKanjiVG must return 500 KANJIVG_FETCH_FAILED (never masked as 404)
+	dbPath := filepath.Join(t.TempDir(), "duro_kanji_closed.db")
+	if err := dict.EnsureSeedDB(dbPath, ""); err != nil {
+		t.Fatalf("EnsureSeedDB: %v", err)
+	}
+	closedDB, err := sqlitepool.OpenDictRO(dbPath)
+	if err != nil {
+		t.Fatalf("OpenDictRO: %v", err)
+	}
+	_ = closedDB.Close()
+	closedRouter := kanji.NewHandler(dict.NewRepository(closedDB)).Routes()
+	req500 := httptest.NewRequest(http.MethodGet, "/勉/vg", nil)
+	rec500 := httptest.NewRecorder()
+	closedRouter.ServeHTTP(rec500, req500)
+	if rec500.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 KANJIVG_FETCH_FAILED when DB is closed, got %d: %s", rec500.Code, rec500.Body.String())
+	}
 }

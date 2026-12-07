@@ -16,7 +16,8 @@
 	/* 3. Primary Warm Honey Yellow (7% Directional Accent) */
 	--color-brand-yellow: #F5B800;
 	--color-brand-yellow-hover: #D99B00;
-	--color-brand-yellow-active: #854D0E;
+	--color-brand-yellow-active: #C28800; /* Pressed (:active) yellow surface with #1C1917 text -> 6.70:1 WCAG AA+ */
+	--color-brand-yellow-text: #854D0E; /* Dark amber text/icon/Han-Viet accent on light surfaces -> 7.05:1 WCAG AAA */
 	--color-brand-yellow-bright: #FACC15;
 
 	/* 4. Typography & Strict WCAG AAA Dark-on-Yellow Rule */
@@ -76,7 +77,7 @@
 }
 
 /* ============================================================================
-   Zero-CLS Furigana <ruby> & Han-Viet Global Toggles (< 0.2ms, 0 JS re-render)
+   Zero-CLS Furigana <ruby>, Han-Viet & Collapsed Left Rail Pre-Hydration Rules
    ============================================================================ */
 
 ruby.duro-ruby {
@@ -101,6 +102,26 @@ html[data-furigana="off"] ruby.duro-ruby > rt {
 
 html[data-hanviet="off"] [data-hanviet-badge] {
 	display: none;
+}
+
+/* Zero-CLS Left Navigation Rail: lock 72px width & hide expanded labels before JS hydrates */
+html[data-rail="collapsed"] aside[data-left-nav-rail],
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] {
+	width: 72px;
+}
+
+html[data-rail="collapsed"] [data-rail-expanded-only],
+html[data-rail="collapsed"] [data-rail-label],
+html[data-rail="collapsed"] .duro-rail-label,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] > div:first-child a > div,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] nav div > p,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] nav li a > span.flex-1 {
+	display: none;
+}
+
+html[data-rail="collapsed"] aside[data-left-nav-rail] nav li a,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] nav li a {
+	justify-content: center;
 }
 
 .jp-prose-ruby {
@@ -148,37 +169,65 @@ html[data-hanviet="off"] [data-hanviet-badge] {
 
 @page {
 	size: A4 portrait;
-	margin: 10mm 12mm;
+	margin: 0;
 }
 
 @media print {
 	html,
 	body {
+		margin: 0 !important;
+		padding: 0 !important;
 		background: #FFFFFF !important;
 		color: #1C1917 !important;
 		-webkit-print-color-adjust: exact;
 		print-color-adjust: exact;
 	}
 
-	.no-print {
+	.no-print,
+	#svelte-announcer {
 		display: none !important;
 	}
 
-	body:has(#duro-printable-worksheet) * {
+	/* Portaled directly under document.body: completely remove app shell & siblings from print flow */
+	body.duro-printing-a4 > *:not(#duro-printable-worksheet),
+	body:has(> #duro-printable-worksheet) > *:not(#duro-printable-worksheet) {
+		display: none !important;
+	}
+
+	/* Fallback if worksheet is rendered inline before portal attachment */
+	body:not(:has(> #duro-printable-worksheet)):has(#duro-printable-worksheet) * {
 		visibility: hidden;
 	}
 
-	#duro-printable-worksheet,
-	#duro-printable-worksheet * {
+	body:not(:has(> #duro-printable-worksheet)):has(#duro-printable-worksheet) #duro-printable-worksheet,
+	body:not(:has(> #duro-printable-worksheet)):has(#duro-printable-worksheet) #duro-printable-worksheet * {
 		visibility: visible;
+	}
+
+	#duro-printable-worksheet {
+		display: block !important;
+		position: static !important;
+		width: 210mm !important;
+		margin: 0 !important;
+		padding: 0 !important;
 		-webkit-print-color-adjust: exact;
 		print-color-adjust: exact;
 	}
 
-	#duro-printable-worksheet {
-		position: absolute;
-		inset: 0;
-		width: 100%;
+	.duro-a4-print-page {
+		position: static;
+		width: 210mm;
+		height: 297mm;
+		overflow: hidden;
+		break-inside: avoid;
+		page-break-inside: avoid;
+		break-after: page;
+		page-break-after: always;
+	}
+
+	.duro-a4-print-page:last-child {
+		break-after: auto;
+		page-break-after: auto;
 	}
 
 	.kanji-row-block {

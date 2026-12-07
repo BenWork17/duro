@@ -1,10 +1,22 @@
+import { readFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { KanjiStrokeVector, Point2D } from '$types/contracts';
-import { recognizeHandwriting1vN, warmupHandwritingIndex } from '$workers/handwriting-1vn.worker';
+import {
+	enrichTemplatesFromStaticBundles,
+	recognizeHandwriting1vN,
+	warmupHandwritingIndex
+} from '$workers/handwriting-1vn.worker';
 import { getKanaPracticeVGData } from './kana-data';
-import { EMBEDDED_KANJI_PROFILES, parseKanjiQueryList } from './kanjivg-client';
+import {
+	createFallbackKanjiProfile,
+	EMBEDDED_KANJI_PROFILES,
+	loadKanjiPracticeProfile,
+	parseKanjiQueryList
+} from './kanjivg-client';
 import {
 	computeDynamicStrokeWidth,
+	computeTerminalTipSegment,
 	resampleEquidistant32,
 	sampleSvgPath32,
 	smoothStrokeCatmullRom
@@ -23,7 +35,7 @@ function jitterPoints(points: ReadonlyArray<Point2D>, offsetX = 1.8, offsetY = -
 	}));
 }
 
-describe('Spline Smoother & Equidistant N=32 Resampler', () => {
+describe('Spline Smoother, SVG Path Parser & Equidistant N=32 Resampler', () => {
 	it('resamples arbitrary polylines to N=32 equidistant points along [0, 109]x[0, 109]', () => {
 		const raw: Point2D[] = [
 			{ x: 15, y: 40 },
@@ -44,7 +56,7 @@ describe('Spline Smoother & Equidistant N=32 Resampler', () => {
 		}
 	});
 
-	it('smooths right-angle corners via Centripetal Catmull-Rom (alpha=0.5) without huge overshoot and modulates stroke width', () => {
+	it('smooths right-angle corners via Centripetal Catmull-Rom (alpha=0.5) without huge overshoot and connects terminal wet-ink half-step', () => {
 		const cornerRaw = [
 			{ x: 20, y: 20, pressure: 0.85, timestamp: 0 },
 			{ x: 50, y: 20, pressure: 0.75, timestamp: 24 },
@@ -63,6 +75,11 @@ describe('Spline Smoother & Equidistant N=32 Resampler', () => {
 			expect(pt.y).toBeLessThanOrEqual(88);
 		}
 
+		const tipSeg = computeTerminalTipSegment(cornerRaw, 4.1);
+		expect(tipSeg).not.toBeNull();
+		expect(tipSeg!.x1).toBe(80);
+		expect(tipSeg!.y1).toBe(85);
+
 		const firmSlowWidth = computeDynamicStrokeWidth(
 			{ x: 20, y: 20, pressure: 0.9, timestamp: 0 },
 			{ x: 23, y: 20, pressure: 0.9, timestamp: 40 }
@@ -72,6 +89,42 @@ describe('Spline Smoother & Equidistant N=32 Resampler', () => {
 			{ x: 85, y: 50, pressure: 0.2, timestamp: 8 }
 		);
 		expect(firmSlowWidth).toBeGreaterThan(fastFlickWidth);
+	});
+
+	it('parses compact KanjiVG paths (c1.5-2.3-4.1.8), smooth quadratic q...t, elliptical arcs a/A, and guards missing command numbers (M-P1-17)', () => {
+		// 1. Compact KanjiVG notation without whitespace before negative/decimal tokens + chained s
+		const compactKvg = sampleSvgPath32('M30.5,15.2c1.5-2.3-4.1.8-6,10s-2,5-5,12', 32);
+		expect(compactKvg.points).toHaveLength(32);
+		expect(compactKvg.arcLength).toBeGreaterThan(22);
+		expect(compactKvg.points[0]!.x).toBeCloseTo(30.5, 3);
+		expect(compactKvg.points[0]!.y).toBeCloseTo(15.2, 3);
+		expect(compactKvg.points[31]!.x).toBeCloseTo(19.5, 3);
+		expect(compactKvg.points[31]!.y).toBeCloseTo(37.2, 3);
+
+		// 2. Quadratic q followed by smooth quadratic t (reflected control point)
+		const quadSmooth = sampleSvgPath32('M 15 20 q 10 20 30 40 t 12 -4', 32);
+		expect(quadSmooth.points).toHaveLength(32);
+		expect(quadSmooth.arcLength).toBeGreaterThan(55);
+		expect(quadSmooth.points[0]).toEqual({ x: 15, y: 20 });
+		expect(quadSmooth.points[31]!.x).toBeCloseTo(57, 3);
+		expect(quadSmooth.points[31]!.y).toBeCloseTo(56, 3);
+
+		// 3. Elliptical arc command `a`
+		const arcSample = sampleSvgPath32('M 20 54 a 15 15 0 1 0 30 0', 32);
+		expect(arcSample.points).toHaveLength(32);
+		expect(arcSample.arcLength).toBeGreaterThan(42);
+		expect(arcSample.points[31]!.x).toBeCloseTo(50, 3);
+		expect(arcSample.points[31]!.y).toBeCloseTo(54, 3);
+
+		// 4. Truncated command (`L 30` missing y) must NOT swallow next command letter `C`
+		const truncated = sampleSvgPath32('M 10 20 L 30 C 40 50 60 70 80 90', 32);
+		expect(truncated.points).toHaveLength(32);
+		for (const pt of truncated.points) {
+			expect(Number.isFinite(pt.x)).toBe(true);
+			expect(Number.isFinite(pt.y)).toBe(true);
+		}
+		expect(truncated.points[31]!.x).toBeCloseTo(80, 3);
+		expect(truncated.points[31]!.y).toBeCloseTo(90, 3);
 	});
 });
 
@@ -206,31 +259,157 @@ describe('5-Gate Vector Kanji Stroke Grader (Discrete Frechet 32x32)', () => {
 		expect(verdict.feedbackVi).toBe('Đây là 1 nét gập liền bút, đừng tách thành 2 nét!');
 	});
 
-	it('distinguishes stroke length proportions (未 vs 末) and silently ignores < 4.0 micro-taps', () => {
+	it('rejects writing 士 into 土 and 末 into 未 even in default lenient mode (M-P1-21) and ignores < 4.0 micro-taps', () => {
+		const tsuchi = EMBEDDED_KANJI_PROFILES.get('土')!;
+		const shi = EMBEDDED_KANJI_PROFILES.get('士')!;
 		const mi = EMBEDDED_KANJI_PROFILES.get('未')!;
-		const shortTopHorizontal = mi.vg.strokes[0]!; // M 31 31 L 77 31 (length ~46)
+		const matsu = EMBEDDED_KANJI_PROFILES.get('末')!;
 
-		// User draws an excessively long top stroke (length 90, turning 未 into 末!) in strict mode
-		const overlyLongTop: Point2D[] = [
-			{ x: 9, y: 31 },
-			{ x: 54, y: 31 },
-			{ x: 99, y: 31 }
-		];
-		const strictRes = evaluateStroke5Gates(overlyLongTop, shortTopHorizontal, [], 'strict');
-		expect(strictRes.passed).toBe(false);
-		expect(strictRes.mistakeReason).toBe('wrong_proportion');
+		// 1. Writing 士 stroke 1 (long top bar, len=76) into 土 stroke 1 (short top bar, len=52) in 'lenient' mode
+		const shiIntoTsuchi1 = evaluateStroke5Gates(
+			shi.vg.strokes[0]!.points32,
+			tsuchi.vg.strokes[0]!,
+			tsuchi.vg.strokes.slice(1),
+			'lenient'
+		);
+		expect(shiIntoTsuchi1.passed).toBe(false);
+		expect(shiIntoTsuchi1.mistakeReason).toBe('wrong_proportion');
+
+		// 2. Writing 土 stroke 3 (long bottom bar, len=78) into 士 stroke 3 (short bottom bar, len=54) in 'lenient' mode
+		const tsuchiIntoShi3 = evaluateStroke5Gates(
+			tsuchi.vg.strokes[2]!.points32,
+			shi.vg.strokes[2]!,
+			[],
+			'lenient'
+		);
+		expect(tsuchiIntoShi3.passed).toBe(false);
+		expect(tsuchiIntoShi3.mistakeReason).toBe('wrong_proportion');
+
+		// 3. Writing 末 strokes 1 & 2 into 未 strokes 1 & 2 (and vice versa) in 'lenient' mode
+		const matsuIntoMi1 = evaluateStroke5Gates(
+			matsu.vg.strokes[0]!.points32,
+			mi.vg.strokes[0]!,
+			mi.vg.strokes.slice(1),
+			'lenient'
+		);
+		expect(matsuIntoMi1.passed).toBe(false);
+		expect(matsuIntoMi1.mistakeReason).toBe('wrong_proportion');
+
+		const matsuIntoMi2 = evaluateStroke5Gates(
+			matsu.vg.strokes[1]!.points32,
+			mi.vg.strokes[1]!,
+			mi.vg.strokes.slice(2),
+			'lenient'
+		);
+		expect(matsuIntoMi2.passed).toBe(false);
+		expect(matsuIntoMi2.mistakeReason).toBe('wrong_proportion');
+
+		const miIntoMatsu1 = evaluateStroke5Gates(
+			mi.vg.strokes[0]!.points32,
+			matsu.vg.strokes[0]!,
+			matsu.vg.strokes.slice(1),
+			'lenient'
+		);
+		expect(miIntoMatsu1.passed).toBe(false);
+		expect(miIntoMatsu1.mistakeReason).toBe('wrong_proportion');
 
 		// Micro-tap (< 4.0 units) returns null via gradeStroke
 		const accidentalTap: Point2D[] = [
 			{ x: 50, y: 50 },
 			{ x: 51.5, y: 51.2 }
 		];
-		expect(gradeStroke(accidentalTap, shortTopHorizontal, [], 'lenient')).toBeNull();
-		expect(discreteFrechetDistance(shortTopHorizontal.points32, shortTopHorizontal.points32)).toBe(0);
+		expect(gradeStroke(accidentalTap, mi.vg.strokes[0]!, [], 'lenient')).toBeNull();
+		expect(discreteFrechetDistance(mi.vg.strokes[0]!.points32, mi.vg.strokes[0]!.points32)).toBe(0);
+	});
+
+	it('never produces NaN across any StrokeGateMetrics field for degenerate coincident inputs', () => {
+		const target = EMBEDDED_KANJI_PROFILES.get('日')!.vg.strokes[0]!;
+		const coincidentPair: Point2D[] = [
+			{ x: 50, y: 50 },
+			{ x: 50, y: 50 }
+		];
+		const singlePt: Point2D[] = [{ x: 50, y: 50 }];
+
+		for (const input of [coincidentPair, singlePt]) {
+			const res = evaluateStroke5Gates(input, target, [], 'lenient');
+			expect(Number.isFinite(res.score)).toBe(true);
+			expect(Number.isFinite(res.metrics.dStart)).toBe(true);
+			expect(Number.isFinite(res.metrics.dEnd)).toBe(true);
+			expect(Number.isFinite(res.metrics.sDir)).toBe(true);
+			expect(Number.isFinite(res.metrics.rLen)).toBe(true);
+			expect(Number.isFinite(res.metrics.dCenter)).toBe(true);
+			expect(Number.isFinite(res.metrics.fSpatial)).toBe(true);
+			expect(Number.isFinite(res.metrics.sShape)).toBe(true);
+		}
+	});
+
+	it('grades authentic counter-clockwise Handakuon maru ゜ (ぱ/パ) as passed and preserves circular Yoon ゜ aspect ratio (M-P1-20, M-P2-16)', () => {
+		const hiraPa = getKanaPracticeVGData('ぱ');
+		const kataPa = getKanaPracticeVGData('パ');
+		const maruHira = hiraPa.strokes[hiraPa.strokes.length - 1]!;
+		const maruKata = kataPa.strokes[kataPa.strokes.length - 1]!;
+
+		// Construct an independent counter-clockwise circle around (89, 19.5) radius ~6.5
+		// starting at ~11 o'clock (top-left) -> left -> bottom -> right -> top
+		const ccwHandwrittenMaru: Point2D[] = [];
+		const cx = 89;
+		const cy = 19.5;
+		const r = 6.5;
+		// In screen SVG coords (+y down), counter-clockwise decreases angle theta from -2.15 rad down to -2.15 - 2*pi + 0.25
+		const startTheta = -2.15;
+		const endTheta = startTheta - (Math.PI * 2 - 0.3);
+		for (let i = 0; i < 24; i++) {
+			const theta = startTheta + ((endTheta - startTheta) * i) / 23;
+			ccwHandwrittenMaru.push({
+				x: cx + r * Math.cos(theta),
+				y: cy + r * Math.sin(theta)
+			});
+		}
+
+		const passHira = evaluateStroke5Gates(ccwHandwrittenMaru, maruHira, [], 'lenient');
+		expect(passHira.passed).toBe(true);
+		expect(passHira.metrics.sDir).toBeGreaterThan(0.6);
+
+		const passKata = evaluateStroke5Gates(ccwHandwrittenMaru, maruKata, [], 'lenient');
+		expect(passKata.passed).toBe(true);
+
+		// Reversed (clockwise) maru must be rejected as reverse_direction
+		const cwHandwrittenMaru = [...ccwHandwrittenMaru].reverse();
+		const failCw = evaluateStroke5Gates(cwHandwrittenMaru, maruHira, [], 'lenient');
+		expect(failCw.passed).toBe(false);
+		expect(failCw.mistakeReason).toBe('reverse_direction');
+
+		// Yoon ぴゃ / ピャ maru must stay circular (~1:1 aspect ratio, not crushed by 0.54/0.84)
+		for (const [yoonText, maruStrokeIdx] of [
+			['ぴゃ', 1], // ひ (1) + ゜ (1) + ゃ (3)
+			['ピャ', 2] // ヒ (2) + ゜ (1) + ャ (2)
+		] as const) {
+			const yoonVg = getKanaPracticeVGData(yoonText);
+			expect(yoonVg.strokeCount).toBe(5);
+			const maruStroke = yoonVg.strokes[maruStrokeIdx]!;
+			const xs = maruStroke.points32.map((p) => p.x);
+			const ys = maruStroke.points32.map((p) => p.y);
+			const maruW = Math.max(...xs) - Math.min(...xs);
+			const maruH = Math.max(...ys) - Math.min(...ys);
+			expect(maruW / maruH).toBeGreaterThan(0.78);
+			expect(maruW / maruH).toBeLessThan(1.25);
+		}
+
+		// Splitting Katakana コ bent stroke 1 into just top horizontal bar triggers missing_corner
+		const kataKo = getKanaPracticeVGData('コ');
+		expect(kataKo.strokes[0]!.cornerIndices?.length).toBeGreaterThan(0);
+		const splitKoTop: Point2D[] = [
+			{ x: 26, y: 27 },
+			{ x: 53, y: 27 },
+			{ x: 81, y: 27 }
+		];
+		const koVerdict = evaluateStroke5Gates(splitKoTop, kataKo.strokes[0]!, kataKo.strokes.slice(1), 'lenient');
+		expect(koVerdict.passed).toBe(false);
+		expect(koVerdict.mistakeReason).toBe('missing_corner');
 	});
 });
 
-describe('Order-Invariant 1-vs-N Handwriting Recognizer, Query Parser & Kana Vectors', () => {
+describe('Order-Invariant 1-vs-N Handwriting Recognizer, 60-Kanji Bundle & Kana Vectors', () => {
 	it('recognizes Kanji accurately in < 35ms even when strokes are drawn in shuffled order with reversed direction', () => {
 		warmupHandwritingIndex();
 		const ben = EMBEDDED_KANJI_PROFILES.get('勉')!;
@@ -252,6 +431,61 @@ describe('Order-Invariant 1-vs-N Handwriting Recognizer, Query Parser & Kana Vec
 		expect(elapsedMs).toBeLessThan(35);
 		expect(candidates[0]!.char).toBe('勉');
 		expect(candidates[0]!.sinoVi).toBe('MIỄN');
+	});
+
+	it('enriches 36 expanded Kanji from kanjivg-bundle.json + core-seed.json, recognizes voiced Kana, and never leaks or coerces unknown chars into 勉 (M-P0-08, M-P2-12)', async () => {
+		const staticDir = resolvePath(process.cwd(), 'static/data');
+		const bundleJson = JSON.parse(
+			readFileSync(resolvePath(staticDir, 'kanjivg-bundle.json'), 'utf8')
+		) as Record<string, unknown>;
+		const coreSeedJson = JSON.parse(
+			readFileSync(resolvePath(staticDir, 'core-seed.json'), 'utf8')
+		) as Record<string, unknown>;
+
+		const mockStaticFetch: typeof fetch = async (input) => {
+			const url = String(input);
+			if (url.includes('/data/kanjivg-bundle.json')) {
+				return new Response(JSON.stringify(bundleJson), { status: 200 });
+			}
+			if (url.includes('/data/core-seed.json')) {
+				return new Response(JSON.stringify(coreSeedJson), { status: 200 });
+			}
+			return new Response('Not Found', { status: 404 });
+		};
+
+		// 1. Enrich Worker templates from kanjivg-bundle.json alone (no core-seed fetch needed in worker)
+		await enrichTemplatesFromStaticBundles(mockStaticFetch);
+
+		for (const targetChar of ['中', '国', '報']) {
+			const profile = await loadKanjiPracticeProfile(targetChar, mockStaticFetch);
+			expect(profile.char).toBe(targetChar);
+			expect(profile.vg.strokes.length).toBeGreaterThan(0);
+			expect(profile.sinoVietnamese).not.toBe('HÁN TỰ');
+			// Stage 3 clozePrompts must NEVER expose the target Kanji character on the prompt display!
+			for (const cp of profile.clozePrompts) {
+				expect(cp.clozeDisplay.includes(targetChar)).toBe(false);
+				expect(cp.readingHiragana.includes(targetChar)).toBe(false);
+			}
+
+			const drawn = profile.vg.strokes.map((s) => jitterPoints(s.points32, 1.1, -0.9));
+			const topHits = recognizeHandwriting1vN(drawn, 5);
+			expect(topHits[0]!.char).toBe(targetChar);
+		}
+
+		// 2. Recognizes voiced/semi-voiced Kana (が, ぱ, パ) included via M-P2-12
+		for (const voicedKana of ['が', 'ぱ', 'パ']) {
+			const kvg = getKanaPracticeVGData(voicedKana);
+			const drawnKana = kvg.strokes.map((s) => jitterPoints(s.points32, 0.8, -0.6));
+			const hits = recognizeHandwriting1vN(drawnKana, 5);
+			expect(hits.some((h) => h.char === voicedKana)).toBe(true);
+		}
+
+		// 3. Unknown out-of-corpus Kanji offline must preserve its true char (never coerced to '勉')
+		const unknownOffline = await loadKanjiPracticeProfile('桜', mockStaticFetch);
+		expect(unknownOffline.char).toBe('桜');
+		expect(unknownOffline.vg.strokes).toHaveLength(0);
+		expect(unknownOffline.clozePrompts[0]!.clozeDisplay.includes('桜')).toBe(false);
+		expect(createFallbackKanjiProfile('花').char).toBe('花');
 	});
 
 	it('parses ?kanji=勉,強 query strings and generates 32-point Kana stroke vectors for Seion/Dakuon/Yoon', () => {

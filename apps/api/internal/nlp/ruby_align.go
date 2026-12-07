@@ -253,7 +253,9 @@ func alignRunesRecursive(surf, read []rune) []contracts.RubySegment {
 
 	// 1. Peel matching non-Kanji prefix
 	pre := 0
-	for pre < sLen && pre < rLen && !IsKanjiRune(surf[pre]) && runeToHira(surf[pre]) == read[pre] {
+	for pre < sLen && pre < rLen &&
+		!IsKanjiRune(surf[pre]) &&
+		kanaRuneMatchesReading(surf[pre], read[pre]) {
 		pre++
 	}
 
@@ -261,7 +263,7 @@ func alignRunesRecursive(surf, read []rune) []contracts.RubySegment {
 	suf := 0
 	for sLen-1-suf >= pre && rLen-1-suf >= pre &&
 		!IsKanjiRune(surf[sLen-1-suf]) &&
-		runeToHira(surf[sLen-1-suf]) == read[rLen-1-suf] {
+		kanaRuneMatchesReading(surf[sLen-1-suf], read[rLen-1-suf]) {
 		suf++
 	}
 
@@ -297,8 +299,28 @@ func alignRunesRecursive(surf, read []rune) []contracts.RubySegment {
 	return out
 }
 
-// tryInternalKanaAnchor splits mixed words such as "申し込" ("もうしこ") or "男の子" ("おとこのこ")
-// on their internal Kana anchor ("し", "の").
+func kanaRuneMatchesReading(surfRune, readHiraRune rune) bool {
+	return runeToHira(surfRune) == readHiraRune || (surfRune == 'ー' && isHiraVowel(readHiraRune))
+}
+
+func kanaSliceMatchesReading(surfAnchor, readSlice []rune) bool {
+	if len(surfAnchor) != len(readSlice) {
+		return false
+	}
+	for i := range surfAnchor {
+		if !kanaRuneMatchesReading(surfAnchor[i], readSlice[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isHiraVowel(r rune) bool {
+	return r == 'あ' || r == 'い' || r == 'う' || r == 'え' || r == 'お'
+}
+
+// tryInternalKanaAnchor splits mixed words such as "申し込" ("もうしこ"), "男の子" ("おとこのこ"),
+// or "物の怪" ("もののけ") on their internal Kana anchor ("し", "の").
 func tryInternalKanaAnchor(surf, read []rune) ([]contracts.RubySegment, bool) {
 	// Leading block of Kanji
 	kEnd := 0
@@ -319,10 +341,6 @@ func tryInternalKanaAnchor(surf, read []rune) ([]contracts.RubySegment, bool) {
 	}
 
 	anchorOrig := surf[kEnd:aEnd]
-	anchorHira := make([]rune, len(anchorOrig))
-	for i, r := range anchorOrig {
-		anchorHira[i] = runeToHira(r)
-	}
 	restSurf := surf[aEnd:]
 	minLeft := kEnd
 	minRight := countKanjiRunes(restSurf)
@@ -330,18 +348,23 @@ func tryInternalKanaAnchor(surf, read []rune) ([]contracts.RubySegment, bool) {
 		minRight = 1
 	}
 
-	maxAnchorPos := len(read) - minRight - len(anchorHira)
+	maxAnchorPos := len(read) - minRight - len(anchorOrig)
 	if minLeft > maxAnchorPos {
 		return nil, false
 	}
 
-	for pos := minLeft; pos <= maxAnchorPos; pos++ {
-		if runesEqual(read[pos:pos+len(anchorHira)], anchorHira) {
+	// Scan from right to left so 2-mora readings ending in the anchor kana
+	// (e.g. 物[もの] + の + 怪[け]) are not greedily truncated to [物]{も}の[怪]{のけ}.
+	var fallback []contracts.RubySegment
+	restHasInternalKana := !allKanjiRunes(restSurf)
+	for pos := maxAnchorPos; pos >= minLeft; pos-- {
+		if kanaSliceMatchesReading(anchorOrig, read[pos:pos+len(anchorOrig)]) {
 			leftRead := read[:pos]
-			rightRead := read[pos+len(anchorHira):]
+			rightRead := read[pos+len(anchorOrig):]
 			if len(leftRead) == 0 || len(rightRead) == 0 {
 				continue
 			}
+			rightSegs := alignRunesRecursive(restSurf, rightRead)
 			var res []contracts.RubySegment
 			res = append(res, contracts.RubySegment{
 				Text:     string(surf[:kEnd]),
@@ -350,9 +373,21 @@ func tryInternalKanaAnchor(surf, read []rune) ([]contracts.RubySegment, bool) {
 			res = append(res, contracts.RubySegment{
 				Text: string(anchorOrig),
 			})
-			res = append(res, alignRunesRecursive(restSurf, rightRead)...)
-			return res, true
+			res = append(res, rightSegs...)
+
+			if len(restSurf) == 1 && IsKanjiRune(restSurf[0]) && len(rightRead) <= 2 {
+				return res, true
+			}
+			if restHasInternalKana && len(rightSegs) > 1 {
+				return res, true
+			}
+			if len(fallback) == 0 {
+				fallback = res
+			}
 		}
+	}
+	if len(fallback) > 0 {
+		return fallback, true
 	}
 	return nil, false
 }

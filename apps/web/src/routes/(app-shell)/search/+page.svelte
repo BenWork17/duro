@@ -21,7 +21,7 @@
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
-	import type { JlptLevel, SearchTab } from '$types/contracts';
+	import type { JlptLevel, SearchDirection, SearchTab } from '$types/contracts';
 	import type { PageData } from './$types';
 
 	interface Props {
@@ -49,24 +49,81 @@
 		{ q: 'học tập', tab: 'vocab', note: 'Tra bằng tiếng Việt' }
 	];
 
-	// Sync loaded SSR/CSR result with omniSearch & ContextualStudyRail
+	// Sync loaded SSR/CSR result with omniSearch, ContextualStudyRail & rich SearchHistory metadata
 	$effect(() => {
 		omniSearch.setTab(data.tab);
-		if (data.result) {
-			omniSearch.activeSearchResult = data.result;
-			if (data.result.vocabItems && data.result.vocabItems.length > 0) {
-				omniSearch.setFocusedContext(data.result.vocabItems[0]);
-			} else if (data.result.kanjiItems && data.result.kanjiItems.length > 0) {
-				omniSearch.setFocusedContext(
-					null,
-					data.result.kanjiItems.slice(0, 4).map((k) => ({
-						char: k.char,
-						sinoVietnamese: k.sinoVietnamese,
-						meaningVi: k.meaningVi,
-						jlptLevel: k.jlptLevel,
-						strokeCount: k.strokeCount
-					}))
-				);
+		omniSearch.direction = data.dir;
+
+		if (!data.result) {
+			if (!data.query && data.radicals.length === 0) {
+				omniSearch.activeSearchResult = null;
+				omniSearch.focusedKanjiList = [];
+			}
+			return;
+		}
+
+		omniSearch.activeSearchResult = data.result;
+		if ((data.tab === 'vocab' || data.tab === 'jaja') && data.result.vocabItems && data.result.vocabItems.length > 0) {
+			const topVocab = data.result.vocabItems[0];
+			omniSearch.setFocusedContext(topVocab);
+			if (data.query) {
+				void recordSearchHistory(data.tab, data.query, {
+					headword: topVocab.kanjiHeadword,
+					reading: topVocab.kanaReading,
+					sinoVi: topVocab.sinoVietnamese,
+					jlptLevel: topVocab.jlptLevel,
+					summaryVi: topVocab.sensesVi[0]?.glossesVi.join('; '),
+					targetType: 'vocab',
+					targetId: topVocab.id
+				}).catch(() => {});
+			}
+		} else if (data.tab === 'kanji' && data.result.kanjiItems && data.result.kanjiItems.length > 0) {
+			const topKanji = data.result.kanjiItems[0];
+			omniSearch.setFocusedContext(
+				null,
+				data.result.kanjiItems.slice(0, 4).map((k) => ({
+					char: k.char,
+					sinoVietnamese: k.sinoVietnamese,
+					meaningVi: k.meaningVi,
+					jlptLevel: k.jlptLevel,
+					strokeCount: k.strokeCount
+				}))
+			);
+			if (data.query) {
+				void recordSearchHistory(data.tab, data.query, {
+					headword: topKanji.char,
+					reading: [...(topKanji.onyomi ?? []), ...(topKanji.kunyomi ?? [])].slice(0, 2).join('・'),
+					sinoVi: topKanji.sinoVietnamese,
+					jlptLevel: topKanji.jlptLevel,
+					summaryVi: topKanji.meaningVi,
+					targetType: 'kanji',
+					targetId: topKanji.char
+				}).catch(() => {});
+			}
+		} else {
+			omniSearch.focusedKanjiList = [];
+			if (data.query) {
+				if (data.tab === 'grammar' && data.result.grammarItems?.[0]) {
+					const topGrammar = data.result.grammarItems[0];
+					void recordSearchHistory(data.tab, data.query, {
+						headword: topGrammar.title,
+						reading: topGrammar.functionLabelVi,
+						jlptLevel: topGrammar.jlptLevel,
+						summaryVi: topGrammar.meaningVi,
+						targetType: 'grammar',
+						targetId: topGrammar.id
+					}).catch(() => {});
+				} else if (data.tab === 'examples' && data.result.exampleItems?.[0]) {
+					const topEx = data.result.exampleItems[0];
+					void recordSearchHistory(data.tab, data.query, {
+						headword: data.query,
+						reading: topEx.romaji,
+						jlptLevel: topEx.jlptLevel,
+						summaryVi: topEx.viText,
+						targetType: 'vocab',
+						targetId: `sent:${topEx.id}`
+					}).catch(() => {});
+				}
 			}
 		}
 	});
@@ -75,13 +132,20 @@
 		omniSearch.isSearchLoading || Boolean(navigating.to?.url.pathname === '/search')
 	);
 
-	function navigateSearch(patch: { q?: string; tab?: SearchTab; jlpt?: string }) {
+	function navigateSearch(patch: {
+		q?: string;
+		tab?: SearchTab;
+		dir?: SearchDirection;
+		jlpt?: string;
+	}) {
 		const nextQ = patch.q ?? data.query;
 		const nextTab = patch.tab ?? data.tab;
+		const nextDir = patch.dir ?? data.dir ?? 'auto';
 		const nextJlpt = patch.jlpt ?? data.jlpt;
 
 		omniSearch.query = nextQ;
 		omniSearch.setTab(nextTab);
+		omniSearch.direction = nextDir;
 
 		if (nextQ) {
 			void recordSearchHistory(nextTab, nextQ).catch(() => {});
@@ -90,7 +154,7 @@
 		const params = new SvelteURLSearchParams();
 		if (nextQ) params.set('q', nextQ);
 		params.set('tab', nextTab);
-		params.set('dir', data.dir);
+		params.set('dir', nextDir);
 		if (nextJlpt) params.set('jlpt', nextJlpt);
 		if (data.radicals.length > 0) params.set('radicals', data.radicals.join(','));
 
@@ -102,8 +166,10 @@
 		kanji: data.result?.kanjiItems?.length ?? 0,
 		grammar: data.result?.grammarItems?.length ?? 0,
 		examples: data.result?.exampleItems?.length ?? 0,
-		jaja: data.result?.vocabItems?.length ?? 0
+		jaja: data.result?.vocabItems?.filter((v) => (v.sensesJa?.length ?? 0) > 0).length ?? 0
 	});
+
+	const queryHasKanji = $derived(/[\u4e00-\u9fff\u3400-\u4dbf]/.test(data.query));
 
 	const currentItemsCount = $derived(tabCounts[data.tab] ?? 0);
 </script>
@@ -317,9 +383,13 @@
 		</div>
 
 		{#if data.tab === 'vocab' || data.tab === 'jaja'}
-			{#if data.result.vocabItems && data.result.vocabItems.length > 0}
+			{@const visibleVocabItems =
+				data.tab === 'jaja'
+					? (data.result.vocabItems ?? []).filter((v) => (v.sensesJa?.length ?? 0) > 0)
+					: (data.result.vocabItems ?? [])}
+			{#if visibleVocabItems.length > 0}
 				<div class="space-y-4">
-					{#each data.result.vocabItems as item (item.id)}
+					{#each visibleVocabItems as item (item.id)}
 						<VocabEntryCard entry={item} mode={data.tab === 'jaja' ? 'jaja' : 'javi'} />
 					{/each}
 				</div>
@@ -333,13 +403,15 @@
 						Bạn có thể chuyển sang tab Hán tự / Câu mẫu hoặc nhờ Gia sư Duro AI giải thích cụm này!
 					</p>
 					<div class="mt-4 flex flex-wrap justify-center gap-2">
-						{#if tabCounts.kanji > 0}
+						{#if tabCounts.kanji > 0 || queryHasKanji}
 							<button
 								type="button"
 								onclick={() => navigateSearch({ tab: 'kanji' })}
 								class="rounded-xl border border-border-strong bg-bg-subtle px-3.5 py-2 text-xs font-bold text-text-primary hover:border-brand-yellow"
 							>
-								Xem {tabCounts.kanji} chữ Hán liên quan
+								{tabCounts.kanji > 0
+									? `Xem ${tabCounts.kanji} chữ Hán liên quan`
+									: `Tra chi tiết Hán tự trong "${data.query}"`}
 							</button>
 						{/if}
 						<button

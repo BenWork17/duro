@@ -888,11 +888,100 @@ const GODAN_ENDINGS: Record<
 	る: { a: 'ら', i: 'り', e: 'れ', o: 'ろ', te: 'って', ta: 'った' }
 };
 
+function buildAlignedRuby(surface: string, reading: string): string {
+	const hiraReading = wanakana.toHiragana(reading);
+	if (surface === hiraReading || !/[\u4e00-\u9fff\u3400-\u4dbf\u3005]/.test(surface)) {
+		return surface;
+	}
+
+	let sStart = 0;
+	let rStart = 0;
+	while (
+		sStart < surface.length &&
+		rStart < hiraReading.length &&
+		surface[sStart] === hiraReading[rStart] &&
+		wanakana.isHiragana(surface[sStart]!)
+	) {
+		sStart++;
+		rStart++;
+	}
+
+	let sEnd = surface.length;
+	let rEnd = hiraReading.length;
+	while (
+		sEnd > sStart &&
+		rEnd > rStart &&
+		surface[sEnd - 1] === hiraReading[rEnd - 1] &&
+		wanakana.isHiragana(surface[sEnd - 1]!)
+	) {
+		sEnd--;
+		rEnd--;
+	}
+
+	const lead = surface.slice(0, sStart);
+	const midSurf = surface.slice(sStart, sEnd);
+	const midRead = hiraReading.slice(rStart, rEnd);
+	const tail = surface.slice(sEnd);
+
+	if (!midSurf || !midRead || midSurf === midRead) {
+		return surface;
+	}
+
+	// Support 2-block compound verbs/nouns separated by a Hiragana connector (e.g. 連れて来る -> [連]{つ}れて[来]{き}る)
+	const compoundMatch = midSurf.match(
+		/^([\u4e00-\u9fff\u3400-\u4dbf\u3005]+)([\u3041-\u3096]+)([\u4e00-\u9fff\u3400-\u4dbf\u3005]+)$/
+	);
+	if (compoundMatch) {
+		const [, k1, anchor, k2] = compoundMatch;
+		if (k1 && anchor && k2) {
+			const idx = midRead.lastIndexOf(anchor, midRead.length - anchor.length - 1);
+			if (idx > 0) {
+				const r1 = midRead.slice(0, idx);
+				const r2 = midRead.slice(idx + anchor.length);
+				if (r1 && r2) {
+					return `${lead}[${k1}]{${r1}}${anchor}[${k2}]{${r2}}${tail}`;
+				}
+			}
+		}
+	}
+
+	return `${lead}[${midSurf}]{${midRead}}${tail}`;
+}
+
+function isIrregularIiAdjLocal(hw: string, rd: string): boolean {
+	if (hw === 'いい' || hw === 'よい' || hw === '良い') return true;
+	if (rd.endsWith('かわいい') || hw.endsWith('可愛い')) return false;
+	const suffixes = [
+		'かっこいい',
+		'カッコいい',
+		'がいい',
+		'もいい',
+		'はいい',
+		'ていい',
+		'でいい',
+		'ばいい',
+		'らいい',
+		'といい',
+		'ちょうどいい',
+		'気持ちいい',
+		'心地いい',
+		'運がいい',
+		'仲がいい',
+		'頭がいい'
+	];
+	if (suffixes.some((suf) => hw.endsWith(suf) || rd.endsWith(suf))) return true;
+	return hw.endsWith('良い') && (rd.endsWith('いい') || rd.endsWith('よい'));
+}
+
 export function generate15ConjugationsLocal(
 	headword: string,
 	readingHira: string,
 	posGroup: PosGroup
 ): ConjugationForm[] {
+	const hw = headword.trim();
+	const rd = wanakana.toHiragana(readingHira.trim() || hw);
+	if (!hw) return [];
+
 	const mk = (
 		formKey: string,
 		labelVi: string,
@@ -906,118 +995,198 @@ export function generate15ConjugationsLocal(
 		labelJp,
 		surface,
 		readingHira: reading,
-		rubyNotation: surface === reading ? surface : `[${surface}]{${reading}}`,
+		rubyNotation: buildAlignedRuby(surface, reading),
 		formulaVi
 	});
 
 	if (posGroup === 'ichidan') {
-		const sStem = headword.slice(0, -1);
-		const rStem = readingHira.slice(0, -1);
+		const sStem = hw.endsWith('る') ? hw.slice(0, -1) : hw;
+		const rStem = rd.endsWith('る') ? rd.slice(0, -1) : rd;
 		return [
-			mk('dict', 'Thể từ điển (Nguyên mẫu)', '辞書形', headword, readingHira, 'Gốc + る'),
-			mk('masu', 'Thể lịch sự (〜ます)', 'ます形', `${sStem}ます`, `${rStem}ます`, 'Bỏ る + ます'),
-			mk('nai', 'Thể phủ định (〜ない)', 'ない形', `${sStem}ない`, `${rStem}ない`, 'Bỏ る + ない'),
-			mk('te', 'Thể nối (〜て)', 'て形', `${sStem}て`, `${rStem}て`, 'Bỏ る + て'),
-			mk('ta', 'Thể quá khứ (〜た)', 'た形', `${sStem}た`, `${rStem}た`, 'Bỏ る + た'),
-			mk('nakatta', 'Quá khứ phủ định', 'なかった形', `${sStem}なかった`, `${rStem}なかった`, 'Bỏ る + なかった'),
+			mk('dictionary', 'Thể từ điển (Nguyên mẫu)', '辞書形', `${sStem}る`, `${rStem}る`, 'Nguyên mẫu động từ nhóm II (-る)'),
+			mk('polite', 'Thể lịch sự (〜ます)', 'ます形', `${sStem}ます`, `${rStem}ます`, 'Bỏ る + ます'),
+			mk('negative', 'Thể phủ định (〜ない)', 'ない形', `${sStem}ない`, `${rStem}ない`, 'Bỏ る + ない'),
+			mk('past', 'Thể quá khứ (〜た)', 'た形', `${sStem}た`, `${rStem}た`, 'Bỏ る + た'),
+			mk('te', 'Thể nối tiếp (〜て)', 'て形', `${sStem}て`, `${rStem}て`, 'Bỏ る + て'),
 			mk('potential', 'Thể khả năng (Có thể)', '可能形', `${sStem}られる`, `${rStem}られる`, 'Bỏ る + られる'),
-			mk('volitional', 'Thể ý chí (Hãy cùng)', '意向形', `${sStem}よう`, `${rStem}よう`, 'Bỏ る + よう'),
+			mk('passive', 'Thể bị động (Bị / Được)', '受身形', `${sStem}られる`, `${rStem}られる`, 'Bỏ る + られる'),
+			mk('causative', 'Thể sai khiến (Bắt / Cho phép)', '使役形', `${sStem}させる`, `${rStem}させる`, 'Bỏ る + させる'),
+			mk('causative_passive', 'Thể bị động sai khiến', '使役受身形', `${sStem}させられる`, `${rStem}させられる`, 'Bỏ る + させられる'),
+			mk('volitional', 'Thể ý chí (Hãy cùng 〜)', '意向形', `${sStem}よう`, `${rStem}よう`, 'Bỏ る + よう'),
 			mk('imperative', 'Thể mệnh lệnh', '命令形', `${sStem}ろ`, `${rStem}ろ`, 'Bỏ る + ろ'),
-			mk('prohibitive', 'Thể cấm chỉ (Cấm!)', '禁止形', `${headword}な`, `${readingHira}な`, 'V-る + な'),
-			mk('conditional_ba', 'Điều kiện (〜ば)', '仮定形', `${sStem}れば`, `${rStem}れば`, 'Bỏ る + れば'),
-			mk('conditional_tara', 'Giả định (〜たら)', 'たら形', `${sStem}たら`, `${rStem}たら`, 'V-た + ら'),
-			mk('passive', 'Thể bị động', '受身形', `${sStem}られる`, `${rStem}られる`, 'Bỏ る + られる'),
-			mk('causative', 'Thể sai khiến', '使役形', `${sStem}させる`, `${rStem}させる`, 'Bỏ る + させる'),
-			mk('causative_passive', 'Bị động sai khiến', '使役受身形', `${sStem}させられる`, `${rStem}させられる`, 'Bỏ る + させられる')
+			mk('prohibitive', 'Thể cấm chỉ (〜な)', '禁止形', `${sStem}るな`, `${rStem}るな`, 'Thể từ điển + な'),
+			mk('conditional_ba', 'Thể điều kiện giả định (〜ば)', 'ば形', `${sStem}れば`, `${rStem}れば`, 'Bỏ る + れば'),
+			mk('conditional_tara', 'Thể điều kiện (〜たら)', 'たら形', `${sStem}たら`, `${rStem}たら`, 'Bỏ る + たら'),
+			mk('desiderative', 'Thể mong muốn (〜たい)', 'たい形', `${sStem}たい`, `${rStem}たい`, 'Bỏ る + たい')
 		];
 	}
 
 	if (posGroup === 'suru') {
-		const nounS = headword.endsWith('する') ? headword.slice(0, -2) : headword;
-		const nounR = readingHira.endsWith('する') ? readingHira.slice(0, -2) : readingHira;
+		const nounS = hw.endsWith('する') ? hw.slice(0, -2) : hw;
+		const nounR = rd.endsWith('する') ? rd.slice(0, -2) : rd;
 		return [
-			mk('dict', 'Thể từ điển (Nguyên mẫu)', '辞書形', `${nounS}する`, `${nounR}する`, 'N + する'),
-			mk('masu', 'Thể lịch sự (〜ます)', 'ます形', `${nounS}します`, `${nounR}します`, 'N + します'),
-			mk('nai', 'Thể phủ định (〜ない)', 'ない形', `${nounS}しない`, `${nounR}しない`, 'N + しない'),
-			mk('te', 'Thể nối (〜て)', 'て形', `${nounS}して`, `${nounR}して`, 'N + して'),
-			mk('ta', 'Thể quá khứ (〜た)', 'た形', `${nounS}した`, `${nounR}した`, 'N + した'),
-			mk('nakatta', 'Quá khứ phủ định', 'なかった形', `${nounS}しなかった`, `${nounR}しなかった`, 'N + しなかった'),
-			mk('potential', 'Thể khả năng (Có thể)', '可能形', `${nounS}できる`, `${nounR}できる`, 'N + できる'),
-			mk('volitional', 'Thể ý chí (Hãy cùng)', '意向形', `${nounS}しよう`, `${nounR}しよう`, 'N + しよう'),
-			mk('imperative', 'Thể mệnh lệnh', '命令形', `${nounS}しろ`, `${nounR}しろ`, 'N + しろ'),
-			mk('prohibitive', 'Thể cấm chỉ (Cấm!)', '禁止形', `${nounS}するな`, `${nounR}するな`, 'N + するな'),
-			mk('conditional_ba', 'Điều kiện (〜ば)', '仮定形', `${nounS}すれば`, `${nounR}すれば`, 'N + すれば'),
-			mk('conditional_tara', 'Giả định (〜たら)', 'たら形', `${nounS}したら`, `${nounR}したら`, 'N + したら'),
-			mk('passive', 'Thể bị động', '受身形', `${nounS}される`, `${nounR}される`, 'N + される'),
-			mk('causative', 'Thể sai khiến', '使役形', `${nounS}させる`, `${nounR}させる`, 'N + させる'),
-			mk('causative_passive', 'Bị động sai khiến', '使役受身形', `${nounS}させられる`, `${nounR}させられる`, 'N + させられる')
+			mk('dictionary', 'Thể từ điển (Nguyên mẫu)', '辞書形', `${nounS}する`, `${nounR}する`, 'Danh động từ nhóm III (N + する)'),
+			mk('polite', 'Thể lịch sự (〜ます)', 'ます形', `${nounS}します`, `${nounR}します`, 'する → します'),
+			mk('negative', 'Thể phủ định (〜ない)', 'ない形', `${nounS}しない`, `${nounR}しない`, 'する → しない'),
+			mk('past', 'Thể quá khứ (〜た)', 'た形', `${nounS}した`, `${nounR}した`, 'する → した'),
+			mk('te', 'Thể nối tiếp (〜て)', 'て形', `${nounS}して`, `${nounR}して`, 'する → して'),
+			mk('potential', 'Thể khả năng (Có thể)', '可能形', `${nounS}できる`, `${nounR}できる`, 'する → できる'),
+			mk('passive', 'Thể bị động (Bị / Được)', '受身形', `${nounS}される`, `${nounR}される`, 'する → される'),
+			mk('causative', 'Thể sai khiến (Bắt / Cho phép)', '使役形', `${nounS}させる`, `${nounR}させる`, 'する → させる'),
+			mk('causative_passive', 'Thể bị động sai khiến', '使役受身形', `${nounS}させられる`, `${nounR}させられる`, 'する → させられる'),
+			mk('volitional', 'Thể ý chí (Hãy cùng 〜)', '意向形', `${nounS}しよう`, `${nounR}しよう`, 'する → しよう'),
+			mk('imperative', 'Thể mệnh lệnh', '命令形', `${nounS}しろ`, `${nounR}しろ`, 'する → しろ'),
+			mk('prohibitive', 'Thể cấm chỉ (〜な)', '禁止形', `${nounS}するな`, `${nounR}するな`, 'する + な'),
+			mk('conditional_ba', 'Thể điều kiện giả định (〜ば)', 'ば形', `${nounS}すれば`, `${nounR}すれば`, 'する → すれば'),
+			mk('conditional_tara', 'Thể điều kiện (〜たら)', 'たら形', `${nounS}したら`, `${nounR}したら`, 'する → したら'),
+			mk('desiderative', 'Thể mong muốn (〜たい)', 'たい形', `${nounS}したい`, `${nounR}したい`, 'する → したい')
 		];
 	}
 
 	if (posGroup === 'kuru') {
+		const hasKanjiKuru = hw.endsWith('来る');
+		const sPre = hasKanjiKuru ? hw.slice(0, -2) : hw.endsWith('くる') ? hw.slice(0, -2) : '';
+		const rPre = rd.endsWith('くる') ? rd.slice(0, -2) : '';
+		const kSurf = (kanaStem: string, suffix: string) =>
+			hasKanjiKuru ? `${sPre}来${suffix}` : `${sPre}${kanaStem}${suffix}`;
+
 		return [
-			mk('dict', 'Thể từ điển', '辞書形', '来る', 'くる'),
-			mk('masu', 'Thể lịch sự', 'ます形', '来ます', 'きます'),
-			mk('nai', 'Thể phủ định', 'ない形', '来ない', 'こない'),
-			mk('te', 'Thể nối (〜て)', 'て形', '来て', 'きて'),
-			mk('ta', 'Thể quá khứ', 'た形', '来た', 'きた'),
-			mk('nakatta', 'Quá khứ phủ định', 'なかった形', '来なかった', 'こなかった'),
-			mk('potential', 'Thể khả năng', '可能形', '来られる', 'こられる'),
-			mk('volitional', 'Thể ý chí', '意向形', '来よう', 'こよう'),
-			mk('imperative', 'Thể mệnh lệnh', '命令形', '来い', 'こい'),
-			mk('prohibitive', 'Thể cấm chỉ', '禁止形', '来るな', 'くるな'),
-			mk('conditional_ba', 'Điều kiện (〜ば)', '仮定形', '来れば', 'くれば'),
-			mk('conditional_tara', 'Giả định (〜たら)', 'たら形', '来たら', 'きたら'),
-			mk('passive', 'Thể bị động', '受身形', '来られる', 'こられる'),
-			mk('causative', 'Thể sai khiến', '使役形', '来させる', 'こさせる'),
-			mk('causative_passive', 'Bị động sai khiến', '使役受身形', '来させられる', 'こさせられる')
+			mk('dictionary', 'Thể từ điển (Nguyên mẫu)', '辞書形', kSurf('く', 'る'), `${rPre}くる`, 'Động từ bất quy tắc nhóm III (来る — くる)'),
+			mk('polite', 'Thể lịch sự (〜ます)', 'ます形', kSurf('き', 'ます'), `${rPre}きます`, 'くる → きます (âm き)'),
+			mk('negative', 'Thể phủ định (〜ない)', 'ない形', kSurf('こ', 'ない'), `${rPre}こない`, 'くる → こない (âm こ)'),
+			mk('past', 'Thể quá khứ (〜た)', 'た形', kSurf('き', 'た'), `${rPre}きた`, 'くる → きた (âm き)'),
+			mk('te', 'Thể nối tiếp (〜て)', 'て形', kSurf('き', 'て'), `${rPre}きて`, 'くる → きて (âm き)'),
+			mk('potential', 'Thể khả năng (Có thể)', '可能形', kSurf('こ', 'られる'), `${rPre}こられる`, 'くる → こられる (âm こ)'),
+			mk('passive', 'Thể bị động (Bị / Được)', '受身形', kSurf('こ', 'られる'), `${rPre}こられる`, 'くる → こられる (âm こ)'),
+			mk('causative', 'Thể sai khiến (Bắt / Cho phép)', '使役形', kSurf('こ', 'させる'), `${rPre}こさせる`, 'くる → こさせる (âm こ)'),
+			mk('causative_passive', 'Thể bị động sai khiến', '使役受身形', kSurf('こ', 'させられる'), `${rPre}こさせられる`, 'くる → こさせられる (âm こ)'),
+			mk('volitional', 'Thể ý chí (Hãy cùng 〜)', '意向形', kSurf('こ', 'よう'), `${rPre}こよう`, 'くる → こよう (âm こ)'),
+			mk('imperative', 'Thể mệnh lệnh', '命令形', kSurf('こ', 'い'), `${rPre}こい`, 'くる → こい (âm こ)'),
+			mk('prohibitive', 'Thể cấm chỉ (〜な)', '禁止形', kSurf('く', 'るな'), `${rPre}くるな`, 'くる + な'),
+			mk('conditional_ba', 'Thể điều kiện giả định (〜ば)', 'ば形', kSurf('く', 'れば'), `${rPre}くれば`, 'くる → くれば (âm く)'),
+			mk('conditional_tara', 'Thể điều kiện (〜たら)', 'たら形', kSurf('き', 'たら'), `${rPre}きたら`, 'くる → きたら (âm き)'),
+			mk('desiderative', 'Thể mong muốn (〜たい)', 'たい形', kSurf('き', 'たい'), `${rPre}きたい`, 'くる → きたい (âm き)')
 		];
 	}
 
 	if (posGroup === 'godan') {
-		const lastChar = readingHira.slice(-1);
+		const lastRd = rd.slice(-1);
+		const lastHw = hw.slice(-1);
+		const lastChar = GODAN_ENDINGS[lastRd] ? lastRd : lastHw;
 		const map = GODAN_ENDINGS[lastChar];
 		if (!map) return [];
-		const sStem = headword.slice(0, -1);
-		const rStem = readingHira.slice(0, -1);
-		const isIku = headword === '行く' || readingHira === 'いく';
-		const teEnd = isIku ? 'って' : map.te;
-		const taEnd = isIku ? 'った' : map.ta;
-		const causPassEnd = lastChar === 'す' ? 'させられる' : `${map.a}せられる`;
+
+		const sStem = hw.slice(0, -1);
+		const rStem = rd.slice(0, -1);
+		const isIku =
+			hw.endsWith('行く') ||
+			hw.endsWith('ゆく') ||
+			(hw.endsWith('いく') && (hw === 'いく' || hw.endsWith('ていく') || hw.endsWith('でいく'))) ||
+			((rd === 'いく' || rd === 'ゆく' || rd.endsWith('ていく') || rd.endsWith('でいく')) &&
+				lastChar === 'く');
+		const isUOnbin =
+			lastChar === 'う' &&
+			(hw.endsWith('問う') || hw.endsWith('請う') || hw.endsWith('乞う') || hw.endsWith('厭う'));
+		const isAru = (hw === 'ある' || hw === '有る' || hw === '在る') && rd === 'ある';
+		const isHonorificAru =
+			rd === 'いらっしゃる' ||
+			rd === 'おっしゃる' ||
+			rd === 'くださる' ||
+			rd === 'なさる' ||
+			rd === 'ござる';
+
+		const teEnd = isIku ? 'って' : isUOnbin ? 'うて' : map.te;
+		const taEnd = isIku ? 'った' : isUOnbin ? 'うた' : map.ta;
+		const iEnd = isHonorificAru ? 'い' : map.i;
+		const impEnd = isHonorificAru ? 'い' : map.e;
+		const negSurf = isAru ? 'ない' : `${sStem}${map.a}ない`;
+		const negRead = isAru ? 'ない' : `${rStem}${map.a}ない`;
+		const negFormula = isAru
+			? 'Ngoại lệ bất quy tắc: phủ định của ある là ない'
+			: `Cột う → ${map.a} + ない`;
+
 		return [
-			mk('dict', 'Thể từ điển (Nguyên mẫu)', '辞書形', headword, readingHira),
-			mk('masu', 'Thể lịch sự (〜ます)', 'ます形', `${sStem}${map.i}ます`, `${rStem}${map.i}ます`, 'Cột う → い + ます'),
-			mk('nai', 'Thể phủ định (〜ない)', 'ない形', `${sStem}${map.a}ない`, `${rStem}${map.a}ない`, 'Cột う → あ + ない'),
-			mk('te', 'Thể nối (〜て)', 'て形', `${sStem}${teEnd}`, `${rStem}${teEnd}`, 'Âm tiện て'),
-			mk('ta', 'Thể quá khứ (〜た)', 'た形', `${sStem}${taEnd}`, `${rStem}${taEnd}`, 'Âm tiện た'),
-			mk('nakatta', 'Quá khứ phủ định', 'なかった形', `${sStem}${map.a}なかった`, `${rStem}${map.a}なかった`),
-			mk('potential', 'Thể khả năng (Có thể)', '可能形', `${sStem}${map.e}る`, `${rStem}${map.e}る`, 'Cột う → え + る'),
-			mk('volitional', 'Thể ý chí (Hãy cùng)', '意向形', `${sStem}${map.o}う`, `${rStem}${map.o}う`, 'Cột う → お + う'),
-			mk('imperative', 'Thể mệnh lệnh', '命令形', `${sStem}${map.e}`, `${rStem}${map.e}`, 'Cột う → え'),
-			mk('prohibitive', 'Thể cấm chỉ (Cấm!)', '禁止形', `${headword}な`, `${readingHira}な`, 'V-る + な'),
-			mk('conditional_ba', 'Điều kiện (〜ば)', '仮定形', `${sStem}${map.e}ば`, `${rStem}${map.e}ば`, 'Cột う → え + ば'),
-			mk('conditional_tara', 'Giả định (〜たら)', 'たら形', `${sStem}${taEnd}ら`, `${rStem}${taEnd}ら`, 'V-た + ら'),
-			mk('passive', 'Thể bị động', '受身形', `${sStem}${map.a}れる`, `${rStem}${map.a}れる`, 'Cột う → あ + れる'),
-			mk('causative', 'Thể sai khiến', '使役形', `${sStem}${map.a}せる`, `${rStem}${map.a}せる`, 'Cột う → あ + せる'),
-			mk('causative_passive', 'Bị động sai khiến', '使役受身形', `${sStem}${causPassEnd}`, `${rStem}${causPassEnd}`)
+			mk('dictionary', 'Thể từ điển (Nguyên mẫu)', '辞書形', hw, rd, `Nguyên mẫu động từ nhóm I (-${lastChar})`),
+			mk('polite', 'Thể lịch sự (〜ます)', 'ます形', `${sStem}${iEnd}ます`, `${rStem}${iEnd}ます`, `Cột う → ${iEnd} + ます`),
+			mk('negative', 'Thể phủ định (〜ない)', 'ない形', negSurf, negRead, negFormula),
+			mk('past', 'Thể quá khứ (〜た)', 'た形', `${sStem}${taEnd}`, `${rStem}${taEnd}`, `Biến âm đuôi -${lastChar} → ${taEnd}`),
+			mk('te', 'Thể nối tiếp (〜て)', 'て形', `${sStem}${teEnd}`, `${rStem}${teEnd}`, `Biến âm đuôi -${lastChar} → ${teEnd}`),
+			mk('potential', 'Thể khả năng (Có thể)', '可能形', `${sStem}${map.e}る`, `${rStem}${map.e}る`, `Cột う → ${map.e} + る`),
+			mk('passive', 'Thể bị động (Bị / Được)', '受身形', `${sStem}${map.a}れる`, `${rStem}${map.a}れる`, `Cột う → ${map.a} + れる`),
+			mk('causative', 'Thể sai khiến (Bắt / Cho phép)', '使役形', `${sStem}${map.a}せる`, `${rStem}${map.a}せる`, `Cột う → ${map.a} + せる`),
+			mk('causative_passive', 'Thể bị động sai khiến', '使役受身形', `${sStem}${map.a}せられる`, `${rStem}${map.a}せられる`, `Cột う → ${map.a} + せられる`),
+			mk('volitional', 'Thể ý chí (Hãy cùng 〜)', '意向形', `${sStem}${map.o}う`, `${rStem}${map.o}う`, `Cột う → ${map.o}う`),
+			mk('imperative', 'Thể mệnh lệnh', '命令形', `${sStem}${impEnd}`, `${rStem}${impEnd}`, `Cột う → ${impEnd}`),
+			mk('prohibitive', 'Thể cấm chỉ (〜な)', '禁止形', `${hw}な`, `${rd}な`, 'Thể từ điển + な'),
+			mk('conditional_ba', 'Thể điều kiện giả định (〜ば)', 'ば形', `${sStem}${map.e}ば`, `${rStem}${map.e}ば`, `Cột う → ${map.e} + ば`),
+			mk('conditional_tara', 'Thể điều kiện (〜たら)', 'たら形', `${sStem}${taEnd}ら`, `${rStem}${taEnd}ら`, 'Thể quá khứ + ら'),
+			mk('desiderative', 'Thể mong muốn (〜たい)', 'たい形', `${sStem}${iEnd}たい`, `${rStem}${iEnd}たい`, 'Bỏ ます + たい')
 		];
 	}
 
 	if (posGroup === 'adj-i') {
-		const isIi = headword === 'いい' || readingHira === 'いい';
-		const sStem = isIi ? 'よ' : headword.slice(0, -1);
-		const rStem = isIi ? 'よ' : readingHira.slice(0, -1);
+		let sStem: string;
+		let rStem: string;
+		let isIi = false;
+
+		if (isIrregularIiAdjLocal(hw, rd) && hw.endsWith('いい') && rd.endsWith('いい')) {
+			sStem = `${hw.slice(0, -2)}よ`;
+			rStem = `${rd.slice(0, -2)}よ`;
+			isIi = true;
+		} else if (hw.endsWith('良い') && (rd.endsWith('いい') || rd.endsWith('よい'))) {
+			sStem = hw.slice(0, -1);
+			rStem = rd.endsWith('いい') ? `${rd.slice(0, -2)}よ` : rd.slice(0, -1);
+			isIi = true;
+		} else if (hw === 'よい' || rd === 'よい') {
+			sStem = hw.slice(0, -1);
+			rStem = rd.slice(0, -1);
+			isIi = true;
+		} else {
+			sStem = hw.endsWith('い') ? hw.slice(0, -1) : hw;
+			rStem = rd.endsWith('い') ? rd.slice(0, -1) : rd;
+		}
+
+		const souSuffix = isIi || hw === 'ない' || hw === '無い' ? 'さそう' : 'そう';
+		const notePrefix = isIi ? 'Ngoại lệ いい đổi gốc sang よ' : 'Bỏ い';
+
 		return [
-			mk('dict', 'Hiện tại khẳng định', '基本形', headword, readingHira),
-			mk('polite', 'Lịch sự khẳng định', '丁寧形', `${headword}です`, `${readingHira}です`),
-			mk('nai', 'Hiện tại phủ định', 'ない形', `${sStem}くない`, `${rStem}くない`, 'い → くない'),
-			mk('te', 'Thể nối (〜くて)', 'て形', `${sStem}くて`, `${rStem}くて`, 'い → くて'),
-			mk('ta', 'Quá khứ khẳng định', 'た形', `${sStem}かった`, `${rStem}かった`, 'い → かった'),
-			mk('nakatta', 'Quá khứ phủ định', 'なかった形', `${sStem}くなかった`, `${rStem}くなかった`),
-			mk('adverb', 'Phó từ hóa (〜く)', '連用形', `${sStem}く`, `${rStem}く`, 'い → く'),
-			mk('conditional_ba', 'Điều kiện (〜ければ)', '仮定形', `${sStem}ければ`, `${rStem}ければ`),
-			mk('conditional_tara', 'Giả định (〜かったら)', 'たら形', `${sStem}かったら`, `${rStem}かったら`),
-			mk('noun_sa', 'Danh từ hóa (〜さ)', '名詞化', `${sStem}さ`, `${rStem}さ`, 'い → さ')
+			mk('dictionary', 'Thể từ điển (Nguyên mẫu)', '辞書形', hw, rd, 'Tính từ đuôi -i nguyên mẫu'),
+			mk('polite', 'Thể lịch sự (〜です)', '丁寧形', `${hw}です`, `${rd}です`, 'Tính từ -i + です'),
+			mk('negative', 'Thể phủ định (〜くない)', 'ない形', `${sStem}くない`, `${rStem}くない`, `${notePrefix} + くない`),
+			mk('polite_negative', 'Phủ định lịch sự (〜くないです)', '丁寧否定形', `${sStem}くないです`, `${rStem}くないです`, `${notePrefix} + くないです`),
+			mk('past', 'Thể quá khứ (〜かった)', 'た形', `${sStem}かった`, `${rStem}かった`, `${notePrefix} + かった`),
+			mk('polite_past', 'Quá khứ lịch sự (〜かったです)', '丁寧過去形', `${sStem}かったです`, `${rStem}かったです`, `${notePrefix} + かったです`),
+			mk('past_negative', 'Quá khứ phủ định (〜くなかった)', '過去否定形', `${sStem}くなかった`, `${rStem}くなかった`, `${notePrefix} + くなかった`),
+			mk('te', 'Thể nối tiếp (〜くて)', 'て形', `${sStem}くて`, `${rStem}くて`, `${notePrefix} + くて`),
+			mk('adverbial', 'Phó từ hóa (〜く)', '連用形', `${sStem}く`, `${rStem}く`, `${notePrefix} + く`),
+			mk('become', 'Trở nên (〜くなる)', '変化形', `${sStem}くなる`, `${rStem}くなる`, `${notePrefix} + くなる`),
+			mk('conditional_ba', 'Thể điều kiện giả định (〜ければ)', 'ば形', `${sStem}ければ`, `${rStem}ければ`, `${notePrefix} + ければ`),
+			mk('conditional_tara', 'Thể điều kiện (〜かったら)', 'たら形', `${sStem}かったら`, `${rStem}かったら`, `${notePrefix} + かったら`),
+			mk('presumptive', 'Thể suy đoán (〜だろう)', '推量形', `${hw}だろう`, `${rd}だろう`, 'Tính từ -i + だろう'),
+			mk('appearance', 'Trông có vẻ (〜そう)', '様態形', `${sStem}${souSuffix}`, `${rStem}${souSuffix}`, `${notePrefix} + ${souSuffix}`),
+			mk('excessive', 'Quá mức (〜すぎる)', '過度形', `${sStem}すぎる`, `${rStem}すぎる`, `${notePrefix} + すぎる`)
+		];
+	}
+
+	if (posGroup === 'adj-na') {
+		const baseHw = hw.replace(/(だ|な)$/, '');
+		const baseRd = rd.replace(/(だ|な)$/, '');
+		return [
+			mk('dictionary', 'Thể từ điển (〜だ)', '辞書形', `${baseHw}だ`, `${baseRd}だ`, 'Tính từ đuôi -na + だ'),
+			mk('attributive', 'Định ngữ bổ nghĩa danh từ (〜な)', '連体形', `${baseHw}な`, `${baseRd}な`, 'Tính từ đuôi -na + な + Danh từ'),
+			mk('polite', 'Thể lịch sự (〜です)', '丁寧形', `${baseHw}です`, `${baseRd}です`, 'Tính từ đuôi -na + です'),
+			mk('negative', 'Thể phủ định (〜じゃない)', 'ない形', `${baseHw}じゃない`, `${baseRd}じゃない`, 'Tính từ đuôi -na + じゃない / ではない'),
+			mk('polite_negative', 'Phủ định lịch sự', '丁寧否定形', `${baseHw}じゃありません`, `${baseRd}じゃありません`, 'Tính từ đuôi -na + じゃありません'),
+			mk('past', 'Thể quá khứ (〜だった)', 'た形', `${baseHw}だった`, `${baseRd}だった`, 'Tính từ đuôi -na + だった'),
+			mk('polite_past', 'Quá khứ lịch sự (〜でした)', '丁寧過去形', `${baseHw}でした`, `${baseRd}でした`, 'Tính từ đuôi -na + でした'),
+			mk('past_negative', 'Quá khứ phủ định', '過去否定形', `${baseHw}じゃなかった`, `${baseRd}じゃなかった`, 'Tính từ đuôi -na + じゃなかった'),
+			mk('te', 'Thể nối tiếp (〜で)', 'て形', `${baseHw}で`, `${baseRd}で`, 'Tính từ đuôi -na + で'),
+			mk('adverbial', 'Phó từ hóa (〜に)', '連用形', `${baseHw}に`, `${baseRd}に`, 'Tính từ đuôi -na + に'),
+			mk('become', 'Trở nên (〜になる)', '変化形', `${baseHw}になる`, `${baseRd}になる`, 'Tính từ đuôi -na + になる'),
+			mk('conditional_ba', 'Thể điều kiện giả định (〜なら)', 'ば形', `${baseHw}なら`, `${baseRd}なら`, 'Tính từ đuôi -na + なら(ば)'),
+			mk('conditional_tara', 'Thể điều kiện (〜だったら)', 'たら形', `${baseHw}だったら`, `${baseRd}だったら`, 'Tính từ đuôi -na + だったら'),
+			mk('appearance', 'Trông có vẻ (〜そう)', '様態形', `${baseHw}そう`, `${baseRd}そう`, 'Tính từ đuôi -na + そう'),
+			mk('excessive', 'Quá mức (〜すぎる)', '過度形', `${baseHw}すぎる`, `${baseRd}すぎる`, 'Tính từ đuôi -na + すぎる')
 		];
 	}
 
@@ -1180,7 +1349,7 @@ export async function searchDictionary(params: {
 	signal?: AbortSignal;
 }): Promise<SearchResponse> {
 	const tab = params.tab ?? 'vocab';
-	const dir = params.dir ?? 'javi';
+	const dir = params.dir ?? 'auto';
 	try {
 		const res = await apiGet<SearchResponse>('/api/v1/dict/search', {
 			params: {
@@ -1742,7 +1911,48 @@ export async function getHealthStatus(fetchFn?: typeof fetch): Promise<HealthSta
 	}
 }
 
+export interface DailyFeaturedResponse {
+	date: string;
+	vocab?: VocabEntry | null;
+	kanji?: KanjiEntry | null;
+}
+
 export function getDailyFeaturedWord(): VocabEntry {
 	const dayOfYear = Math.floor(Date.now() / 86_400_000);
 	return FALLBACK_VOCAB[dayOfYear % FALLBACK_VOCAB.length] ?? FALLBACK_VOCAB[0];
+}
+
+export async function fetchDailyFeaturedWord(
+	params: {
+		jlpt?: string;
+		fetchFn?: typeof fetch;
+		signal?: AbortSignal;
+	} = {}
+): Promise<VocabEntry> {
+	try {
+		const res = await apiGet<DailyFeaturedResponse>('/api/v1/dict/daily', {
+			params: { jlpt: params.jlpt },
+			fetchFn: params.fetchFn,
+			signal: params.signal
+		});
+		if (res.vocab) {
+			return {
+				...res.vocab,
+				conjugations:
+					res.vocab.conjugations && res.vocab.conjugations.length > 0
+						? res.vocab.conjugations
+						: res.vocab.posGroup
+							? generate15ConjugationsLocal(
+									res.vocab.kanjiHeadword,
+									res.vocab.kanaReading,
+									res.vocab.posGroup
+								)
+							: []
+			};
+		}
+		return getDailyFeaturedWord();
+	} catch (err) {
+		if ((err as Error).name === 'AbortError') throw err;
+		return getDailyFeaturedWord();
+	}
 }

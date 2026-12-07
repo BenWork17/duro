@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Check, Copy, PenTool, Sparkles, UserCheck, Volume2 } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
-	import { convertVietnameseNameApi } from '$api/client';
+	import { convertVietnameseNameApi, foldVietnamese } from '$api/client';
+	import { cancelJapaneseSpeech } from '$japanese/tts';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { NameConvertResponse } from '$types/contracts';
 
@@ -17,31 +18,64 @@
 	let copiedField = $state<string | null>(null);
 	let converted = $state.raw<NameConvertResponse | null>(null);
 
+	let convertAbort: AbortController | null = null;
+	let convertSeq = 0;
+
+	const passportAsciiUpper = $derived(
+		converted
+			? foldVietnamese(converted.originalName || converted.normalizedVi)
+					.replace(/\s+/g, ' ')
+					.trim()
+					.toUpperCase()
+			: ''
+	);
+
 	async function handleConvert(name = fullNameInput) {
 		const trimmed = name.trim();
 		if (!trimmed) {
+			convertAbort?.abort();
 			converted = null;
+			isConverting = false;
 			return;
 		}
+		const seq = ++convertSeq;
+		convertAbort?.abort();
+		const ctrl = new AbortController();
+		convertAbort = ctrl;
 		isConverting = true;
 		try {
-			converted = await convertVietnameseNameApi(trimmed);
+			const res = await convertVietnameseNameApi(trimmed, { signal: ctrl.signal });
+			if (seq === convertSeq && !ctrl.signal.aborted) {
+				converted = res;
+			}
+		} catch (err) {
+			if ((err as Error).name === 'AbortError') return;
 		} finally {
-			isConverting = false;
+			if (seq === convertSeq) {
+				isConverting = false;
+			}
 		}
 	}
 
-	// Run initial conversion on mount
+	// Run initial conversion on mount & clean up on teardown
 	$effect(() => {
 		void handleConvert('Nguyễn Minh Tuấn');
+		return () => {
+			convertAbort?.abort();
+			cancelJapaneseSpeech();
+		};
 	});
 
 	async function copyText(key: string, value: string) {
-		await navigator.clipboard?.writeText(value);
-		copiedField = key;
-		setTimeout(() => {
-			if (copiedField === key) copiedField = null;
-		}, 1600);
+		try {
+			await navigator.clipboard?.writeText(value);
+			copiedField = key;
+			setTimeout(() => {
+				if (copiedField === key) copiedField = null;
+			}, 1600);
+		} catch {
+			// Ignore clipboard permission blocks in restricted contexts
+		}
 	}
 </script>
 
@@ -78,6 +112,7 @@
 			<input
 				type="text"
 				bind:value={fullNameInput}
+				maxlength="120"
 				placeholder="Nhập họ và tên tiếng Việt có dấu hoặc không dấu (VD: Nguyễn Minh Tuấn)..."
 				aria-label="Họ và tên tiếng Việt"
 				class="h-12 flex-1 rounded-xl border border-border-strong bg-bg-canvas px-4 text-base font-semibold text-text-primary placeholder:font-normal placeholder:text-text-muted focus:border-brand-yellow focus:outline-none"
@@ -180,7 +215,7 @@
 				</p>
 				<p class="mt-1.5 text-xs text-text-secondary">
 					Phiên âm Romaji: <strong>{converted.romaji}</strong> · Chữ in hoa hộ chiếu:
-					<strong>{converted.normalizedVi}</strong>
+					<strong>{passportAsciiUpper}</strong>
 				</p>
 				<p class="mt-2 text-[11px] text-text-muted">
 					💡 Lưu ý trên CV Nhật: Nếu ô tiêu đề ghi <strong>フリガナ</strong> hãy điền Katakana; nếu ghi

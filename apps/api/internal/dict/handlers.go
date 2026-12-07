@@ -56,6 +56,7 @@ func writeJSON(w http.ResponseWriter, status int, cacheControl string, payload a
 
 func writeProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detailVi string) {
 	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(contracts.ProblemDetail{
 		Type:      "https://duro.vn/problems/" + strings.ToLower(strings.ReplaceAll(code, "_", "-")),
@@ -205,25 +206,12 @@ func (h *Handler) HandleListGrammarClusters(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *Handler) HandleListReading(w http.ResponseWriter, r *http.Request) {
-	items, err := h.repo.ListReadingArticles(r.Context())
+	tier := strings.TrimSpace(r.URL.Query().Get("tier"))
+	jlpt := strings.TrimSpace(r.URL.Query().Get("jlpt"))
+	items, err := h.repo.ListReadingArticlesFiltered(r.Context(), tier, jlpt)
 	if err != nil {
 		writeProblem(w, r, http.StatusInternalServerError, "READING_LIST_FAILED", "Lỗi tải danh sách bài đọc", "Không thể tải danh sách bài báo tiếng Nhật.")
 		return
-	}
-	tier := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("tier")))
-	jlpt := normalizeJLPT(r.URL.Query().Get("jlpt"))
-	if tier != "" || jlpt != "" {
-		filtered := make([]contracts.ReadingArticle, 0, len(items))
-		for _, art := range items {
-			if tier != "" && tier != "all" && !strings.EqualFold(art.DifficultyTier, tier) {
-				continue
-			}
-			if jlpt != "" && !strings.EqualFold(art.JlptLevel, jlpt) {
-				continue
-			}
-			filtered = append(filtered, art)
-		}
-		items = filtered
 	}
 	writeJSON(w, http.StatusOK, "public, max-age=3600", items)
 }
@@ -243,20 +231,11 @@ func (h *Handler) HandleGetReading(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) HandleListJlptExams(w http.ResponseWriter, r *http.Request) {
-	items, err := h.repo.ListJlptExams(r.Context())
+	level := strings.TrimSpace(r.URL.Query().Get("level"))
+	items, err := h.repo.ListJlptExamsFiltered(r.Context(), level)
 	if err != nil {
 		writeProblem(w, r, http.StatusInternalServerError, "JLPT_LIST_FAILED", "Lỗi tải danh sách đề thi", "Không thể tải danh sách đề thi thử JLPT.")
 		return
-	}
-	level := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("level")))
-	if level != "" && level != "ALL" {
-		filtered := make([]contracts.JlptExam, 0, len(items))
-		for _, ex := range items {
-			if strings.EqualFold(ex.Level, level) {
-				filtered = append(filtered, ex)
-			}
-		}
-		items = filtered
 	}
 	writeJSON(w, http.StatusOK, "public, max-age=3600", items)
 }
@@ -285,6 +264,11 @@ func (h *Handler) HandleConvertName(w http.ResponseWriter, r *http.Request) {
 	} else {
 		var req contracts.NameConvertRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				writeProblem(w, r, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "Dữ liệu gửi lên quá lớn", "Kích thước yêu cầu vượt quá giới hạn cho phép.")
+				return
+			}
 			writeProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Dữ liệu gửi lên không hợp lệ", "Vui lòng truyền JSON có trường fullName.")
 			return
 		}

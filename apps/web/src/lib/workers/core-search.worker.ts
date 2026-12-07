@@ -199,7 +199,7 @@ async function ensureCoreSeedLoaded(): Promise<void> {
 			const nextItems: OmniSuggestItem[] = [];
 			const seen = new Set<string>();
 			const pushUnique = (it: OmniSuggestItem) => {
-				const k = `${it.type}:${it.id}:${it.headword}`;
+				const k = `${it.type}:${it.headword}`;
 				if (!seen.has(k)) {
 					seen.add(k);
 					nextItems.push(it);
@@ -209,41 +209,44 @@ async function ensureCoreSeedLoaded(): Promise<void> {
 			if (Array.isArray(json)) {
 				for (const it of json) pushUnique(it);
 			} else {
-				for (const it of json.hits ?? json.items ?? []) pushUnique(it);
+				const prebuiltHits = json.hits ?? json.items ?? [];
+				for (const it of prebuiltHits) pushUnique(it);
 
-				for (const v of json.vocab ?? json.vocabItems ?? []) {
-					pushUnique({
-						id: v.id,
-						type: 'vocab',
-						headword: v.kanjiHeadword,
-						reading: v.kanaReading,
-						sinoVietnamese: v.sinoVietnamese,
-						jlptLevel: v.jlptLevel,
-						shortMeaningVi: v.sensesVi?.[0]?.glossesVi?.[0] ?? ''
-					});
-				}
+				if (prebuiltHits.length === 0) {
+					for (const v of json.vocab ?? json.vocabItems ?? []) {
+						pushUnique({
+							id: v.id,
+							type: 'vocab',
+							headword: v.kanjiHeadword,
+							reading: v.kanaReading,
+							sinoVietnamese: v.sinoVietnamese,
+							jlptLevel: v.jlptLevel,
+							shortMeaningVi: v.sensesVi?.[0]?.glossesVi?.[0] ?? ''
+						});
+					}
 
-				for (const k of json.kanji ?? json.kanjiItems ?? []) {
-					pushUnique({
-						id: `kanji:${k.char}`,
-						type: 'kanji',
-						headword: k.char,
-						reading: [...(k.onyomi ?? []), ...(k.kunyomi ?? [])].slice(0, 2).join('・'),
-						sinoVietnamese: k.sinoVietnamese,
-						jlptLevel: k.jlptLevel,
-						shortMeaningVi: k.meaningVi
-					});
-				}
+					for (const k of json.kanji ?? json.kanjiItems ?? []) {
+						pushUnique({
+							id: k.char,
+							type: 'kanji',
+							headword: k.char,
+							reading: [...(k.onyomi ?? []), ...(k.kunyomi ?? [])].slice(0, 2).join('・'),
+							sinoVietnamese: k.sinoVietnamese,
+							jlptLevel: k.jlptLevel,
+							shortMeaningVi: k.meaningVi
+						});
+					}
 
-				for (const g of json.grammar ?? json.grammarItems ?? []) {
-					pushUnique({
-						id: g.id,
-						type: 'grammar',
-						headword: g.title,
-						reading: g.functionLabelVi ?? 'Ngữ pháp',
-						jlptLevel: g.jlptLevel,
-						shortMeaningVi: g.meaningVi
-					});
+					for (const g of json.grammar ?? json.grammarItems ?? []) {
+						pushUnique({
+							id: g.id,
+							type: 'grammar',
+							headword: g.title,
+							reading: g.functionLabelVi ?? 'Ngữ pháp',
+							jlptLevel: g.jlptLevel,
+							shortMeaningVi: g.meaningVi
+						});
+					}
 				}
 			}
 

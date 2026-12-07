@@ -92,7 +92,7 @@ func (g *Grounder) GroundExplain(ctx context.Context, req contracts.AIExplainReq
 		}
 	}
 
-	targetText := strings.TrimSpace(req.TargetText)
+	targetText := truncateRunes(strings.TrimSpace(req.TargetText), maxExplainTargetRunes)
 	targetID := strings.TrimSpace(req.TargetID)
 	targetType := strings.ToLower(strings.TrimSpace(req.TargetType))
 
@@ -233,9 +233,12 @@ func (g *Grounder) GroundChat(ctx context.Context, req contracts.AIChatRequest) 
 		b.VocabFacts = append(b.VocabFacts, v)
 	}
 
-	// 1. Resolve SRS target items (supports JMdict IDs, vocab:xxx, or raw headwords)
+	// 1. Resolve SRS target items (supports JMdict IDs, vocab:xxx, or raw headwords), bounded to maxSrsTargetsPerTurn
 	if g.dict != nil {
-		for _, rawID := range req.SrsTargetIDs {
+		for idx, rawID := range req.SrsTargetIDs {
+			if idx >= maxSrsTargetsPerTurn {
+				break
+			}
 			id := strings.TrimSpace(rawID)
 			if id == "" {
 				continue
@@ -254,7 +257,7 @@ func (g *Grounder) GroundChat(ctx context.Context, req contracts.AIChatRequest) 
 	}
 
 	// 2. Tokenize user message & enrich verified dictionary facts
-	msg := strings.TrimSpace(req.UserMessage)
+	msg := truncateRunes(strings.TrimSpace(req.UserMessage), maxChatMessageRunes)
 	if msg != "" && g.tok != nil && g.tok.Ready() {
 		b.Tokens = g.tok.AnalyzeText(msg)
 		if g.dict != nil {
@@ -276,6 +279,23 @@ func (g *Grounder) GroundChat(ctx context.Context, req contracts.AIChatRequest) 
 	return b
 }
 
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 || s == "" {
+		return ""
+	}
+	if utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	count := 0
+	for i := range s {
+		if count == maxRunes {
+			return s[:i]
+		}
+		count++
+	}
+	return s
+}
+
 func formatVerifiedFactsXML(b *GroundingBundle) string {
 	var sb strings.Builder
 	sb.WriteString("<VERIFIED_DURO_DICTIONARY_FACTS>\n")
@@ -295,7 +315,7 @@ func formatVerifiedFactsXML(b *GroundingBundle) string {
 			v.ID, v.KanjiHeadword, v.KanaReading, v.RubyNotation, v.SinoVietnamese, v.JlptLevel, v.PosGroup, strings.Join(glosses, "; "),
 		))
 		if v.PosGroup != "" && v.PosGroup != "noun" && v.PosGroup != "other" {
-			forms := nlp.Conjugate(v.KanjiHeadword, v.KanaReading, v.PosGroup, "")
+			forms := nlp.Conjugate(v.KanjiHeadword, v.KanaReading, v.PosGroup, strings.Join(v.PosTags, ","))
 			if len(forms) > 0 {
 				var sample []string
 				for _, f := range forms {

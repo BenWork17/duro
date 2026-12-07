@@ -6,8 +6,10 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
@@ -43,8 +45,9 @@ CREATE TABLE IF NOT EXISTS ai_usage_quotas (
 // CacheStore manages deterministic SHA-256 explanation caching (< 1ms hit) and
 // daily token/request quotas on duro_runtime.db (1 WAL writer, N readers).
 type CacheStore struct {
-	writer *sql.DB
-	reader *sql.DB
+	writer  *sql.DB
+	reader  *sql.DB
+	writeMu sync.Mutex
 }
 
 // NewCacheStore wraps writer and reader SQLite pools for duro_runtime.db.
@@ -74,18 +77,20 @@ func (c *CacheStore) InitSchema(ctx context.Context) error {
 	if c == nil || c.writer == nil {
 		return nil
 	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	if _, err := c.writer.ExecContext(ctx, runtimeCacheDDL); err != nil {
 		return fmt.Errorf("init duro_runtime.db ai cache schema: %w", err)
 	}
 	return nil
 }
 
-// BuildExplainCacheKey computes a deterministic SHA-256 hex digest for Mode 1 & Mode 3 requests.
+// BuildExplainCacheKey computes a collision-free deterministic SHA-256 hex digest for Mode 1 & Mode 3 requests.
 func BuildExplainCacheKey(req contracts.AIExplainRequest) string {
 	norm := func(s string) string {
 		return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(s))), " ")
 	}
-	raw := strings.Join([]string{
+	raw, _ := json.Marshal([]string{
 		"duro-ai-v1",
 		norm(req.Mode),
 		norm(req.TargetType),
@@ -94,8 +99,8 @@ func BuildExplainCacheKey(req contracts.AIExplainRequest) string {
 		norm(req.UserJlptLevel),
 		strings.TrimSpace(req.TargetText),
 		norm(req.CustomQuestionVi),
-	}, "|")
-	sum := sha256.Sum256([]byte(raw))
+	})
+	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
 
@@ -105,7 +110,9 @@ func IsCacheableExplain(req contracts.AIExplainRequest) bool {
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
 	switch mode {
 	case "", "micro_tutor", "register_check", "deep_translate":
-		return strings.TrimSpace(req.TargetText) != "" || strings.TrimSpace(req.TargetID) != ""
+		return strings.TrimSpace(req.TargetText) != "" ||
+			strings.TrimSpace(req.TargetID) != "" ||
+			strings.TrimSpace(req.CustomQuestionVi) != ""
 	default:
 		return false
 	}
@@ -122,7 +129,7 @@ func (c *CacheStore) GetExplain(ctx context.Context, cacheKey string) ([]contrac
 		`SELECT events_json FROM ai_explanation_cache WHERE cache_key = ?`,
 		cacheKey,
 	).Scan(&rawJSON)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
 	if err != nil {
@@ -151,6 +158,8 @@ func (c *CacheStore) PutExplain(ctx context.Context, cacheKey string, req contra
 		return err
 	}
 	now := time.Now().UTC().Unix()
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	_, err = c.writer.ExecContext(
 		ctx,
 		`INSERT INTO ai_explanation_cache (
@@ -172,7 +181,7 @@ func (c *CacheStore) PutExplain(ctx context.Context, cacheKey string, req contra
 	return err
 }
 
-// CheckAndIncrementQuota tracks daily fresh AI requests per clientKey on ai_usage_quotas.
+// CheckAndIncrementQuota atomically checks and increments daily fresh AI requests per clientKey on ai_usage_quotas.
 func (c *CacheStore) CheckAndIncrementQuota(ctx context.Context, clientKey string, dailyLimit int, tokenEst int) (bool, int, error) {
 	if c == nil || c.writer == nil || dailyLimit <= 0 {
 		return true, dailyLimit, nil
@@ -183,35 +192,28 @@ func (c *CacheStore) CheckAndIncrementQuota(ctx context.Context, clientKey strin
 	today := time.Now().UTC().Format("2006-01-02")
 	now := time.Now().UTC().Unix()
 
-	var current int
-	err := c.reader.QueryRowContext(
-		ctx,
-		`SELECT request_cnt FROM ai_usage_quotas WHERE quota_date = ? AND client_key = ?`,
-		today, clientKey,
-	).Scan(&current)
-	if err != nil && err != sql.ErrNoRows {
-		return true, dailyLimit, err
-	}
-	if current >= dailyLimit {
-		return false, 0, nil
-	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 
-	_, err = c.writer.ExecContext(
+	var updatedCount int
+	err := c.writer.QueryRowContext(
 		ctx,
 		`INSERT INTO ai_usage_quotas (quota_date, client_key, request_cnt, token_est, updated_at)
 		 VALUES (?, ?, 1, ?, ?)
 		 ON CONFLICT(quota_date, client_key) DO UPDATE SET
 		   request_cnt = ai_usage_quotas.request_cnt + 1,
 		   token_est   = ai_usage_quotas.token_est + excluded.token_est,
-		   updated_at  = excluded.updated_at`,
-		today, clientKey, max(0, tokenEst), now,
-	)
+		   updated_at  = excluded.updated_at
+		 WHERE ai_usage_quotas.request_cnt < ?
+		 RETURNING request_cnt`,
+		today, clientKey, max(0, tokenEst), now, dailyLimit,
+	).Scan(&updatedCount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, 0, nil
+	}
 	if err != nil {
-		return true, dailyLimit - current, err
+		return false, 0, err
 	}
-	rem := dailyLimit - (current + 1)
-	if rem < 0 {
-		rem = 0
-	}
+	rem := max(0, dailyLimit-updatedCount)
 	return true, rem, nil
 }

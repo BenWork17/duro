@@ -59,6 +59,9 @@ func (h *Handler) HandleTokenize(w http.ResponseWriter, r *http.Request) {
 	var req contracts.TokenizeRequest
 	dec := json.NewDecoder(r.Body)
 	if err := dec.Decode(&req); err != nil {
+		if writeMaxBytesNLP(w, r, err) {
+			return
+		}
 		writeNLPProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Không thể đọc dữ liệu văn bản cần phân tích.")
 		return
 	}
@@ -84,6 +87,9 @@ func (h *Handler) HandleTokenize(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HandleConjugate(w http.ResponseWriter, r *http.Request) {
 	var req contracts.ConjugateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if writeMaxBytesNLP(w, r, err) {
+			return
+		}
 		writeNLPProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Không thể đọc thông tin từ cần chia thể.")
 		return
 	}
@@ -108,7 +114,7 @@ func (h *Handler) HandleConjugate(w http.ResponseWriter, r *http.Request) {
 				posGroup = entry.PosGroup
 			}
 			if posTag == "" && len(entry.PosTags) > 0 {
-				posTag = entry.PosTags[0]
+				posTag = strings.Join(entry.PosTags, ",")
 			}
 		}
 	}
@@ -126,6 +132,10 @@ func (h *Handler) HandleConjugate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	normalizedGroup := NormalizePosGroup(headword, reading, posGroup, posTag)
+	if normalizedGroup == "" {
+		writeNLPProblem(w, r, http.StatusUnprocessableEntity, "UNSUPPORTED_POS", "Không thể chia thể cho từ này", "Chỉ hỗ trợ chia 15 thể cho Động từ (godan, ichidan, suru, kuru) và Tính từ (adj-i, adj-na).")
+		return
+	}
 	forms := Conjugate(headword, reading, normalizedGroup, posTag)
 	if len(forms) == 0 {
 		writeNLPProblem(w, r, http.StatusUnprocessableEntity, "UNSUPPORTED_POS", "Không thể chia thể cho từ này", "Chỉ hỗ trợ chia 15 thể cho Động từ (godan, ichidan, suru, kuru) và Tính từ (adj-i, adj-na).")
@@ -159,6 +169,9 @@ func (h *Handler) HandleDeinflectPost(w http.ResponseWriter, r *http.Request) {
 		Surface string `json:"surface"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if writeMaxBytesNLP(w, r, err) {
+			return
+		}
 		writeNLPProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Không thể đọc từ cần khôi phục nguyên mẫu.")
 		return
 	}
@@ -198,13 +211,29 @@ func (h *Handler) HandleConvertName(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req contracts.NameConvertRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.FullName) == "" {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if writeMaxBytesNLP(w, r, err) {
+			return
+		}
+		writeNLPProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Vui lòng nhập họ và tên tiếng Việt cần chuyển sang Katakana.")
+		return
+	}
+	if strings.TrimSpace(req.FullName) == "" {
 		writeNLPProblem(w, r, http.StatusBadRequest, "EMPTY_NAME", "Thiếu họ tên tiếng Việt", "Vui lòng nhập họ và tên tiếng Việt cần chuyển sang Katakana.")
 		return
 	}
 	resp := h.nameConverter(req.FullName)
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func writeMaxBytesNLP(w http.ResponseWriter, r *http.Request, err error) bool {
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		writeNLPProblem(w, r, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "Dữ liệu gửi lên quá lớn", "Kích thước yêu cầu vượt quá giới hạn cho phép.")
+		return true
+	}
+	return false
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
@@ -215,6 +244,7 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 
 func writeNLPProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detailVi string) {
 	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(contracts.ProblemDetail{
 		Type:      "https://duro.vn/problems/" + strings.ToLower(strings.ReplaceAll(code, "_", "-")),

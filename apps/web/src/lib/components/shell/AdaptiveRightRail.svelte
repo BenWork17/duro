@@ -28,7 +28,24 @@
 		}
 		return 'hidden';
 	});
+
+	let prevPath = '';
+	$effect(() => {
+		const cur = page.url.pathname + page.url.search;
+		if (prevPath && prevPath !== cur && uiPrefs.mobileProfileDrawerOpen) {
+			uiPrefs.mobileProfileDrawerOpen = false;
+		}
+		prevPath = cur;
+	});
 </script>
+
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && uiPrefs.mobileProfileDrawerOpen) {
+			uiPrefs.mobileProfileDrawerOpen = false;
+		}
+	}}
+/>
 
 <!-- Desktop Adaptive Right Rail (320px on >= 1280px) -->
 {#if railMode !== 'hidden'}
@@ -54,7 +71,12 @@
 			aria-label="Đóng ngăn hồ sơ học tập"
 		></button>
 
-		<div class="relative z-10 flex h-full w-[320px] max-w-[90vw] flex-col overflow-y-auto border-l border-border-default bg-bg-canvas shadow-2xl">
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-label={railMode === 'context' ? 'Bóc tách & Hồ sơ học tập' : 'Hồ sơ học tập Duro'}
+			class="relative z-10 flex h-full w-[320px] max-w-[90vw] flex-col overflow-y-auto border-l border-border-default bg-bg-canvas shadow-2xl"
+		>
 			<div class="flex items-center justify-between border-b border-border-default bg-bg-surface px-4 py-3">
 				<span class="text-xs font-extrabold tracking-wide text-text-primary uppercase">
 					{railMode === 'context' ? 'Bóc tách & Hồ sơ' : 'Hồ sơ học tập Duro'}

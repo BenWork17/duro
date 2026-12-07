@@ -137,6 +137,7 @@ func TestFTS5Search_AccuracyAndSub2msLatency(t *testing.T) {
 	// Warm up SQLite mmap pages & FTS5 virtual table constructors once before measuring steady-state query SLA
 	_, _ = repo.Search(ctx, "vocab", "benkyou", "auto", "", "", nil, 10)
 	_, _ = repo.Search(ctx, "vocab", "hoc tap", "auto", "", "", nil, 10)
+	_, _ = repo.Search(ctx, "vocab", "MIEN CUONG", "auto", "", "", nil, 10)
 	_, _ = repo.Search(ctx, "kanji", "日本語", "auto", "", "", nil, 10)
 
 	// 1. Romaji search: "benkyou" -> 勉強
@@ -224,8 +225,10 @@ func TestFTS5Search_AccuracyAndSub2msLatency(t *testing.T) {
 	}
 	wg.Wait()
 
-	// 5. Deinflector & Conjugator hook integration
-	repo.SetDeinflector(func(q string) *contracts.DeinflectionChain {
+	// 5. Deinflector & Conjugator hook integration (verifies ctx propagation)
+	var sawCtx context.Context
+	repo.SetDeinflector(func(dCtx context.Context, q string) *contracts.DeinflectionChain {
+		sawCtx = dCtx
 		if q == "食べさせられなかった" {
 			return &contracts.DeinflectionChain{
 				Surface:         q,
@@ -245,11 +248,131 @@ func TestFTS5Search_AccuracyAndSub2msLatency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Deinflected search failed: %v", err)
 	}
+	if sawCtx == nil {
+		t.Fatalf("expected request context propagated into DeinflectFunc")
+	}
 	if resDeinf.DeinflectionHint == nil || resDeinf.DeinflectionHint.MatchedBaseForm != "食べる" {
 		t.Fatalf("expected DeinflectionHint for 食べさせられなかった -> 食べる, got %+v", resDeinf.DeinflectionHint)
 	}
 	if len(resDeinf.VocabItems) == 0 || len(resDeinf.VocabItems[0].Conjugations) == 0 {
 		t.Fatalf("expected conjugations populated on deinflected 食べる result")
+	}
+}
+
+func TestFTS5Regressions_ErrorPropagationWildcardsNulAndLoanwordRomaji(t *testing.T) {
+	repo, _ := setupTestDictRepo(t)
+	ctx := context.Background()
+
+	// 1. Canceled context MUST return err != nil (preventing HTTP 200 Poison Cache)
+	canceledCtx, cancel := context.WithCancel(ctx)
+	cancel()
+	for _, tab := range []string{"vocab", "kanji", "grammar", "examples", "jaja"} {
+		if _, err := repo.Search(canceledCtx, tab, "勉強", "auto", "", "", nil, 10); err == nil {
+			t.Fatalf("Search(canceledCtx, tab=%q) returned nil error; expected context.Canceled", tab)
+		}
+	}
+	if _, err := repo.Suggest(canceledCtx, "勉強", 5); err == nil {
+		t.Fatalf("Suggest(canceledCtx) returned nil error; expected context.Canceled")
+	}
+
+	// Handler must return 500 with Cache-Control: no-store on canceled context (never 200 max-age=3600)
+	router := dict.NewHandler(repo).Routes()
+	reqCanceled := httptest.NewRequest(http.MethodGet, "/search?tab=vocab&q=benkyou", nil).WithContext(canceledCtx)
+	recCanceled := httptest.NewRecorder()
+	router.ServeHTTP(recCanceled, reqCanceled)
+	if recCanceled.Code == http.StatusOK {
+		t.Fatalf("expected non-200 status for canceled search request, got 200")
+	}
+	if cc := recCanceled.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("expected Cache-Control=no-store on failed search, got %q", cc)
+	}
+
+	// 2. Wildcard injection '%', '___', and radical '%' must NOT match entire database
+	for _, wild := range []string{"%", "___", `\%`} {
+		resV, err := repo.Search(ctx, "vocab", wild, "auto", "", "", nil, 20)
+		if err != nil {
+			t.Fatalf("Search(vocab, %q) unexpected error: %v", wild, err)
+		}
+		if len(resV.VocabItems) != 0 {
+			t.Errorf("Search(vocab, %q) matched %d items via unescaped LIKE wildcard; want 0", wild, len(resV.VocabItems))
+		}
+
+		resK, err := repo.Search(ctx, "kanji", wild, "auto", "", "", nil, 20)
+		if err != nil {
+			t.Fatalf("Search(kanji, %q) unexpected error: %v", wild, err)
+		}
+		if len(resK.KanjiItems) != 0 {
+			t.Errorf("Search(kanji, %q) matched %d items via unescaped LIKE wildcard; want 0", wild, len(resK.KanjiItems))
+		}
+	}
+	resRadWild, err := repo.Search(ctx, "kanji", "", "auto", "", "", []string{"%"}, 20)
+	if err != nil {
+		t.Fatalf("Search(kanji, radicals=[%%]) error: %v", err)
+	}
+	if len(resRadWild.KanjiItems) != 0 {
+		t.Errorf("Search(kanji, radicals=[%%]) matched %d items; want 0", len(resRadWild.KanjiItems))
+	}
+
+	// 3. NUL byte inside Japanese trigram & unicode queries must not raise fts5: syntax error
+	resNul, err := repo.Search(ctx, "vocab", "食べる\x00", "auto", "", "", nil, 10)
+	if err != nil {
+		t.Fatalf("Search with NUL byte failed: %v", err)
+	}
+	if len(resNul.VocabItems) == 0 {
+		t.Errorf("expected NUL-sanitized query '食べる\\x00' to match 食べる")
+	}
+
+	// 4. Japanese query on grammar tab ('たら') matches cleanly
+	resGram, err := repo.Search(ctx, "grammar", "たら", "auto", "", "", nil, 10)
+	if err != nil {
+		t.Fatalf("Search(grammar, 'たら') failed: %v", err)
+	}
+	if len(resGram.GrammarItems) == 0 {
+		t.Fatalf("expected grammar hits for Japanese query 'たら', got 0")
+	}
+
+	// 5. Loanword Katakana/Hiragana -> Hepburn Romaji normalization (M-P3-01)
+	loanCases := map[string]string{
+		"ふぁいる":   "fairu",
+		"ファイル":   "fairu",
+		"ぱーてぃー":  "paatii",
+		"パーティー":  "paatii",
+		"ゔぁいおりん": "vaiorin",
+		"ヴァイオリン": "vaiorin",
+		"しぇふ":    "shefu",
+		"ちぇっく":   "chekku",
+	}
+	for kana, wantRom := range loanCases {
+		if got := dict.HiraganaToRomaji(kana); got != wantRom {
+			t.Errorf("HiraganaToRomaji(%q) = %q, want %q", kana, got, wantRom)
+		}
+	}
+	if !dict.IsKanjiRune('ヶ') || !dict.IsKanjiRune('ヵ') || !dict.IsKanjiRune('〆') {
+		t.Errorf("expected dict.IsKanjiRune to include ヶ, ヵ, 〆")
+	}
+
+	// 6. SQL WHERE filtering for ListReadingArticlesFiltered & ListJlptExamsFiltered (M-P3-02)
+	allReading, err := repo.ListReadingArticles(ctx)
+	if err != nil || len(allReading) == 0 {
+		t.Fatalf("ListReadingArticles failed: err=%v len=%d", err, len(allReading))
+	}
+	n5Reading, err := repo.ListReadingArticlesFiltered(ctx, "easy", "N5")
+	if err != nil {
+		t.Fatalf("ListReadingArticlesFiltered failed: %v", err)
+	}
+	for _, art := range n5Reading {
+		if art.JlptLevel != "N5" {
+			t.Errorf("expected N5 reading article, got %q", art.JlptLevel)
+		}
+	}
+	n5Exams, err := repo.ListJlptExamsFiltered(ctx, "N5")
+	if err != nil {
+		t.Fatalf("ListJlptExamsFiltered failed: %v", err)
+	}
+	for _, ex := range n5Exams {
+		if ex.Level != "N5" {
+			t.Errorf("expected N5 exam, got %q", ex.Level)
+		}
 	}
 }
 
@@ -291,8 +414,10 @@ func TestDictHTTPHandlers(t *testing.T) {
 		"/radicals",
 		"/grammar-clusters",
 		"/reading",
+		"/reading?tier=easy&jlpt=N5",
 		"/reading/mua-hoa-anh-dao-va-van-hoa-hanami",
 		"/jlpt",
+		"/jlpt?level=N5",
 		"/jlpt/jlpt-n5-mock-01",
 	}
 

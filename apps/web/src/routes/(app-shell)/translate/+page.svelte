@@ -6,19 +6,21 @@
 		Languages,
 		Scale,
 		Sparkles,
+		Square,
 		Star,
 		Volume2
 	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { tokenizeJapaneseText } from '$api/client';
+	import { searchDictionary, tokenizeJapaneseText } from '$api/client';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import { saveItemToSrs } from '$db/duro-db';
+	import { cancelJapaneseSpeech, speakJapaneseText } from '$japanese/tts';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
 	import { quickLookup } from '$runes/quick-lookup.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
-	import type { TokenInfo, TokenizeResponse } from '$types/contracts';
+	import type { KanjiMiniCard, TokenInfo, TokenizeResponse } from '$types/contracts';
 
 	const SAMPLE_TEXTS = [
 		{
@@ -35,62 +37,115 @@
 		}
 	];
 
+	const POS_LABELS_VI: Record<string, string> = {
+		noun: 'Danh từ',
+		verb: 'Động từ',
+		'adj-i': 'Tính từ -i',
+		'adj-na': 'Tính từ -na',
+		adverb: 'Phó từ',
+		particle: 'Trợ từ',
+		aux: 'Trợ động từ',
+		conjunction: 'Liên từ',
+		prenominal: 'Liên thể từ',
+		prefix: 'Tiền tố',
+		suffix: 'Hậu tố',
+		interjection: 'Thán từ',
+		other: 'Từ vựng'
+	};
+
+	function formatPosLabelVi(pos: string): string {
+		const key = pos.trim().toLowerCase();
+		return POS_LABELS_VI[key] ?? pos;
+	}
+
+	function isNonWordToken(tok: TokenInfo): boolean {
+		const p = tok.pos.trim().toLowerCase();
+		return (
+			p === 'symbol' ||
+			p === 'whitespace' ||
+			tok.pos === 'Dấu câu' ||
+			/^[\p{P}\p{S}\s]+$/u.test(tok.surface)
+		);
+	}
+
 	let inputText = $state(SAMPLE_TEXTS[0].text);
 	let showRomaji = $state(true);
 	let colorizePos = $state(true);
 	let activeMode = $state<'tokenize' | 'ai_deep' | 'register_3'>('tokenize');
 	let isAnalyzing = $state(false);
+	let isSpeaking = $state(false);
 	let copied = $state(false);
 	let savedTokenSet = $state.raw<Record<string, boolean>>({});
 	let analysis = $state.raw<TokenizeResponse | null>(null);
 
 	let abortCtrl: AbortController | null = null;
 	let debounceId: ReturnType<typeof setTimeout> | null = null;
+	let tokenizeSeq = 0;
 
 	async function runTokenize(text: string) {
 		const trimmed = text.trim();
+		const seq = ++tokenizeSeq;
+		abortCtrl?.abort();
+
 		if (!trimmed) {
 			analysis = null;
+			omniSearch.focusedKanjiList = [];
 			isAnalyzing = false;
 			return;
 		}
 
-		abortCtrl?.abort();
-		abortCtrl = new AbortController();
+		const ctrl = new AbortController();
+		abortCtrl = ctrl;
 		isAnalyzing = true;
 
 		try {
 			const res = await tokenizeJapaneseText(
 				{ text: trimmed.slice(0, 5000), includeDictPreview: true },
-				{ signal: abortCtrl.signal }
+				{ signal: ctrl.signal }
 			);
+			if (seq !== tokenizeSeq || ctrl.signal.aborted) return;
 			analysis = res;
 
-			// Sync extracted Kanji into ContextualStudyRail
-			const kanjiChars = Array.from(trimmed).filter((c) => /[\u4e00-\u9fff]/.test(c));
-			const uniqueKanji = [...new SvelteSet(kanjiChars)].slice(0, 5);
+			// Fetch accurate per-character strokeCount & Sino-Vietnamese metadata for ContextualStudyRail
+			const kanjiChars = Array.from(trimmed).filter((c) => /[\u4e00-\u9fff\u3400-\u4dbf]/.test(c));
+			const uniqueKanji = [...new SvelteSet(kanjiChars)].slice(0, 6);
 			if (uniqueKanji.length > 0) {
-				omniSearch.setFocusedContext(
-					null,
-					uniqueKanji.map((ch) => {
-						const matchedTok = res.tokens.find((t) => t.surface.includes(ch));
-						return {
-							char: ch,
-							sinoVietnamese: matchedTok?.sinoVi ?? 'HÁN TỰ',
-							meaningVi: matchedTok?.shortGlossVi ?? 'Bấm để tra chi tiết Hán tự & tập chép',
-							strokeCount: 8
-						};
-					})
-				);
+				const kanjiRes = await searchDictionary({
+					q: uniqueKanji.join(''),
+					tab: 'kanji',
+					limit: 12,
+					signal: ctrl.signal
+				});
+				if (seq !== tokenizeSeq || ctrl.signal.aborted) return;
+
+				const byChar = new Map((kanjiRes.kanjiItems ?? []).map((k) => [k.char, k]));
+				const resolvedCards: KanjiMiniCard[] = [];
+				for (const ch of uniqueKanji) {
+					const k = byChar.get(ch);
+					if (k) {
+						resolvedCards.push({
+							char: k.char,
+							sinoVietnamese: k.sinoVietnamese,
+							meaningVi: k.meaningVi,
+							jlptLevel: k.jlptLevel,
+							strokeCount: k.strokeCount
+						});
+					}
+				}
+				omniSearch.setFocusedContext(null, resolvedCards);
+			} else {
+				omniSearch.focusedKanjiList = [];
 			}
 			isAnalyzing = false;
 		} catch (err) {
 			if ((err as Error).name === 'AbortError') return;
-			isAnalyzing = false;
+			if (seq === tokenizeSeq) {
+				isAnalyzing = false;
+			}
 		}
 	}
 
-	// Auto-analyze with 220ms debounce when inputText changes
+	// Auto-analyze with 220ms debounce when inputText changes + abort in-flight request on re-run/unmount
 	$effect(() => {
 		const current = inputText;
 		if (debounceId) clearTimeout(debounceId);
@@ -99,11 +154,43 @@
 		}, 220);
 		return () => {
 			if (debounceId) clearTimeout(debounceId);
+			abortCtrl?.abort();
 		};
 	});
 
+	// Cancel ongoing speech synthesis when navigating away from /translate
+	$effect(() => {
+		return () => {
+			abortCtrl?.abort();
+			cancelJapaneseSpeech();
+		};
+	});
+
+	function handleToggleSpeakParagraph() {
+		if (isSpeaking) {
+			cancelJapaneseSpeech();
+			isSpeaking = false;
+			return;
+		}
+		if (!inputText.trim()) return;
+		const started = speakJapaneseText(inputText, {
+			rate: uiPrefs.ttsRate,
+			voiceURI: uiPrefs.ttsVoiceURI,
+			onStart: () => {
+				isSpeaking = true;
+			},
+			onEnd: () => {
+				isSpeaking = false;
+			},
+			onError: () => {
+				isSpeaking = false;
+			}
+		});
+		if (started) isSpeaking = true;
+	}
+
 	function handleTokenClick(token: TokenInfo, event: MouseEvent) {
-		if (token.pos === 'Dấu câu' || !token.surface.trim()) return;
+		if (isNonWordToken(token) || !token.surface.trim()) return;
 		const el = event.currentTarget as HTMLElement;
 		quickLookup.openAt({
 			text: token.surface,
@@ -134,19 +221,23 @@
 		(analysis?.tokens ?? []).filter(
 			(t) =>
 				t.surface.trim().length > 0 &&
-				t.pos !== 'Dấu câu' &&
-				!/^[。、！？「」（）・\s]+$/.test(t.surface) &&
-				(Boolean(t.shortGlossVi) || /[\u4e00-\u9fff]/.test(t.surface))
+				!isNonWordToken(t) &&
+				(Boolean(t.shortGlossVi) || /[\u4e00-\u9fff\u3400-\u4dbf]/.test(t.surface))
 		)
 	);
 
 	async function handleCopyRuby() {
 		if (!analysis) return;
-		await navigator.clipboard?.writeText(inputText);
-		copied = true;
-		setTimeout(() => {
-			copied = false;
-		}, 1600);
+		const textToCopy = analysis.fullRubyNotation || inputText;
+		try {
+			await navigator.clipboard?.writeText(textToCopy);
+			copied = true;
+			setTimeout(() => {
+				copied = false;
+			}, 1600);
+		} catch {
+			// Ignore clipboard permission blocks in restricted contexts
+		}
 	}
 
 	async function handleSaveToken(tok: TokenInfo) {
@@ -277,17 +368,28 @@
 				<div class="flex items-center gap-2">
 					<button
 						type="button"
-						onclick={() => uiPrefs.speakJapanese(inputText)}
-						disabled={!inputText.trim()}
-						class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-1.5 text-xs font-bold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft disabled:opacity-40"
+						onclick={handleToggleSpeakParagraph}
+						disabled={!inputText.trim() && !isSpeaking}
+						class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-40 {isSpeaking
+							? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+							: 'border-border-default bg-bg-subtle text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 					>
-						<Volume2 class="h-3.5 w-3.5" />
-						Đọc đoạn văn
+						{#if isSpeaking}
+							<Square class="h-3.5 w-3.5 fill-current" />
+							Dừng đọc
+						{:else}
+							<Volume2 class="h-3.5 w-3.5" />
+							Đọc đoạn văn
+						{/if}
 					</button>
 
 					<button
 						type="button"
-						onclick={() => (inputText = '')}
+						onclick={() => {
+							cancelJapaneseSpeech();
+							isSpeaking = false;
+							inputText = '';
+						}}
 						disabled={!inputText}
 						class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary disabled:opacity-40"
 					>
@@ -348,8 +450,8 @@
 				<div class="mt-3 flex-1 rounded-xl border border-border-default bg-bg-canvas p-3.5">
 					<div class="flex flex-wrap items-end gap-x-1 gap-y-2.5 leading-[2.15]">
 						{#each analysis.tokens as tok, idx (idx)}
-							{#if tok.pos === 'Dấu câu' || /^[。、！？「」（）・\s]+$/.test(tok.surface)}
-								<span class="font-jp text-lg text-text-primary">{tok.surface}</span>
+							{#if isNonWordToken(tok)}
+								<span class="font-jp text-lg whitespace-pre-wrap text-text-primary">{tok.surface}</span>
 							{:else}
 								<button
 									type="button"
@@ -357,7 +459,7 @@
 									class="inline-flex cursor-pointer flex-col items-center rounded-lg border px-1.5 py-0.5 transition-transform hover:-translate-y-0.5 {posChipStyle(
 										tok.pos
 									)}"
-									title="{tok.baseForm} ({tok.pos}){tok.shortGlossVi
+									title="{tok.baseForm} ({formatPosLabelVi(tok.pos)}){tok.shortGlossVi
 										? ` — ${tok.shortGlossVi}`
 										: ''}"
 								>
@@ -463,7 +565,7 @@
 								{/if}
 							</div>
 							<p class="mt-0.5 truncate text-xs text-text-secondary">
-								{tok.shortGlossVi ?? tok.pos}
+								{tok.shortGlossVi ?? formatPosLabelVi(tok.pos)}
 							</p>
 						</div>
 

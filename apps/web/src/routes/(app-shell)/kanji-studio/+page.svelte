@@ -16,10 +16,14 @@
 	import PrintableWorksheetModal from '$components/kanji/PrintableWorksheetModal.svelte';
 	import { duroDb, saveItemToSrs } from '$db/duro-db';
 	import {
+		cancelJapaneseSpeech,
+		createFallbackKanjiProfile,
 		EMBEDDED_KANJI_PROFILES,
 		getKanjiProfileSync,
 		loadKanjiPracticeProfile,
 		parseKanjiQueryList,
+		preloadCoreSeedProfiles,
+		preloadKanjiVgBundle,
 		PRESET_KANJI_DECKS,
 		type KanjiPracticeProfile
 	} from '$lib/kanji/kanjivg-client';
@@ -32,6 +36,7 @@
 	let notebookKanjiChars = $state<string[]>([]);
 	let printModalOpen = $state<boolean>(false);
 	let savedToast = $state<string | null>(null);
+	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 	// Cache loaded KanjiPracticeProfiles for activeChars so switching & PDF export are instant
 	let loadedProfilesMap = $state<Record<string, KanjiPracticeProfile>>(
@@ -50,30 +55,40 @@
 		}
 	});
 
-	// Load saved Kanji from Sổ tay FSRS (Dexie) on mount
+	// Warm static 60-Kanji bundle & core-seed metadata + load saved Kanji from Sổ tay FSRS on mount
 	$effect(() => {
-		if (!browser || typeof indexedDB === 'undefined') return;
-		void (async () => {
-			try {
-				const cards = await duroDb.srsCards.limit(60).toArray();
-				const extracted: string[] = [];
-				const seen: Record<string, boolean> = {};
-				for (const c of cards) {
-					const found = parseKanjiQueryList(c.headword);
-					for (const k of found) {
-						if (!seen[k]) {
-							seen[k] = true;
-							extracted.push(k);
+		if (!browser) return;
+		void preloadKanjiVgBundle();
+		void preloadCoreSeedProfiles();
+
+		if (typeof indexedDB !== 'undefined') {
+			void (async () => {
+				try {
+					const cards = await duroDb.srsCards.limit(60).toArray();
+					const extracted: string[] = [];
+					const seen: Record<string, boolean> = {};
+					for (const c of cards) {
+						const found = parseKanjiQueryList(c.headword);
+						for (const k of found) {
+							if (!seen[k]) {
+								seen[k] = true;
+								extracted.push(k);
+							}
 						}
 					}
+					if (extracted.length > 0) {
+						notebookKanjiChars = extracted.slice(0, 16);
+					}
+				} catch {
+					// Ignore offline DB error
 				}
-				if (extracted.length > 0) {
-					notebookKanjiChars = extracted.slice(0, 16);
-				}
-			} catch {
-				// Ignore offline DB error
-			}
-		})();
+			})();
+		}
+
+		return () => {
+			if (toastTimer) clearTimeout(toastTimer);
+			cancelJapaneseSpeech();
+		};
 	});
 
 	// Ensure all activeChars have their full KanjiPracticeProfile hydrated
@@ -81,9 +96,11 @@
 		if (!browser) return;
 		const list = activeChars;
 		for (const ch of list) {
-			if (!loadedProfilesMap[ch]) {
+			if (!loadedProfilesMap[ch] || loadedProfilesMap[ch].vg.strokes.length === 0) {
 				void loadKanjiPracticeProfile(ch).then((loaded) => {
-					loadedProfilesMap = { ...loadedProfilesMap, [ch]: loaded };
+					if (loaded.char === ch) {
+						loadedProfilesMap = { ...loadedProfilesMap, [ch]: loaded };
+					}
 				});
 			}
 		}
@@ -93,7 +110,7 @@
 	const currentProfile = $derived<KanjiPracticeProfile>(
 		loadedProfilesMap[currentChar] ??
 			getKanjiProfileSync(currentChar) ??
-			EMBEDDED_KANJI_PROFILES.get('勉')!
+			createFallbackKanjiProfile(currentChar)
 	);
 
 	const activeProfilesList = $derived<KanjiPracticeProfile[]>(
@@ -101,14 +118,14 @@
 			(ch) =>
 				loadedProfilesMap[ch] ??
 				getKanjiProfileSync(ch) ??
-				EMBEDDED_KANJI_PROFILES.get('勉')!
+				createFallbackKanjiProfile(ch)
 		)
 	);
 
 	function selectPresetDeck(deckId: string, chars: string[]) {
 		if (chars.length === 0) return;
 		activeDeckId = deckId;
-		activeChars = [...chars];
+		activeChars = Array.from(new Set(chars));
 		activeCharIdx = 0;
 	}
 
@@ -130,9 +147,9 @@
 				targetId: currentProfile.char,
 				headword: currentProfile.char,
 				reading:
-					currentProfile.onyomi[0] ??
-					currentProfile.kunyomi[0] ??
-					currentProfile.clozePrompts[0]?.readingHiragana ??
+					currentProfile.onyomi[0] ||
+					currentProfile.kunyomi[0] ||
+					currentProfile.clozePrompts[0]?.readingHiragana ||
 					currentProfile.char,
 				meaningVi: currentProfile.meaningVi,
 				sinoVi: currentProfile.sinoVietnamese,
@@ -141,8 +158,10 @@
 				exampleVi: currentProfile.clozePrompts[0]?.meaningVi
 			});
 			savedToast = `Đã lưu chữ 「${currentProfile.char}」 (${currentProfile.sinoVietnamese}) vào Sổ tay chống quên FSRS!`;
-			setTimeout(() => {
+			if (toastTimer) clearTimeout(toastTimer);
+			toastTimer = setTimeout(() => {
 				savedToast = null;
+				toastTimer = null;
 			}, 2800);
 		} catch {
 			// Safe fallback
@@ -187,7 +206,7 @@
 					href={resolve('/kanji-studio/kana')}
 					class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary shadow-xs transition-colors hover:border-brand-yellow hover:bg-bg-canvas"
 				>
-					<BookOpen class="h-4 w-4 text-brand-yellow-active" />
+					<BookOpen class="h-4 w-4 text-brand-yellow-text" />
 					Bảng chữ cái Kana (あ/ア)
 				</a>
 
@@ -196,7 +215,7 @@
 					onclick={handleSaveCurrentKanjiToNotebook}
 					class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary shadow-xs transition-colors hover:border-brand-yellow"
 				>
-					<BookMarked class="h-4 w-4 text-brand-yellow-active" />
+					<BookMarked class="h-4 w-4 text-brand-yellow-text" />
 					Lưu chữ 「{currentProfile.char}」 vào Sổ tay
 				</button>
 
@@ -223,7 +242,7 @@
 		<div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="flex items-center gap-1 text-xs font-bold text-text-secondary">
-					<Layers class="h-3.5 w-3.5 text-brand-yellow-active" />
+					<Layers class="h-3.5 w-3.5 text-brand-yellow-text" />
 					Chọn bộ chữ:
 				</span>
 
@@ -292,7 +311,7 @@
 
 		<!-- Character Queue Strip -->
 		<div class="mt-3.5 flex flex-wrap items-center gap-2 border-t border-border-default pt-3">
-			{#each activeChars as ch, idx (ch)}
+			{#each activeChars as ch, idx (`${idx}:${ch}`)}
 				{@const meta = loadedProfilesMap[ch] ?? getKanjiProfileSync(ch)}
 				{@const isSelected = idx === activeCharIdx}
 				{@const doneScore = completedSet[ch]}
@@ -307,11 +326,15 @@
 				>
 					<span class="font-jp text-lg font-bold">{ch}</span>
 					<div class="leading-tight">
-						<span data-hanviet-badge class="block text-[10px] font-extrabold text-brand-yellow-active">
+						<span data-hanviet-badge class="block text-[10px] font-extrabold text-brand-yellow-text">
 							{meta?.sinoVietnamese ?? 'HÁN TỰ'}
 						</span>
 						<span class="block text-[10px] text-text-secondary">
-							{doneScore !== undefined ? `Đã chép ${doneScore}%` : `${meta?.vg.strokeCount ?? '—'} nét`}
+							{doneScore !== undefined
+								? `Đã chép ${doneScore}%`
+								: meta && meta.vg.strokeCount > 0
+									? `${meta.vg.strokeCount} nét`
+									: '— nét'}
 						</span>
 					</div>
 					{#if doneScore !== undefined}

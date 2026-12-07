@@ -43,6 +43,11 @@ export const MAX_ACTIVE_GHOSTS = 15;
 export const LEECH_THRESHOLD = 3;
 
 /**
+ * Shared Kanji character matcher covering CJK Unified Ideographs, CJK Extension A, and iteration mark 々.
+ */
+export const KANJI_CHAR_RE = /[\u4e00-\u9fff\u3400-\u4dbf\u3005]/;
+
+/**
  * Canonical 19 FSRS-5 default weights matching go-fsrs / ts-fsrs v4.7+
  */
 export const DEFAULT_FSRS_V5_WEIGHTS: readonly number[] = [
@@ -58,6 +63,10 @@ export interface SyncMetadata {
 	syncedAt: string | null;
 	deletedAt: string | null;
 	version: number;
+	/** W3C IndexedDB numeric key: 1 = active (deletedAt === null), 0 = soft-deleted */
+	activeNum?: 0 | 1;
+	/** W3C IndexedDB numeric key: 1 = pending cloud sync (syncedAt === null), 0 = synced */
+	syncPending?: 0 | 1;
 }
 
 export interface OptionalSyncMetadata {
@@ -67,6 +76,8 @@ export interface OptionalSyncMetadata {
 	syncedAt?: string | null;
 	deletedAt?: string | null;
 	version?: number;
+	activeNum?: 0 | 1;
+	syncPending?: 0 | 1;
 }
 
 // =============================================================================
@@ -77,6 +88,8 @@ export interface StudyFolder extends SyncMetadata {
 	name: string;
 	description?: string;
 	parentFolderId: string | null;
+	/** W3C IndexedDB valid string key: '' for root folders, parentFolderId for tier-2 folders */
+	parentFolderKey?: string;
 	icon: string;
 	colorTag: FolderColorTag;
 	tags: string[];
@@ -140,6 +153,8 @@ export interface SrsCard extends SyncMetadata {
 	lapses: number;
 	state: FsrsCardStateNum;
 	lastReviewAt: string | null;
+	/** Accumulated Vacation Freeze shift (ms) applied to last_review until the next review of this card */
+	pendingFreezeOffsetMs?: number;
 
 	// Multi-modal & Cross-pillar extensions
 	lastModality: RecallModality | null;
@@ -150,6 +165,7 @@ export interface SrsCard extends SyncMetadata {
 	// Leech Clinic & Error Tracking
 	totalWrongCount: number;
 	isLeech: boolean;
+	leechNum?: 0 | 1;
 	leechFlaggedAt: string | null;
 	leechResolvedCount: number;
 	confusedWithIds: string[];
@@ -157,6 +173,7 @@ export interface SrsCard extends SyncMetadata {
 	personalMnemonicVi: string | null;
 
 	isSuspended: boolean;
+	suspendedNum?: 0 | 1;
 }
 
 // =============================================================================
@@ -181,10 +198,12 @@ export interface SrsReviewLog {
 	modality: RecallModality;
 	responseTimeMs: number;
 	hintsUsedCount: number;
+	editsCount?: number;
 	copybookAccuracy?: number;
 	confusedDistractorId?: string | null;
 	reviewedAt: string;
 	syncedAt: string | null;
+	syncPending?: 0 | 1;
 }
 
 // =============================================================================
@@ -233,6 +252,7 @@ export interface ErrorBankEntry extends SyncMetadata {
 	errorCategory: ErrorCategory;
 	occurrenceCount: number;
 	isLeech: boolean;
+	leechNum?: 0 | 1;
 	lastErrorAt: string;
 	sampleMistakeSnapshot: string;
 	confusableHint?: ConfusableTwinHint;
@@ -291,6 +311,7 @@ export interface JlptSectionScoreRecord {
 	maxScore: number;
 	minPassScore: number;
 	passed: boolean;
+	isPassed?: boolean;
 }
 
 export interface JlptExamAttempt extends OptionalSyncMetadata {
@@ -303,9 +324,14 @@ export interface JlptExamAttempt extends OptionalSyncMetadata {
 	answersMap: Record<string, string>;
 	flaggedQuestionIds?: string[];
 	currentQuestionIndex?: number;
+	currentQuestionId?: string;
+	isPaused?: boolean;
 	totalScore?: number;
 	maxScore?: number;
 	passed?: boolean;
+	isPassed?: boolean;
+	hasParalysisFailure?: boolean;
+	ghostPushedCount?: number;
 	sectionScores?: Record<string, number | JlptSectionScoreRecord> | JlptSectionScoreRecord[];
 	submittedAt?: string | null;
 }
@@ -319,8 +345,11 @@ export interface ReadingArticleProgress extends OptionalSyncMetadata {
 	articleSlug: string;
 	articleId?: string;
 	status: 'unread' | 'in_progress' | 'reading' | 'completed' | string;
-	isBookmarked: boolean | number;
+	/** Stored as 0 | 1 in Dexie v2 for valid W3C IndexedDB indexing; accepts boolean for write compatibility */
+	isBookmarked: 0 | 1 | boolean | number;
+	progressPct?: number;
 	scrollPct?: number;
+	scrollPercent?: number;
 	lastSentenceIndex?: number;
 	completedAt?: string | null;
 }
@@ -330,9 +359,11 @@ export interface ReadingArticleProgress extends OptionalSyncMetadata {
 // =============================================================================
 
 export interface AiConversationMessageRecord {
+	id?: string;
 	role: 'user' | 'assistant';
 	contentRuby: string;
 	translationVi?: string;
+	missionCompletedIds?: string[];
 	timestamp?: string;
 }
 
@@ -349,6 +380,16 @@ export interface AiConversationThread extends OptionalSyncMetadata {
 // 12. searchHistory — Recent Dictionary & Translation Queries
 // =============================================================================
 
+export interface SearchHistoryMeta {
+	headword?: string;
+	reading?: string;
+	sinoVi?: string;
+	jlptLevel?: string;
+	summaryVi?: string;
+	targetType?: string;
+	targetId?: string;
+}
+
 export interface SearchHistoryItem {
 	id: string;
 	tab: string;
@@ -358,6 +399,8 @@ export interface SearchHistoryItem {
 	reading?: string;
 	sinoVi?: string;
 	jlptLevel?: string;
+	targetType?: string;
+	targetId?: string;
 	searchedAt: string;
 }
 
@@ -372,6 +415,8 @@ export interface VacationFreezeConfig {
 	plannedDays: number;
 	accumulatedFreezeDays: number;
 	freezeOffsetMs: number;
+	/** Local YYYY-MM-DD date on which Vacation Freeze ended, protecting streak continuity when resuming study */
+	graceStudyDateLocal?: string | null;
 }
 
 export interface UserUnifiedSettings extends OptionalSyncMetadata {

@@ -1,9 +1,14 @@
 <script lang="ts">
 	import {
 		commitByodImport,
+		detectFullStudyBackupMeta,
 		exportStudyBackupJson,
+		MAX_BYOD_FILE_BYTES,
+		MAX_BYOD_ROWS,
+		MAX_BYOD_TEXTAREA_BYTES,
 		parseByodCsvText,
 		parseByodJsonText,
+		restoreFullStudyBackupJson,
 		serializeCardsToCsv,
 		type ParsedByodRow
 	} from '$db/csv-import-export';
@@ -35,6 +40,8 @@
 	let formatKind = $state<'csv' | 'json'>('csv');
 	let targetFolderId = $state(SYSTEM_DEFAULT_FOLDER_ID);
 	let rawInputText = $state(SAMPLE_CSV);
+	let uploadedLargeText = $state<string | null>(null);
+	let uploadedLargeFileLabel = $state<string | null>(null);
 	let statusBanner = $state<string | null>(null);
 	let errorBanner = $state<string | null>(null);
 	let importing = $state(false);
@@ -45,42 +52,96 @@
 		}
 	});
 
-	const previewRows = $derived.by<ParsedByodRow[]>(() => {
-		const trimmed = rawInputText.trim();
-		if (!trimmed) return [];
+	const effectiveInputText = $derived(uploadedLargeText ?? rawInputText);
+
+	const fullBackupMeta = $derived(detectFullStudyBackupMeta(effectiveInputText));
+
+	const parsedPreviewResult = $derived.by<{ rows: ParsedByodRow[]; truncatedCount: number }>(() => {
+		const trimmed = effectiveInputText.trim();
+		if (!trimmed) return { rows: [], truncatedCount: 0 };
 		try {
 			if (formatKind === 'json' || trimmed.startsWith('{') || trimmed.startsWith('[')) {
-				return parseByodJsonText(trimmed);
+				return { rows: parseByodJsonText(trimmed), truncatedCount: 0 };
 			}
-			return parseByodCsvText(trimmed).rows;
+			const csvReport = parseByodCsvText(trimmed);
+			return { rows: csvReport.rows, truncatedCount: csvReport.truncatedCount ?? 0 };
 		} catch {
-			return [];
+			return { rows: [], truncatedCount: 0 };
 		}
 	});
+
+	const previewRows = $derived(parsedPreviewResult.rows);
 
 	async function handleFileUpload(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		if (!file) return;
+
+		if (file.size > MAX_BYOD_FILE_BYTES) {
+			errorBanner = `Tệp "${file.name}" vượt quá giới hạn an toàn 5 MB (${(file.size / (1024 * 1024)).toFixed(2)} MB). Vui lòng chia nhỏ tệp trước khi tải lên.`;
+			statusBanner = null;
+			input.value = '';
+			return;
+		}
+
 		const text = await file.text();
 		formatKind = file.name.toLowerCase().endsWith('.json') ? 'json' : 'csv';
-		rawInputText = text;
-		statusBanner = `Đã nạp tệp "${file.name}" (${previewRows.length} mục hợp lệ).`;
+
+		if (file.size > MAX_BYOD_TEXTAREA_BYTES || text.length > MAX_BYOD_TEXTAREA_BYTES) {
+			uploadedLargeText = text;
+			uploadedLargeFileLabel = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+		} else {
+			uploadedLargeText = null;
+			uploadedLargeFileLabel = null;
+			rawInputText = text;
+		}
+
+		const backupInfo = detectFullStudyBackupMeta(text);
+		if (backupInfo.isFullBackup) {
+			statusBanner = `Đã nạp Bản sao lưu Toàn vẹn FSRS "${file.name}" (${backupInfo.folderCount} sổ tay · ${backupInfo.cardCount} thẻ).`;
+		} else {
+			const count =
+				formatKind === 'json' || text.trim().startsWith('{') || text.trim().startsWith('[')
+					? parseByodJsonText(text).length
+					: parseByodCsvText(text).rows.length;
+			statusBanner = `Đã nạp tệp "${file.name}" (${count} mục hợp lệ).`;
+		}
 		errorBanner = null;
 	}
 
 	async function handleCommitImport() {
-		if (previewRows.length === 0) {
-			errorBanner = 'Không tìm thấy dòng hợp lệ (cần tối thiểu cột Từ tiếng Nhật và Nghĩa tiếng Việt).';
+		if (importing) return;
+		const trimmed = effectiveInputText.replace(/^\uFEFF/, '').trim();
+		if (!trimmed) {
+			errorBanner = 'Vui lòng dán dữ liệu hoặc tải tệp CSV / TSV / JSON lên trước khi nhập.';
 			return;
 		}
+
 		importing = true;
 		errorBanner = null;
 		try {
+			if (trimmed.startsWith('{')) {
+				const restored = await restoreFullStudyBackupJson(trimmed);
+				if (restored !== null) {
+					statusBanner = `Đã khôi phục nguyên vẹn 100% Bản sao lưu FSRS: ${restored.restoredCards} thẻ (bảo toàn Stability, Difficulty, Reps & Ghi chú) và ${restored.restoredFolders} Sổ tay 2 tầng!`;
+					return;
+				}
+			}
+
+			if (previewRows.length === 0) {
+				errorBanner =
+					'Không tìm thấy dòng hợp lệ (cần tối thiểu cột Từ tiếng Nhật và Nghĩa tiếng Việt).';
+				return;
+			}
+
 			const res = await commitByodImport(previewRows, targetFolderId);
-			statusBanner = `Đã nhập thành công ${res.importedCount} mục vào Sổ tay FSRS (tự động bổ sung âm Hán Việt & phân loại)!`;
+			const truncNote =
+				parsedPreviewResult.truncatedCount > 0
+					? ` (đã giới hạn tối đa ${MAX_BYOD_ROWS.toLocaleString('vi-VN')} dòng/lần)`
+					: '';
+			statusBanner = `Đã nhập thành công ${res.importedCount} mục vào Sổ tay FSRS${truncNote} (tự động bổ sung âm Hán Việt & phân loại)!`;
 		} catch (err) {
-			errorBanner = `Lỗi khi nhập dữ liệu: ${(err as Error).message}`;
+			errorBanner = `Lỗi khi nhập/khôi phục dữ liệu: ${(err as Error).message}`;
 		} finally {
 			importing = false;
 		}
@@ -100,7 +161,11 @@
 
 	function handleExportCsv() {
 		const csv = serializeCardsToCsv(cardsForExport, true);
-		triggerDownload(`duro-notebook-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8');
+		triggerDownload(
+			`duro-notebook-${new Date().toISOString().slice(0, 10)}.csv`,
+			csv,
+			'text/csv;charset=utf-8'
+		);
 		statusBanner = `Đã xuất ${cardsForExport.length} thẻ ra file CSV chuẩn UTF-8 (mở trực tiếp bằng Excel / Anki).`;
 	}
 
@@ -193,7 +258,8 @@
 							<span class="text-xs font-bold text-text-primary">Chọn Sổ tay đích:</span>
 							<select
 								bind:value={targetFolderId}
-								class="mt-1 w-full rounded-xl border border-border-strong bg-bg-canvas px-3 py-2 text-sm font-medium text-text-primary"
+								disabled={fullBackupMeta.isFullBackup}
+								class="mt-1 w-full rounded-xl border border-border-strong bg-bg-canvas px-3 py-2 text-sm font-medium text-text-primary disabled:opacity-60"
 							>
 								{#each folders as f (f.id)}
 									<option value={f.id}>
@@ -204,7 +270,9 @@
 						</label>
 
 						<label class="block">
-							<span class="text-xs font-bold text-text-primary">Tải tệp lên (.csv, .tsv, .json):</span>
+							<span class="text-xs font-bold text-text-primary">
+								Tải tệp lên (.csv, .tsv, .json · tối đa 5 MB):
+							</span>
 							<div class="mt-1 flex items-center gap-2">
 								<input
 									type="file"
@@ -225,6 +293,8 @@
 								type="button"
 								onclick={() => {
 									formatKind = 'csv';
+									uploadedLargeText = null;
+									uploadedLargeFileLabel = null;
 									rawInputText = SAMPLE_CSV;
 								}}
 								class="text-xs font-semibold text-text-secondary underline hover:text-text-primary"
@@ -232,18 +302,50 @@
 								Nạp dữ liệu mẫu
 							</button>
 						</div>
-						<textarea
-							rows="5"
-							bind:value={rawInputText}
-							class="mt-1.5 w-full rounded-xl border border-border-strong bg-bg-canvas p-3 font-mono text-xs text-text-primary focus:border-brand-yellow focus:outline-none"
-						></textarea>
+
+						{#if uploadedLargeFileLabel}
+							<div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-3.5 py-2.5 text-xs font-semibold text-text-on-yellow">
+								<span>
+									Đang giữ tệp lớn <strong>{uploadedLargeFileLabel}</strong> trong bộ đệm an toàn
+									(ẩn khỏi ô nhập để giao diện mượt 60fps).
+								</span>
+								<button
+									type="button"
+									onclick={() => {
+										uploadedLargeText = null;
+										uploadedLargeFileLabel = null;
+									}}
+									class="rounded-lg bg-bg-surface px-2.5 py-1 text-xs font-bold text-text-primary hover:bg-bg-yellow-soft"
+								>
+									Chuyển về ô dán văn bản
+								</button>
+							</div>
+						{:else}
+							<textarea
+								rows="5"
+								bind:value={rawInputText}
+								class="mt-1.5 w-full rounded-xl border border-border-strong bg-bg-canvas p-3 font-mono text-xs text-text-primary focus:border-brand-yellow focus:outline-none"
+							></textarea>
+						{/if}
 					</div>
 
 					<!-- Auto-detected Column Preview -->
 					<div class="rounded-xl border border-border-default bg-bg-canvas p-3">
-						<div class="flex items-center justify-between text-xs font-bold text-text-primary">
-							<span>Xem trước nhận diện tự động ({previewRows.length} mục hợp lệ)</span>
-							<span class="text-text-muted">Tự điền Hán Việt nếu để trống</span>
+						<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-text-primary">
+							{#if fullBackupMeta.isFullBackup}
+								<span class="rounded-lg bg-bg-yellow-soft px-2.5 py-1 text-text-on-yellow">
+									📦 Bản sao lưu Toàn vẹn FSRS: {fullBackupMeta.folderCount} sổ tay 2 tầng · {fullBackupMeta.cardCount} thẻ DSR
+								</span>
+							{:else}
+								<span>Xem trước nhận diện tự động ({previewRows.length} mục hợp lệ)</span>
+							{/if}
+							<span class="text-text-muted">
+								{#if parsedPreviewResult.truncatedCount > 0}
+									Đã cắt bớt {parsedPreviewResult.truncatedCount} dòng vượt trần {MAX_BYOD_ROWS.toLocaleString('vi-VN')}
+								{:else}
+									Tự điền Hán Việt nếu để trống
+								{/if}
+							</span>
 						</div>
 
 						{#if previewRows.length > 0}
@@ -259,7 +361,7 @@
 										</tr>
 									</thead>
 									<tbody>
-										{#each previewRows.slice(0, 8) as r (r.targetId)}
+										{#each previewRows.slice(0, 8) as r, idx (`${idx}:${r.targetId}`)}
 											<tr class="border-b border-border-default/60">
 												<td class="py-1.5 pr-3 font-semibold uppercase text-text-muted">
 													{r.targetType}
@@ -288,12 +390,16 @@
 						</button>
 						<button
 							type="button"
-							disabled={importing || previewRows.length === 0}
+							disabled={importing || (previewRows.length === 0 && !fullBackupMeta.isFullBackup)}
 							onclick={handleCommitImport}
 							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-5 py-2 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover disabled:opacity-50"
 						>
 							<FileUp class="h-4 w-4" />
-							Nhập {previewRows.length} mục vào Sổ tay FSRS
+							{#if fullBackupMeta.isFullBackup}
+								Khôi phục Bản sao lưu FSRS ({fullBackupMeta.cardCount} thẻ)
+							{:else}
+								Nhập {previewRows.length} mục vào Sổ tay FSRS
+							{/if}
 						</button>
 					</div>
 				</div>

@@ -21,6 +21,7 @@ class QuickLookupController {
 	tokenHint = $state.raw<TokenInfo | null>(null);
 
 	#abortCtrl: AbortController | null = null;
+	#lookupSeq = 0;
 
 	openAt = (params: { text: string; rect: DOMRect | AnchorBox; token?: TokenInfo | null }) => {
 		const cleaned = params.text.trim();
@@ -48,17 +49,20 @@ class QuickLookupController {
 			activeEl &&
 			(activeEl.tagName === 'INPUT' ||
 				activeEl.tagName === 'TEXTAREA' ||
+				activeEl.tagName === 'SELECT' ||
 				(activeEl as HTMLElement).isContentEditable)
 		) {
 			return;
 		}
 
-		const anchorNode = sel.anchorNode;
-		if (anchorNode instanceof Element && anchorNode.closest('[data-quick-lookup-popover]')) {
-			return;
-		}
-		if (anchorNode?.parentElement?.closest('[data-quick-lookup-popover]')) {
-			return;
+		for (const node of [sel.anchorNode, sel.focusNode]) {
+			const el = node instanceof Element ? node : node?.parentElement;
+			if (
+				el?.closest('[data-quick-lookup-popover]') ||
+				el?.closest('input, textarea, select, [contenteditable="true"]')
+			) {
+				return;
+			}
 		}
 
 		const text = sel.toString().trim();
@@ -74,12 +78,14 @@ class QuickLookupController {
 	};
 
 	close = () => {
+		this.#lookupSeq += 1;
 		this.#abortCtrl?.abort();
 		this.isOpen = false;
 		this.isLoading = false;
 	};
 
 	async #lookupTerm(term: string) {
+		const seq = ++this.#lookupSeq;
 		this.#abortCtrl?.abort();
 		this.#abortCtrl = new AbortController();
 		this.isLoading = true;
@@ -89,18 +95,21 @@ class QuickLookupController {
 		try {
 			const res = await searchDictionary({
 				q: term,
-				tab: term.length === 1 && /[\u4e00-\u9fff]/.test(term) ? 'kanji' : 'vocab',
-				dir: 'javi',
+				tab: term.length === 1 && /[\u4e00-\u9fff\u3400-\u4dbf]/.test(term) ? 'kanji' : 'vocab',
+				dir: 'auto',
 				limit: 4,
 				signal: this.#abortCtrl.signal
 			});
+			if (seq !== this.#lookupSeq) return;
 
 			this.matchedVocab = res.vocabItems?.[0] ?? null;
 			this.matchedKanji = res.kanjiItems?.[0] ?? null;
 			this.isLoading = false;
 		} catch (err) {
 			if ((err as Error).name === 'AbortError') return;
-			this.isLoading = false;
+			if (seq === this.#lookupSeq) {
+				this.isLoading = false;
+			}
 		}
 	}
 }

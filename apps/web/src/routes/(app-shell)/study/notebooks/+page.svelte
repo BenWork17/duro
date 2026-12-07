@@ -141,9 +141,9 @@
 
 <div class="mx-auto max-w-5xl space-y-5 pb-10">
 	<StudySubNav
-		dueCount={snap.masteryCounts.fading_due}
+		dueCount={snap.dueCardCount}
 		ghostCount={snap.activeGhosts.length}
-		leechCount={snap.errors.filter((e) => e.isLeech).length}
+		leechCount={snap.activeLeechCount}
 		foldersCount={snap.folders.length}
 		isFrozen={snap.settings.vacationFreeze.isActive}
 	/>

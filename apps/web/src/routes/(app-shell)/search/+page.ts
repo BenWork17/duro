@@ -8,7 +8,7 @@ const VALID_DIRS = new Set<SearchDirection>(['auto', 'javi', 'vija']);
 export const load: PageLoad = async ({ url, fetch }) => {
 	const q = (url.searchParams.get('q') ?? '').trim();
 	const rawTab = (url.searchParams.get('tab') ?? 'vocab') as SearchTab;
-	const rawDir = (url.searchParams.get('dir') ?? 'javi') as SearchDirection;
+	const rawDir = (url.searchParams.get('dir') ?? 'auto') as SearchDirection;
 	const jlpt = url.searchParams.get('jlpt') ?? '';
 	const radicalsParam = url.searchParams.get('radicals') ?? '';
 	const radicals = radicalsParam
@@ -19,7 +19,7 @@ export const load: PageLoad = async ({ url, fetch }) => {
 		: [];
 
 	const tab: SearchTab = VALID_TABS.has(rawTab) ? rawTab : 'vocab';
-	const dir: SearchDirection = VALID_DIRS.has(rawDir) ? rawDir : 'javi';
+	const dir: SearchDirection = VALID_DIRS.has(rawDir) ? rawDir : 'auto';
 
 	let result: SearchResponse | null = null;
 	if (q || radicals.length > 0) {

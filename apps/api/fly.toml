@@ -10,7 +10,7 @@ kill_timeout = "10s"
   PORT = "8080"
   DURO_ENV = "production"
   DURO_PROXY_MODE = "fly"
-  DURO_DICT_DB_PATH = "/data/duro_dict.db"
+  DURO_DICT_DB_PATH = "/app/seed/duro_dict.db"
   DURO_RUNTIME_DB_PATH = "/data/duro_runtime.db"
 
 [[mounts]]

@@ -1,3 +1,4 @@
+import { parseRubyNotation } from '$japanese/ruby-parser';
 import type { JlptLevel, ReadingArticle, RubySegment } from '$types/contracts';
 
 export interface ArticleVocabItem {
@@ -14,54 +15,11 @@ export function nowIsoString(): string {
 }
 
 /**
- * Finite-State Scanner O(n) tách chuỗi ký pháp `[漢字]{ふりがな}` sang mảng `RubySegment[]`.
- * Tuyệt đối không dùng RegExp backtracking và không dùng `{@html}` (0% XSS).
+ * Ủy quyền hoàn toàn phân tích `[漢字]{ふりがな}` sang bộ Finite-State Scanner chuẩn `parseRubyNotation(..., false)`.
+ * Bảo toàn 100% ngoặc vuông tĩnh, xử lý đúng `[` lồng nhau, chuẩn hóa Katakana -> Hiragana, 0% XSS.
  */
 export function parseArticleRubySegments(raw: string): RubySegment[] {
-	const segments: RubySegment[] = [];
-	const len = raw.length;
-	let i = 0;
-	let plainStart = 0;
-
-	const flushPlain = (end: number) => {
-		if (end > plainStart) {
-			const text = raw.slice(plainStart, end);
-			if (text) segments.push({ t: text });
-		}
-	};
-
-	while (i < len) {
-		if (raw.charCodeAt(i) !== 91 /* '[' */) {
-			i++;
-			continue;
-		}
-		const closeBracket = raw.indexOf(']', i + 1);
-		if (closeBracket === -1) {
-			flushPlain(i);
-			const rest = raw.slice(i + 1);
-			if (rest) segments.push({ t: rest });
-			return segments;
-		}
-
-		const base = raw.slice(i + 1, closeBracket);
-		if (closeBracket + 1 < len && raw.charCodeAt(closeBracket + 1) === 123 /* '{' */) {
-			const closeBrace = raw.indexOf('}', closeBracket + 2);
-			flushPlain(i);
-			if (closeBrace === -1) {
-				if (base) segments.push({ t: base });
-				return segments;
-			}
-			const furi = raw.slice(closeBracket + 2, closeBrace).trim();
-			segments.push(furi ? { t: base, f: furi } : { t: base });
-			i = closeBrace + 1;
-			plainStart = i;
-			continue;
-		}
-		i = closeBracket + 1;
-	}
-
-	flushPlain(len);
-	return segments;
+	return parseRubyNotation(raw, undefined, false);
 }
 
 /**
@@ -557,7 +515,10 @@ export async function fetchReadingArticles(
 			headers: { Accept: 'application/json' },
 			signal
 		});
-		if (!res.ok) return FALLBACK_READING_ARTICLES;
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => {});
+			return FALLBACK_READING_ARTICLES;
+		}
 		const json: unknown = await res.json();
 		const remoteList = extractArticlesFromJson(json);
 		if (!remoteList || remoteList.length === 0) return FALLBACK_READING_ARTICLES;
@@ -583,38 +544,45 @@ export async function fetchReadingArticles(
 }
 
 /**
- * Tải chi tiết 1 bài báo từ Go API `GET /api/v1/dict/reading/{slug}` kèm fallback cục bộ tức thì.
+ * Tải chi tiết 1 bài báo từ Go API `GET /api/v1/dict/reading/{slug}` kèm fallback cục bộ tức thì (0ms, không bắn 404 thừa cho bài local).
  */
 export async function fetchReadingArticleBySlug(
 	slug: string,
 	fetchFn: typeof fetch = fetch,
 	signal?: AbortSignal
 ): Promise<ReadingArticle | null> {
+	const localMatch = FALLBACK_READING_ARTICLES.find((a) => a.slug === slug);
+	if (localMatch) {
+		return localMatch;
+	}
+
 	try {
 		const res = await fetchFn(`/api/v1/dict/reading/${encodeURIComponent(slug)}`, {
 			method: 'GET',
 			headers: { Accept: 'application/json' },
 			signal
 		});
-		if (res.ok) {
-			const json: unknown = await res.json();
-			if (json && typeof json === 'object') {
-				const rec = json as Record<string, unknown>;
-				if (typeof rec.slug === 'string' && Array.isArray(rec.sentences)) {
-					return json as ReadingArticle;
-				}
-				if (rec.article && typeof rec.article === 'object') {
-					return rec.article as ReadingArticle;
-				}
-				if (rec.item && typeof rec.item === 'object') {
-					return rec.item as ReadingArticle;
-				}
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => {});
+			return null;
+		}
+		const json: unknown = await res.json();
+		if (json && typeof json === 'object') {
+			const rec = json as Record<string, unknown>;
+			if (typeof rec.slug === 'string' && Array.isArray(rec.sentences)) {
+				return json as ReadingArticle;
+			}
+			if (rec.article && typeof rec.article === 'object') {
+				return rec.article as ReadingArticle;
+			}
+			if (rec.item && typeof rec.item === 'object') {
+				return rec.item as ReadingArticle;
 			}
 		}
 	} catch {
 		// Offline / SSR fallback
 	}
-	return FALLBACK_READING_ARTICLES.find((a) => a.slug === slug) ?? null;
+	return null;
 }
 
 /**
@@ -633,7 +601,8 @@ export function resolveArticleKeyVocab(article: ReadingArticle): ArticleVocabIte
 		}
 	}
 
-	for (const sentence of article.sentences) {
+	for (let sIdx = 0; sIdx < article.sentences.length; sIdx++) {
+		const sentence = article.sentences[sIdx];
 		const segs =
 			sentence.rubySegments && sentence.rubySegments.length > 0
 				? sentence.rubySegments
@@ -650,7 +619,7 @@ export function resolveArticleKeyVocab(article: ReadingArticle): ArticleVocabIte
 					id: `vocab:${seg.t}`,
 					headword: seg.t,
 					reading: seg.f,
-					meaningVi: `Từ xuất hiện trong câu ${sentence.index + 1}: "${sentence.viText}"`,
+					meaningVi: `Từ xuất hiện trong câu ${sIdx + 1}: "${sentence.viText}"`,
 					jlptLevel: article.jlptLevel
 				});
 			}

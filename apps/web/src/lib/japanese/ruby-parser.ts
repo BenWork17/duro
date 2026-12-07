@@ -41,22 +41,52 @@ export function normalizeFuriganaToHiragana(input: string): string {
 	return out;
 }
 
+export interface ParseRubyOptions {
+	verifiedMap?: ReadonlyMap<string, string>;
+	/** Set `true` only when parsing an actively streaming prefix so static `[...]` brackets stay 100% intact */
+	streaming?: boolean;
+}
+
+interface UnwrappedEmphasis {
+	text: string;
+	kind: 'plain' | 'strong' | 'em';
+	bold?: boolean;
+}
+
+function unwrapMarkdownEmphasis(raw: string): UnwrappedEmphasis {
+	if (raw.length >= 6 && raw.startsWith('***') && raw.endsWith('***')) {
+		return { text: raw.slice(3, -3), kind: 'em', bold: true };
+	}
+	if (raw.length >= 4 && raw.startsWith('**') && raw.endsWith('**')) {
+		return { text: raw.slice(2, -2), kind: 'strong' };
+	}
+	if (
+		raw.length >= 2 &&
+		raw.startsWith('*') &&
+		raw.endsWith('*') &&
+		!raw.startsWith('**') &&
+		!raw.endsWith('**')
+	) {
+		return { text: raw.slice(1, -1), kind: 'em' };
+	}
+	return { text: raw, kind: 'plain' };
+}
+
 /**
  * Linear O(n) Finite-State Scanner for Duro's `[漢字]{ふりがな}` notation.
  *
  * Security & UX guarantees:
  * - Zero RegExp backtracking (strictly linear O(n) single-pass pointer progression).
  * - Pure text output (`RubySegment[]` with `{ t, f? }`), 100% XSS-safe without `{@html}`.
- * - Streaming-resilient at chunk boundaries:
- *   * `"これは["`           -> `[{ t: "これは" }]`
- *   * `"これは[勉"`         -> `[{ t: "これは" }, { t: "勉" }]`
- *   * `"これは[勉強]"`      -> `[{ t: "これは" }, { t: "勉強" }]`
- *   * `"これは[勉強]{べん"` -> `[{ t: "これは" }, { t: "勉強" }]`
- *   * `"これは[勉強]{べんきょう}"` -> `[{ t: "これは" }, { t: "勉強", f: "べんきょう" }]`
+ * - When `streaming === false` (default): preserves 100% of non-ruby brackets (`**[N3・文法]**`,
+ *   `` `map[漢字]` ``, `[A. せいで]`, `[0, 1)`).
+ * - When `streaming === true`: resilient at mid-token chunk boundaries (`"これは["`, `"これは[勉"`,
+ *   `"これは[勉強]"`, `"これは[勉強]{べん"`).
  */
 export function parseRubyNotation(
 	input: string,
-	verifiedMap?: ReadonlyMap<string, string>
+	verifiedMap?: ReadonlyMap<string, string>,
+	streaming = false
 ): RubySegment[] {
 	if (!input) return [];
 
@@ -68,6 +98,16 @@ export function parseRubyNotation(
 	const flushPlainRange = (start: number, end: number) => {
 		if (end <= start) return;
 		const text = input.slice(start, end);
+		const prev = segments[segments.length - 1];
+		if (prev && prev.f === undefined) {
+			prev.t += text;
+		} else {
+			segments.push({ t: text });
+		}
+	};
+
+	const pushPlainText = (text: string) => {
+		if (!text) return;
 		const prev = segments[segments.length - 1];
 		if (prev && prev.f === undefined) {
 			prev.t += text;
@@ -93,12 +133,19 @@ export function parseRubyNotation(
 		}
 
 		if (j === len) {
-			// Stream truncated mid-base: e.g. "これは[" or "これは[勉"
-			flushPlainRange(plainStart, i);
-			const partialBase = input.slice(i + 1);
-			if (partialBase.length > 0) {
-				segments.push({ t: partialBase });
+			if (streaming) {
+				// Stream truncated mid-base: e.g. "これは[" or "これは[勉" or "これは[**勉"
+				flushPlainRange(plainStart, i);
+				const partialBase = input
+					.slice(i + 1)
+					.replace(/^\*{1,3}/, '')
+					.replace(/\*{1,3}$/, '');
+				if (partialBase.length > 0) {
+					segments.push({ t: partialBase });
+				}
+				return segments;
 			}
+			flushPlainRange(plainStart, len);
 			return segments;
 		}
 
@@ -110,25 +157,30 @@ export function parseRubyNotation(
 		}
 
 		const closeBracket = j;
-		const base = input.slice(i + 1, closeBracket);
+		const rawBase = input.slice(i + 1, closeBracket);
+		const base = unwrapMarkdownEmphasis(rawBase).text;
 
 		// Check if followed by '{' -> `[base]{furigana}`
 		if (closeBracket + 1 < len && input.charCodeAt(closeBracket + 1) === 123 /* '{' */) {
 			let k = closeBracket + 2;
 			while (k < len) {
 				const ch = input.charCodeAt(k);
-				if (ch === 125 /* '}' */ || ch === 10 /* '\n' */) {
+				if (ch === 125 /* '}' */ || ch === 10 /* '\n' */ || ch === 91 /* '[' */) {
 					break;
 				}
 				k++;
 			}
 
 			if (k === len) {
-				// Stream truncated mid-furigana: e.g. "これは[勉強]{" or "これは[勉強]{べん"
-				flushPlainRange(plainStart, i);
-				if (base.length > 0) {
-					segments.push({ t: base });
+				if (streaming) {
+					// Stream truncated mid-furigana: e.g. "これは[勉強]{" or "これは[勉強]{べん"
+					flushPlainRange(plainStart, i);
+					if (base.length > 0) {
+						segments.push({ t: base });
+					}
+					return segments;
 				}
+				flushPlainRange(plainStart, len);
 				return segments;
 			}
 
@@ -141,7 +193,7 @@ export function parseRubyNotation(
 							verifiedMap?.get(base) ?? normalizeFuriganaToHiragana(rawReading);
 						segments.push({ t: base, f: normalized });
 					} else {
-						flushPlainRange(i + 1, closeBracket);
+						pushPlainText(base);
 					}
 				}
 				i = k + 1;
@@ -149,19 +201,19 @@ export function parseRubyNotation(
 				continue;
 			}
 
-			// Newline inside `{...`: treat as literal text up to newline
+			// Newline or '[' inside `{...`: treat as literal text up to stop character
 			i = k;
 			continue;
 		}
 
 		// Stream paused right at `]` at the very end of string: e.g. "これは[勉強]"
-		if (closeBracket === len - 1 && base.length > 0 && hasJapaneseChar(base)) {
+		if (streaming && closeBracket === len - 1 && base.length > 0 && hasJapaneseChar(base)) {
 			flushPlainRange(plainStart, i);
 			segments.push({ t: base });
 			return segments;
 		}
 
-		// Normal bracketed text such as "[1] " or "[Ghi chú]" -> keep literal
+		// Normal bracketed text such as "[1] ", "[N3・文法]", "`map[漢字]`", "[A. せいで]" -> keep literal
 		i = closeBracket + 1;
 	}
 
@@ -169,19 +221,42 @@ export function parseRubyNotation(
 	return segments;
 }
 
-/** Alias matching architecture spec naming */
-export const parseStreamingRuby = parseRubyNotation;
+/** Streaming convenience wrapper matching architecture spec naming (`streaming = true` by default) */
+export function parseStreamingRuby(
+	input: string,
+	verifiedMap?: ReadonlyMap<string, string>,
+	streaming = true
+): RubySegment[] {
+	return parseRubyNotation(input, verifiedMap, streaming);
+}
 
 /**
- * Strips `[漢字]{ふりがな}` markup down to clean Japanese surface text (`漢字`)
- * so Web Speech API (`ja-JP`) reads sentences naturally without repeating Furigana.
+ * Strips `[漢字]{ふりがな}` markup AND Markdown formatting (`###`, `***`, `**`, `` ` ``, list bullets)
+ * down to clean surface text so Web Speech API (`ja-JP`) reads sentences naturally.
  */
 export function stripRubyToPlain(input: string): string {
 	if (!input) return '';
-	const segments = parseRubyNotation(input);
+
+	const mdCleaned = input
+		.replace(/^\s*(?:---+|\*\*\*+)\s*$/gm, '')
+		.replace(/^\s*#{1,6}\s+/gm, '')
+		.replace(/^\s*(?:[-*•]|→)\s+/gm, '')
+		.replace(/^\s*\d{1,3}\.\s+/gm, '')
+		.replace(/\[\*\*\*([^\]*]+)\*\*\*\]/g, '[$1]')
+		.replace(/\[\*\*([^\]*]+)\*\*\]/g, '[$1]')
+		.replace(/\[\*([^\]*]+)\*\]/g, '[$1]')
+		.replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
+		.replace(/\*\*([^*]+)\*\*/g, '$1')
+		.replace(/`([^`]+)`/g, '$1')
+		.replace(
+			/(^|[\s(—–\-:「『【"'/])\*([^*\s][^*]*?[^*\s]|[^*\s])\*(?=$|[\s).,;:!?\]}—–\-「」『』【】"'/、。！？）］｝])/gm,
+			'$1$2'
+		);
+
+	const segments = parseRubyNotation(mdCleaned, undefined, true);
 	let plain = '';
 	for (let i = 0; i < segments.length; i++) {
-		plain += segments[i].t;
+		plain += segments[i]!.t;
 	}
 	return plain;
 }
@@ -190,7 +265,7 @@ export type MarkdownInlineKind = 'plain' | 'strong' | 'code' | 'em';
 
 export interface MarkdownInlineSpan {
 	kind: MarkdownInlineKind;
-	/** True when `code` or `em` is nested inside `**...**` */
+	/** True when `code` or `em` is nested inside `**...**` or `***...***` */
 	bold?: boolean;
 	segments: RubySegment[];
 }
@@ -232,6 +307,12 @@ function isItalicOpenBoundary(s: string, idx: number): boolean {
 	);
 }
 
+function isItalicCloseBoundary(s: string, idx: number): boolean {
+	const next = s[idx + 1];
+	if (next === undefined) return true;
+	return /[\s).,;:!?\]}—–\-「」『』【】"'/、。！？）］｝]/.test(next);
+}
+
 function findClosingSingleStar(s: string, from: number): number {
 	for (let k = from; k < s.length; k++) {
 		const ch = s[k];
@@ -243,7 +324,7 @@ function findClosingSingleStar(s: string, from: number): number {
 				return -1;
 			}
 			const prev = s[k - 1] ?? '';
-			if (prev !== '*' && prev !== ' ' && prev !== '\t') {
+			if (prev !== '*' && prev !== ' ' && prev !== '\t' && isItalicCloseBoundary(s, k)) {
 				return k;
 			}
 		}
@@ -305,7 +386,10 @@ function matchOrderedPrefixLen(trimmedLeft: string): number {
  * render inline Markdown tokens inside `<span>` (`'inline'`), or render
  * structured Markdown blocks (`'block'`).
  */
-export function detectMarkdownMode(input: string): 'none' | 'inline' | 'block' {
+export function detectMarkdownMode(
+	input: string,
+	streaming = false
+): 'none' | 'inline' | 'block' {
 	if (!input) return 'none';
 
 	const hasNewline = input.indexOf('\n') !== -1;
@@ -315,14 +399,23 @@ export function detectMarkdownMode(input: string): 'none' | 'inline' | 'block' {
 		const trimmedLeft = lines[i]!.trimStart();
 		if (!trimmedLeft) continue;
 		const trimmed = trimmedLeft.trimEnd();
-		if (trimmed === '---' || trimmed === '***') return 'block';
+		const isStreamingLastLine = streaming && i === lines.length - 1;
+		if (trimmed === '---' || (trimmed === '***' && hasNewline && !isStreamingLastLine)) {
+			return 'block';
+		}
 		if (countHeadingHashes(trimmedLeft) > 0) return 'block';
 		if (isBulletLine(trimmedLeft)) return 'block';
 		if (matchOrderedPrefixLen(trimmedLeft) > 0) return 'block';
 	}
 
+	const hasTrailingStreamStar =
+		streaming && input.endsWith('*') && isItalicOpenBoundary(input, input.length - 1);
+
 	const hasInline =
-		input.indexOf('**') !== -1 || input.indexOf('`') !== -1 || hasSingleStarItalic(input);
+		input.indexOf('**') !== -1 ||
+		input.indexOf('`') !== -1 ||
+		hasSingleStarItalic(input) ||
+		hasTrailingStreamStar;
 
 	if (!hasInline) return 'none';
 	return hasNewline ? 'block' : 'inline';
@@ -332,81 +425,226 @@ interface RawInlinePiece {
 	kind: MarkdownInlineKind;
 	bold?: boolean;
 	text: string;
+	/** True when this piece reaches the unclosed end of `segment` during streaming */
+	touchesUnclosedEof?: boolean;
 }
 
-function scanInlinePieces(segment: string, inBold: boolean, out: RawInlinePiece[]): void {
+function findClosingDoubleStar(segment: string, from: number): number {
+	const pos = segment.indexOf('**', from);
+	if (pos === -1) return -1;
+	// If 3 consecutive stars appear (e.g. `**bold *em***`), let the first `*` close `em` and last two `**` close `bold`
+	if (segment[pos + 2] === '*' && segment[pos + 3] !== '*') {
+		return pos + 1;
+	}
+	return pos;
+}
+
+function scanInlinePieces(
+	segment: string,
+	inBold: boolean,
+	streaming: boolean,
+	out: RawInlinePiece[]
+): void {
 	const len = segment.length;
 	let i = 0;
 	let plainStart = 0;
 
-	const flushText = (start: number, end: number) => {
+	const flushText = (start: number, end: number, touchesUnclosedEof = false) => {
 		if (end <= start) return;
 		const slice = segment.slice(start, end);
 		const kind: MarkdownInlineKind = inBold ? 'strong' : 'plain';
 		const prev = out[out.length - 1];
 		if (prev && prev.kind === kind && !prev.bold) {
 			prev.text += slice;
+			prev.touchesUnclosedEof = touchesUnclosedEof;
 		} else {
-			out.push({ kind, text: slice });
+			out.push({ kind, text: slice, touchesUnclosedEof });
 		}
 	};
 
 	while (i < len) {
 		const ch = segment[i];
 
+		// 0. Bracketed emphasis ruby: `[**勉強**]{べんきょう}` or `[***重要***]{じゅうよう}` or `[*大切*]{たいせつ}`
+		if (!inBold && ch === '[' && segment[i + 1] === '*') {
+			let j = i + 1;
+			while (j < len) {
+				const code = segment.charCodeAt(j);
+				if (code === 93 /* ']' */ || code === 91 /* '[' */ || code === 10 /* '\n' */) {
+					break;
+				}
+				j++;
+			}
+
+			if (j === len && streaming) {
+				flushText(plainStart, i, false);
+				let stars = 1;
+				if (segment[i + 2] === '*') stars = segment[i + 3] === '*' ? 3 : 2;
+				const partialInner = segment.slice(i + 1 + stars).replace(/\*{1,3}$/, '');
+				if (partialInner.length > 0) {
+					out.push({
+						kind: stars === 2 ? 'strong' : 'em',
+						bold: stars === 3 ? true : undefined,
+						text: partialInner,
+						touchesUnclosedEof: true
+					});
+				}
+				return;
+			}
+
+			if (j < len && segment.charCodeAt(j) === 93 /* ']' */) {
+				const rawInside = segment.slice(i + 1, j);
+				const unwrapped = unwrapMarkdownEmphasis(rawInside);
+				if (unwrapped.kind !== 'plain' && unwrapped.text.length > 0) {
+					if (j + 1 < len && segment.charCodeAt(j + 1) === 123 /* '{' */) {
+						let k = j + 2;
+						while (k < len) {
+							const c = segment.charCodeAt(k);
+							if (c === 125 /* '}' */ || c === 10 /* '\n' */ || c === 91 /* '[' */) {
+								break;
+							}
+							k++;
+						}
+						if (k < len && segment.charCodeAt(k) === 125 /* '}' */) {
+							flushText(plainStart, i, false);
+							const furiPart = segment.slice(j + 1, k + 1);
+							out.push({
+								kind: unwrapped.kind,
+								bold: unwrapped.bold,
+								text: `[${unwrapped.text}]${furiPart}`,
+								touchesUnclosedEof: false
+							});
+							i = k + 1;
+							plainStart = i;
+							continue;
+						}
+						if (k === len && streaming) {
+							flushText(plainStart, i, false);
+							const partialFuri = segment.slice(j + 1);
+							out.push({
+								kind: unwrapped.kind,
+								bold: unwrapped.bold,
+								text: `[${unwrapped.text}]${partialFuri}`,
+								touchesUnclosedEof: true
+							});
+							return;
+						}
+					} else if (streaming && j === len - 1 && hasJapaneseChar(unwrapped.text)) {
+						flushText(plainStart, i, false);
+						out.push({
+							kind: unwrapped.kind,
+							bold: unwrapped.bold,
+							text: `[${unwrapped.text}]`,
+							touchesUnclosedEof: true
+						});
+						return;
+					}
+				}
+			}
+		}
+
 		// 1. Inline code: `...` (also streaming-safe if unclosed at EOL)
 		if (ch === '`') {
-			flushText(plainStart, i);
+			flushText(plainStart, i, false);
 			const closeTick = segment.indexOf('`', i + 1);
 			if (closeTick === -1) {
 				const codeBody = segment.slice(i + 1);
 				if (codeBody.length > 0) {
-					out.push({ kind: 'code', bold: inBold || undefined, text: codeBody });
+					out.push({
+						kind: 'code',
+						bold: inBold || undefined,
+						text: codeBody,
+						touchesUnclosedEof: streaming
+					});
 				}
 				return;
 			}
 			const codeBody = segment.slice(i + 1, closeTick);
 			if (codeBody.length > 0) {
-				out.push({ kind: 'code', bold: inBold || undefined, text: codeBody });
+				out.push({
+					kind: 'code',
+					bold: inBold || undefined,
+					text: codeBody,
+					touchesUnclosedEof: false
+				});
 			}
 			i = closeTick + 1;
 			plainStart = i;
 			continue;
 		}
 
-		// 2. Bold: **...** (also streaming-safe if unclosed at EOL)
+		// 2. Bold + Italic: ***...*** (also streaming-safe if unclosed at EOL)
+		if (!inBold && ch === '*' && segment[i + 1] === '*' && segment[i + 2] === '*') {
+			flushText(plainStart, i, false);
+			const closeTriple = segment.indexOf('***', i + 3);
+			if (closeTriple === -1) {
+				const inner = segment.slice(i + 3).replace(/\*{1,2}$/, '');
+				if (inner.length > 0) {
+					out.push({
+						kind: 'em',
+						bold: true,
+						text: inner,
+						touchesUnclosedEof: streaming
+					});
+				}
+				return;
+			}
+			const inner = segment.slice(i + 3, closeTriple);
+			if (inner.length > 0) {
+				out.push({
+					kind: 'em',
+					bold: true,
+					text: inner,
+					touchesUnclosedEof: false
+				});
+			}
+			i = closeTriple + 3;
+			plainStart = i;
+			continue;
+		}
+
+		// 3. Bold: **...** (also streaming-safe if unclosed at EOL)
 		if (!inBold && ch === '*' && segment[i + 1] === '*') {
-			flushText(plainStart, i);
-			const closeBold = segment.indexOf('**', i + 2);
+			flushText(plainStart, i, false);
+			const closeBold = findClosingDoubleStar(segment, i + 2);
 			if (closeBold === -1) {
 				let inner = segment.slice(i + 2);
 				if (inner.endsWith('*')) {
 					inner = inner.slice(0, -1);
 				}
 				if (inner.length > 0) {
-					scanInlinePieces(inner, true, out);
+					scanInlinePieces(inner, true, streaming, out);
 				}
 				return;
 			}
 			const inner = segment.slice(i + 2, closeBold);
 			if (inner.length > 0) {
-				scanInlinePieces(inner, true, out);
+				scanInlinePieces(inner, true, false, out);
 			}
 			i = closeBold + 2;
 			plainStart = i;
 			continue;
 		}
 
-		// 3. Single-asterisk italic: *...*
+		// 4. Single-asterisk italic: *...* (guarded by both open & close boundaries to preserve `2*3`)
 		if (ch === '*' && segment[i + 1] !== '*') {
+			if (streaming && i === len - 1 && isItalicOpenBoundary(segment, i)) {
+				flushText(plainStart, i, false);
+				return;
+			}
 			const next = segment[i + 1];
 			if (next && next !== ' ' && next !== '\t' && isItalicOpenBoundary(segment, i)) {
 				const closeStar = findClosingSingleStar(segment, i + 2);
 				if (closeStar !== -1) {
-					flushText(plainStart, i);
+					flushText(plainStart, i, false);
 					const emBody = segment.slice(i + 1, closeStar);
 					if (emBody.length > 0) {
-						out.push({ kind: 'em', bold: inBold || undefined, text: emBody });
+						out.push({
+							kind: 'em',
+							bold: inBold || undefined,
+							text: emBody,
+							touchesUnclosedEof: false
+						});
 					}
 					i = closeStar + 1;
 					plainStart = i;
@@ -418,7 +656,7 @@ function scanInlinePieces(segment: string, inBold: boolean, out: RawInlinePiece[
 		i++;
 	}
 
-	flushText(plainStart, len);
+	flushText(plainStart, len, streaming);
 }
 
 /**
@@ -427,16 +665,19 @@ function scanInlinePieces(segment: string, inBold: boolean, out: RawInlinePiece[
  */
 export function parseInlineMarkdownRuby(
 	line: string,
-	verifiedMap?: ReadonlyMap<string, string>
+	verifiedMap?: ReadonlyMap<string, string>,
+	streaming = false
 ): MarkdownInlineSpan[] {
 	if (!line) return [];
 	const pieces: RawInlinePiece[] = [];
-	scanInlinePieces(line, false, pieces);
+	scanInlinePieces(line, false, streaming, pieces);
 
 	const spans: MarkdownInlineSpan[] = [];
 	for (let i = 0; i < pieces.length; i++) {
 		const piece = pieces[i]!;
-		const segments = parseRubyNotation(piece.text, verifiedMap);
+		const pieceIsStreaming =
+			streaming && i === pieces.length - 1 && Boolean(piece.touchesUnclosedEof);
+		const segments = parseRubyNotation(piece.text, verifiedMap, pieceIsStreaming);
 		if (segments.length > 0) {
 			spans.push({
 				kind: piece.kind,
@@ -466,15 +707,19 @@ function measureLeadingIndent(rawLine: string): number {
  */
 export function parseMarkdownRubyBlocks(
 	input: string,
-	verifiedMap?: ReadonlyMap<string, string>
+	verifiedMap?: ReadonlyMap<string, string>,
+	streaming = false
 ): MarkdownRubyBlock[] {
 	if (!input) return [];
 
 	const rawLines = input.split(/\r?\n/);
+	const hasMultipleLines = rawLines.length > 1;
 	const blocks: MarkdownRubyBlock[] = [];
 
 	for (let idx = 0; idx < rawLines.length; idx++) {
 		const rawLine = rawLines[idx]!;
+		const isLastLine = idx === rawLines.length - 1;
+		const lineStreaming = streaming && isLastLine;
 		const indentCols = measureLeadingIndent(rawLine);
 		const trimmedLeft = rawLine.trimStart();
 		const trimmed = trimmedLeft.trimEnd();
@@ -489,7 +734,7 @@ export function parseMarkdownRubyBlocks(
 			continue;
 		}
 
-		if (trimmed === '---' || trimmed === '***') {
+		if (trimmed === '---' || (trimmed === '***' && hasMultipleLines && !lineStreaming)) {
 			blocks.push({ kind: 'divider', spans: [] });
 			continue;
 		}
@@ -501,7 +746,7 @@ export function parseMarkdownRubyBlocks(
 				blocks.push({
 					kind: 'heading',
 					headingLevel: hashes,
-					spans: parseInlineMarkdownRuby(headingBody, verifiedMap)
+					spans: parseInlineMarkdownRuby(headingBody, verifiedMap, lineStreaming)
 				});
 			}
 			continue;
@@ -512,7 +757,10 @@ export function parseMarkdownRubyBlocks(
 			blocks.push({
 				kind: 'bullet',
 				indented: indentCols >= 2,
-				spans: bulletBody.length > 0 ? parseInlineMarkdownRuby(bulletBody, verifiedMap) : []
+				spans:
+					bulletBody.length > 0
+						? parseInlineMarkdownRuby(bulletBody, verifiedMap, lineStreaming)
+						: []
 			});
 			continue;
 		}
@@ -525,7 +773,10 @@ export function parseMarkdownRubyBlocks(
 				kind: 'ordered',
 				orderLabel,
 				indented: indentCols >= 2,
-				spans: orderBody.length > 0 ? parseInlineMarkdownRuby(orderBody, verifiedMap) : []
+				spans:
+					orderBody.length > 0
+						? parseInlineMarkdownRuby(orderBody, verifiedMap, lineStreaming)
+						: []
 			});
 			continue;
 		}
@@ -534,7 +785,7 @@ export function parseMarkdownRubyBlocks(
 			blocks.push({
 				kind: 'subline',
 				indented: true,
-				spans: parseInlineMarkdownRuby(trimmed, verifiedMap)
+				spans: parseInlineMarkdownRuby(trimmed, verifiedMap, lineStreaming)
 			});
 			continue;
 		}
@@ -542,7 +793,7 @@ export function parseMarkdownRubyBlocks(
 		blocks.push({
 			kind: 'paragraph',
 			indented: indentCols >= 2,
-			spans: parseInlineMarkdownRuby(trimmed, verifiedMap)
+			spans: parseInlineMarkdownRuby(trimmed, verifiedMap, lineStreaming)
 		});
 	}
 

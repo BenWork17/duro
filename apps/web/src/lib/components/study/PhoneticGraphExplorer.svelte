@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { SvelteMap } from 'svelte/reactivity';
-	import { saveItemToSrs, type SrsCard } from '$db/duro-db';
+	import { duroDb, hasIndexedDb, KANJI_CHAR_RE, saveItemToSrs, type SrsCard } from '$db/duro-db';
 	import { computeMasteryVisualState, MASTERY_STATE_META } from '$db/fsrs-scheduler';
 	import {
 		analyzeSinoVietToOnyomi,
@@ -22,6 +22,7 @@
 	let selectedRadicalChar = $state<string>(SEMANTIC_RADICAL_CLUSTERS[0]!.radical);
 	let predictorInput = $state('THANH');
 	let savedToastVi = $state<string | null>(null);
+	let savingCluster = $state(false);
 
 	const activeCluster = $derived(
 		PHONETIC_SERIES_CLUSTERS.find((c) => c.clusterId === selectedClusterId) ??
@@ -41,7 +42,7 @@
 			if (c.targetType === 'kanji') m.set(c.headword, c);
 			else {
 				for (const ch of c.headword) {
-					if (/[\u4e00-\u9faf]/.test(ch) && !m.has(ch)) m.set(ch, c);
+					if (KANJI_CHAR_RE.test(ch) && !m.has(ch)) m.set(ch, c);
 				}
 			}
 		}
@@ -49,11 +50,14 @@
 	});
 
 	async function handleSaveMemberKanji(member: (typeof activeCluster.members)[number]) {
+		const readingJoined = member.kunyomi
+			? `${member.onyomi}・${member.kunyomi.replace(/\./g, '')}`
+			: member.onyomi;
 		await saveItemToSrs({
 			targetType: 'kanji',
 			targetId: member.kanji,
 			headword: member.kanji,
-			reading: member.onyomi,
+			reading: readingJoined,
 			sinoVi: member.sinoVi,
 			jlptLevel: member.jlptLevel,
 			meaningVi: member.meaningVi,
@@ -65,21 +69,38 @@
 	}
 
 	async function handleSaveWholeCluster() {
-		for (const member of activeCluster.members) {
-			await saveItemToSrs({
-				targetType: 'kanji',
-				targetId: member.kanji,
-				headword: member.kanji,
-				reading: member.onyomi,
-				sinoVi: member.sinoVi,
-				jlptLevel: member.jlptLevel,
-				meaningVi: member.meaningVi,
-				exampleRuby: member.coreWords[0]?.ruby,
-				exampleVi: member.coreWords[0]?.meaningVi,
-				tags: [`Thanh phù ${activeCluster.phoneticRoot}`]
-			});
+		if (savingCluster) return;
+		savingCluster = true;
+		try {
+			const persistAll = async () => {
+				for (const member of activeCluster.members) {
+					const readingJoined = member.kunyomi
+						? `${member.onyomi}・${member.kunyomi.replace(/\./g, '')}`
+						: member.onyomi;
+					await saveItemToSrs({
+						targetType: 'kanji',
+						targetId: member.kanji,
+						headword: member.kanji,
+						reading: readingJoined,
+						sinoVi: member.sinoVi,
+						jlptLevel: member.jlptLevel,
+						meaningVi: member.meaningVi,
+						exampleRuby: member.coreWords[0]?.ruby,
+						exampleVi: member.coreWords[0]?.meaningVi,
+						tags: [`Thanh phù ${activeCluster.phoneticRoot}`]
+					});
+				}
+			};
+
+			if (hasIndexedDb()) {
+				await duroDb.transaction('rw', [duroDb.srsCards, duroDb.studyFolders], persistAll);
+			} else {
+				await persistAll();
+			}
+			savedToastVi = `Đã gom trọn bộ ${activeCluster.members.length} chữ họ Thanh phù 「${activeCluster.phoneticRoot}」 vào Sổ tay!`;
+		} finally {
+			savingCluster = false;
 		}
-		savedToastVi = `Đã gom trọn bộ ${activeCluster.members.length} chữ họ Thanh phù 「${activeCluster.phoneticRoot}」 vào Sổ tay!`;
 	}
 </script>
 
@@ -112,8 +133,9 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<button
 					type="button"
+					disabled={savingCluster}
 					onclick={handleSaveWholeCluster}
-					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
+					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-50"
 				>
 					<BookmarkPlus class="h-4 w-4" />
 					Lưu cả cụm 「{activeCluster.phoneticRoot}」

@@ -2,9 +2,18 @@
 	import {
 		applyBacklogRescueStrategy,
 		toggleVacationFreeze,
+		updateUserSettings,
 		type UserUnifiedSettings
 	} from '$db/duro-db';
-	import { CalendarClock, LifeBuoy, PauseCircle, PlayCircle, ShieldCheck, X } from '@lucide/svelte';
+	import {
+		CalendarClock,
+		LifeBuoy,
+		PauseCircle,
+		PlayCircle,
+		RotateCcw,
+		ShieldCheck,
+		X
+	} from '@lucide/svelte';
 
 	interface Props {
 		open: boolean;
@@ -20,6 +29,7 @@
 	let statusBanner = $state<string | null>(null);
 
 	async function handleToggleFreeze(activate: boolean) {
+		if (busy) return;
 		busy = true;
 		try {
 			await toggleVacationFreeze(activate, plannedDays);
@@ -32,10 +42,23 @@
 	}
 
 	async function handleRescue(strategy: 'retrievability_7d' | 'safe_postpone' | 'micro_restart') {
+		if (busy) return;
 		busy = true;
 		try {
 			const res = await applyBacklogRescueStrategy(strategy);
 			statusBanner = res.messageVi;
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function handleExitRescueMode() {
+		if (busy) return;
+		busy = true;
+		try {
+			await updateUserSettings({ backlogRescueMode: 'off' });
+			statusBanner =
+				'Đã thoát chế độ Giải cứu Tồn đọng và mở khóa lại hạn ngạch từ mới hằng ngày!';
 		} finally {
 			busy = false;
 		}
@@ -116,7 +139,7 @@
 							type="button"
 							disabled={busy}
 							onclick={() => handleToggleFreeze(false)}
-							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover"
+							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover disabled:opacity-50"
 						>
 							<PlayCircle class="h-4 w-4" />
 							Kết thúc kỳ nghỉ & Học lại ngay
@@ -140,7 +163,7 @@
 							type="button"
 							disabled={busy}
 							onclick={() => handleToggleFreeze(true)}
-							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover"
+							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover disabled:opacity-50"
 						>
 							<PauseCircle class="h-4 w-4" />
 							Bật Đóng băng Giữ Streak
@@ -166,6 +189,24 @@
 					Nếu lỡ nghỉ vài ngày khiến bài ôn dồn lại, chọn 1 trong 3 chiến lược toán học FSRS dưới đây
 					thay vì cố nhồi nhét gây kiệt sức:
 				</p>
+
+				{#if settings.backlogRescueMode !== 'off'}
+					<div class="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-3.5 py-2.5 text-xs text-text-on-yellow">
+						<span class="font-semibold">
+							🛟 Đang kích hoạt Giải cứu Tồn đọng (<strong>{settings.backlogRescueMode}</strong>) · Tạm
+							ngưng phát từ mới
+						</span>
+						<button
+							type="button"
+							disabled={busy}
+							onclick={handleExitRescueMode}
+							class="inline-flex items-center gap-1 rounded-lg bg-bg-surface px-3 py-1.5 text-xs font-bold text-text-primary transition hover:bg-bg-yellow-soft disabled:opacity-50"
+						>
+							<RotateCcw class="h-3.5 w-3.5" />
+							Thoát chế độ Giải cứu & Mở lại từ mới
+						</button>
+					</div>
+				{/if}
 
 				<div class="mt-3 grid gap-2.5">
 					<button

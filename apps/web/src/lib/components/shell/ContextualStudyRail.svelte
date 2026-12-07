@@ -1,14 +1,30 @@
 <script lang="ts">
 	import { Clock, PenTool, Sparkles, Sun, Volume2 } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
-	import { getDailyFeaturedWord } from '$api/client';
+	import { fetchDailyFeaturedWord, getDailyFeaturedWord } from '$api/client';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
+	import type { VocabEntry } from '$types/contracts';
 
 	const statsResource = useDashboardLearningStats();
-	const dailyWord = getDailyFeaturedWord();
+	let dailyWord = $state.raw<VocabEntry>(getDailyFeaturedWord());
+
+	$effect(() => {
+		const targetJlpt = uiPrefs.targetJlpt;
+		const ctrl = new AbortController();
+		void fetchDailyFeaturedWord({ jlpt: targetJlpt, signal: ctrl.signal })
+			.then((word) => {
+				if (!ctrl.signal.aborted && word) {
+					dailyWord = word;
+				}
+			})
+			.catch(() => {});
+		return () => {
+			ctrl.abort();
+		};
+	});
 
 	const kanjiList = $derived(omniSearch.focusedKanjiList);
 	const recentItems = $derived(statsResource.current.recentItems ?? []);
@@ -24,7 +40,7 @@
 			{#if kanjiList.length > 1}
 				<a
 					href={resolve(`/kanji-studio?kanji=${encodeURIComponent(kanjiList.map((k) => k.char).join(','))}`)}
-					class="text-[11px] font-bold text-brand-yellow-active hover:underline"
+					class="text-[11px] font-bold text-brand-yellow-text hover:underline"
 				>
 					Chép cả bộ →
 				</a>
@@ -104,7 +120,7 @@
 				href={resolve(`/search?q=${encodeURIComponent(dailyWord.kanjiHeadword)}&tab=vocab`)}
 				class="jp-prose-ruby text-xl font-extrabold text-text-primary hover:underline leading-[2.0]"
 			>
-				<StreamingRubyText text={dailyWord.rubyNotation} />
+				<StreamingRubyText text={dailyWord.rubyNotation || dailyWord.kanjiHeadword} />
 			</a>
 			<button
 				type="button"
@@ -157,7 +173,7 @@
 							href={resolve(`/search?q=${encodeURIComponent(item.headword)}&tab=${itemTab}`)}
 							class="group flex items-baseline justify-between gap-2"
 						>
-							<span class="font-jp text-sm font-bold text-text-primary group-hover:text-brand-yellow-active">
+							<span class="font-jp text-sm font-bold text-text-primary group-hover:text-brand-yellow-text">
 								{item.headword}
 								{#if item.reading && item.reading !== item.headword}
 									<span class="text-xs font-normal text-text-muted">({item.reading})</span>

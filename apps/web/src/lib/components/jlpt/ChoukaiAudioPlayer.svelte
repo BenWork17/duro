@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import {
+		AlertTriangle,
 		Headphones,
 		Play,
 		Square,
@@ -9,6 +10,12 @@
 		Volume2
 	} from '@lucide/svelte';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
+	import {
+		cancelJapaneseSpeech,
+		isJapaneseTtsSupported,
+		speakJapaneseText
+	} from '$japanese/tts';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import { stripRubyNotation } from './jlpt-data';
 
 	interface Props {
@@ -24,8 +31,11 @@
 	let rate = $state<0.85 | 1.0>(1.0);
 	let playCount = $state(0);
 	let audioEl = $state<HTMLAudioElement | null>(null);
+	let audioNoticeVi = $state<string | null>(null);
 	let safetyTimer: ReturnType<typeof setTimeout> | null = null;
 	let sessionSeq = 0;
+
+	const ttsAvailable = $derived(!browser || Boolean(audioUrl) || isJapaneseTtsSupported());
 
 	const transcriptLines = $derived(
 		transcriptRuby
@@ -40,6 +50,7 @@
 		void id;
 		stopPlayback();
 		playCount = 0;
+		audioNoticeVi = null;
 		return () => {
 			stopPlayback();
 		};
@@ -55,14 +66,78 @@
 			audioEl.pause();
 			audioEl.currentTime = 0;
 		}
-		if (browser && 'speechSynthesis' in window) {
-			try {
-				window.speechSynthesis.cancel();
-			} catch {
-				// Ignore speechSynthesis cancel errors
+		cancelJapaneseSpeech();
+		isSpeaking = false;
+	}
+
+	function speakFallbackTranscript(mySeq: number) {
+		const plainScript = stripRubyNotation(transcriptRuby).trim();
+		if (!plainScript) {
+			isSpeaking = false;
+			audioNoticeVi = 'Câu hỏi Nghe hiểu này chưa có nội dung âm thanh khả dụng.';
+			return;
+		}
+		if (!isJapaneseTtsSupported()) {
+			isSpeaking = false;
+			audioNoticeVi =
+				'Trình duyệt hiện tại không hỗ trợ bộ đọc giọng tiếng Nhật (Web Speech TTS). Hãy sử dụng Chrome, Edge hoặc Safari để nghe hội thoại Choukai.';
+			return;
+		}
+
+		const estimatedMs = Math.max(2600, Math.round((plainScript.length * 145) / rate));
+		safetyTimer = setTimeout(() => {
+			if (mySeq === sessionSeq) {
+				safetyTimer = null;
+				isSpeaking = false;
 			}
+		}, estimatedMs + 1500);
+
+		const started = speakJapaneseText(plainScript, {
+			rate,
+			voiceURI: uiPrefs.ttsVoiceURI,
+			onEnd: () => {
+				if (mySeq === sessionSeq) {
+					if (safetyTimer !== null) {
+						clearTimeout(safetyTimer);
+						safetyTimer = null;
+					}
+					isSpeaking = false;
+				}
+			},
+			onError: () => {
+				if (mySeq === sessionSeq) {
+					if (safetyTimer !== null) {
+						clearTimeout(safetyTimer);
+						safetyTimer = null;
+					}
+					isSpeaking = false;
+				}
+			}
+		});
+
+		if (!started) {
+			if (safetyTimer !== null) {
+				clearTimeout(safetyTimer);
+				safetyTimer = null;
+			}
+			isSpeaking = false;
+			audioNoticeVi =
+				'Không thể khởi chạy giọng đọc tiếng Nhật trên thiết bị này. Hãy kiểm tra cài đặt âm thanh hệ thống.';
+		}
+	}
+
+	function handleAudioElementError() {
+		if (safetyTimer !== null) {
+			clearTimeout(safetyTimer);
+			safetyTimer = null;
+		}
+		if (isSpeaking && transcriptRuby.trim() && isJapaneseTtsSupported()) {
+			audioNoticeVi = 'Không tải được tệp audio gốc — đã tự động chuyển sang giọng đọc tiếng Nhật dự phòng.';
+			speakFallbackTranscript(sessionSeq);
+			return;
 		}
 		isSpeaking = false;
+		audioNoticeVi = 'Không thể tải tệp âm thanh Choukai. Vui lòng kiểm tra kết nối mạng và thử lại.';
 	}
 
 	function startPlayback() {
@@ -73,6 +148,14 @@
 		}
 
 		stopPlayback();
+		audioNoticeVi = null;
+
+		if (!audioUrl && !isJapaneseTtsSupported()) {
+			audioNoticeVi =
+				'Trình duyệt hiện tại không hỗ trợ bộ đọc giọng tiếng Nhật (Web Speech TTS). Hãy sử dụng Chrome, Edge hoặc Safari để nghe hội thoại Choukai.';
+			return;
+		}
+
 		const mySeq = sessionSeq;
 		isSpeaking = true;
 		playCount += 1;
@@ -80,44 +163,13 @@
 		if (audioUrl && audioEl) {
 			audioEl.playbackRate = rate;
 			void audioEl.play().catch(() => {
-				isSpeaking = false;
+				if (mySeq !== sessionSeq) return;
+				handleAudioElementError();
 			});
 			return;
 		}
 
-		const plainScript = stripRubyNotation(transcriptRuby);
-		const estimatedMs = Math.max(2600, Math.round((plainScript.length * 145) / rate));
-		safetyTimer = setTimeout(() => {
-			if (mySeq === sessionSeq) {
-				isSpeaking = false;
-			}
-		}, estimatedMs + 1500);
-
-		if ('speechSynthesis' in window && plainScript.trim()) {
-			try {
-				const utter = new SpeechSynthesisUtterance(plainScript);
-				utter.lang = 'ja-JP';
-				utter.rate = rate;
-				const voices = window.speechSynthesis.getVoices();
-				const jaVoice = voices.find((v) => v.lang === 'ja-JP' || v.lang.startsWith('ja'));
-				if (jaVoice) utter.voice = jaVoice;
-				utter.onend = () => {
-					if (mySeq === sessionSeq) {
-						if (safetyTimer !== null) clearTimeout(safetyTimer);
-						isSpeaking = false;
-					}
-				};
-				utter.onerror = () => {
-					if (mySeq === sessionSeq) {
-						if (safetyTimer !== null) clearTimeout(safetyTimer);
-						isSpeaking = false;
-					}
-				};
-				window.speechSynthesis.speak(utter);
-			} catch {
-				// Fallback timer clears speaking state gracefully
-			}
-		}
+		speakFallbackTranscript(mySeq);
 	}
 
 	function handleChangeRate(nextRate: 0.85 | 1.0) {
@@ -135,6 +187,7 @@
 			bind:this={audioEl}
 			src={audioUrl}
 			onended={() => (isSpeaking = false)}
+			onerror={handleAudioElementError}
 			class="hidden"
 		></audio>
 	{/if}
@@ -152,7 +205,7 @@
 				</p>
 				<p class="text-xs text-text-secondary">
 					{#if isSpeaking}
-						<span class="inline-flex items-center gap-1 font-semibold text-brand-yellow-active">
+						<span class="inline-flex items-center gap-1 font-semibold text-brand-yellow-text">
 							<Volume2 class="h-3.5 w-3.5" />
 							Đang phát đoạn hội thoại tiếng Nhật...
 						</span>
@@ -204,12 +257,25 @@
 		</div>
 	</div>
 
+	{#if !ttsAvailable || audioNoticeVi}
+		<div
+			role="alert"
+			class="flex items-start gap-2.5 rounded-xl border border-warning-fg/40 bg-warning-bg px-3.5 py-2.5 text-xs font-medium text-warning-fg"
+		>
+			<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+			<span>
+				{audioNoticeVi ??
+					'Trình duyệt hoặc thiết bị hiện tại chưa hỗ trợ giọng đọc tiếng Nhật (Web Speech TTS). Hãy mở bằng Chrome, Edge hoặc Safari để nghe hội thoại Choukai.'}
+			</span>
+		</div>
+	{/if}
+
 	<!-- Khóa Transcript trong lúc làm bài — Chỉ mở khóa sau khi Nộp bài -->
 	{#if !isSubmitted}
 		<div
 			class="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-surface px-3.5 py-2.5 text-xs text-text-secondary"
 		>
-			<Lock class="h-4 w-4 shrink-0 text-brand-yellow-active" />
+			<Lock class="h-4 w-4 shrink-0 text-brand-yellow-text" />
 			<span>
 				<strong>Chế độ thi nghiêm túc:</strong> Nội dung Transcript hội thoại đang được khóa và sẽ tự động mở khóa kèm Furigana ngay sau khi bạn <strong>Nộp bài</strong>.
 			</span>

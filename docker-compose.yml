@@ -10,7 +10,7 @@ services:
       PORT: "8080"
       DURO_ENV: "production"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
-      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:4173,http://localhost:3000}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}"
       DURO_DICT_DB_PATH: "/app/seed/duro_dict.db"
       DURO_RUNTIME_DB_PATH: "/data/duro_runtime.db"
     volumes:

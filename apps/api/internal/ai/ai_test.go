@@ -13,12 +13,16 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/BenWork17/duro/apps/api/internal/nlp"
 	"github.com/BenWork17/duro/apps/api/internal/platform/httpx"
+	"github.com/BenWork17/duro/apps/api/internal/platform/sqlitepool"
+	"google.golang.org/genai"
 	_ "modernc.org/sqlite"
 )
 
@@ -505,6 +509,214 @@ func TestHttpxRouterBrotliBypassAndFlushUnwrap(t *testing.T) {
 	router.ServeHTTP(cnRec, cnReq)
 	if cnRec.Code != http.StatusOK || !strings.Contains(cnRec.Body.String(), "グエン") {
 		t.Fatalf("POST /api/v1/tools/convert-name failed: code=%d body=%s", cnRec.Code, cnRec.Body.String())
+	}
+}
+
+func TestCORSWildcardProductionLocalhostAndPayloadLimits(t *testing.T) {
+	t.Parallel()
+
+	tok, err := nlp.GetTokenizer()
+	if err != nil {
+		t.Fatalf("GetTokenizer: %v", err)
+	}
+	dict := newStubAIDict()
+	deinf := nlp.NewDeinflector(dict, tok)
+	silentLogger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	cm := NewClientManager(context.Background(), "", silentLogger)
+
+	// 1. M-P0-02: AllowedOrigins=["*"] MUST disable AllowCredentials and MUST NOT reflect evil origin with credentials
+	wildcardRouter := httpx.NewRouter(
+		httpx.RouterConfig{
+			AllowedOrigins:    []string{"*"},
+			AllowLocalOrigins: false,
+		},
+		silentLogger,
+		httpx.Handlers{
+			AI:  NewHandler(cm, nil, dict, tok, deinf, silentLogger).Routes(),
+			NLP: nlp.NewHandler(tok, deinf, dict, nil).Routes(),
+		},
+	)
+	preWild := httptest.NewRequest(http.MethodOptions, "/api/v1/ai/chat", nil)
+	preWild.Header.Set("Origin", "https://evil.example")
+	preWild.Header.Set("Access-Control-Request-Method", "POST")
+	recWild := httptest.NewRecorder()
+	wildcardRouter.ServeHTTP(recWild, preWild)
+	if creds := recWild.Header().Get("Access-Control-Allow-Credentials"); creds == "true" {
+		t.Fatalf("wildcard CORS must NOT set Access-Control-Allow-Credentials: true")
+	}
+	if acao := recWild.Header().Get("Access-Control-Allow-Origin"); acao == "https://evil.example" {
+		t.Fatalf("wildcard CORS must NOT reflect arbitrary Origin %q", acao)
+	}
+
+	// 2. M-P0-02: Production mode (AllowLocalOrigins=false) rejects arbitrary http://localhost:9999
+	prodRouter := httpx.NewRouter(
+		httpx.RouterConfig{
+			AllowedOrigins:    []string{"https://duro.vn"},
+			AllowLocalOrigins: false,
+		},
+		silentLogger,
+		httpx.Handlers{
+			AI:  NewHandler(cm, nil, dict, tok, deinf, silentLogger).Routes(),
+			NLP: nlp.NewHandler(tok, deinf, dict, nil).Routes(),
+		},
+	)
+	preLocalProd := httptest.NewRequest(http.MethodOptions, "/api/v1/ai/chat", nil)
+	preLocalProd.Header.Set("Origin", "http://localhost:9999")
+	preLocalProd.Header.Set("Access-Control-Request-Method", "POST")
+	recLocalProd := httptest.NewRecorder()
+	prodRouter.ServeHTTP(recLocalProd, preLocalProd)
+	if acao := recLocalProd.Header().Get("Access-Control-Allow-Origin"); acao != "" {
+		t.Fatalf("production CORS must reject unlisted http://localhost:9999, got Allow-Origin=%q", acao)
+	}
+
+	// Listed origin https://duro.vn (case-insensitive) is allowed
+	preAllowed := httptest.NewRequest(http.MethodOptions, "/api/v1/ai/chat", nil)
+	preAllowed.Header.Set("Origin", "https://duro.vn")
+	preAllowed.Header.Set("Access-Control-Request-Method", "POST")
+	recAllowed := httptest.NewRecorder()
+	prodRouter.ServeHTTP(recAllowed, preAllowed)
+	if acao := recAllowed.Header().Get("Access-Control-Allow-Origin"); acao != "https://duro.vn" {
+		t.Fatalf("expected https://duro.vn allowed, got %q", acao)
+	}
+
+	// 3. M-P0-03: 10,000-rune targetText (> 2500 runes) rejected with 400 EXPLAIN_INPUT_TOO_LONG
+	tooLongExplain, _ := json.Marshal(contracts.AIExplainRequest{
+		Mode:       "micro_tutor",
+		TargetText: strings.Repeat("あ", 10000),
+	})
+	recTooLong := httptest.NewRecorder()
+	prodRouter.ServeHTTP(recTooLong, httptest.NewRequest(http.MethodPost, "/api/v1/ai/explain", bytes.NewReader(tooLongExplain)))
+	if recTooLong.Code != http.StatusBadRequest || !strings.Contains(recTooLong.Body.String(), "EXPLAIN_INPUT_TOO_LONG") {
+		t.Fatalf("expected 400 EXPLAIN_INPUT_TOO_LONG, got %d: %s", recTooLong.Code, recTooLong.Body.String())
+	}
+
+	// 4. M-P0-03 & M-P2-03: Body > 256 KiB on /api/v1/ai/explain returns 413 PAYLOAD_TOO_LARGE (NOT 400)
+	hugeBody := `{"mode":"micro_tutor","targetText":"` + strings.Repeat("a", 270*1024) + `"}`
+	rec413 := httptest.NewRecorder()
+	prodRouter.ServeHTTP(rec413, httptest.NewRequest(http.MethodPost, "/api/v1/ai/explain", strings.NewReader(hugeBody)))
+	if rec413.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec413.Body.String(), "PAYLOAD_TOO_LARGE") {
+		t.Fatalf("expected 413 PAYLOAD_TOO_LARGE for >256KiB AI body, got %d: %s", rec413.Code, rec413.Body.String())
+	}
+
+	// Body > 128 KiB on Tier A /api/v1/nlp/tokenize also returns 413 PAYLOAD_TOO_LARGE
+	hugeNLP := `{"text":"` + strings.Repeat("a", 140*1024) + `"}`
+	recNLP413 := httptest.NewRecorder()
+	prodRouter.ServeHTTP(recNLP413, httptest.NewRequest(http.MethodPost, "/api/v1/nlp/tokenize", strings.NewReader(hugeNLP)))
+	if recNLP413.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 PAYLOAD_TOO_LARGE for >128KiB NLP body, got %d: %s", recNLP413.Code, recNLP413.Body.String())
+	}
+}
+
+func TestAIRegressions_AtomicQuotaCacheCollisionChatRolesSanitizerAndIiDeshita(t *testing.T) {
+	t.Parallel()
+
+	// 1. M-P1-04: 20 concurrent goroutines calling CheckAndIncrementQuota(dailyLimit=5) -> strictly 5 allowed, 15 denied
+	walPath := filepath.Join(t.TempDir(), "duro_quota_race.db")
+	writer, reader, err := sqlitepool.OpenRuntimeWAL(walPath)
+	if err != nil {
+		t.Fatalf("OpenRuntimeWAL: %v", err)
+	}
+	defer func() {
+		_ = reader.Close()
+		_ = writer.Close()
+	}()
+	cache, err := NewCacheStore(writer, reader)
+	if err != nil {
+		t.Fatalf("NewCacheStore: %v", err)
+	}
+
+	const totalWorkers = 20
+	const quotaLimit = 5
+	var allowedCnt atomic.Int32
+	var deniedCnt atomic.Int32
+	startGate := make(chan struct{})
+	var wg sync.WaitGroup
+	for g := 0; g < totalWorkers; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-startGate
+			ok, _, qErr := cache.CheckAndIncrementQuota(context.Background(), "ip-race", quotaLimit, 100)
+			if qErr != nil {
+				t.Errorf("CheckAndIncrementQuota unexpected error: %v", qErr)
+				return
+			}
+			if ok {
+				allowedCnt.Add(1)
+			} else {
+				deniedCnt.Add(1)
+			}
+		}()
+	}
+	close(startGate)
+	wg.Wait()
+	if allowedCnt.Load() != quotaLimit || deniedCnt.Load() != totalWorkers-quotaLimit {
+		t.Fatalf("TOCTOU quota race detected: allowed=%d (want %d), denied=%d (want %d)",
+			allowedCnt.Load(), quotaLimit, deniedCnt.Load(), totalWorkers-quotaLimit)
+	}
+
+	// 2. M-P2-06: BuildExplainCacheKey pipe-delimiter collision resistance & CustomQuestionVi cacheability
+	k1 := BuildExplainCacheKey(contracts.AIExplainRequest{TargetText: "A|b", CustomQuestionVi: ""})
+	k2 := BuildExplainCacheKey(contracts.AIExplainRequest{TargetText: "A", CustomQuestionVi: "b"})
+	if k1 == k2 {
+		t.Fatalf("BuildExplainCacheKey collision: %q == %q", k1, k2)
+	}
+	if !IsCacheableExplain(contracts.AIExplainRequest{Mode: "micro_tutor", CustomQuestionVi: "Phân biệt は và が?"}) {
+		t.Fatalf("expected CustomQuestionVi-only explain request to be cacheable")
+	}
+
+	// 3. M-P1-05: buildChatContents must start with RoleUser and strictly alternate user <-> model
+	chatContents := buildChatContents(contracts.AIChatRequest{
+		Mode:       "roleplay",
+		ScenarioID: "konbini_n5",
+		History: []contracts.AIChatMessage{
+			{Role: "assistant", ContentRuby: "いらっしゃいませ！"},
+			{Role: "assistant", ContentRuby: "お弁当は温めますか？"},
+			{Role: "user", ContentRuby: "はい、お願いします。"},
+			{Role: "user", ContentRuby: "袋はいりません。"},
+		},
+		UserMessage: "袋はいりません。", // duplicate of trailing history turn
+	})
+	if len(chatContents) == 0 || chatContents[0].Role != string(genai.RoleUser) {
+		t.Fatalf("expected contents[0].Role == user, got %+v", chatContents)
+	}
+	if chatContents[len(chatContents)-1].Role != string(genai.RoleUser) {
+		t.Fatalf("expected final turn Role == user, got %q", chatContents[len(chatContents)-1].Role)
+	}
+	for i := 1; i < len(chatContents); i++ {
+		if chatContents[i].Role == chatContents[i-1].Role {
+			t.Fatalf("consecutive identical roles at index %d and %d: %q", i-1, i, chatContents[i].Role)
+		}
+	}
+
+	// 4. M-P2-01: RubyStreamSanitizer must not swallow lines after unclosed '{'
+	sanitized := SanitizeRubyString("A [B]{lỗi\n[勉強]{ベンキョウ}します。", nil)
+	wantSanitized := "A [B]{lỗi\n[勉強]{べんきょう}します。"
+	if sanitized != wantSanitized {
+		t.Fatalf("SanitizeRubyString unclosed brace = %q, want %q", sanitized, wantSanitized)
+	}
+
+	// 5. M-P1-07: EvaluateLearnerSentence("映画はいいでした。", tokens) -> "よかったです" (NOT "いかったです")
+	tok, err := nlp.GetTokenizer()
+	if err != nil {
+		t.Fatalf("GetTokenizer: %v", err)
+	}
+	badSentence := "映画はいいでした。"
+	fix, _ := EvaluateLearnerSentence(badSentence, tok.AnalyzeText(badSentence))
+	if fix == nil || !fix.HasError || !strings.Contains(fix.CorrectedRubyText, "よかったです") || strings.Contains(fix.CorrectedRubyText, "いかったです") {
+		t.Fatalf("expected 'いいでした' corrected to 'よかったです', got %+v", fix)
+	}
+
+	// 6. M-P2-03: extractClientKey handles bracketed IPv6 with port and bare IPv6 without truncating ':1'
+	reqV6Port := httptest.NewRequest(http.MethodPost, "/chat", nil)
+	reqV6Port.RemoteAddr = "[2001:db8::1]:54321"
+	if got := extractClientKey(reqV6Port); got != "2001:db8::1" {
+		t.Errorf("extractClientKey([2001:db8::1]:54321) = %q, want 2001:db8::1", got)
+	}
+	reqV6Bare := httptest.NewRequest(http.MethodPost, "/chat", nil)
+	reqV6Bare.RemoteAddr = "2001:db8::1"
+	if got := extractClientKey(reqV6Bare); got != "2001:db8::1" {
+		t.Errorf("extractClientKey(2001:db8::1) = %q, want 2001:db8::1", got)
 	}
 }
 

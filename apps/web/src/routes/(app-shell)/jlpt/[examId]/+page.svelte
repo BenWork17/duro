@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
@@ -53,6 +55,7 @@
 	let lastSavedLabel = $state('Tự động lưu tức thì');
 	let showPaletteMobile = $state(false);
 	let showSubmitConfirmModal = $state(false);
+	let isSubmitting = $state(false);
 	let submittedEvaluation = $state<EvaluatedExamResult | null>(null);
 	let ghostPushedCount = $state(0);
 
@@ -76,6 +79,9 @@
 				restoredBanner = false;
 				submittedEvaluation = null;
 				ghostPushedCount = 0;
+				if (browser) {
+					replaceState(resolve(`/jlpt/${resolvedExam.id}`), {});
+				}
 				return;
 			}
 
@@ -98,34 +104,58 @@
 		if (localExam && !browser) {
 			void initForExam(localExam);
 		} else if (browser) {
-			void fetchJlptExamById(targetExamId, fetch, ctrl.signal).then((fetched) => {
-				if (ctrl.signal.aborted) return;
+			const cachedRemote = untrack(() => remoteExam);
+			if (cachedRemote && cachedRemote.id === targetExamId) {
 				isFetchingExam = false;
-				if (fetched) {
-					remoteExam = fetched;
-					void initForExam(fetched);
-				}
-			});
+				void initForExam(cachedRemote);
+			} else {
+				void fetchJlptExamById(targetExamId, fetch, ctrl.signal).then((fetched) => {
+					if (ctrl.signal.aborted) return;
+					isFetchingExam = false;
+					if (fetched) {
+						remoteExam = fetched;
+						void initForExam(fetched);
+					}
+				});
+			}
 		}
 
 		return () => ctrl.abort();
 	});
 
-	// Đồng hồ đếm ngược + Auto-save định kỳ mỗi 3 giây & khi chuyển tab / F5
+	// Đồng hồ đếm ngược neo theo Date.now() (chống trôi giờ khi tab ẩn) + Auto-save chuẩn xác mỗi >= 3.000ms
+	const activeAttemptId = $derived(attempt?.id ?? null);
+	const activeAttemptStatus = $derived(attempt?.status ?? null);
+	const activeAttemptPaused = $derived(Boolean(attempt?.isPaused));
+
 	$effect(() => {
-		if (!browser || !activeExam || !attempt || attempt.status !== 'in_progress' || attempt.isPaused) {
+		if (
+			!browser ||
+			!activeExam ||
+			!activeAttemptId ||
+			activeAttemptStatus !== 'in_progress' ||
+			activeAttemptPaused ||
+			isSubmitting
+		) {
 			return;
 		}
 
-		let ticksSinceSave = 0;
-		const interval = setInterval(() => {
-			if (!attempt || attempt.status !== 'in_progress' || attempt.isPaused) return;
-			const nextRemaining = Math.max(0, attempt.remainingSeconds - 1);
-			attempt = {
-				...attempt,
-				remainingSeconds: nextRemaining
-			};
-			ticksSinceSave += 1;
+		const initialRemaining = untrack(() => attempt?.remainingSeconds ?? 0);
+		const deadlineMs = Date.now() + initialRemaining * 1000;
+		let lastSavedAtMs = Date.now();
+
+		const syncWallClock = () => {
+			const cur = untrack(() => attempt);
+			if (!cur || cur.status !== 'in_progress' || cur.isPaused || untrack(() => isSubmitting)) {
+				return;
+			}
+			const nextRemaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+			if (nextRemaining !== cur.remainingSeconds) {
+				attempt = {
+					...cur,
+					remainingSeconds: nextRemaining
+				};
+			}
 
 			if (nextRemaining === 0) {
 				clearInterval(interval);
@@ -133,15 +163,22 @@
 				return;
 			}
 
-			if (ticksSinceSave >= 3) {
-				ticksSinceSave = 0;
-				void persistAttemptQuietly(attempt);
+			if (Date.now() - lastSavedAtMs >= 3000) {
+				lastSavedAtMs = Date.now();
+				const latest = untrack(() => attempt);
+				if (latest && latest.status === 'in_progress' && !untrack(() => isSubmitting)) {
+					void persistAttemptQuietly(latest);
+				}
 			}
-		}, 1000);
+		};
+
+		const interval = setInterval(syncWallClock, 500);
 
 		const handleVisibilityOrUnload = () => {
-			if (attempt && attempt.status === 'in_progress') {
-				void autoSaveJlptAttemptNow(attempt);
+			syncWallClock();
+			const latest = untrack(() => attempt);
+			if (latest && latest.status === 'in_progress' && !untrack(() => isSubmitting)) {
+				void autoSaveJlptAttemptNow(latest);
 			}
 		};
 
@@ -159,7 +196,13 @@
 	$effect(() => {
 		if (!browser) return;
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (!attempt || attempt.status !== 'in_progress' || attempt.isPaused || showSubmitConfirmModal) {
+			if (
+				!attempt ||
+				attempt.status !== 'in_progress' ||
+				attempt.isPaused ||
+				showSubmitConfirmModal ||
+				isSubmitting
+			) {
 				return;
 			}
 			const target = e.target as HTMLElement | null;
@@ -189,6 +232,9 @@
 			} else if (keyUpper === '4' || keyUpper === 'D') {
 				const opt = currentItem.question.options[3];
 				if (opt) void handleSelectOption(currentItem.question.id, opt.id);
+			} else if (keyUpper === 'F') {
+				e.preventDefault();
+				void handleToggleFlag();
 			} else if (e.key === 'ArrowRight') {
 				handleNextQuestion();
 			} else if (e.key === 'ArrowLeft') {
@@ -229,7 +275,9 @@
 	);
 
 	async function persistAttemptQuietly(nextRecord: JlptAttemptRecord) {
+		if (isSubmitting || nextRecord.status !== 'in_progress') return;
 		const saved = await autoSaveJlptAttemptNow(nextRecord);
+		if (saved.status !== 'in_progress') return;
 		const now = new Date(saved.updatedAt);
 		const hh = String(now.getHours()).padStart(2, '0');
 		const mm = String(now.getMinutes()).padStart(2, '0');
@@ -238,7 +286,7 @@
 	}
 
 	async function handleSelectOption(questionId: string, optionId: string) {
-		if (!attempt || attempt.status !== 'in_progress') return;
+		if (!attempt || attempt.status !== 'in_progress' || isSubmitting) return;
 		const nextAnswers = {
 			...attempt.answersMap,
 			[questionId]: optionId
@@ -253,7 +301,9 @@
 	}
 
 	async function handleToggleFlag() {
-		if (!attempt || !currentQuestionEntry || attempt.status !== 'in_progress') return;
+		if (!attempt || !currentQuestionEntry || attempt.status !== 'in_progress' || isSubmitting) {
+			return;
+		}
 		const qId = currentQuestionEntry.question.id;
 		const exists = attempt.flaggedQuestionIds.includes(qId);
 		const nextFlags = exists
@@ -268,7 +318,7 @@
 	}
 
 	function handleJumpToQuestion(questionId: string) {
-		if (!attempt) return;
+		if (!attempt || attempt.status !== 'in_progress' || isSubmitting) return;
 		const nextAttempt: JlptAttemptRecord = {
 			...attempt,
 			currentQuestionId: questionId
@@ -299,7 +349,7 @@
 	}
 
 	async function handleTogglePause() {
-		if (!attempt || attempt.status !== 'in_progress') return;
+		if (!attempt || attempt.status !== 'in_progress' || isSubmitting) return;
 		const nextAttempt: JlptAttemptRecord = {
 			...attempt,
 			isPaused: !attempt.isPaused
@@ -309,25 +359,31 @@
 	}
 
 	async function handleFinalSubmit() {
-		if (!activeExam || !attempt) return;
+		if (!activeExam || !attempt || attempt.status === 'completed' || isSubmitting) return;
+		isSubmitting = true;
 		showSubmitConfirmModal = false;
-		const result = await submitExamAttemptAndRecordGhosts(activeExam, attempt);
-		attempt = result.completedAttempt;
-		submittedEvaluation = result.evaluation;
-		ghostPushedCount = result.ghostPushedCount;
-		if (browser) {
-			window.scrollTo({ top: 0, behavior: 'smooth' });
+		try {
+			const result = await submitExamAttemptAndRecordGhosts(activeExam, attempt);
+			attempt = result.completedAttempt;
+			submittedEvaluation = result.evaluation;
+			ghostPushedCount = result.ghostPushedCount;
+			if (browser) {
+				window.scrollTo({ top: 0, behavior: 'smooth' });
+			}
+		} finally {
+			isSubmitting = false;
 		}
 	}
 
 	async function handleRetakeExam() {
-		if (!activeExam) return;
+		if (!activeExam || isSubmitting) return;
 		const fresh = await startFreshExamAttempt(activeExam);
 		attempt = fresh;
 		submittedEvaluation = null;
 		ghostPushedCount = 0;
 		restoredBanner = false;
 		if (browser) {
+			replaceState(resolve(`/jlpt/${activeExam.id}`), {});
 			window.scrollTo({ top: 0, behavior: 'smooth' });
 		}
 	}
@@ -553,7 +609,7 @@
 									</button>
 
 									<span class="hidden sm:inline text-xs text-text-muted">
-										Phím tắt: <strong>1–4</strong> hoặc <strong>A–D</strong> để chọn nhanh · <strong>← / →</strong> chuyển câu
+										Phím tắt: <strong>1–4</strong> hoặc <strong>A–D</strong> chọn nhanh · <strong>F</strong> cắm cờ · <strong>← / →</strong> chuyển câu
 									</span>
 
 									{#if currentQuestionEntry.flatIndex < allFlattened.length - 1}
@@ -569,7 +625,8 @@
 										<button
 											type="button"
 											onclick={() => (showSubmitConfirmModal = true)}
-											class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+											disabled={isSubmitting}
+											class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover disabled:opacity-60 cursor-pointer"
 										>
 											<CheckCircle2 class="h-4 w-4 text-[#1C1917]" />
 											<span>Kiểm tra & Nộp bài</span>
@@ -676,16 +733,18 @@
 				<button
 					type="button"
 					onclick={() => (showSubmitConfirmModal = false)}
-					class="rounded-xl border border-border-default bg-bg-canvas px-4 py-2 text-xs sm:text-sm font-semibold text-text-primary hover:bg-bg-subtle cursor-pointer"
+					disabled={isSubmitting}
+					class="rounded-xl border border-border-default bg-bg-canvas px-4 py-2 text-xs sm:text-sm font-semibold text-text-primary hover:bg-bg-subtle disabled:opacity-60 cursor-pointer"
 				>
 					Quay lại kiểm tra
 				</button>
 				<button
 					type="button"
 					onclick={() => void handleFinalSubmit()}
-					class="rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+					disabled={isSubmitting}
+					class="rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover disabled:opacity-60 cursor-pointer"
 				>
-					Nộp bài & Chấm điểm ngay
+					{isSubmitting ? 'Đang chấm điểm...' : 'Nộp bài & Chấm điểm ngay'}
 				</button>
 			</div>
 		</div>

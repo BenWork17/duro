@@ -161,7 +161,7 @@
 			<div class="rounded-xl bg-[#FFFFFF]/90 border border-border-default p-3">
 				<p class="text-xs text-text-secondary">Đang làm dở (Auto-save)</p>
 				<p class="mt-0.5 text-lg font-extrabold text-[#1C1917] inline-flex items-center gap-1.5">
-					<Clock class="h-4 w-4 text-brand-yellow-active" />
+					<Clock class="h-4 w-4 text-brand-yellow-text" />
 					{overallStats.inProgress} đề
 				</p>
 			</div>
@@ -185,7 +185,7 @@
 		class="grid grid-cols-1 md:grid-cols-2 gap-4"
 	>
 		<div class="rounded-2xl border border-border-default bg-bg-surface p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-1.5">
-			<div class="inline-flex items-center gap-2 text-xs font-bold text-brand-yellow-active">
+			<div class="inline-flex items-center gap-2 text-xs font-bold text-brand-yellow-text">
 				<ShieldCheck class="h-4 w-4" />
 				<span>CHUẨN CHẤM ĐIỂM JLPT N5 – N1</span>
 			</div>
@@ -199,7 +199,7 @@
 
 		<div class="rounded-2xl border border-brand-yellow bg-bg-subtle/70 p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-1.5">
 			<div class="inline-flex items-center gap-2 text-xs font-bold text-[#1C1917]">
-				<Award class="h-4 w-4 text-brand-yellow-active" />
+				<Award class="h-4 w-4 text-brand-yellow-text" />
 				<span>GIỚI THIỆU KỲ THI JFT-BASIC A2 (TOKUTEI GINOU)</span>
 			</div>
 			<h2 class="text-base font-bold text-text-primary">

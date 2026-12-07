@@ -44,18 +44,24 @@
 
 	$effect(() => {
 		const id = entry.id;
+		let cancelled = false;
 		void isItemSavedInSrs('vocab', id)
 			.then((ok) => {
-				savedInSrs = ok;
+				if (!cancelled) savedInSrs = ok;
 			})
 			.catch(() => {});
 
 		void getPersonalNote('vocab', id)
 			.then((existing) => {
+				if (cancelled) return;
 				noteText = existing ?? '';
-				if (existing) noteEditorOpen = true;
+				noteEditorOpen = Boolean(existing);
 			})
 			.catch(() => {});
+
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	const kanjiCharsCsv = $derived.by(() => {
@@ -169,7 +175,7 @@
 					type="button"
 					onclick={() => uiPrefs.speakJapanese(entry.kanjiHeadword, 1.0)}
 					class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
-					aria-label="Nghe phát âm {entry.kanjiHeadword}"
+					aria-label="Nghe phát âm JP {entry.kanjiHeadword}"
 				>
 					<Volume2 class="h-3.5 w-3.5" />
 					JP

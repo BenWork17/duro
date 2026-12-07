@@ -107,7 +107,6 @@
 							<button
 								type="button"
 								onclick={() => onJumpToQuestion(q.id)}
-								aria-label="Nhảy tới Câu {q.number}{pickedOption ? `, đã chọn ${pickedOption}` : ', chưa chọn'}{isFlagged ? ', đang cắm cờ xem lại' : ''}"
 								aria-current={isCurrent ? 'step' : undefined}
 								class="relative flex h-10 flex-col items-center justify-center rounded-xl border text-xs font-bold transition-all cursor-pointer {isCurrent
 									? 'ring-2 ring-brand-yellow bg-brand-yellow text-[#1C1917] border-brand-yellow'
@@ -122,11 +121,17 @@
 								{#if isFlagged}
 									<span
 										title="Đã cắm cờ Xem lại"
+										aria-hidden="true"
 										class="absolute -top-1 -right-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-warning-bg border border-warning-fg text-[9px] text-warning-fg"
 									>
 										⚑
 									</span>
 								{/if}
+								<span class="sr-only"
+									> — Nhảy tới Câu {q.number}{pickedOption
+										? `, đã chọn ${pickedOption}`
+										: ', chưa chọn'}{isFlagged ? ', đang cắm cờ xem lại' : ''}</span
+								>
 							</button>
 						{/each}
 					</div>

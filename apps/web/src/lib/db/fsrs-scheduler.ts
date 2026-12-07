@@ -3,14 +3,15 @@ import {
 	fsrs,
 	generatorParameters,
 	Rating,
-	State,
 	type Card,
 	type FSRS,
 	type Grade,
-	type RecordLogItem
+	type RecordLogItem,
+	type State
 } from 'ts-fsrs';
 import {
 	DEFAULT_FSRS_V5_WEIGHTS,
+	KANJI_CHAR_RE,
 	type FsrsCardStateNum,
 	type FsrsGradeNum,
 	type MasteryVisualState,
@@ -18,7 +19,7 @@ import {
 	type SrsCard
 } from './schema';
 
-export { Rating, State };
+export { KANJI_CHAR_RE, Rating, type State };
 
 export interface FsrsEngineOptions {
 	requestRetention?: number;
@@ -44,19 +45,27 @@ const deterministicPreviewEngine = createDuroFsrs({ enableFuzz: false });
 
 /**
  * Convert a Duro SrsCard record into a ts-fsrs Card object.
+ * Shifts `last_review` forward by `pendingFreezeOffsetMs` so post-vacation reviews
+ * do not artificially inflate `elapsed_days` and `Stability` in FSRS-5.
  */
-export function toTsFsrsCard(card: Pick<
-	SrsCard,
-	| 'dueAt'
-	| 'stability'
-	| 'difficulty'
-	| 'elapsedDays'
-	| 'scheduledDays'
-	| 'reps'
-	| 'lapses'
-	| 'state'
-	| 'lastReviewAt'
->): Card {
+export function toTsFsrsCard(
+	card: Pick<
+		SrsCard,
+		| 'dueAt'
+		| 'stability'
+		| 'difficulty'
+		| 'elapsedDays'
+		| 'scheduledDays'
+		| 'reps'
+		| 'lapses'
+		| 'state'
+		| 'lastReviewAt'
+	> & { pendingFreezeOffsetMs?: number }
+): Card {
+	const pendingOffset = Math.max(0, card.pendingFreezeOffsetMs ?? 0);
+	const shiftedLastReview = card.lastReviewAt
+		? new Date(new Date(card.lastReviewAt).getTime() + pendingOffset)
+		: undefined;
 	return {
 		due: new Date(card.dueAt),
 		stability: card.stability,
@@ -66,7 +75,7 @@ export function toTsFsrsCard(card: Pick<
 		reps: card.reps,
 		lapses: card.lapses,
 		state: card.state as unknown as State,
-		last_review: card.lastReviewAt ? new Date(card.lastReviewAt) : undefined
+		last_review: shiftedLastReview
 	};
 }
 
@@ -117,7 +126,7 @@ export function computeRetrievability(
 		| 'lapses'
 		| 'state'
 		| 'lastReviewAt'
-	>,
+	> & { pendingFreezeOffsetMs?: number },
 	now: Date = new Date(),
 	freezeOffsetMs = 0
 ): number {
@@ -125,7 +134,9 @@ export function computeRetrievability(
 		return card.reps === 0 ? 0 : 1;
 	}
 	const lastMs = new Date(card.lastReviewAt).getTime();
-	const effectiveElapsedMs = Math.max(0, now.getTime() - lastMs - Math.max(0, freezeOffsetMs));
+	const cardPendingOffset = Math.max(0, card.pendingFreezeOffsetMs ?? 0);
+	const effectiveFreezeMs = Math.max(0, freezeOffsetMs) + cardPendingOffset;
+	const effectiveElapsedMs = Math.max(0, now.getTime() - lastMs - effectiveFreezeMs);
 	const elapsedDays = effectiveElapsedMs / 86_400_000;
 	if (elapsedDays <= 0) return 1;
 	const r = Math.pow(1 + (19 / 81) * (elapsedDays / card.stability), -0.5);
@@ -142,7 +153,7 @@ export function computeRetrievability(
  */
 export function computeMasteryVisualState(
 	card:
-		| Pick<
+		| (Pick<
 				SrsCard,
 				| 'dueAt'
 				| 'stability'
@@ -153,7 +164,7 @@ export function computeMasteryVisualState(
 				| 'lapses'
 				| 'state'
 				| 'lastReviewAt'
-		  >
+		  > & { pendingFreezeOffsetMs?: number })
 		| null
 		| undefined,
 	hasActiveGhost = false,
@@ -444,8 +455,6 @@ export function previewNextIntervalsVi(
 // =============================================================================
 // 6-Step Adaptive Modality Ladder & Backlog Rescue Priority
 // =============================================================================
-
-const KANJI_CHAR_RE = /[\u4e00-\u9faf\u3400-\u4dbf]/;
 
 export function extractPrimaryKanjiChar(headword: string): string | null {
 	for (const ch of headword) {

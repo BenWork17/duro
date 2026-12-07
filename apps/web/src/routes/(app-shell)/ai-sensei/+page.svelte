@@ -1,8 +1,22 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { BookOpen, FileQuestion, Languages, PenTool, Sparkles } from '@lucide/svelte';
-	import KaiwaRoleplayStudio from '$components/ai/KaiwaRoleplayStudio.svelte';
+	import KaiwaRoleplayStudio, {
+		type StudioMainTab
+	} from '$components/ai/KaiwaRoleplayStudio.svelte';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import type { AIExplainRequest } from '$types/contracts';
+
+	const queryTab = $derived.by<StudioMainTab | undefined>(() => {
+		const raw = page.url.searchParams.get('tab');
+		if (raw === 'srs' || raw === 'srs_recall') return 'srs_recall';
+		if (raw === 'register' || raw === 'keigo') return 'register';
+		if (raw === 'roleplay') return 'roleplay';
+		if (page.url.searchParams.get('cards')) return 'srs_recall';
+		return undefined;
+	});
+
+	const queryCardsCsv = $derived(page.url.searchParams.get('cards') ?? '');
 
 	const QUICK_TUTOR_DEMOS: Array<{
 		labelVi: string;
@@ -75,7 +89,7 @@
 </svelte:head>
 
 <div class="min-h-full bg-bg-canvas pb-10">
-	<KaiwaRoleplayStudio />
+	<KaiwaRoleplayStudio initialTab={queryTab} requestedCardsCsv={queryCardsCsv} />
 
 	<!-- Quick Contextual Micro-Tutor Drawer Launcher Strip (Mode 1 Demo Triggers) -->
 	<section class="mx-auto mt-2 max-w-7xl px-3 sm:px-6" aria-label="Khởi chạy nhanh Gia sư Ngữ cảnh Micro-Tutor">

@@ -937,7 +937,10 @@ export async function fetchJlptExams(
 			headers: { Accept: 'application/json' },
 			signal
 		});
-		if (!res.ok) return FALLBACK_JLPT_EXAMS;
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => {});
+			return FALLBACK_JLPT_EXAMS;
+		}
 		const json: unknown = await res.json();
 		const remoteExams = extractExamsFromJson(json);
 		if (!remoteExams || remoteExams.length === 0) return FALLBACK_JLPT_EXAMS;
@@ -963,36 +966,43 @@ export async function fetchJlptExams(
 }
 
 /**
- * Tải chi tiết cấu trúc đề thi từ Go API `GET /api/v1/dict/jlpt/{id}` kèm fallback cục bộ tức thì.
+ * Tải chi tiết cấu trúc đề thi từ Go API `GET /api/v1/dict/jlpt/{id}` kèm fallback cục bộ tức thì (0ms, không bắn 404 thừa cho đề local).
  */
 export async function fetchJlptExamById(
 	examId: string,
 	fetchFn: typeof fetch = fetch,
 	signal?: AbortSignal
 ): Promise<JlptExam | null> {
+	const localMatch = FALLBACK_JLPT_EXAMS.find((e) => e.id === examId);
+	if (localMatch) {
+		return localMatch;
+	}
+
 	try {
 		const res = await fetchFn(`/api/v1/dict/jlpt/${encodeURIComponent(examId)}`, {
 			method: 'GET',
 			headers: { Accept: 'application/json' },
 			signal
 		});
-		if (res.ok) {
-			const json: unknown = await res.json();
-			if (json && typeof json === 'object') {
-				const rec = json as Record<string, unknown>;
-				if (typeof rec.id === 'string' && Array.isArray(rec.sections)) {
-					return json as JlptExam;
-				}
-				if (rec.exam && typeof rec.exam === 'object') {
-					return rec.exam as JlptExam;
-				}
-				if (rec.item && typeof rec.item === 'object') {
-					return rec.item as JlptExam;
-				}
+		if (!res.ok) {
+			await res.body?.cancel().catch(() => {});
+			return null;
+		}
+		const json: unknown = await res.json();
+		if (json && typeof json === 'object') {
+			const rec = json as Record<string, unknown>;
+			if (typeof rec.id === 'string' && Array.isArray(rec.sections)) {
+				return json as JlptExam;
+			}
+			if (rec.exam && typeof rec.exam === 'object') {
+				return rec.exam as JlptExam;
+			}
+			if (rec.item && typeof rec.item === 'object') {
+				return rec.item as JlptExam;
 			}
 		}
 	} catch {
 		// Offline / SSR fallback
 	}
-	return FALLBACK_JLPT_EXAMS.find((e) => e.id === examId) ?? null;
+	return null;
 }

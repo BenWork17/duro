@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 	import GrammarContrastMatrix from '$components/study/GrammarContrastMatrix.svelte';
 	import PhoneticGraphExplorer from '$components/study/PhoneticGraphExplorer.svelte';
 	import StudySubNav from '$components/study/StudySubNav.svelte';
@@ -20,11 +21,21 @@
 	let stateFilter = $state<'ALL' | MasteryVisualState>('ALL');
 
 	const ghostKeySet = $derived(
-		new Set(snap.activeGhosts.map((g) => `${g.targetType}:${g.targetId}`))
+		new SvelteSet(snap.activeGhosts.map((g) => `${g.targetType}:${g.targetId}`))
 	);
 
 	const coverageItems = $derived.by(() => {
-		const now = new Date();
+		const now = new SvelteDate();
+		const nowMs = now.getTime();
+		const vf = snap.settings.vacationFreeze;
+		const activeFreezeMs =
+			vf?.isActive && vf.startedAt
+				? Math.min(
+						Math.min(14, Math.max(1, vf.plannedDays || 3)) * 86_400_000,
+						Math.max(0, nowMs - Date.parse(vf.startedAt))
+					)
+				: 0;
+
 		return snap.cards
 			.filter((c) => {
 				if (c.isSuspended) return false;
@@ -32,7 +43,8 @@
 				const st = computeMasteryVisualState(
 					c,
 					ghostKeySet.has(`${c.targetType}:${c.targetId}`),
-					now
+					now,
+					activeFreezeMs
 				);
 				if (stateFilter !== 'ALL' && st !== stateFilter) return false;
 				return true;
@@ -41,12 +53,14 @@
 				const st = computeMasteryVisualState(
 					c,
 					ghostKeySet.has(`${c.targetType}:${c.targetId}`),
-					now
+					now,
+					activeFreezeMs
 				);
 				return {
 					card: c,
 					visualState: st,
-					retrievabilityPct: c.reps === 0 ? 0 : Math.round(computeRetrievability(c, now) * 100),
+					retrievabilityPct:
+						c.reps === 0 ? 0 : Math.round(computeRetrievability(c, now, activeFreezeMs) * 100),
 					burned: isBurnedMastery(c)
 				};
 			});
@@ -67,9 +81,9 @@
 
 <div class="mx-auto max-w-5xl space-y-5 pb-10">
 	<StudySubNav
-		dueCount={snap.masteryCounts.fading_due}
+		dueCount={snap.dueCardCount}
 		ghostCount={snap.activeGhosts.length}
-		leechCount={snap.errors.filter((e) => e.isLeech).length}
+		leechCount={snap.activeLeechCount}
 		foldersCount={snap.folders.length}
 		isFrozen={snap.settings.vacationFreeze.isActive}
 	/>

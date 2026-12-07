@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Eraser, Puzzle, Search, X } from '@lucide/svelte';
+	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { FALLBACK_RADICALS, foldVietnamese, listRadicals } from '$api/client';
 	import type { Radical214 } from '$types/contracts';
@@ -28,9 +29,22 @@
 
 	$effect(() => {
 		if (!open) return;
+		let cancelled = false;
 		void listRadicals().then((list) => {
-			if (list.length > 0) radicals = list;
+			if (!cancelled && list.length > 0) radicals = list;
 		});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	let lastRouteHref = '';
+	$effect(() => {
+		const cur = page.url.href;
+		if (lastRouteHref && lastRouteHref !== cur && open) {
+			onClose();
+		}
+		lastRouteHref = cur;
 	});
 
 	const availableStrokeCounts = $derived.by(() => {
@@ -77,10 +91,30 @@
 	});
 </script>
 
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && open) {
+			onClose();
+		}
+	}}
+/>
+
+<svelte:document
+	onpointerdown={(e) => {
+		if (!open) return;
+		const target = e.target as Element | null;
+		if (!target?.closest('[data-radical-picker]') && !target?.closest('[data-radical-trigger]')) {
+			onClose();
+		}
+	}}
+/>
+
 {#if open}
 	<div
+		data-radical-picker
 		class="mt-2 rounded-2xl border border-border-strong bg-bg-surface p-4 shadow-[var(--shadow-card-hover)]"
 		role="dialog"
+		aria-modal="true"
 		aria-label="Tra cứu Hán tự theo 214 Bộ thủ Kangxi"
 	>
 		<div class="flex flex-wrap items-center justify-between gap-2 border-b border-border-default pb-3">
@@ -127,6 +161,7 @@
 				<input
 					type="text"
 					bind:value={searchFilter}
+					aria-label="Tìm bộ thủ theo Hán Việt hoặc ký tự"
 					placeholder="Tìm bộ thủ: TÂM, THỦY, NGÔN, 言..."
 					class="w-full rounded-xl border border-border-default bg-bg-canvas py-1.5 pr-3 pl-8 text-xs text-text-primary placeholder:text-text-muted focus:border-brand-yellow focus:outline-none"
 				/>
@@ -135,6 +170,7 @@
 			<div class="flex flex-wrap items-center gap-1">
 				<button
 					type="button"
+					aria-pressed={strokeFilter === null}
 					onclick={() => (strokeFilter = null)}
 					class="rounded-full px-2.5 py-1 text-xs font-semibold transition-colors {strokeFilter ===
 					null
@@ -146,6 +182,7 @@
 				{#each availableStrokeCounts as sc (sc)}
 					<button
 						type="button"
+						aria-pressed={strokeFilter === sc}
 						onclick={() => (strokeFilter = strokeFilter === sc ? null : sc)}
 						class="rounded-full px-2 py-1 text-xs font-semibold transition-colors {strokeFilter === sc
 							? 'bg-brand-yellow text-text-on-yellow'
@@ -183,6 +220,7 @@
 				{@const isSelected = selectedRadicals.includes(rad.char)}
 				<button
 					type="button"
+					aria-pressed={isSelected}
 					onclick={() => onToggleRadical(rad.char)}
 					class="flex flex-col items-center rounded-xl border px-2 py-2 text-center transition-all {isSelected
 						? 'border-brand-yellow bg-brand-yellow text-text-on-yellow shadow-sm'

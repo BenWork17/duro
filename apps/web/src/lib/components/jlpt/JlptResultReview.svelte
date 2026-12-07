@@ -360,7 +360,7 @@
 										...expandedPassages,
 										[question.id]: !expandedPassages[question.id]
 									})}
-								class="text-xs font-semibold text-brand-yellow-active underline cursor-pointer"
+								class="text-xs font-semibold text-brand-yellow-text underline cursor-pointer"
 							>
 								{expandedPassages[question.id] ? 'Thu gọn đoạn văn' : 'Xem toàn bộ đoạn văn'}
 							</button>
@@ -427,7 +427,7 @@
 				<!-- Lời giải chi tiết tiếng Việt + Nút Hỏi Duro AI vì sao sai -->
 				<div class="rounded-xl border border-border-default bg-bg-subtle p-4 space-y-3">
 					<div class="space-y-1">
-						<p class="text-xs font-bold uppercase tracking-wide text-brand-yellow-active">
+						<p class="text-xs font-bold uppercase tracking-wide text-brand-yellow-text">
 							Giải thích chi tiết tiếng Việt
 						</p>
 						<p class="text-sm text-text-primary leading-relaxed">
@@ -458,7 +458,7 @@
 								<Check class="h-3.5 w-3.5 text-success-fg" />
 								<span class="text-success-fg">Đã lưu vào Sổ tay FSRS</span>
 							{:else}
-								<Star class="h-3.5 w-3.5 text-brand-yellow-active" />
+								<Star class="h-3.5 w-3.5 text-brand-yellow-text" />
 								<span>Lưu mục này vào Sổ tay FSRS</span>
 							{/if}
 						</button>

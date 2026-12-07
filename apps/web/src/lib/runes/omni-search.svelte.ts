@@ -19,7 +19,7 @@ import type { WorkerSearchReply } from '$workers/core-search.worker';
 class OmniSearchController {
 	query = $state('');
 	activeTab = $state<SearchTab>('vocab');
-	direction = $state<SearchDirection>('javi');
+	direction = $state<SearchDirection>('auto');
 	selectedRadicals = $state.raw<string[]>([]);
 	isDropdownOpen = $state(false);
 	isSuggestLoading = $state(false);
@@ -57,11 +57,19 @@ class OmniSearchController {
 		return { vocab, kanji, grammar, examples };
 	});
 
+	visualHits = $derived.by(() => [
+		...this.groupedHits.vocab,
+		...this.groupedHits.kanji,
+		...this.groupedHits.grammar,
+		...this.groupedHits.examples
+	]);
+
 	#worker: Worker | null = null;
 	#suggestAbort: AbortController | null = null;
 	#searchAbort: AbortController | null = null;
 	#debounceTimer: ReturnType<typeof setTimeout> | null = null;
 	#suggestSeq = 0;
+	#instantSeq = 0;
 	#searchSeq = 0;
 
 	initWorker() {
@@ -72,10 +80,14 @@ class OmniSearchController {
 				{ type: 'module' }
 			);
 			this.#worker.onmessage = (ev: MessageEvent<WorkerSearchReply>) => {
-				if (ev.data.seq < this.#suggestSeq) return;
+				if (ev.data.seq !== this.#suggestSeq) return;
+				this.#instantSeq = ev.data.seq;
 				this.localWorkerTookMs = ev.data.tookMs;
 				this.instantHits = ev.data.hits;
-				if (this.mergedHits.length === 0 || this.isSuggestLoading) {
+				if (
+					(this.mergedHits.length === 0 || this.isSuggestLoading) &&
+					ev.data.hits.length > 0
+				) {
 					this.mergedHits = ev.data.hits;
 				}
 			};
@@ -93,6 +105,7 @@ class OmniSearchController {
 
 		if (!trimmed) {
 			this.#cancelSuggest();
+			this.#instantSeq = seq;
 			this.instantHits = [];
 			this.mergedHits = [];
 			this.isSuggestLoading = false;
@@ -100,6 +113,7 @@ class OmniSearchController {
 			return;
 		}
 
+		this.instantHits = [];
 		this.initWorker();
 		if (openDropdown) this.isDropdownOpen = true;
 
@@ -125,7 +139,12 @@ class OmniSearchController {
 	};
 
 	toggleDirection = () => {
-		this.direction = this.direction === 'vija' ? 'javi' : 'vija';
+		this.direction =
+			this.direction === 'auto'
+				? 'javi'
+				: this.direction === 'javi'
+					? 'vija'
+					: 'auto';
 		if (this.query.trim()) {
 			this.setQuery(this.query, this.isDropdownOpen);
 		}
@@ -156,7 +175,7 @@ class OmniSearchController {
 		if (vocab) {
 			this.focusedVocab = vocab;
 			this.focusedKanjiList = vocab.kanjiBreakdown ?? extraKanji ?? [];
-		} else if (extraKanji && extraKanji.length > 0) {
+		} else if (extraKanji !== undefined) {
 			this.focusedKanjiList = extraKanji;
 		}
 	};
@@ -203,6 +222,8 @@ class OmniSearchController {
 							strokeCount: k.strokeCount
 						}))
 					);
+				} else {
+					this.focusedKanjiList = [];
 				}
 				this.isSearchLoading = false;
 			}
@@ -233,11 +254,13 @@ class OmniSearchController {
 				seen.add(key);
 				combined.push(hit);
 			}
-			for (const localHit of this.instantHits) {
-				const key = `${localHit.type}:${localHit.headword}`;
-				if (!seen.has(key) && combined.length < 16) {
-					seen.add(key);
-					combined.push(localHit);
+			if (this.#instantSeq === seq) {
+				for (const localHit of this.instantHits) {
+					const key = `${localHit.type}:${localHit.headword}`;
+					if (!seen.has(key) && combined.length < 16) {
+						seen.add(key);
+						combined.push(localHit);
+					}
 				}
 			}
 

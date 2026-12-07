@@ -46,15 +46,54 @@
 	);
 	const paginatedProfiles = $derived(chunkArray(profiles, itemsPerPage));
 
+	function clearPrintingBodyClass() {
+		if (browser && typeof document !== 'undefined') {
+			document.body.classList.remove('duro-printing-a4');
+		}
+	}
+
 	function closeDialog() {
+		clearPrintingBodyClass();
 		open = false;
 		onClose();
 	}
 
 	function triggerPrintPdf() {
-		if (!browser) return;
+		if (!browser || typeof document === 'undefined') return;
+		document.body.classList.add('duro-printing-a4');
 		window.print();
 	}
+
+	function handleBeforePrint() {
+		if (open && browser && typeof document !== 'undefined') {
+			document.body.classList.add('duro-printing-a4');
+		}
+	}
+
+	function handleAfterPrint() {
+		clearPrintingBodyClass();
+	}
+
+	function portalToBody(node: HTMLElement) {
+		if (typeof document !== 'undefined' && document.body) {
+			document.body.appendChild(node);
+		}
+		return {
+			destroy() {
+				clearPrintingBodyClass();
+				node.remove();
+			}
+		};
+	}
+
+	$effect(() => {
+		if (!open) {
+			clearPrintingBodyClass();
+		}
+		return () => {
+			clearPrintingBodyClass();
+		};
+	});
 
 	function handleKeydown(e: KeyboardEvent) {
 		if (open && e.key === 'Escape') {
@@ -63,7 +102,11 @@
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window
+	onkeydown={handleKeydown}
+	onbeforeprint={handleBeforePrint}
+	onafterprint={handleAfterPrint}
+/>
 
 {#snippet svgGridBox(x: number, y: number, size: number, style: GenkouyoushiGridStyle, borderStroke = '#A8A29E')}
 	<rect
@@ -128,32 +171,46 @@
 )}
 	{@const scale = (size / 109).toFixed(5)}
 	{@const limit = maxStrokes ?? item.vg.strokes.length}
-	<g transform="translate({x}, {y}) scale({scale})" style="opacity: {opacity}">
-		{#each item.vg.strokes.slice(0, limit) as st (st.index)}
-			<path
-				d={st.svgPath}
-				fill="none"
-				stroke="#1C1917"
-				stroke-width="4.6"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			/>
-			{#if showNumbers}
-				{@const p0 = st.points32[0] ?? { x: 54, y: 54 }}
-				<circle cx={p0.x} cy={p0.y} r="5.5" fill="#F5B800" />
-				<text
-					x={p0.x}
-					y={p0.y + 2}
-					text-anchor="middle"
-					font-size="6.2"
-					font-weight="800"
-					fill="#1C1917"
-				>
-					{st.index + 1}
-				</text>
-			{/if}
-		{/each}
-	</g>
+	{#if item.vg.strokes.length > 0}
+		<g transform="translate({x}, {y}) scale({scale})" style="opacity: {opacity}">
+			{#each item.vg.strokes.slice(0, limit) as st (st.index)}
+				<path
+					d={st.svgPath}
+					fill="none"
+					stroke="#1C1917"
+					stroke-width="4.6"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+				{#if showNumbers}
+					{@const p0 = st.points32[0] ?? { x: 54, y: 54 }}
+					<circle cx={p0.x} cy={p0.y} r="5.5" fill="#F5B800" />
+					<text
+						x={p0.x}
+						y={p0.y + 2}
+						text-anchor="middle"
+						font-size="6.2"
+						font-weight="800"
+						fill="#1C1917"
+					>
+						{st.index + 1}
+					</text>
+				{/if}
+			{/each}
+		</g>
+	{:else}
+		<text
+			x={x + size * 0.5}
+			y={y + size * 0.76}
+			text-anchor="middle"
+			font-size={(size * 0.72).toFixed(2)}
+			font-weight="700"
+			fill="#1C1917"
+			style="opacity: {opacity}"
+		>
+			{item.char}
+		</text>
+	{/if}
 {/snippet}
 
 {#snippet a4SheetHeader(pageTitle: string, subtitle: string, pageNum: number, totalPages: number)}
@@ -169,7 +226,7 @@
 		{subtitle} · Trang {pageNum}/{totalPages}
 	</text>
 	<text x="198" y="14.5" text-anchor="end" font-size="2.6" fill="#57534E">
-		Họ tên: ______________________   Ngày: ____/____/202__
+		Họ tên: ______________________<tspan dx="4">Ngày: ____/____/202__</tspan>
 	</text>
 	<line x1="12" y1="20" x2="198" y2="20" stroke="#1C1917" stroke-width="0.35" />
 {/snippet}
@@ -339,7 +396,11 @@
 				</div>
 
 				<!-- Live A4 Preview Pane (Exact reuse of the Vector SVG pages below) -->
-				<div class="overflow-y-auto bg-bg-subtle/80 p-4 sm:p-6">
+				<div
+					role="region"
+					aria-label="Xem trước các trang vở tập chép Vector A4"
+					class="overflow-y-auto bg-bg-subtle/80 p-4 sm:p-6"
+				>
 					<p class="mb-3 text-center text-xs font-semibold text-text-secondary">
 						Xem trước bản in Vector A4 ({templateMode === 'dictation_test' && includeAnswerKey
 							? paginatedProfiles.length * 2
@@ -354,7 +415,8 @@
 										pageItems,
 										pIdx + 1,
 										paginatedProfiles.length,
-										false
+										false,
+										'preview'
 									)}
 								</svg>
 							</div>
@@ -366,35 +428,63 @@
 											pageItems,
 											pIdx + 1,
 											paginatedProfiles.length,
-											true
+											true,
+											'preview'
 										)}
 									</svg>
 								</div>
 							{/if}
 						{/each}
+
+						<div class="flex justify-center pt-1 pb-2">
+							<button
+								type="button"
+								onclick={triggerPrintPdf}
+								class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-4 py-2 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+							>
+								<Printer class="h-3.5 w-3.5" />
+								In / Lưu toàn bộ {templateMode === 'dictation_test' && includeAnswerKey
+									? paginatedProfiles.length * 2
+									: paginatedProfiles.length} trang A4
+							</button>
+						</div>
 					</div>
 				</div>
 			</div>
 		</div>
 	</div>
 
-	<!-- Dedicated Print-Only Root Matched by app.css `#duro-printable-worksheet` (@page { size: A4 portrait }) -->
-	<div id="duro-printable-worksheet" class="hidden print:block">
-		{#each paginatedProfiles as pageItems, pIdx (pIdx)}
-			<div class="kanji-row-block break-after-page">
-				<svg viewBox="0 0 210 297" style="width: 100%; height: auto; display: block;">
-					{@render renderA4PageSvgContent(pageItems, pIdx + 1, paginatedProfiles.length, false)}
-				</svg>
-			</div>
-
-			{#if templateMode === 'dictation_test' && includeAnswerKey}
-				<div class="kanji-row-block break-after-page">
-					<svg viewBox="0 0 210 297" style="width: 100%; height: auto; display: block;">
-						{@render renderA4PageSvgContent(pageItems, pIdx + 1, paginatedProfiles.length, true)}
+	<!-- Dedicated Print-Only Root Portaled Directly Under document.body (`@page { size: A4 portrait; margin: 0 }`) -->
+	<div class="hidden" aria-hidden="true">
+		<div id="duro-printable-worksheet" use:portalToBody class="hidden print:block">
+			{#each paginatedProfiles as pageItems, pIdx (pIdx)}
+				<div class="duro-a4-print-page">
+					<svg viewBox="0 0 210 297" class="block h-full w-full">
+						{@render renderA4PageSvgContent(
+							pageItems,
+							pIdx + 1,
+							paginatedProfiles.length,
+							false,
+							'print'
+						)}
 					</svg>
 				</div>
-			{/if}
-		{/each}
+
+				{#if templateMode === 'dictation_test' && includeAnswerKey}
+					<div class="duro-a4-print-page">
+						<svg viewBox="0 0 210 297" class="block h-full w-full">
+							{@render renderA4PageSvgContent(
+								pageItems,
+								pIdx + 1,
+								paginatedProfiles.length,
+								true,
+								'print'
+							)}
+						</svg>
+					</div>
+				{/if}
+			{/each}
+		</div>
 	</div>
 {/if}
 
@@ -402,7 +492,8 @@
 	pageItems: ReadonlyArray<KanjiPracticeProfile>,
 	pageNum: number,
 	totalPages: number,
-	isAnswerKey: boolean
+	isAnswerKey: boolean,
+	renderScope: 'preview' | 'print' = 'print'
 )}
 	{#if templateMode === 'standard_8'}
 		{@render a4SheetHeader(
@@ -412,20 +503,29 @@
 			totalPages
 		)}
 
-		{#each pageItems as item, rowIdx (item.char)}
+		{#each pageItems as item, rowIdx (`${rowIdx}:${item.char}`)}
 			{@const y0 = 24 + rowIdx * 32.5}
+			{@const hasProgressionStrip = includeProgressionStrip && item.vg.strokes.length > 0}
+			{@const hdrClipId = `duro-ws-hdr-clip-${renderScope}-${isAnswerKey ? 'ans' : 'sheet'}-${pageNum}-${rowIdx}`}
 			<g class="kanji-row-block">
-				<!-- Info & Stroke Progression Header Strip -->
+				<!-- Info & Stroke Progression Header Strip (Clipped to 105mm when progression boxes are shown) -->
 				<rect x="12" y={y0} width="186" height="10.5" rx="1.4" fill="#FAF6EA" stroke="#EDE6D6" stroke-width="0.2" />
-				<text x="15" y={y0 + 4.3} font-size="3.4" font-weight="800" fill="#1C1917">
-					【{item.char}】 {item.sinoVietnamese} — {item.meaningVi}
-				</text>
-				<text x="15" y={y0 + 8.3} font-size="2.4" fill="#57534E">
-					JLPT {item.jlptLevel} · {item.vg.strokeCount} nét · On: {item.onyomi.join(', ') || '—'} · Kun: {item.kunyomi.join(', ') || '—'} · Từ: {item.clozePrompts[0]?.word ?? item.char} ({item.clozePrompts[0]?.readingHiragana ?? ''})
-				</text>
+				<defs>
+					<clipPath id={hdrClipId}>
+						<rect x="14" y={y0} width={hasProgressionStrip ? 105 : 182} height="10.5" />
+					</clipPath>
+				</defs>
+				<g clip-path="url(#{hdrClipId})">
+					<text x="15" y={y0 + 4.3} font-size="3.4" font-weight="800" fill="#1C1917">
+						【{item.char}】 {item.sinoVietnamese} — {item.meaningVi}
+					</text>
+					<text x="15" y={y0 + 8.3} font-size="2.4" fill="#57534E">
+						JLPT {item.jlptLevel} · {item.vg.strokeCount} nét · On: {item.onyomi.join(', ') || '—'} · Kun: {item.kunyomi.join(', ') || '—'} · Từ: {item.clozePrompts[0]?.word ?? item.char}{item.clozePrompts[0]?.readingHiragana ? ` (${item.clozePrompts[0].readingHiragana})` : ''}
+					</text>
+				</g>
 
 				<!-- Stroke-by-Stroke Progression Mini Strip (up to 10 steps shown on right of header) -->
-				{#if includeProgressionStrip}
+				{#if hasProgressionStrip}
 					{@const totalSt = item.vg.strokes.length}
 					{@const maxSteps = Math.min(totalSt, 10)}
 					{#each Array.from({ length: maxSteps }, (_, sIdx) => {
@@ -485,7 +585,7 @@
 			totalPages
 		)}
 
-		{#each pageItems as item, rowIdx (item.char)}
+		{#each pageItems as item, rowIdx (`${rowIdx}:${item.char}`)}
 			{@const y0 = 24 + rowIdx * 52}
 			<g class="kanji-row-block">
 				<rect x="12" y={y0} width="186" height="8.5" rx="1.2" fill="#FAF6EA" stroke="#EDE6D6" stroke-width="0.2" />
@@ -504,7 +604,7 @@
 						• {cp.word}
 					</text>
 					<text x="13.5" y={y0 + 40.3 + cpIdx * 5.2} font-size="1.9" fill="#57534E">
-						{cp.readingHiragana} ({cp.meaningVi.slice(0, 12)})
+						{cp.readingHiragana ? `${cp.readingHiragana} ` : ''}({cp.meaningVi.slice(0, 12)})
 					</text>
 				{/each}
 
@@ -534,9 +634,10 @@
 			totalPages
 		)}
 
-		{#each pageItems as item, qIdx (item.char)}
+		{#each pageItems as item, qIdx (`${qIdx}:${item.char}`)}
 			{@const y0 = 25 + qIdx * 25}
 			{@const prompt = item.clozePrompts[0]}
+			{@const readingHint = prompt?.readingHiragana || item.onyomi[0] || item.kunyomi[0] || ''}
 			<g class="kanji-row-block">
 				<rect x="12" y={y0} width="186" height="22" rx="1.6" fill="#FFFDF7" stroke="#D6CCB8" stroke-width="0.22" />
 				<circle cx="19" cy={y0 + 11} r="3.4" fill="#F5B800" />
@@ -546,12 +647,14 @@
 
 				<text x="26" y={y0 + 8.2} font-size="3.6" font-weight="800" fill="#1C1917">
 					{isAnswerKey ? (prompt?.word ?? item.char) : (prompt?.clozeDisplay ?? '[  ?  ]')}
-					<tspan font-size="2.9" font-weight="500" fill="#57534E">
-						({prompt?.readingHiragana ?? item.onyomi[0] ?? ''})
-					</tspan>
+					{#if readingHint}
+						<tspan font-size="2.9" font-weight="500" fill="#57534E">
+							({readingHint})
+						</tspan>
+					{/if}
 				</text>
 
-				<text x="26" y={y0 + 13.8} font-size="2.7" font-weight="700" fill="#B47B00">
+				<text x="26" y={y0 + 13.8} font-size="2.7" font-weight="700" fill="#854D0E">
 					Âm Hán Việt: {item.sinoVietnamese} · {item.vg.strokeCount} nét · JLPT {item.jlptLevel}
 				</text>
 				<text x="26" y={y0 + 18.2} font-size="2.5" fill="#57534E">

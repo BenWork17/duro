@@ -32,7 +32,11 @@
 	const currentProgress = $derived(slug ? progressLive.current[slug] : undefined);
 
 	const relatedArticles = $derived(
-		FALLBACK_READING_ARTICLES.filter((item) => item.slug !== slug).slice(0, 2)
+		FALLBACK_READING_ARTICLES.filter(
+			(item) =>
+				item.slug !== slug &&
+				!(slug.includes('hanami') && item.slug.includes('sakura'))
+		).slice(0, 2)
 	);
 
 	$effect(() => {
@@ -48,12 +52,13 @@
 			isFetchingRemote = false;
 			if (loaded) {
 				remoteArticle = loaded;
-				// Ghi nhận trạng thái "Đang đọc" ngay khi mở bài nếu chưa đọc lần nào
-				if (!progressLive.current[currentSlug]) {
+				// Ghi nhận trạng thái "Đang đọc" ngay khi mở bài nếu chưa đọc lần nào (không ghi đè lastSentenceIndex cũ)
+				if (!progressLive.current[currentSlug] || progressLive.current[currentSlug].status === 'unread') {
 					void updateArticleReadingProgress({
 						articleSlug: currentSlug,
 						sentenceIndex: 0,
-						totalSentences: loaded.sentences.length
+						totalSentences: loaded.sentences.length,
+						onlyIfUnread: true
 					});
 				}
 			}
@@ -99,7 +104,7 @@
 				class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)] space-y-3"
 			>
 				<h2 class="inline-flex items-center gap-2 text-base font-bold text-text-primary">
-					<BookOpen class="h-4 w-4 text-brand-yellow-active" />
+					<BookOpen class="h-4 w-4 text-brand-yellow-text" />
 					<span>Luyện đọc tiếp bài khác</span>
 				</h2>
 
@@ -135,7 +140,7 @@
 								</p>
 							</div>
 							<span
-								class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-active group-hover:translate-x-0.5 transition-transform"
+								class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-text group-hover:translate-x-0.5 transition-transform"
 							>
 								Đọc bài này <ChevronRight class="h-3.5 w-3.5" />
 							</span>

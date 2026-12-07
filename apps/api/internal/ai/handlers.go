@@ -3,11 +3,14 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/BenWork17/duro/apps/api/internal/nlp"
@@ -17,8 +20,15 @@ import (
 )
 
 const (
-	defaultStreamTimeout   = 60 * time.Second
-	defaultDailyFreshQuota = 300
+	defaultStreamTimeout    = 60 * time.Second
+	defaultDailyFreshQuota  = 300
+	maxExplainTargetRunes   = 2500
+	maxQuestionViRunes      = 1000
+	maxChatMessageRunes     = 2000
+	maxChatHistoryItems     = 24
+	maxChatHistoryTurnRunes = 3000
+	maxSrsTargetsPerTurn    = 20
+	maxMissionsPerTurn      = 12
 )
 
 // Handler serves POST /api/v1/ai/explain and POST /api/v1/ai/chat over 3-phase NDJSON.
@@ -138,6 +148,11 @@ func (h *Handler) HandleExplain(w http.ResponseWriter, r *http.Request) {
 
 	var req contracts.AIExplainRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeAIProblem(w, r, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "Dữ liệu gửi lên quá lớn", "Kích thước yêu cầu vượt quá giới hạn 256 KiB cho phép.")
+			return
+		}
 		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Không thể đọc yêu cầu giải thích cho Duro AI Sensei.")
 		return
 	}
@@ -146,6 +161,10 @@ func (h *Handler) HandleExplain(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(req.TargetText) == "" && strings.TrimSpace(req.TargetID) == "" && strings.TrimSpace(req.CustomQuestionVi) == "" {
 		writeAIProblem(w, r, http.StatusBadRequest, "EMPTY_EXPLAIN_TARGET", "Thiếu nội dung cần giải thích", "Vui lòng truyền targetText, targetId hoặc câu hỏi tiếng Việt.")
+		return
+	}
+	if utf8.RuneCountInString(req.TargetText) > maxExplainTargetRunes || utf8.RuneCountInString(req.CustomQuestionVi) > maxQuestionViRunes {
+		writeAIProblem(w, r, http.StatusBadRequest, "EXPLAIN_INPUT_TOO_LONG", "Nội dung quá dài", "Đoạn văn cần giải thích tối đa 2.500 ký tự và câu hỏi tối đa 1.000 ký tự.")
 		return
 	}
 
@@ -168,7 +187,9 @@ func (h *Handler) HandleExplain(w http.ResponseWriter, r *http.Request) {
 	if !h.clients.IsLive() {
 		events := h.demo.BuildExplainEvents(req, bundle, "")
 		if cacheKey != "" && h.cache != nil {
-			_ = h.cache.PutExplain(ctx, cacheKey, req, events)
+			putCtx, cancelPut := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			_ = h.cache.PutExplain(putCtx, cacheKey, req, events)
+			cancelPut()
 		}
 		stream := openNDJSONStream(w, r, false)
 		_ = stream.EmitAll(events)
@@ -210,10 +231,12 @@ func (h *Handler) streamLiveExplain(
 	model := SelectModel(req.Mode)
 
 	temp := float32(0.35)
+	thinkingBudget := int32(0)
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(sysPrompt, genai.RoleUser),
+		SystemInstruction: &genai.Content{Parts: []*genai.Part{{Text: sysPrompt}}},
 		Temperature:       &temp,
 		MaxOutputTokens:   1200,
+		ThinkingConfig:    &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
 	}
 	contents := []*genai.Content{
 		genai.NewContentFromText(userPrompt, genai.RoleUser),
@@ -247,6 +270,10 @@ func (h *Handler) streamLiveExplain(
 
 	for resp, err := range h.clients.GenerateStream(ctx, model, contents, cfg) {
 		if err != nil {
+			if ctx.Err() != nil {
+				// Client disconnected or stream deadline reached; exit cleanly without wasted fallback work.
+				return
+			}
 			h.logger.Warn("gemini live explain stream failed; activating SmartLocalDemoProvider fallback",
 				slog.String("backend_mode", string(h.clients.Mode())),
 				slog.String("model", model),
@@ -309,6 +336,9 @@ func (h *Handler) streamLiveExplain(
 	}
 
 	if !emittedEval {
+		if ctx.Err() != nil {
+			return
+		}
 		// Empty candidate response -> seamless fallback to SmartLocalDemoProvider
 		h.logger.Warn("gemini live explain returned empty stream; falling back to SmartLocalDemoProvider",
 			slog.String("backend_mode", string(h.clients.Mode())))
@@ -341,7 +371,9 @@ func (h *Handler) streamLiveExplain(
 	_ = stream.Emit(meta)
 
 	if cacheKey != "" && h.cache != nil && len(recorded) >= 2 {
-		_ = h.cache.PutExplain(ctx, cacheKey, req, recorded)
+		putCtx, cancelPut := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancelPut()
+		_ = h.cache.PutExplain(putCtx, cacheKey, req, recorded)
 	}
 }
 
@@ -352,6 +384,11 @@ func (h *Handler) HandleChat(w http.ResponseWriter, r *http.Request) {
 
 	var req contracts.AIChatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeAIProblem(w, r, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "Dữ liệu gửi lên quá lớn", "Kích thước yêu cầu vượt quá giới hạn 256 KiB cho phép.")
+			return
+		}
 		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Không thể đọc tin nhắn hội thoại gửi tới Duro AI Sensei.")
 		return
 	}
@@ -362,6 +399,24 @@ func (h *Handler) HandleChat(w http.ResponseWriter, r *http.Request) {
 		!strings.EqualFold(req.Mode, "roleplay") && !strings.EqualFold(req.Mode, "srs_recall") {
 		writeAIProblem(w, r, http.StatusBadRequest, "EMPTY_MESSAGE", "Tin nhắn trống", "Vui lòng nhập câu tiếng Nhật hoặc chọn câu gợi ý để trò chuyện.")
 		return
+	}
+	if utf8.RuneCountInString(req.UserMessage) > maxChatMessageRunes {
+		writeAIProblem(w, r, http.StatusBadRequest, "MESSAGE_TOO_LONG", "Tin nhắn quá dài", "Mỗi lượt hội thoại hỗ trợ tối đa 2.000 ký tự.")
+		return
+	}
+	if len(req.History) > maxChatHistoryItems {
+		req.History = req.History[len(req.History)-maxChatHistoryItems:]
+	}
+	for i := range req.History {
+		if utf8.RuneCountInString(req.History[i].ContentRuby) > maxChatHistoryTurnRunes {
+			req.History[i].ContentRuby = truncateRunes(req.History[i].ContentRuby, maxChatHistoryTurnRunes)
+		}
+	}
+	if len(req.SrsTargetIDs) > maxSrsTargetsPerTurn {
+		req.SrsTargetIDs = req.SrsTargetIDs[:maxSrsTargetsPerTurn]
+	}
+	if len(req.Missions) > maxMissionsPerTurn {
+		req.Missions = req.Missions[:maxMissionsPerTurn]
 	}
 
 	bundle := h.grounder.GroundChat(ctx, req)
@@ -405,10 +460,12 @@ func (h *Handler) streamLiveChat(
 	model := SelectModel(req.Mode)
 
 	temp := float32(0.55)
+	thinkingBudget := int32(0)
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(sysPrompt, genai.RoleUser),
+		SystemInstruction: &genai.Content{Parts: []*genai.Part{{Text: sysPrompt}}},
 		Temperature:       &temp,
 		MaxOutputTokens:   800,
+		ThinkingConfig:    &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
 	}
 
 	fix, score := EvaluateLearnerSentence(req.UserMessage, bundle.Tokens)
@@ -432,6 +489,9 @@ func (h *Handler) streamLiveChat(
 
 	for resp, err := range h.clients.GenerateStream(ctx, model, contents, cfg) {
 		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
 			h.logger.Warn("gemini live chat stream failed; activating SmartLocalDemoProvider fallback",
 				slog.String("backend_mode", string(h.clients.Mode())),
 				slog.String("model", model),
@@ -491,6 +551,9 @@ func (h *Handler) streamLiveChat(
 	}
 
 	if !emittedEval {
+		if ctx.Err() != nil {
+			return
+		}
 		fallbackEvents := h.demo.BuildChatEvents(
 			req,
 			bundle,
@@ -545,20 +608,33 @@ func buildExplainUserPrompt(req contracts.AIExplainRequest) string {
 
 func buildChatContents(req contracts.AIChatRequest) []*genai.Content {
 	var out []*genai.Content
-	// Keep last 10 turns to bound token cost while preserving full conversational coherence
+	appendTurn := func(text string, role genai.Role) {
+		trimmed := strings.TrimSpace(text)
+		if trimmed == "" {
+			return
+		}
+		// Gemini & Vertex AI require contents[0] to have RoleUser and strictly alternating user/model turns.
+		if len(out) == 0 && role == genai.RoleModel {
+			out = append(out, genai.NewContentFromText("(Bắt đầu hội thoại)", genai.RoleUser))
+		}
+		if len(out) > 0 && out[len(out)-1].Role == string(role) {
+			out[len(out)-1].Parts = append(out[len(out)-1].Parts, &genai.Part{Text: "\n" + trimmed})
+			return
+		}
+		out = append(out, genai.NewContentFromText(trimmed, role))
+	}
+
+	// Keep last 10 turns for upstream context window while preserving full conversational coherence
 	start := 0
 	if len(req.History) > 10 {
 		start = len(req.History) - 10
 	}
 	for _, msg := range req.History[start:] {
-		if strings.TrimSpace(msg.ContentRuby) == "" {
-			continue
-		}
 		var role genai.Role = genai.RoleUser
 		if strings.EqualFold(msg.Role, "assistant") || strings.EqualFold(msg.Role, "model") {
 			role = genai.RoleModel
 		}
-		out = append(out, genai.NewContentFromText(msg.ContentRuby, role))
+		appendTurn(msg.ContentRuby, role)
 	}
 
 	userMsg := strings.TrimSpace(req.UserMessage)
@@ -569,7 +645,18 @@ func buildChatContents(req contracts.AIChatRequest) []*genai.Content {
 			userMsg = "Hãy bắt đầu đóng vai mở lời chào đầu tiên phù hợp với kịch bản " + req.ScenarioID + " bằng tiếng Nhật ([漢字]{ふりがな})."
 		}
 	}
-	out = append(out, genai.NewContentFromText(userMsg, genai.RoleUser))
+
+	// Avoid duplicating userMsg if the client already appended it as the final history turn
+	alreadyAppended := false
+	if len(out) > 0 && out[len(out)-1].Role == string(genai.RoleUser) {
+		parts := out[len(out)-1].Parts
+		if len(parts) > 0 && strings.TrimSpace(parts[len(parts)-1].Text) == userMsg {
+			alreadyAppended = true
+		}
+	}
+	if !alreadyAppended {
+		appendTurn(userMsg, genai.RoleUser)
+	}
 	return out
 }
 
@@ -588,18 +675,18 @@ func extractClientKey(r *http.Request) string {
 	if ip := middleware.GetClientIP(r.Context()); ip != "" {
 		return ip
 	}
-	host := r.RemoteAddr
-	if idx := strings.LastIndex(host, ":"); idx > 0 {
-		return host[:idx]
-	}
-	if host != "" {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && host != "" {
 		return host
+	}
+	if r.RemoteAddr != "" {
+		return r.RemoteAddr
 	}
 	return "local"
 }
 
 func writeAIProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detailVi string) {
 	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(contracts.ProblemDetail{
 		Type:      "https://duro.vn/problems/" + strings.ToLower(strings.ReplaceAll(code, "_", "-")),

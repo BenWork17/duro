@@ -1,5 +1,5 @@
 import type { KanjiStrokeVector, KanjiVGData, Point2D } from '$types/contracts';
-import { sampleSvgPath32 } from './spline-smoother';
+import { parseSvgPathDense, resampleEquidistant32 } from './spline-smoother';
 
 export type KanaCategory = 'seion' | 'dakuon' | 'yoon';
 export type KanaScript = 'hiragana' | 'katakana';
@@ -533,83 +533,181 @@ const SMALL_YOON_BASE: Record<string, string> = {
 	ョ: 'ヨ'
 };
 
-function transformPointsToPath(points: ReadonlyArray<Point2D>, scaleX: number, scaleY: number, dx: number, dy: number): string {
+const DAKUTEN_SVG_PATHS: ReadonlyArray<string> = ['M 81 14 L 87 26', 'M 91 11 L 97 23'];
+
+/**
+ * Authentic Japanese counter-clockwise Handakuon maru (゜) starting at ~11 o'clock (87, 13),
+ * sweeping down-left -> bottom -> up-right -> top (88.5, 12.5) with a subtle gap so the
+ * direction arrow remains visible beside the yellow start-number badge.
+ */
+const HANDAKUTEN_SVG_PATH =
+	'M 87 13 C 82 15 82 23 87 26 C 93 28 97 22 95 16 C 94 13 91 12 88.5 12.5';
+
+interface PreparedKanaStroke {
+	svgPath: string;
+	densePoints: Point2D[];
+	isDiacritic?: boolean;
+}
+
+function pointsToPolylineSvgPath(points: ReadonlyArray<Point2D>): string {
 	return points
-		.map((p, idx) => {
-			const x = (p.x * scaleX + dx).toFixed(1);
-			const y = (p.y * scaleY + dy).toFixed(1);
-			return `${idx === 0 ? 'M' : 'L'} ${x} ${y}`;
-		})
+		.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
 		.join(' ');
 }
 
-function getRawPathsForSingleKana(ch: string): string[] {
+function prepareRawStroke(rawSvgPath: string, isDiacritic = false): PreparedKanaStroke {
+	return {
+		svgPath: rawSvgPath,
+		densePoints: parseSvgPathDense(rawSvgPath),
+		isDiacritic
+	};
+}
+
+function prepareTransformedStroke(
+	rawSvgPath: string,
+	scaleX: number,
+	scaleY: number,
+	dx: number,
+	dy: number,
+	isDiacritic = false
+): PreparedKanaStroke {
+	const dense = parseSvgPathDense(rawSvgPath).map((p) => ({
+		x: p.x * scaleX + dx,
+		y: p.y * scaleY + dy
+	}));
+	return {
+		svgPath: pointsToPolylineSvgPath(dense),
+		densePoints: dense,
+		isDiacritic
+	};
+}
+
+function prepareSingleKanaStrokes(ch: string): PreparedKanaStroke[] {
 	const direct = BASE_KANA_PATHS[ch];
-	if (direct) return direct;
+	if (direct) {
+		return direct.map((d) => prepareRawStroke(d, false));
+	}
 
 	const daku = DAKUON_BASE_MAP[ch];
 	if (daku) {
 		const basePaths = BASE_KANA_PATHS[daku.base] ?? BASE_KANA_PATHS['あ']!;
-		const shiftedBase = basePaths.map((d) => {
-			const { points } = sampleSvgPath32(d, 32);
-			return transformPointsToPath(points, 0.9, 0.94, 0, 4);
-		});
+		const shiftedBase = basePaths.map((d) => prepareTransformedStroke(d, 0.9, 0.94, 0, 4, false));
 		if (daku.mark === 'dakuten') {
-			return [...shiftedBase, 'M 81 14 L 87 26', 'M 91 11 L 97 23'];
+			return [...shiftedBase, ...DAKUTEN_SVG_PATHS.map((d) => prepareRawStroke(d, true))];
 		}
-		return [
-			...shiftedBase,
-			'M 89 12 C 95 12 97 19 93 24 C 89 28 82 25 83 18 C 83 14 86 12 89 12'
-		];
+		return [...shiftedBase, prepareRawStroke(HANDAKUTEN_SVG_PATH, true)];
 	}
 
 	const smallBase = SMALL_YOON_BASE[ch];
 	if (smallBase) {
 		const basePaths = BASE_KANA_PATHS[smallBase] ?? BASE_KANA_PATHS['や']!;
-		return basePaths.map((d) => {
-			const { points } = sampleSvgPath32(d, 32);
-			return transformPointsToPath(points, 0.72, 0.72, 16, 22);
-		});
+		return basePaths.map((d) => prepareTransformedStroke(d, 0.72, 0.72, 16, 22, false));
 	}
 
-	return BASE_KANA_PATHS['あ']!;
+	return BASE_KANA_PATHS['あ']!.map((d) => prepareRawStroke(d, false));
+}
+
+function detectKanaCornersAndHane(
+	points32: ReadonlyArray<Point2D>,
+	isDiacritic = false
+): { cornerIndices?: number[]; hasHaneHook: boolean } {
+	if (isDiacritic || points32.length < 32) {
+		return { hasHaneHook: false };
+	}
+
+	const corners: number[] = [];
+	let hasHaneHook = false;
+
+	for (let k = 5; k <= 29; k++) {
+		const prev = points32[k - 1]!;
+		const curr = points32[k]!;
+		const next = points32[k + 1]!;
+		const v1x = curr.x - prev.x;
+		const v1y = curr.y - prev.y;
+		const v2x = next.x - curr.x;
+		const v2y = next.y - curr.y;
+		const mag = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+		if (mag < 1e-4) continue;
+		const cos = Math.min(1, Math.max(-1, (v1x * v2x + v1y * v2y) / mag));
+		const deg = (Math.acos(cos) * 180) / Math.PI;
+
+		if (k <= 23 && deg >= 58) {
+			if (corners.length === 0 || k - corners[corners.length - 1]! >= 6) {
+				corners.push(k);
+			}
+		} else if (k >= 24 && deg >= 65) {
+			hasHaneHook = true;
+		}
+	}
+
+	return {
+		cornerIndices: corners.length > 0 ? corners : undefined,
+		hasHaneHook
+	};
 }
 
 /**
  * Generates authentic `KanjiVGData` (32 equidistant points per stroke in [0, 109]x[0, 109])
  * for ANY Hiragana or Katakana character (including Dakuon, Handakuon, and two-glyph Yoon!).
+ * Performs coordinate transformation on dense Bezier polylines BEFORE resampling once.
  */
 export function getKanaPracticeVGData(kanaText: string): KanjiVGData {
 	const glyphs = Array.from(kanaText.trim());
-	let finalPaths: string[] = [];
+	let prepared: PreparedKanaStroke[] = [];
 
 	if (glyphs.length <= 1) {
-		finalPaths = getRawPathsForSingleKana(glyphs[0] ?? 'あ');
+		prepared = prepareSingleKanaStrokes(glyphs[0] ?? 'あ');
 	} else {
-		// Two-character Yoon (e.g., きゃ or キャ): place lead glyph on left [4..56], small yoon on right [55..103]
-		const leftPaths = getRawPathsForSingleKana(glyphs[0]!);
-		const rightBase = SMALL_YOON_BASE[glyphs[1]!] ?? glyphs[1]!;
-		const rightPaths = getRawPathsForSingleKana(rightBase);
+		// Two-character Yoon (e.g., きゃ, ぴゃ, ピャ):
+		// Transform base dense curves directly ONCE and scale diacritics uniformly (1:1 aspect ratio)
+		const leadChar = glyphs[0]!;
+		const leadDaku = DAKUON_BASE_MAP[leadChar];
+		const leftPrepared: PreparedKanaStroke[] = [];
 
-		const leftTransformed = leftPaths.map((d) => {
-			const { points } = sampleSvgPath32(d, 32);
-			return transformPointsToPath(points, 0.54, 0.84, 2, 10);
-		});
-		const rightTransformed = rightPaths.map((d) => {
-			const { points } = sampleSvgPath32(d, 32);
-			return transformPointsToPath(points, 0.44, 0.64, 56, 30);
-		});
-		finalPaths = [...leftTransformed, ...rightTransformed];
+		if (leadDaku) {
+			const basePaths = BASE_KANA_PATHS[leadDaku.base] ?? BASE_KANA_PATHS['あ']!;
+			for (const d of basePaths) {
+				leftPrepared.push(prepareTransformedStroke(d, 0.54 * 0.9, 0.84 * 0.94, 2, 10 + 4 * 0.84, false));
+			}
+			// Isotropic uniform scale (0.72, 0.72) around center (89, 19) -> (50.5, 18.5) so ゜ stays round!
+			const markScale = 0.72;
+			const markDx = 50.5 - 89 * markScale;
+			const markDy = 18.5 - 19 * markScale;
+			if (leadDaku.mark === 'dakuten') {
+				for (const d of DAKUTEN_SVG_PATHS) {
+					leftPrepared.push(prepareTransformedStroke(d, markScale, markScale, markDx, markDy, true));
+				}
+			} else {
+				leftPrepared.push(
+					prepareTransformedStroke(HANDAKUTEN_SVG_PATH, markScale, markScale, markDx, markDy, true)
+				);
+			}
+		} else {
+			const basePaths = BASE_KANA_PATHS[leadChar] ?? BASE_KANA_PATHS['あ']!;
+			for (const d of basePaths) {
+				leftPrepared.push(prepareTransformedStroke(d, 0.54, 0.84, 2, 10, false));
+			}
+		}
+
+		const rightBase = SMALL_YOON_BASE[glyphs[1]!] ?? glyphs[1]!;
+		const rightRawPaths = BASE_KANA_PATHS[rightBase] ?? BASE_KANA_PATHS['や']!;
+		const rightPrepared = rightRawPaths.map((d) =>
+			prepareTransformedStroke(d, 0.44, 0.64, 56, 30, false)
+		);
+
+		prepared = [...leftPrepared, ...rightPrepared];
 	}
 
-	const strokes: KanjiStrokeVector[] = finalPaths.map((svgPath, idx) => {
-		const { points, arcLength } = sampleSvgPath32(svgPath, 32);
+	const strokes: KanjiStrokeVector[] = prepared.map((item, idx) => {
+		const { points, arcLength } = resampleEquidistant32(item.densePoints, 32);
+		const { cornerIndices, hasHaneHook } = detectKanaCornersAndHane(points, item.isDiacritic);
 		return {
 			index: idx,
-			svgPath,
+			svgPath: item.svgPath,
 			points32: points,
 			arcLength,
-			hasHaneHook: false,
+			hasHaneHook,
+			cornerIndices,
 			partGroup: idx === 0 ? 'radical' : 'other'
 		};
 	});
@@ -623,3 +721,4 @@ export function getKanaPracticeVGData(kanaText: string): KanjiVGData {
 		strokes
 	};
 }
+

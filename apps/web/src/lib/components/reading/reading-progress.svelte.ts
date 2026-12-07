@@ -1,7 +1,7 @@
 import { browser } from '$app/environment';
 import { liveQuery, type Table } from 'dexie';
 import { createSubscriber } from 'svelte/reactivity';
-import { duroDb } from '$db/duro-db';
+import { duroDb, hasIndexedDb, normalizeBookmarkedFlag } from '$db/duro-db';
 import { nowIsoString } from './reading-data';
 
 export type ReadingProgressStatus = 'unread' | 'reading' | 'completed';
@@ -21,8 +21,9 @@ interface RawReadingProgressRecord {
 	userId?: string | null;
 	articleSlug: string;
 	status: 'unread' | 'reading' | 'in_progress' | 'completed' | string;
-	isBookmarked: boolean | number;
+	isBookmarked: 0 | 1 | boolean | number;
 	lastSentenceIndex?: number;
+	scrollPct?: number;
 	scrollPercent?: number;
 	progressPct?: number;
 	createdAt?: string;
@@ -30,6 +31,8 @@ interface RawReadingProgressRecord {
 	syncedAt?: string | null;
 	deletedAt?: string | null;
 	version?: number;
+	activeNum?: 0 | 1;
+	syncPending?: 0 | 1;
 }
 
 function getReadingTable(): Table<RawReadingProgressRecord, string> {
@@ -47,22 +50,36 @@ function normalizeRecord(raw: RawReadingProgressRecord): ReadingProgressView {
 	const rawPct =
 		typeof raw.progressPct === 'number'
 			? raw.progressPct
-			: typeof raw.scrollPercent === 'number'
-				? raw.scrollPercent
-				: status === 'completed'
-					? 100
-					: status === 'reading'
-						? 25
-						: 0;
+			: typeof raw.scrollPct === 'number'
+				? raw.scrollPct
+				: typeof raw.scrollPercent === 'number'
+					? raw.scrollPercent
+					: status === 'completed'
+						? 100
+						: status === 'reading'
+							? 25
+							: 0;
 	return {
 		id: raw.id,
 		articleSlug: raw.articleSlug,
 		status,
-		isBookmarked: Boolean(raw.isBookmarked),
+		isBookmarked: normalizeBookmarkedFlag(raw.isBookmarked) === 1,
 		lastSentenceIndex: typeof raw.lastSentenceIndex === 'number' ? raw.lastSentenceIndex : 0,
 		progressPct: Math.min(100, Math.max(0, Math.round(rawPct))),
 		updatedAt: raw.updatedAt
 	};
+}
+
+/**
+ * Truy vấn danh sách bài báo đã đánh dấu sao qua chỉ mục số W3C IndexedDB `.where('isBookmarked').equals(1)`.
+ */
+export async function listBookmarkedReadingProgress(): Promise<ReadingProgressView[]> {
+	if (!hasIndexedDb()) return [];
+	const table = getReadingTable();
+	const rows = await table.where('isBookmarked').equals(1).toArray();
+	return rows
+		.filter((r) => r && r.articleSlug && !r.deletedAt && r.activeNum !== 0)
+		.map(normalizeRecord);
 }
 
 /**
@@ -71,26 +88,35 @@ function normalizeRecord(raw: RawReadingProgressRecord): ReadingProgressView {
  */
 export function createReadingProgressMapLive(): {
 	readonly current: Record<string, ReadingProgressView>;
+	readonly bookmarkedSlugs: string[];
 	readonly isLoading: boolean;
 } {
 	let mapState = $state.raw<Record<string, ReadingProgressView>>({});
+	let bookmarkedSlugsState = $state.raw<string[]>([]);
 	let loading = $state(browser);
 
 	const subscribe = createSubscriber((update) => {
-		if (!browser) return () => {};
+		if (!browser || !hasIndexedDb()) return () => {};
 		const table = getReadingTable();
 		const sub = liveQuery(async () => {
-			const rows = await table.toArray();
+			const [rows, bookmarkedRows] = await Promise.all([
+				table.toArray(),
+				table.where('isBookmarked').equals(1).toArray()
+			]);
 			const out: Record<string, ReadingProgressView> = {};
 			for (const r of rows) {
-				if (r && r.articleSlug && !r.deletedAt) {
+				if (r && r.articleSlug && !r.deletedAt && r.activeNum !== 0) {
 					out[r.articleSlug] = normalizeRecord(r);
 				}
 			}
-			return out;
+			const slugs = bookmarkedRows
+				.filter((r) => r && r.articleSlug && !r.deletedAt && r.activeNum !== 0)
+				.map((r) => r.articleSlug);
+			return { out, slugs };
 		}).subscribe({
-			next: (nextMap) => {
-				mapState = nextMap;
+			next: ({ out, slugs }) => {
+				mapState = out;
+				bookmarkedSlugsState = slugs;
 				loading = false;
 				update();
 			},
@@ -107,6 +133,10 @@ export function createReadingProgressMapLive(): {
 		get current() {
 			subscribe();
 			return mapState;
+		},
+		get bookmarkedSlugs() {
+			subscribe();
+			return bookmarkedSlugsState;
 		},
 		get isLoading() {
 			subscribe();
@@ -130,33 +160,38 @@ async function findExistingBySlug(
 }
 
 /**
- * Bật / Tắt đánh dấu sao "Đã lưu ⭐" cho một bài báo vào `duroDb.readingProgress`.
+ * Bật / Tắt đánh dấu sao "Đã lưu ⭐" cho một bài báo vào `duroDb.readingProgress` (lưu `0 | 1` chuẩn W3C IndexedDB).
  */
 export async function toggleArticleBookmark(articleSlug: string): Promise<boolean> {
-	if (!browser) return false;
+	if (!hasIndexedDb()) return false;
 	const table = getReadingTable();
 	const nowIso = nowIsoString();
 	const existing = await findExistingBySlug(table, articleSlug);
-	const nextBookmarked = existing ? !existing.isBookmarked : true;
+	const wasBookmarked = normalizeBookmarkedFlag(existing?.isBookmarked) === 1;
+	const nextBookmarkedFlag: 0 | 1 = wasBookmarked ? 0 : 1;
+	const pct = existing?.progressPct ?? existing?.scrollPct ?? existing?.scrollPercent ?? 0;
 
 	const nextRecord: RawReadingProgressRecord = {
 		id: existing?.id ?? `reading:${articleSlug}`,
 		userId: existing?.userId ?? null,
 		articleSlug,
 		status: existing?.status ?? 'unread',
-		isBookmarked: nextBookmarked,
+		isBookmarked: nextBookmarkedFlag,
 		lastSentenceIndex: existing?.lastSentenceIndex ?? 0,
-		progressPct: existing?.progressPct ?? existing?.scrollPercent ?? 0,
-		scrollPercent: existing?.scrollPercent ?? existing?.progressPct ?? 0,
+		progressPct: pct,
+		scrollPct: pct,
+		scrollPercent: pct,
 		createdAt: existing?.createdAt ?? nowIso,
 		updatedAt: nowIso,
 		syncedAt: null,
 		deletedAt: null,
-		version: (existing?.version ?? 0) + 1
+		version: (existing?.version ?? 0) + 1,
+		activeNum: 1,
+		syncPending: 1
 	};
 
 	await table.put(nextRecord);
-	return nextBookmarked;
+	return nextBookmarkedFlag === 1;
 }
 
 /**
@@ -167,18 +202,28 @@ export async function updateArticleReadingProgress(params: {
 	sentenceIndex: number;
 	totalSentences: number;
 	forceComplete?: boolean;
+	onlyIfUnread?: boolean;
 }): Promise<void> {
-	if (!browser) return;
+	if (!hasIndexedDb()) return;
 	const table = getReadingTable();
 	const nowIso = nowIsoString();
 	const existing = await findExistingBySlug(table, params.articleSlug);
+
+	if (
+		params.onlyIfUnread &&
+		existing &&
+		!existing.deletedAt &&
+		normalizeStatus(existing.status) !== 'unread'
+	) {
+		return;
+	}
 
 	const safeTotal = Math.max(1, params.totalSentences);
 	const computedPct = params.forceComplete
 		? 100
 		: Math.min(95, Math.max(15, Math.round(((params.sentenceIndex + 1) / safeTotal) * 100)));
 
-	const prevPct = existing?.progressPct ?? existing?.scrollPercent ?? 0;
+	const prevPct = existing?.progressPct ?? existing?.scrollPct ?? existing?.scrollPercent ?? 0;
 	const wasCompleted = existing?.status === 'completed';
 	const finalCompleted = Boolean(params.forceComplete || wasCompleted);
 	const finalPct = finalCompleted ? 100 : Math.max(prevPct, computedPct);
@@ -188,15 +233,18 @@ export async function updateArticleReadingProgress(params: {
 		userId: existing?.userId ?? null,
 		articleSlug: params.articleSlug,
 		status: finalCompleted ? 'completed' : 'reading',
-		isBookmarked: Boolean(existing?.isBookmarked),
+		isBookmarked: normalizeBookmarkedFlag(existing?.isBookmarked),
 		lastSentenceIndex: params.sentenceIndex,
 		progressPct: finalPct,
+		scrollPct: finalPct,
 		scrollPercent: finalPct,
 		createdAt: existing?.createdAt ?? nowIso,
 		updatedAt: nowIso,
 		syncedAt: null,
 		deletedAt: null,
-		version: (existing?.version ?? 0) + 1
+		version: (existing?.version ?? 0) + 1,
+		activeNum: 1,
+		syncPending: 1
 	};
 
 	await table.put(nextRecord);
@@ -209,7 +257,7 @@ export async function toggleArticleCompleted(
 	articleSlug: string,
 	totalSentences: number
 ): Promise<ReadingProgressStatus> {
-	if (!browser) return 'unread';
+	if (!hasIndexedDb()) return 'unread';
 	const table = getReadingTable();
 	const nowIso = nowIsoString();
 	const existing = await findExistingBySlug(table, articleSlug);
@@ -222,18 +270,21 @@ export async function toggleArticleCompleted(
 		userId: existing?.userId ?? null,
 		articleSlug,
 		status: nextStatus,
-		isBookmarked: Boolean(existing?.isBookmarked),
+		isBookmarked: normalizeBookmarkedFlag(existing?.isBookmarked),
 		lastSentenceIndex:
 			nextStatus === 'completed'
 				? Math.max(0, totalSentences - 1)
 				: (existing?.lastSentenceIndex ?? 0),
 		progressPct: nextPct,
+		scrollPct: nextPct,
 		scrollPercent: nextPct,
 		createdAt: existing?.createdAt ?? nowIso,
 		updatedAt: nowIso,
 		syncedAt: null,
 		deletedAt: null,
-		version: (existing?.version ?? 0) + 1
+		version: (existing?.version ?? 0) + 1,
+		activeNum: 1,
+		syncPending: 1
 	});
 
 	return nextStatus;

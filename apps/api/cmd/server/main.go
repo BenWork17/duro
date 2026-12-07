@@ -94,9 +94,7 @@ func main() {
 	// 4. Wire Dictionary Repository <-> 4-Layer BFS De-inflector & 15-Form Conjugator
 	repo := dict.NewRepository(roDB)
 	deinflector := nlp.NewDeinflector(repo, tok)
-	repo.SetDeinflector(func(q string) *contracts.DeinflectionChain {
-		return deinflector.Deinflect(context.Background(), q)
-	})
+	repo.SetDeinflector(deinflector.Deinflect)
 	repo.SetConjugator(nlp.Conjugate)
 
 	// 5. Initialize Duro AI Sensei (Auto-Key AQ./AIza/LocalDemo + SQLite SHA-256 Cache)
@@ -115,9 +113,10 @@ func main() {
 
 	router := httpx.NewRouter(
 		httpx.RouterConfig{
-			AllowedOrigins: parseCSVEnv("ALLOWED_ORIGINS"),
-			ProxyMode:      os.Getenv("DURO_PROXY_MODE"),
-			Version:        duroAPIVersion,
+			AllowedOrigins:    parseCSVEnv("ALLOWED_ORIGINS"),
+			AllowLocalOrigins: envMode != "production",
+			ProxyMode:         os.Getenv("DURO_PROXY_MODE"),
+			Version:           duroAPIVersion,
 		},
 		logger,
 		httpx.Handlers{
@@ -127,7 +126,8 @@ func main() {
 			AI:          aiHandler.Routes(),
 			ConvertName: dictHandler.HandleConvertName,
 			HealthCheck: func(checkCtx context.Context) contracts.HealthStatusResponse {
-				dictOK := roDB.PingContext(checkCtx) == nil
+				dictOK := roDB.PingContext(checkCtx) == nil &&
+					rtReader.PingContext(checkCtx) == nil
 				return contracts.HealthStatusResponse{
 					Status:         "ok",
 					Version:        duroAPIVersion,
@@ -171,16 +171,19 @@ func main() {
 	}
 }
 
-// loadDotEnvLocal loads key-value pairs from .env.local (or .env) in the current
-// working directory or repository root without overriding already-set process env vars.
+// loadDotEnvLocal loads key-value pairs from the first existing .env.local (or .env)
+// in the current working directory or repository root without overriding already-set process env vars.
 func loadDotEnvLocal() {
-	candidates := []string{
+	loadDotEnvCandidates([]string{
 		".env.local",
 		"../../.env.local",
 		"../.env.local",
 		".env",
 		"../../.env",
-	}
+	})
+}
+
+func loadDotEnvCandidates(candidates []string) {
 	for _, path := range candidates {
 		f, err := os.Open(path)
 		if err != nil {
@@ -188,30 +191,51 @@ func loadDotEnvLocal() {
 		}
 		scanner := bufio.NewScanner(f)
 		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if line == "" || strings.HasPrefix(line, "#") {
+			key, val, ok := parseDotEnvLine(scanner.Text())
+			if !ok {
 				continue
 			}
-			line = strings.TrimPrefix(line, "export ")
-			eq := strings.IndexByte(line, '=')
-			if eq <= 0 {
-				continue
-			}
-			key := strings.TrimSpace(line[:eq])
-			val := strings.TrimSpace(line[eq+1:])
-			if len(val) >= 2 {
-				if (val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'') {
-					val = val[1 : len(val)-1]
-				}
-			}
-			if key != "" {
-				if _, exists := os.LookupEnv(key); !exists {
-					_ = os.Setenv(key, val)
-				}
+			if _, exists := os.LookupEnv(key); !exists {
+				_ = os.Setenv(key, val)
 			}
 		}
+		_ = scanner.Err()
 		_ = f.Close()
+		break
 	}
+}
+
+func parseDotEnvLine(rawLine string) (string, string, bool) {
+	line := strings.TrimSpace(rawLine)
+	if line == "" || strings.HasPrefix(line, "#") {
+		return "", "", false
+	}
+	line = strings.TrimPrefix(line, "export ")
+	eq := strings.IndexByte(line, '=')
+	if eq <= 0 {
+		return "", "", false
+	}
+	key := strings.TrimSpace(line[:eq])
+	if key == "" {
+		return "", "", false
+	}
+	val := strings.TrimSpace(line[eq+1:])
+	quoted := false
+	if len(val) >= 2 {
+		if (val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'') {
+			val = val[1 : len(val)-1]
+			quoted = true
+		}
+	}
+	if !quoted {
+		for idx := 0; idx < len(val); idx++ {
+			if val[idx] == '#' && (idx == 0 || val[idx-1] == ' ' || val[idx-1] == '\t') {
+				val = strings.TrimSpace(val[:idx])
+				break
+			}
+		}
+	}
+	return key, val, true
 }
 
 func envOrDefault(key, fallback string) string {

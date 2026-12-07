@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import StudyRubyText from '$components/study/StudyRubyText.svelte';
 	import StudySubNav from '$components/study/StudySubNav.svelte';
-	import { completeLeechClinicCure, type ErrorBankEntry } from '$db/duro-db';
+	import { completeLeechClinicCure, KANJI_CHAR_RE, type ErrorBankEntry } from '$db/duro-db';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import { useStudyWorkspaceLive } from '$runes/dexie-live.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
@@ -91,7 +91,6 @@
 			];
 		}
 
-		const twinWord = currentCase.confusableHint?.headword ?? 'Từ dễ nhầm';
 		const twinMeaning = currentCase.confusableHint?.meaningVi ?? 'Nghĩa đối lập';
 		return [
 			{
@@ -100,7 +99,7 @@
 				correctRole: 'target'
 			},
 			{
-				promptVi: `Câu 2: Ngữ cảnh đối lập mang nghĩa "${twinMeaning}" (${twinWord})`,
+				promptVi: `Câu 2: Ngữ cảnh đối lập mang nghĩa "${twinMeaning}"`,
 				sentenceRuby: `Ngữ cảnh B → Chọn từ tương phản cho: 「${twinMeaning}」`,
 				correctRole: 'twin'
 			}
@@ -157,9 +156,9 @@
 
 <div class="mx-auto max-w-5xl space-y-5 pb-10">
 	<StudySubNav
-		dueCount={snap.masteryCounts.fading_due}
+		dueCount={snap.dueCardCount}
 		ghostCount={snap.activeGhosts.length}
-		leechCount={activeLeeches.length}
+		leechCount={snap.activeLeechCount}
 		foldersCount={snap.folders.length}
 		isFrozen={snap.settings.vacationFreeze.isActive}
 	/>
@@ -369,7 +368,7 @@
 									Tự tạo Neo Trí nhớ Cá nhân (hiện trên mặt sau thẻ SRS ở mọi lần ôn tới)
 								</div>
 								<div class="flex items-center gap-2">
-									{#if currentCase.targetType === 'kanji' || /[\u4e00-\u9faf]/.test(currentCase.headword)}
+									{#if currentCase.targetType === 'kanji' || KANJI_CHAR_RE.test(currentCase.headword)}
 										<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 										<a href="/kanji-studio?kanji={encodeURIComponent(currentCase.headword)}"
 											class="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-subtle px-3 py-1.5 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
@@ -512,7 +511,7 @@
 				</section>
 			{:else}
 				<section class="rounded-2xl border border-border-default bg-bg-surface p-8 text-center shadow-card">
-					<Award class="mx-auto h-12 w-12 text-brand-yellow-active" />
+					<Award class="mx-auto h-12 w-12 text-brand-yellow-text" />
 					<h2 class="mt-3 text-xl font-bold text-text-primary">
 						Phòng Đặc trị đang trống — Không có từ nào bị kẹt Leech!
 					</h2>

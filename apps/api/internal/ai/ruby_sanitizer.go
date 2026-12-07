@@ -74,7 +74,7 @@ func sanitizeRubyStreaming(input string, verified map[string]string, eof bool) (
 		tail := input[openPos:]
 		closeBracket := strings.IndexByte(tail, ']')
 		if closeBracket < 0 {
-			if !eof && len(tail) <= 48 && !strings.ContainsRune(tail, '\n') {
+			if !eof && len(tail) <= 48 && !strings.ContainsAny(tail, "\r\n") {
 				return out.String(), tail
 			}
 			out.WriteByte('[')
@@ -86,6 +86,12 @@ func sanitizeRubyStreaming(input string, verified map[string]string, eof bool) (
 		if inner := strings.IndexByte(tail[1:closeBracket], '['); inner >= 0 {
 			out.WriteString(tail[:1+inner])
 			i = openPos + 1 + inner
+			continue
+		}
+		// Multiline bracketed text cannot be a ruby base
+		if strings.ContainsAny(tail[1:closeBracket], "\r\n") {
+			out.WriteString(tail[:closeBracket+1])
+			i = openPos + closeBracket + 1
 			continue
 		}
 
@@ -108,11 +114,18 @@ func sanitizeRubyStreaming(input string, verified map[string]string, eof bool) (
 		braceTail := input[afterClose:]
 		closeBrace := strings.IndexByte(braceTail, '}')
 		if closeBrace < 0 {
-			if !eof && len(braceTail) <= 64 && !strings.ContainsRune(braceTail, '\n') {
+			if !eof && len(braceTail) <= 64 && !strings.ContainsAny(braceTail, "\r\n") {
 				return out.String(), tail
 			}
-			out.WriteString(tail)
-			return out.String(), ""
+			// Malformed unclosed '{': emit '[base]{' literally and continue scanning remaining text!
+			out.WriteString(input[openPos : afterClose+1])
+			i = afterClose + 1
+			continue
+		}
+		if strings.ContainsAny(braceTail[1:closeBrace], "\r\n{[}") {
+			out.WriteString(input[openPos : afterClose+1])
+			i = afterClose + 1
+			continue
 		}
 
 		baseText := tail[1:closeBracket]

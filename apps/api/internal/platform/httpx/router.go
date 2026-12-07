@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 // RouterConfig parameterizes CORS, reverse-proxy IP extraction, and rate limits.
 type RouterConfig struct {
 	AllowedOrigins    []string
+	AllowLocalOrigins bool   // Only true when DURO_ENV != "production"
 	ProxyMode         string // "fly" | "cloudflare" | "xff_trusted" | ""
 	Version           string
 	FastRatePerMinute int
@@ -34,6 +36,27 @@ type Handlers struct {
 	AI          http.Handler
 	ConvertName http.HandlerFunc
 	HealthCheck func(ctx context.Context) contracts.HealthStatusResponse
+}
+
+func isLocalDevOrigin(norm string) bool {
+	var port string
+	switch {
+	case strings.HasPrefix(norm, "http://localhost:"):
+		port = strings.TrimPrefix(norm, "http://localhost:")
+	case strings.HasPrefix(norm, "http://127.0.0.1:"):
+		port = strings.TrimPrefix(norm, "http://127.0.0.1:")
+	default:
+		return false
+	}
+	if port == "" {
+		return false
+	}
+	for i := 0; i < len(port); i++ {
+		if port[i] < '0' || port[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // NewRouter constructs the production-grade Chi v5.5.0 HTTP pipeline with
@@ -75,6 +98,13 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 	r.Use(SlogRequestLogger(logger))
 
 	// 4. CORS policy bridging Svelte 5 (Vite :5173/:4173, Vercel, Cloudflare Pages) and Go API
+	hasWildcard := false
+	for _, ao := range cfg.AllowedOrigins {
+		if strings.TrimSpace(ao) == "*" {
+			hasWildcard = true
+			break
+		}
+	}
 	allowedOrigins := cfg.AllowedOrigins
 	if len(allowedOrigins) == 0 {
 		allowedOrigins = []string{
@@ -86,25 +116,35 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 	}
 	originSet := make(map[string]bool, len(allowedOrigins))
 	for _, ao := range allowedOrigins {
-		originSet[strings.TrimRight(strings.TrimSpace(ao), "/")] = true
+		norm := strings.ToLower(strings.TrimRight(strings.TrimSpace(ao), "/"))
+		if norm != "" && norm != "*" {
+			originSet[norm] = true
+		}
 	}
 
-	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins: allowedOrigins,
-		AllowOriginFunc: func(_ *http.Request, origin string) bool {
-			norm := strings.TrimRight(strings.TrimSpace(origin), "/")
-			if originSet["*"] || originSet[norm] {
-				return true
-			}
-			return strings.HasPrefix(norm, "http://localhost:") ||
-				strings.HasPrefix(norm, "http://127.0.0.1:")
-		},
+	corsOpts := cors.Options{
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Request-ID", "X-Duro-Client"},
 		ExposedHeaders:   []string{"X-Request-ID", "X-Cache-Hit", "X-Response-Time-Us", "Retry-After"},
-		AllowCredentials: true,
+		AllowCredentials: !hasWildcard,
 		MaxAge:           86400,
-	}))
+	}
+	if hasWildcard {
+		corsOpts.AllowedOrigins = []string{"*"}
+	} else {
+		corsOpts.AllowedOrigins = allowedOrigins
+		corsOpts.AllowOriginFunc = func(_ *http.Request, origin string) bool {
+			norm := strings.ToLower(strings.TrimRight(strings.TrimSpace(origin), "/"))
+			if originSet[norm] {
+				return true
+			}
+			if !cfg.AllowLocalOrigins {
+				return false
+			}
+			return isLocalDevOrigin(norm)
+		}
+	}
+	r.Use(cors.Handler(corsOpts))
 
 	// 5. Pure-Go Brotli (level 4) + Gzip compression — MUST bypass /api/v1/ai/* and NDJSON/SSE streams!
 	compressor := middleware.NewCompressor(5,
@@ -174,7 +214,13 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 		if ip := middleware.GetClientIP(req.Context()); ip != "" {
 			return ip, nil
 		}
-		return httprate.KeyByIP(req)
+		if host, _, err := net.SplitHostPort(req.RemoteAddr); err == nil && host != "" {
+			return host, nil
+		}
+		if req.RemoteAddr != "" {
+			return req.RemoteAddr, nil
+		}
+		return "local", nil
 	}
 
 	r.Route("/api/v1", func(v1 chi.Router) {
@@ -231,7 +277,7 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 						)
 					}),
 				))
-				aiGroup.Use(middleware.RequestSize(6 * 1024 * 1024))
+				aiGroup.Use(middleware.RequestSize(256 * 1024))
 				aiGroup.Mount("/ai", h.AI)
 			})
 		}

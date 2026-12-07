@@ -2,6 +2,8 @@
 	import { browser } from '$app/environment';
 	import { Check, CheckCircle2, Copy, Scale, Sparkles, TriangleAlert, Volume2 } from '@lucide/svelte';
 	import { stripRubyToPlain } from '$japanese/ruby-parser';
+	import { cancelJapaneseSpeech, speakJapaneseText } from '$japanese/tts';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { AIGrammarFix, AIRegisterVariant } from '$types/contracts';
 	import StreamingRubyText from './StreamingRubyText.svelte';
 
@@ -22,6 +24,14 @@
 		ttsRate = 1.0,
 		onSpeak
 	}: Props = $props();
+
+	$effect(() => {
+		return () => {
+			if (!onSpeak) {
+				cancelJapaneseSpeech();
+			}
+		};
+	});
 
 	type RegisterKey = 'tameguchi' | 'teineigo' | 'keigo';
 
@@ -112,14 +122,10 @@
 			onSpeak(rubyText, ttsRate);
 			return;
 		}
-		if (!browser || !('speechSynthesis' in window)) return;
-		const plain = stripRubyToPlain(rubyText).trim();
-		if (!plain) return;
-		window.speechSynthesis.cancel();
-		const utter = new SpeechSynthesisUtterance(plain);
-		utter.lang = 'ja-JP';
-		utter.rate = ttsRate;
-		window.speechSynthesis.speak(utter);
+		speakJapaneseText(rubyText, {
+			rate: ttsRate,
+			voiceURI: uiPrefs.ttsVoiceURI
+		});
 	}
 
 	async function copyVariant(rubyText: string, regKey: string) {
@@ -300,7 +306,9 @@
 								type="button"
 								onclick={() => copyVariant(activeVariant.japaneseRubyText, activeVariant.register)}
 								class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-medium text-text-primary transition-colors hover:bg-bg-yellow-tint"
-								aria-label="Sao chép câu {activeVariant.labelVi}"
+								aria-label={copiedRegister === activeVariant.register
+									? `Đã chép câu ${activeVariant.labelVi}`
+									: `Sao chép câu ${activeVariant.labelVi}`}
 							>
 								{#if copiedRegister === activeVariant.register}
 									<Check class="h-3.5 w-3.5 text-success-fg" />

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import InlineBlindCopybook from '$components/kanji/InlineBlindCopybook.svelte';
 	import type { StudyQueueItem } from '$db/daily-queue-builder';
 	import {
+		KANJI_CHAR_RE,
 		submitGhostReview,
 		submitSrsCardReview,
 		updateUserSettings,
@@ -18,8 +20,9 @@
 		MODALITY_LADDER_META,
 		previewNextIntervalsVi
 	} from '$db/fsrs-scheduler';
+	import { cancelJapaneseSpeech, speakJapaneseText } from '$japanese/tts';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
-	import { stripRubyForSpeech, uiPrefs } from '$runes/ui-prefs.svelte';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import {
 		ArrowRight,
 		Bot,
@@ -55,6 +58,8 @@
 		onExitSession
 	}: Props = $props();
 
+	const MAX_CARD_TELEMETRY_MS = 90_000;
+
 	// Freeze queue snapshot at session start so reactive Dexie updates while grading don't skip items mid-card
 	let sessionQueue = $state.raw<StudyQueueItem[]>([]);
 	let initializedSnapshot = $state(false);
@@ -66,17 +71,21 @@
 		}
 	});
 
+	// Cancel Web Speech TTS cleanly when leaving MultiModalStudyPlayer
+	$effect(() => {
+		return () => {
+			cancelJapaneseSpeech();
+		};
+	});
+
+	beforeNavigate(() => {
+		cancelJapaneseSpeech();
+	});
+
 	let currentIndex = $state(0);
 	let completedCount = $state(0);
 	let correctCount = $state(0);
 	let slainGhostsInSession = $state(0);
-
-	// Per-card interactive & telemetry state
-	let modalityOverride = $state<RecallModality | null>(null);
-	let cardStartedAtMs = $state(Date.now());
-	let elapsedMs = $state(0);
-	let hintsUsedCount = $state(0);
-	let editsCount = $state(0);
 
 	// Flashcard (Step 2) customizable front-face options
 	let showFaceCustomizer = $state(false);
@@ -84,6 +93,15 @@
 	let frontShowHanViet = $state(true);
 	let frontShowExample = $state(false);
 	let isFlashcardFlipped = $state(false);
+
+	// Per-card interactive & telemetry state
+	let modalityOverride = $state<RecallModality | null>(null);
+	let lastTickAtMs = $state(Date.now());
+	let elapsedMs = $state(0);
+	let hintsUsedCount = $state(0);
+	let countedFrontKanaOnCard = $state(false);
+	let editsCount = $state(0);
+	let copybookCommittedForCard = $state(false);
 
 	// MCQ / Cloze / Dictation / AI production answers
 	let selectedMcqOptionId = $state<string | null>(null);
@@ -99,18 +117,53 @@
 		initializedSnapshot && sessionQueue.length > 0 && currentIndex >= sessionQueue.length
 	);
 
+	const sessionAiCardsParam = $derived(
+		Array.from(new Set(sessionQueue.map((it) => it.card.id)))
+			.slice(0, 6)
+			.join(',')
+	);
+
 	const activeModality = $derived<RecallModality>(
 		modalityOverride ?? currentItem?.modality ?? 'flashcard_jp_vi'
 	);
 	const modalityMeta = $derived(MODALITY_LADDER_META[activeModality]);
 
-	// Real-time stopwatch for Hybrid Telemetry (> 12s Easy lock)
+	function syncActiveElapsedMs() {
+		const nowMs = Date.now();
+		if (browser && typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+			lastTickAtMs = nowMs;
+			return;
+		}
+		const delta = Math.max(0, nowMs - lastTickAtMs);
+		lastTickAtMs = nowMs;
+		elapsedMs = Math.min(MAX_CARD_TELEMETRY_MS, elapsedMs + delta);
+	}
+
+	// Real-time stopwatch for Hybrid Telemetry (> 12s Easy lock, pauses when tab is hidden, capped at 90s)
 	$effect(() => {
 		if (!browser || !currentItem || answerEvaluated || isFlashcardFlipped) return;
+		lastTickAtMs = Date.now();
+
+		const handleVisibilityChange = () => {
+			const nowMs = Date.now();
+			if (document.visibilityState === 'hidden') {
+				const delta = Math.max(0, nowMs - lastTickAtMs);
+				elapsedMs = Math.min(MAX_CARD_TELEMETRY_MS, elapsedMs + delta);
+				lastTickAtMs = nowMs;
+			} else {
+				lastTickAtMs = nowMs;
+			}
+		};
+
+		document.addEventListener('visibilitychange', handleVisibilityChange);
 		const timer = setInterval(() => {
-			elapsedMs = Date.now() - cardStartedAtMs;
+			syncActiveElapsedMs();
 		}, 250);
-		return () => clearInterval(timer);
+
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
+		};
 	});
 
 	const easyLockStatus = $derived(
@@ -144,12 +197,21 @@
 		return wanakana.toHiragana(raw, { IMEMode: true });
 	});
 
+	function playStudySpeech(rawOrRubyText: string, customRate?: number) {
+		speakJapaneseText(rawOrRubyText, {
+			rate: customRate ?? uiPrefs.ttsRate,
+			voiceURI: uiPrefs.ttsVoiceURI
+		});
+	}
+
 	function resetPerCardState() {
 		modalityOverride = null;
-		cardStartedAtMs = Date.now();
+		lastTickAtMs = Date.now();
 		elapsedMs = 0;
-		hintsUsedCount = 0;
+		hintsUsedCount = frontShowKana ? 1 : 0;
+		countedFrontKanaOnCard = frontShowKana;
 		editsCount = 0;
+		copybookCommittedForCard = false;
 		isFlashcardFlipped = false;
 		selectedMcqOptionId = null;
 		typedInput = '';
@@ -168,17 +230,17 @@
 			!settings.silentCommuteMode &&
 			!answerEvaluated
 		) {
-			uiPrefs.speakJapanese(currentItem.card.headword, 1.0);
+			playStudySpeech(currentItem.card.headword);
 		}
 	});
 
-	function speakTarget(rate = 1.0) {
+	function speakTarget(rate?: number) {
 		if (!currentItem) return;
 		const text =
 			activeModality === 'cloze_context' && answerEvaluated
-				? stripRubyForSpeech(currentItem.clozeSpec.fullSentenceRuby)
+				? currentItem.clozeSpec.fullSentenceRuby
 				: currentItem.card.headword;
-		uiPrefs.speakJapanese(text, rate);
+		playStudySpeech(text, rate);
 	}
 
 	function revealPedagogicalHint() {
@@ -195,46 +257,93 @@
 
 	function handleMcqSelect(optionId: string, isCorrect: boolean) {
 		if (answerEvaluated || !currentItem) return;
-		elapsedMs = Date.now() - cardStartedAtMs;
+		syncActiveElapsedMs();
 		selectedMcqOptionId = optionId;
 		wasObjectiveCorrect = isCorrect;
 		answerEvaluated = true;
-		uiPrefs.speakJapanese(currentItem.card.headword, 1.0);
+		playStudySpeech(currentItem.card.headword);
+	}
+
+	function evaluateStep6Sentence(
+		sentenceRaw: string,
+		card: StudyQueueItem['card']
+	): boolean {
+		const compact = sentenceRaw.replace(/[\s。、！？「」『』（）・〜~…ー,.!?]/g, '');
+		if (!compact || /[a-zA-Z]/.test(compact)) return false;
+
+		const cleanHead = card.headword.replace(/^〜|^~/, '').trim();
+		const readingVariants = card.reading
+			.split(/[・,;/\s]+/)
+			.map((t) => wanakana.toHiragana(t.replace(/^〜|^~|\./g, '').trim()))
+			.filter((t) => t.length > 0);
+
+		const kanjiPrefix = cleanHead.replace(/[\u3040-\u309f]+$/, '');
+		const isInflectableWord = kanjiPrefix.length > 0 && kanjiPrefix !== cleanHead;
+
+		let matchedSpan = '';
+		if (cleanHead && sentenceRaw.includes(cleanHead)) {
+			matchedSpan = cleanHead;
+		} else if (isInflectableWord) {
+			const escapedPrefix = kanjiPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			const match = sentenceRaw.match(new RegExp(`${escapedPrefix}[\\u3040-\\u309f]+`));
+			if (match?.[0]) {
+				matchedSpan = match[0];
+			}
+		}
+
+		if (!matchedSpan) {
+			const asHiraSentence = wanakana.toHiragana(sentenceRaw);
+			for (const rv of readingVariants) {
+				if (rv.length >= 2 && asHiraSentence.includes(rv)) {
+					matchedSpan = rv;
+					break;
+				}
+			}
+		}
+
+		if (!matchedSpan) return false;
+
+		const remainder = compact.replace(matchedSpan, '');
+		const jpCharsInRemainder = Array.from(remainder).filter(
+			(ch) => /[\u3040-\u30ff]/.test(ch) || KANJI_CHAR_RE.test(ch)
+		).length;
+		const hasHiraganaGrammar = /[\u3040-\u309f]{2,}|[はがをにでとへもやかねよだ]/.test(compact);
+
+		return jpCharsInRemainder >= 2 && hasHiraganaGrammar;
 	}
 
 	function checkTypedAnswer() {
 		if (!currentItem || answerEvaluated) return;
-		elapsedMs = Date.now() - cardStartedAtMs;
+		syncActiveElapsedMs();
 		const raw = typedInput.trim().replace(/^〜|^~/, '');
 		if (!raw) return;
-		const asHira = wanakana.isRomaji(raw) ? wanakana.toHiragana(raw) : raw;
+		const asHira = wanakana.toHiragana(raw);
 
 		if (activeModality === 'ai_roleplay') {
-			// Step 6: Verify learner produced a Japanese sentence containing the target headword or reading stem
-			const cleanHead = currentItem.card.headword.replace(/^〜|^~/, '');
-			const cleanRead = (currentItem.card.reading.split(/[・,;/\s]/)[0] ?? '').replace(/^〜|^~/, '');
-			const stemHead = cleanHead.length > 1 ? cleanHead.slice(0, -1) : cleanHead;
-			const matched =
-				(cleanHead.length > 0 && (raw.includes(cleanHead) || asHira.includes(cleanHead))) ||
-				(stemHead.length > 0 && raw.includes(stemHead)) ||
-				(cleanRead.length > 0 && asHira.includes(cleanRead));
-			wasObjectiveCorrect = matched && raw.length >= Math.max(3, cleanHead.length + 2);
+			wasObjectiveCorrect = evaluateStep6Sentence(raw, currentItem.card);
 			answerEvaluated = true;
 			return;
 		}
 
-		const candidates = currentItem.clozeSpec.acceptedAnswers.map((a) => a.toLowerCase());
-		const matched =
-			candidates.includes(raw.toLowerCase()) || candidates.includes(asHira.toLowerCase());
+		const rawLower = raw.toLowerCase();
+		const asHiraLower = asHira.toLowerCase();
+		const matched = currentItem.clozeSpec.acceptedAnswers.some((cand) => {
+			const cLower = cand.toLowerCase();
+			const cHiraLower = wanakana.toHiragana(cand).toLowerCase();
+			return cLower === rawLower || cLower === asHiraLower || cHiraLower === asHiraLower;
+		});
 		wasObjectiveCorrect = matched;
 		answerEvaluated = true;
-		uiPrefs.speakJapanese(currentItem.card.headword, 1.0);
+		playStudySpeech(currentItem.card.headword);
 	}
 
 	async function commitGradeAndAdvance(chosenGrade: FsrsGradeNum) {
 		if (!currentItem || submitting) return;
 		submitting = true;
-		const spentMs = Math.max(800, elapsedMs || Date.now() - cardStartedAtMs);
+		if (!answerEvaluated && !isFlashcardFlipped) {
+			syncActiveElapsedMs();
+		}
+		const spentMs = Math.min(MAX_CARD_TELEMETRY_MS, Math.max(800, elapsedMs));
 
 		try {
 			if (currentItem.kind === 'ghost_review' && currentItem.ghost) {
@@ -248,14 +357,26 @@
 				if (isPass) correctCount += 1;
 				if (res?.status === 'slain') slainGhostsInSession += 1;
 			} else {
+				const failedPromptContext = !wasObjectiveCorrect
+					? {
+							clozeSentenceJp: currentItem.clozeSpec.fullSentenceRuby,
+							translationVi: currentItem.clozeSpec.translationVi,
+							nuanceHintVi: currentItem.clozeSpec.nuanceHintVi,
+							wrongAnswerTyped: typedInput.trim() || undefined,
+							confusedWithTargetId: selectedMcqOptionId ?? undefined
+						}
+					: undefined;
+
 				const res = await submitSrsCardReview({
 					cardId: currentItem.card.id,
 					grade: chosenGrade,
 					modality: activeModality,
 					responseTimeMs: spentMs,
 					hintsUsedCount,
+					editsCount,
 					confusedDistractorId:
-						!wasObjectiveCorrect && selectedMcqOptionId ? selectedMcqOptionId : null
+						!wasObjectiveCorrect && selectedMcqOptionId ? selectedMcqOptionId : null,
+					failedPromptContext
 				});
 				if ((res?.effectiveGrade ?? chosenGrade) >= 2) {
 					correctCount += 1;
@@ -270,24 +391,52 @@
 		}
 	}
 
-	function handleCopybookComplete(avgAccuracy: number, copyHintsUsed: number) {
-		// InlineBlindCopybook already persisted recordKanjiCopybookResult via linkedCardId!
+	async function handleCopybookComplete(
+		avgAccuracy: number,
+		copyHintsUsed: number,
+		actualCells?: number
+	) {
+		if (!currentItem || copybookCommittedForCard) return;
+		copybookCommittedForCard = true;
+		syncActiveElapsedMs();
+
+		const resolvedCells = Math.max(1, actualCells ?? 3);
 		const derived = deriveFsrsRatingFromCopybook({
-			totalCells: 3,
-			completedCells: 3,
+			totalCells: resolvedCells,
+			completedCells: resolvedCells,
 			stage3AvgAccuracy: avgAccuracy,
 			stage3HintsUsed: copyHintsUsed
 		});
 		hintsUsedCount += copyHintsUsed;
 		wasObjectiveCorrect = derived >= 2;
 		answerEvaluated = true;
+
+		if (currentItem.kind === 'ghost_review' && currentItem.ghost) {
+			const spentMs = Math.min(MAX_CARD_TELEMETRY_MS, Math.max(800, elapsedMs));
+			const ghostRes = await submitGhostReview({
+				ghostId: currentItem.ghost.id,
+				isCorrect: derived >= 2,
+				hintsUsedCount: copyHintsUsed,
+				responseTimeMs: spentMs
+			});
+			if (ghostRes?.status === 'slain') {
+				slainGhostsInSession += 1;
+				copybookDoneMessageVi = `👻 Đã tiêu diệt Bóng ma bằng ${resolvedCells} ô Kanji mù (${avgAccuracy}%)!`;
+			} else {
+				copybookDoneMessageVi = `Đã chấm Bóng ma qua ${resolvedCells} ô Kanji mù (${avgAccuracy}%, ${copyHintsUsed} gợi ý) → Chuỗi ${ghostRes?.consecutiveCorrect ?? 0}/3`;
+			}
+			if (derived >= 2) correctCount += 1;
+			return;
+		}
+
+		// For normal SRS cards, InlineBlindCopybook persisted recordKanjiCopybookResult via linkedCardId
 		const gradeLabels: Record<FsrsGradeNum, string> = {
 			1: 'Quên rồi (Ôn lại sớm)',
 			2: 'Nhớ mang máng (Hard)',
 			3: 'Nhớ tốt (Good)',
 			4: 'Thuộc nằm lòng (Easy)'
 		};
-		copybookDoneMessageVi = `Đã chấm khách quan 3 ô Kanji mù (${avgAccuracy}%, ${copyHintsUsed} gợi ý) → FSRS: ${gradeLabels[derived]}`;
+		copybookDoneMessageVi = `Đã chấm khách quan ${resolvedCells} ô Kanji mù (${avgAccuracy}%, ${copyHintsUsed} gợi ý) → FSRS: ${gradeLabels[derived]}`;
 		if (derived >= 2) correctCount += 1;
 	}
 
@@ -299,6 +448,7 @@
 
 	async function toggleCommuteQuiet() {
 		const next = !settings.silentCommuteMode;
+		if (next) cancelJapaneseSpeech();
 		await updateUserSettings({ silentCommuteMode: next });
 		if (next && activeModality === 'audio_dictation') {
 			modalityOverride = 'cloze_context';
@@ -364,7 +514,7 @@
 			e.code === 'Space'
 		) {
 			e.preventDefault();
-			elapsedMs = Date.now() - cardStartedAtMs;
+			syncActiveElapsedMs();
 			isFlashcardFlipped = true;
 			return;
 		}
@@ -426,8 +576,8 @@
 			</div>
 
 			<div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-				<a
-					href={resolve('/ai-sensei')}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+				<a href="{resolve('/ai-sensei')}?tab=srs&cards={encodeURIComponent(sessionAiCardsParam)}"
 					class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-5 py-2.5 text-sm font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover"
 				>
 					<Bot class="h-4 w-4 text-text-on-yellow" />
@@ -436,7 +586,10 @@
 				{#if onExitSession}
 					<button
 						type="button"
-						onclick={onExitSession}
+						onclick={() => {
+							cancelJapaneseSpeech();
+							onExitSession();
+						}}
 						class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-bg-subtle px-4 py-2.5 text-sm font-semibold text-text-primary hover:bg-bg-yellow-tint"
 					>
 						Quay về Tổng quan FSRS
@@ -705,7 +858,10 @@
 									type="checkbox"
 									bind:checked={frontShowKana}
 									onchange={() => {
-										if (frontShowKana) hintsUsedCount += 1;
+										if (frontShowKana && !countedFrontKanaOnCard) {
+											hintsUsedCount += 1;
+											countedFrontKanaOnCard = true;
+										}
 									}}
 								/>
 								<span>Âm đọc Kana</span>
@@ -765,9 +921,9 @@
 							<button
 								type="button"
 								onclick={() => {
-									elapsedMs = Date.now() - cardStartedAtMs;
+									syncActiveElapsedMs();
 									isFlashcardFlipped = true;
-									speakTarget(1.0);
+									speakTarget();
 								}}
 								class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-6 py-3 text-sm font-bold text-text-on-yellow shadow-xs transition hover:bg-brand-yellow-hover"
 							>
@@ -839,7 +995,7 @@
 							<div class="mt-4 flex flex-wrap items-center justify-center gap-3">
 								<button
 									type="button"
-									onclick={() => uiPrefs.speakJapanese(currentItem.card.headword, 1.0)}
+									onclick={() => playStudySpeech(currentItem.card.headword, 1.0)}
 									class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 								>
 									<Volume2 class="h-4 w-4" />
@@ -849,7 +1005,7 @@
 									type="button"
 									onclick={() => {
 										hintsUsedCount += 1;
-										uiPrefs.speakJapanese(currentItem.card.headword, 0.75);
+										playStudySpeech(currentItem.card.headword, 0.75);
 									}}
 									class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary hover:bg-bg-yellow-tint"
 								>
@@ -938,7 +1094,7 @@
 							<button
 								type="button"
 								onclick={() => {
-									elapsedMs = Date.now() - cardStartedAtMs;
+									syncActiveElapsedMs();
 									wasObjectiveCorrect = false;
 									answerEvaluated = true;
 								}}
@@ -962,9 +1118,11 @@
 							meaningVi={currentItem.card.meaningVi}
 							clozePrompt={`${currentItem.card.headword.replace(currentItem.primaryKanjiChar, '[ ? ]')} — ${currentItem.card.reading} (${currentItem.card.meaningVi})`}
 							cellCount={3}
-							linkedCardId={currentItem.card.id}
+							linkedCardId={currentItem.kind === 'ghost_review' ? undefined : currentItem.card.id}
 							gradingProfile={uiPrefs.gradingProfile}
-							onComplete={handleCopybookComplete}
+							onComplete={(avg, hints, actualCells) => {
+								void handleCopybookComplete(avg, hints, actualCells);
+							}}
 						/>
 					{:else}
 						<div class="rounded-2xl border border-border-default bg-bg-canvas p-5 text-center">
@@ -1013,8 +1171,8 @@
 							<Bot class="h-3.5 w-3.5" />
 							Bậc 6 · Vận dụng Đặt câu thực tế cùng Duro AI Sensei
 						</span>
-						<a
-							href={resolve('/ai-sensei')}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+						<a href="{resolve('/ai-sensei')}?tab=srs&cards={encodeURIComponent(currentItem.card.id)}"
 							class="text-xs font-bold text-text-primary underline decoration-brand-yellow decoration-2 underline-offset-4"
 						>
 							Mở Phòng Hội thoại AI Mode 4 →

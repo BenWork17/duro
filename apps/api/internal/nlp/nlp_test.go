@@ -424,6 +424,168 @@ func TestNLPHTTPHandlers(t *testing.T) {
 	if err := json.Unmarshal(dRec.Body.Bytes(), &dResp); err != nil || dResp.MatchedBaseForm != "食べる" {
 		t.Fatalf("unexpected deinflect response: err=%v resp=%+v", err, dResp)
 	}
+
+	// Regression M-P1-06: POST /conjugate with pure noun ("学校" via Kagome probe, "日本語" via DictLookup) -> 422 UNSUPPORTED_POS
+	for _, noun := range []string{"学校", "日本語"} {
+		nBody, _ := json.Marshal(contracts.ConjugateRequest{Headword: noun})
+		nReq := httptest.NewRequest(http.MethodPost, "/conjugate", bytes.NewReader(nBody))
+		nRec := httptest.NewRecorder()
+		router.ServeHTTP(nRec, nReq)
+		if nRec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("POST /conjugate(%q) status = %d, want 422 UNSUPPORTED_POS; body=%s", noun, nRec.Code, nRec.Body.String())
+		}
+	}
+
+	// Suru-capable noun with PosTags ["n", "vs"] ("勉強") must still conjugate all 15 forms
+	sBody, _ := json.Marshal(contracts.ConjugateRequest{Headword: "勉強"})
+	sReq := httptest.NewRequest(http.MethodPost, "/conjugate", bytes.NewReader(sBody))
+	sRec := httptest.NewRecorder()
+	router.ServeHTTP(sRec, sReq)
+	if sRec.Code != http.StatusOK {
+		t.Fatalf("POST /conjugate('勉強') status = %d, want 200; body=%s", sRec.Code, sRec.Body.String())
+	}
+}
+
+func TestNLPRegressions_RubyAlignConjugationExceptionsRoundTripAndHardChunks(t *testing.T) {
+	t.Parallel()
+
+	// 1. M-P2-02: Right-to-left internal Kana anchor (物の怪, 布の袋) & prolonged sound mark ー (缶ビール)
+	rubyCases := []struct {
+		surf string
+		read string
+		want string
+	}{
+		{"物の怪", "もののけ", "[物]{もの}の[怪]{け}"},
+		{"布の袋", "ぬののふくろ", "[布]{ぬの}の[袋]{ふくろ}"},
+		{"缶ビール", "かんびいる", "[缶]{かん}ビール"},
+		{"コーヒー豆", "こおひいまめ", "コーヒー[豆]{まめ}"},
+	}
+	for _, tc := range rubyCases {
+		_, got := AlignOkuriganaRuby(tc.surf, tc.read)
+		if got != tc.want {
+			t.Errorf("AlignOkuriganaRuby(%q, %q) = %q, want %q", tc.surf, tc.read, got, tc.want)
+		}
+	}
+
+	// 2. M-P1-07: かわいい (regular), かっこいい (irregular いい), 問う (u-onbin), 連れていく (iku compound), ある formula
+	kawaii := indexForms(Conjugate("かわいい", "かわいい", "adj-i", ""))
+	if kawaii["past"].Surface != "かわいかった" || kawaii["negative"].Surface != "かわいくない" {
+		t.Fatalf("かわいい conjugated wrongly: past=%q neg=%q", kawaii["past"].Surface, kawaii["negative"].Surface)
+	}
+	kakkoii := indexForms(Conjugate("かっこいい", "かっこいい", "adj-i", ""))
+	if kakkoii["past"].Surface != "かっこよかった" || kakkoii["negative"].Surface != "かっこよくない" {
+		t.Fatalf("かっこいい conjugated wrongly: past=%q neg=%q", kakkoii["past"].Surface, kakkoii["negative"].Surface)
+	}
+	tou := indexForms(Conjugate("問う", "とう", "godan", "v5u-s"))
+	if tou["te"].Surface != "問うて" || tou["past"].Surface != "問うた" || tou["conditional_tara"].Surface != "問うたら" {
+		t.Fatalf("問う u-onbin failed: te=%q past=%q tara=%q", tou["te"].Surface, tou["past"].Surface, tou["conditional_tara"].Surface)
+	}
+	tsureteiku := indexForms(Conjugate("連れていく", "つれていく", "godan", ""))
+	if tsureteiku["te"].Surface != "連れていって" || tsureteiku["past"].Surface != "連れていった" {
+		t.Fatalf("連れていく sokuonbin failed: te=%q past=%q", tsureteiku["te"].Surface, tsureteiku["past"].Surface)
+	}
+	aru := indexForms(Conjugate("ある", "ある", "godan", "v5r-i"))
+	if strings.Contains(aru["negative"].FormulaVi, "ら) + ない") {
+		t.Errorf("ある negative FormulaVi should describe irregular ない, got %q", aru["negative"].FormulaVi)
+	}
+
+	// 3. M-P1-08: 15-form Round-Trip Property Test across all 9 canonical word classes
+	tok, err := GetTokenizer()
+	if err != nil {
+		t.Fatalf("GetTokenizer: %v", err)
+	}
+	dict := newMockDict()
+	dict.entries["くださる"] = &contracts.VocabEntry{
+		ID:            "jmdict:1203120",
+		KanjiHeadword: "くださる",
+		KanaReading:   "くださる",
+		PosGroup:      "godan",
+		PosTags:       []string{"v5aru", "vt"},
+	}
+	dict.entries["問う"] = &contracts.VocabEntry{
+		ID:            "jmdict:1536000",
+		KanjiHeadword: "問う",
+		KanaReading:   "とう",
+		PosGroup:      "godan",
+		PosTags:       []string{"v5u-s", "vt"},
+	}
+	deinf := NewDeinflector(dict, tok)
+	ctx := context.Background()
+
+	roundTripTargets := []struct {
+		hw       string
+		rd       string
+		pg       string
+		pt       string
+		wantBase []string
+	}{
+		{"書く", "かく", "godan", "v5k", []string{"書く"}},
+		{"食べる", "たべる", "ichidan", "v1", []string{"食べる"}},
+		{"勉強する", "べんきょうする", "suru", "vs", []string{"勉強", "勉強する"}},
+		{"来る", "くる", "kuru", "vk", []string{"来る"}},
+		{"くださる", "くださる", "godan", "v5aru", []string{"くださる"}},
+		{"問う", "とう", "godan", "v5u-s", []string{"問う"}},
+		{"高い", "たかい", "adj-i", "adj-i", []string{"高い"}},
+		{"いい", "いい", "adj-i", "adj-ix", []string{"いい"}},
+		{"静か", "しずか", "adj-na", "adj-na", []string{"静か"}},
+	}
+
+	for _, rt := range roundTripTargets {
+		forms := Conjugate(rt.hw, rt.rd, rt.pg, rt.pt)
+		if len(forms) != 15 {
+			t.Fatalf("Conjugate(%q) returned %d forms, want 15", rt.hw, len(forms))
+		}
+		for _, f := range forms {
+			isExactBase := false
+			for _, wb := range rt.wantBase {
+				if f.Surface == wb {
+					isExactBase = true
+					break
+				}
+			}
+			if isExactBase {
+				continue
+			}
+			chain := deinf.Deinflect(ctx, f.Surface)
+			if chain == nil {
+				t.Errorf("Round-trip Deinflect(%q) [form=%s of %s] returned nil", f.Surface, f.FormKey, rt.hw)
+				continue
+			}
+			matched := false
+			for _, wb := range rt.wantBase {
+				if chain.MatchedBaseForm == wb {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				t.Errorf("Round-trip Deinflect(%q) [form=%s of %s] = %q, want one of %v",
+					f.Surface, f.FormKey, rt.hw, chain.MatchedBaseForm, rt.wantBase)
+			}
+		}
+	}
+
+	// 4. M-P0-03: splitSentencesPreservingDelims hardChunkBytes <= 1800 on delimiter-less UTF-8 text
+	for _, sample := range []string{
+		strings.Repeat("あ", 10000),
+		"a" + strings.Repeat("あ", 10000),
+		"ab" + strings.Repeat("漢", 10000),
+	} {
+		chunks := splitSentencesPreservingDelims(sample)
+		if len(chunks) < 16 {
+			t.Fatalf("expected >= 16 bounded chunks for 30KB delimiter-less string, got %d", len(chunks))
+		}
+		var rejoined strings.Builder
+		for idx, ch := range chunks {
+			if len(ch) > 1800 {
+				t.Fatalf("chunk[%d] len = %d bytes > hardChunkBytes (1800)", idx, len(ch))
+			}
+			rejoined.WriteString(ch)
+		}
+		if rejoined.String() != sample {
+			t.Fatalf("rejoined chunks lost or corrupted UTF-8 runes")
+		}
+	}
 }
 
 func indexForms(forms []contracts.ConjugationForm) map[string]contracts.ConjugationForm {

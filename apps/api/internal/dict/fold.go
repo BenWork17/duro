@@ -60,7 +60,7 @@ func FoldVietnamese(s string) string {
 	lastSpace := true
 
 	for _, r := range s {
-		if unicode.Is(unicode.Mn, r) {
+		if unicode.Is(unicode.Mn, r) && r != 0x3099 && r != 0x309A {
 			continue
 		}
 		if unicode.IsSpace(r) {
@@ -88,16 +88,16 @@ func HasVietnameseDiacritics(s string) bool {
 		if _, ok := viRuneFoldTable[r]; ok {
 			return true
 		}
-		if unicode.Is(unicode.Mn, r) {
+		if unicode.Is(unicode.Mn, r) && r != 0x3099 && r != 0x309A {
 			return true
 		}
 	}
 	return false
 }
 
-// IsKanjiRune reports whether r is a CJK Han character or iteration mark 々.
+// IsKanjiRune reports whether r is a CJK Han character or Japanese iteration/counter mark (々/ヶ/ヵ/〆).
 func IsKanjiRune(r rune) bool {
-	return unicode.In(r, unicode.Han) || r == '々'
+	return unicode.In(r, unicode.Han) || r == '々' || r == 'ヶ' || r == 'ヵ' || r == '〆'
 }
 
 // IsHiraganaRune reports whether r is in the Hiragana block.
@@ -367,8 +367,14 @@ var hiraDigraphRomaji = map[string]string{
 	"りゃ": "rya", "りゅ": "ryu", "りょ": "ryo",
 	"ぎゃ": "gya", "ぎゅ": "gyu", "ぎょ": "gyo",
 	"じゃ": "ja", "じゅ": "ju", "じょ": "jo",
+	"ぢゃ": "ja", "ぢゅ": "ju", "ぢょ": "jo",
 	"びゃ": "bya", "びゅ": "byu", "びょ": "byo",
 	"ぴゃ": "pya", "ぴゅ": "pyu", "ぴょ": "pyo",
+	"ふぁ": "fa", "ふぃ": "fi", "ふぇ": "fe", "ふぉ": "fo",
+	"てぃ": "ti", "でぃ": "di", "とぅ": "tu", "どぅ": "du",
+	"うぃ": "wi", "うぇ": "we", "うぉ": "wo",
+	"ゔぁ": "va", "ゔぃ": "vi", "ゔぇ": "ve", "ゔぉ": "vo",
+	"しぇ": "she", "ちぇ": "che", "じぇ": "je",
 }
 
 var hiraMonographRomaji = map[rune]string{
@@ -381,13 +387,15 @@ var hiraMonographRomaji = map[rune]string{
 	'ま': "ma", 'み': "mi", 'む': "mu", 'め': "me", 'も': "mo",
 	'や': "ya", 'ゆ': "yu", 'よ': "yo",
 	'ら': "ra", 'り': "ri", 'る': "ru", 'れ': "re", 'ろ': "ro",
-	'わ': "wa", 'を': "o", 'ん': "n",
+	'わ': "wa", 'ゐ': "i", 'ゑ': "e", 'を': "o", 'ん': "n",
 	'が': "ga", 'ぎ': "gi", 'ぐ': "gu", 'げ': "ge", 'ご': "go",
 	'ざ': "za", 'じ': "ji", 'ず': "zu", 'ぜ': "ze", 'ぞ': "zo",
 	'だ': "da", 'ぢ': "ji", 'づ': "zu", 'で': "de", 'ど': "do",
 	'ば': "ba", 'び': "bi", 'ぶ': "bu", 'べ': "be", 'ぼ': "bo",
 	'ぱ': "pa", 'ぴ': "pi", 'ぷ': "pu", 'ぺ': "pe", 'ぽ': "po",
+	'ゔ': "vu",
 	'ぁ': "a", 'ぃ': "i", 'ぅ': "u", 'ぇ': "e", 'ぉ': "o",
+	'ゃ': "ya", 'ゅ': "yu", 'ょ': "yo", 'ゎ': "wa",
 }
 
 // HiraganaToRomaji converts Hiragana/Katakana reading into normalized lowercase Hepburn Romaji.

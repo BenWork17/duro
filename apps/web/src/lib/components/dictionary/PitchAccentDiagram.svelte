@@ -30,10 +30,10 @@
 	]);
 
 	function splitMorae(kana: string): string[] {
-		const chars = Array.from(kana.trim());
+		const chars = Array.from(kana.normalize('NFC').trim());
 		const morae: string[] = [];
 		for (const ch of chars) {
-			if (SMALL_YOON.has(ch) && morae.length > 0) {
+			if ((SMALL_YOON.has(ch) || ch === '\u3099' || ch === '\u309A') && morae.length > 0) {
 				morae[morae.length - 1] += ch;
 			} else {
 				morae.push(ch);
@@ -153,7 +153,7 @@
 					cy={py}
 					r="3.2"
 					fill="#FFFDF7"
-					stroke="#78716C"
+					stroke="#5F5953"
 					stroke-width="1.4"
 					stroke-dasharray="2 1.5"
 				/>
@@ -163,7 +163,7 @@
 					text-anchor="middle"
 					font-size="9.5"
 					font-family="var(--font-jp)"
-					fill="#78716C"
+					fill="#5F5953"
 				>
 					が
 				</text>

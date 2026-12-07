@@ -15,7 +15,11 @@ import {
 	type StudyFolder,
 	type UserUnifiedSettings
 } from '$db/duro-db';
-import { computeMasteryVisualState, computeRetrievability } from '$db/fsrs-scheduler';
+import {
+	computeMasteryVisualState,
+	computeRetrievability,
+	KANJI_CHAR_RE
+} from '$db/fsrs-scheduler';
 
 export interface LiveDexieResult<T> {
 	readonly current: T;
@@ -36,31 +40,33 @@ export function useLiveDexie<T>(
 
 		loading = true;
 		let cancelled = false;
+		let sub: { unsubscribe(): void } | null = null;
 
-		const observable = liveQuery(async () => {
-			await ensureInitialDemoStudyData();
-			return querier();
-		});
-
-		const sub = observable.subscribe({
-			next: (result) => {
+		void ensureInitialDemoStudyData()
+			.catch(() => {})
+			.then(() => {
 				if (cancelled) return;
-				value = result;
-				loading = false;
-				err = null;
-				update();
-			},
-			error: (e) => {
-				if (cancelled) return;
-				err = e;
-				loading = false;
-				update();
-			}
-		});
+				const observable = liveQuery(() => querier());
+				sub = observable.subscribe({
+					next: (result) => {
+						if (cancelled) return;
+						value = result;
+						loading = false;
+						err = null;
+						update();
+					},
+					error: (e) => {
+						if (cancelled) return;
+						err = e;
+						loading = false;
+						update();
+					}
+				});
+			});
 
 		return () => {
 			cancelled = true;
-			sub.unsubscribe();
+			sub?.unsubscribe();
 		};
 	});
 
@@ -89,46 +95,51 @@ export function useDexieLiveQuery<T, D>(
 	let loading = $state(browser && hasIndexedDb());
 	let err = $state<unknown>(null);
 
-	const currentDeps = $derived(getDeps());
-
 	const subscribe = createSubscriber((update) => {
 		if (!browser || !hasIndexedDb()) return () => {};
 
-		const depsSnapshot = currentDeps;
-		loading = true;
-		let cancelled = false;
+		const cleanupRoot = $effect.root(() => {
+			$effect(() => {
+				const depsSnapshot = getDeps();
+				loading = true;
+				let cancelled = false;
+				let sub: { unsubscribe(): void } | null = null;
 
-		const observable = liveQuery(async () => {
-			await ensureInitialDemoStudyData();
-			return querier(depsSnapshot);
+				void ensureInitialDemoStudyData()
+					.catch(() => {})
+					.then(() => {
+						if (cancelled) return;
+						const observable = liveQuery(() => querier(depsSnapshot));
+						sub = observable.subscribe({
+							next: (result) => {
+								if (cancelled) return;
+								value = result;
+								loading = false;
+								err = null;
+								update();
+							},
+							error: (e) => {
+								if (cancelled) return;
+								err = e;
+								loading = false;
+								update();
+							}
+						});
+					});
+
+				return () => {
+					cancelled = true;
+					sub?.unsubscribe();
+				};
+			});
 		});
 
-		const sub = observable.subscribe({
-			next: (result) => {
-				if (cancelled) return;
-				value = result;
-				loading = false;
-				err = null;
-				update();
-			},
-			error: (e) => {
-				if (cancelled) return;
-				err = e;
-				loading = false;
-				update();
-			}
-		});
-
-		return () => {
-			cancelled = true;
-			sub.unsubscribe();
-		};
+		return cleanupRoot;
 	});
 
 	return {
 		get current(): T {
 			subscribe();
-			void currentDeps;
 			return value;
 		},
 		get isLoading(): boolean {
@@ -157,6 +168,15 @@ function formatLocalDate(d: Date): string {
 	const mm = String(d.getMonth() + 1).padStart(2, '0');
 	const dd = String(d.getDate()).padStart(2, '0');
 	return `${yyyy}-${mm}-${dd}`;
+}
+
+function computeActiveFreezeOffsetMs(settings: UserUnifiedSettings, nowMs: number): number {
+	if (!settings.vacationFreeze?.isActive || !settings.vacationFreeze.startedAt) return 0;
+	const maxAllowedMs =
+		Math.min(14, Math.max(1, settings.vacationFreeze.plannedDays || 3)) * 86_400_000;
+	const startedMs = Date.parse(settings.vacationFreeze.startedAt);
+	if (!Number.isFinite(startedMs)) return 0;
+	return Math.min(maxAllowedMs, Math.max(0, nowMs - startedMs));
 }
 
 export const INITIAL_DASHBOARD_STATS: DashboardLearningStats = {
@@ -211,12 +231,14 @@ export const INITIAL_DASHBOARD_STATS: DashboardLearningStats = {
 	]
 };
 
-export function useDashboardLearningStats(): {
-	readonly current: DashboardLearningStats;
-	readonly isLoading: boolean;
-	readonly error: unknown;
-} {
-	return useLiveDexie<DashboardLearningStats>(async () => {
+let sharedDashboardStats: LiveDexieResult<DashboardLearningStats> | null = null;
+
+export function useDashboardLearningStats(): LiveDexieResult<DashboardLearningStats> {
+	if (browser && sharedDashboardStats) {
+		return sharedDashboardStats;
+	}
+
+	const instance = useLiveDexie<DashboardLearningStats>(async () => {
 		const now = new SvelteDate();
 		const nowMs = now.getTime();
 
@@ -232,11 +254,18 @@ export function useDashboardLearningStats(): {
 			]);
 
 		const settings = settingsRaw ?? createDefaultUserSettings();
+		const isFrozen = Boolean(settings.vacationFreeze?.isActive);
+		const activeFreezeMs = computeActiveFreezeOffsetMs(settings, nowMs);
+
 		const activeCards = allCards.filter((c) => !c.deletedAt && !c.isSuspended);
 		const learnedCards = activeCards.filter((c) => c.state !== 0 && c.reps > 0);
 
-		const dueCards = learnedCards.filter((c) => Date.parse(c.dueAt) <= nowMs);
-		const dueGhosts = allGhosts.filter((g) => !g.deletedAt && Date.parse(g.dueAt) <= nowMs);
+		const dueCards = isFrozen
+			? []
+			: learnedCards.filter((c) => Date.parse(c.dueAt) <= nowMs);
+		const dueGhosts = isFrozen
+			? []
+			: allGhosts.filter((g) => !g.deletedAt && Date.parse(g.dueAt) <= nowMs);
 
 		const leechIds = new SvelteSet<string>();
 		for (const c of activeCards) {
@@ -248,14 +277,17 @@ export function useDashboardLearningStats(): {
 
 		const blindKanjiDueCount = dueCards.filter(
 			(c) =>
-				(c.targetType === 'kanji' || /[\u4e00-\u9faf]/.test(c.headword)) &&
+				(c.targetType === 'kanji' || KANJI_CHAR_RE.test(c.headword)) &&
 				c.kanjiWriteMasteryScore < 80
 		).length;
 
 		const retentionPct =
 			learnedCards.length > 0
 				? Math.round(
-						(learnedCards.reduce((sum, c) => sum + computeRetrievability(c, now), 0) /
+						(learnedCards.reduce(
+							(sum, c) => sum + computeRetrievability(c, now, activeFreezeMs),
+							0
+						) /
 							learnedCards.length) *
 							100
 					)
@@ -306,13 +338,16 @@ export function useDashboardLearningStats(): {
 		const seenRecent = new SvelteSet<string>();
 
 		for (const h of recentSearches) {
-			const key = `${h.tab}:${h.query}`;
+			const resolvedType =
+				h.targetType ?? (h.tab === 'kanji' || h.tab === 'grammar' ? h.tab : 'vocab');
+			const resolvedHeadword = h.headword ?? h.query;
+			const key = `${resolvedType}:${resolvedHeadword}`;
 			if (seenRecent.has(key)) continue;
 			seenRecent.add(key);
 			recentItems.push({
-				targetType: h.tab === 'kanji' || h.tab === 'grammar' ? h.tab : 'vocab',
-				targetId: h.query,
-				headword: h.headword ?? h.query,
+				targetType: resolvedType,
+				targetId: h.targetId ?? h.query,
+				headword: resolvedHeadword,
 				reading: h.reading ?? '',
 				sinoVi: h.sinoVi,
 				jlptLevel: h.jlptLevel,
@@ -358,6 +393,11 @@ export function useDashboardLearningStats(): {
 			recentItems
 		};
 	}, INITIAL_DASHBOARD_STATS);
+
+	if (browser) {
+		sharedDashboardStats = instance;
+	}
+	return instance;
 }
 
 export interface StudyWorkspaceSnapshot {
@@ -368,6 +408,9 @@ export interface StudyWorkspaceSnapshot {
 	queuedGhostCount: number;
 	slainGhostCount: number;
 	errors: ErrorBankEntry[];
+	dueCardCount: number;
+	dueGhostCount: number;
+	activeLeechCount: number;
 	masteryCounts: {
 		unseen: number;
 		learning: number;
@@ -385,6 +428,9 @@ export const INITIAL_STUDY_WORKSPACE: StudyWorkspaceSnapshot = {
 	queuedGhostCount: 0,
 	slainGhostCount: 0,
 	errors: [],
+	dueCardCount: 0,
+	dueGhostCount: 0,
+	activeLeechCount: 0,
 	masteryCounts: {
 		unseen: 0,
 		learning: 0,
@@ -397,6 +443,7 @@ export const INITIAL_STUDY_WORKSPACE: StudyWorkspaceSnapshot = {
 export function useStudyWorkspaceLive() {
 	return useLiveDexie<StudyWorkspaceSnapshot>(async () => {
 		const now = new SvelteDate();
+		const nowMs = now.getTime();
 		const [settingsRaw, foldersRaw, cardsRaw, ghostsRaw, errorsRaw] = await Promise.all([
 			duroDb.userSettings.get('default'),
 			duroDb.studyFolders.orderBy('sortOrder').toArray(),
@@ -406,6 +453,9 @@ export function useStudyWorkspaceLive() {
 		]);
 
 		const settings = settingsRaw ?? createDefaultUserSettings();
+		const isFrozen = Boolean(settings.vacationFreeze?.isActive);
+		const activeFreezeMs = computeActiveFreezeOffsetMs(settings, nowMs);
+
 		const folders = foldersRaw.filter((f) => !f.deletedAt);
 		const cards = cardsRaw.filter((c) => !c.deletedAt);
 		const activeGhosts = ghostsRaw.filter((g) => !g.deletedAt && g.status === 'active');
@@ -414,6 +464,26 @@ export function useStudyWorkspaceLive() {
 		const errors = errorsRaw
 			.filter((e) => !e.deletedAt)
 			.sort((a, b) => b.occurrenceCount - a.occurrenceCount);
+
+		const dueCardCount = isFrozen
+			? 0
+			: cards.filter(
+					(c) =>
+						!c.isSuspended && c.state !== 0 && c.reps > 0 && Date.parse(c.dueAt) <= nowMs
+				).length;
+
+		const dueGhostCount = isFrozen
+			? 0
+			: activeGhosts.filter((g) => Date.parse(g.dueAt) <= nowMs).length;
+
+		const leechTargetSet = new SvelteSet<string>();
+		for (const c of cards) {
+			if (!c.isSuspended && c.isLeech) leechTargetSet.add(`${c.targetType}:${c.targetId}`);
+		}
+		for (const e of errors) {
+			if (e.isLeech) leechTargetSet.add(`${e.targetType}:${e.targetId}`);
+		}
+		const activeLeechCount = leechTargetSet.size;
 
 		const ghostTargetSet = new SvelteSet(
 			activeGhosts.map((g) => `${g.targetType}:${g.targetId}`)
@@ -431,7 +501,8 @@ export function useStudyWorkspaceLive() {
 			const st = computeMasteryVisualState(
 				c,
 				ghostTargetSet.has(`${c.targetType}:${c.targetId}`),
-				now
+				now,
+				activeFreezeMs
 			);
 			masteryCounts[st]++;
 		}
@@ -444,6 +515,9 @@ export function useStudyWorkspaceLive() {
 			queuedGhostCount,
 			slainGhostCount,
 			errors,
+			dueCardCount,
+			dueGhostCount,
+			activeLeechCount,
 			masteryCounts
 		};
 	}, INITIAL_STUDY_WORKSPACE);

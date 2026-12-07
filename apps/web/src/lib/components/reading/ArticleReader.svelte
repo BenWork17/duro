@@ -15,7 +15,13 @@
 	} from '@lucide/svelte';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import { saveItemToSrs } from '$db/duro-db';
+	import {
+		cancelJapaneseSpeech,
+		isJapaneseTtsSupported,
+		speakJapaneseText
+	} from '$japanese/tts';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { ReadingArticle, ReadingSentence, RubySegment } from '$types/contracts';
 	import ShadowingAudioBar, {
 		type ShadowingMode,
@@ -101,11 +107,12 @@
 		};
 	});
 
-	// Khi đổi bài đọc mới: Dừng giọng đọc cũ & khôi phục vị trí câu gần nhất nếu có
+	// Khi đổi bài đọc mới: Dừng giọng đọc cũ & đặt lại activeSentenceIndex = -1 chống tràn "Câu 5/4"
 	$effect(() => {
 		const slug = article.slug;
 		void slug;
 		stopShadowing();
+		activeSentenceIndex = -1;
 		selectedWord = null;
 		revealedSentences = {};
 		return () => {
@@ -143,13 +150,7 @@
 			clearTimeout(fallbackTimer);
 			fallbackTimer = null;
 		}
-		if (browser && 'speechSynthesis' in window) {
-			try {
-				window.speechSynthesis.cancel();
-			} catch {
-				// Ignore speechSynthesis cancel errors
-			}
-		}
+		cancelJapaneseSpeech();
 	}
 
 	function stopShadowing() {
@@ -233,20 +234,13 @@
 		);
 		fallbackTimer = setTimeout(handleAdvance, estimatedDurationMs + 1800);
 
-		if ('speechSynthesis' in window && plainJp.trim()) {
-			try {
-				const utter = new SpeechSynthesisUtterance(plainJp);
-				utter.lang = 'ja-JP';
-				utter.rate = playbackRate;
-				const voices = window.speechSynthesis.getVoices();
-				const jaVoice = voices.find((v) => v.lang === 'ja-JP' || v.lang.startsWith('ja'));
-				if (jaVoice) utter.voice = jaVoice;
-				utter.onend = () => handleAdvance();
-				utter.onerror = () => handleAdvance();
-				window.speechSynthesis.speak(utter);
-			} catch {
-				// Fallback timer handles progression gracefully
-			}
+		if (isJapaneseTtsSupported() && plainJp.trim()) {
+			speakJapaneseText(plainJp, {
+				rate: playbackRate,
+				voiceURI: uiPrefs.ttsVoiceURI,
+				onEnd: () => handleAdvance(),
+				onError: () => handleAdvance()
+			});
 		}
 	}
 
@@ -255,10 +249,16 @@
 			stopShadowing();
 			return;
 		}
+		const savedIdx =
+			progress?.status === 'reading' && typeof progress.lastSentenceIndex === 'number'
+				? progress.lastSentenceIndex
+				: 0;
 		const startIdx =
 			activeSentenceIndex >= 0 && activeSentenceIndex < article.sentences.length
 				? activeSentenceIndex
-				: 0;
+				: savedIdx >= 0 && savedIdx < article.sentences.length
+					? savedIdx
+					: 0;
 		speakSentenceAt(startIdx, false);
 	}
 
@@ -303,19 +303,11 @@
 	}
 
 	function speakShortWord(word: string) {
-		if (!browser || !('speechSynthesis' in window)) return;
 		stopShadowing();
-		try {
-			const utter = new SpeechSynthesisUtterance(word);
-			utter.lang = 'ja-JP';
-			utter.rate = playbackRate;
-			const voices = window.speechSynthesis.getVoices();
-			const jaVoice = voices.find((v) => v.lang === 'ja-JP' || v.lang.startsWith('ja'));
-			if (jaVoice) utter.voice = jaVoice;
-			window.speechSynthesis.speak(utter);
-		} catch {
-			// Ignore TTS errors
-		}
+		speakJapaneseText(word, {
+			rate: playbackRate,
+			voiceURI: uiPrefs.ttsVoiceURI
+		});
 	}
 
 	function getSentenceSegments(sentence: ReadingSentence): RubySegment[] {
@@ -325,7 +317,7 @@
 		return parseArticleRubySegments(sentence.jpRuby);
 	}
 
-	function handleRubyWordClick(seg: RubySegment, sentence: ReadingSentence) {
+	function handleRubyWordClick(seg: RubySegment, sentence: ReadingSentence, sIdx: number) {
 		if (!seg.f) return;
 		const glossaryHit = ARTICLE_VOCAB_GLOSSARY[seg.t];
 		const vocab: ArticleVocabItem = glossaryHit ?? {
@@ -337,7 +329,7 @@
 		};
 		selectedWord = {
 			vocab,
-			sentenceIndex: sentence.index,
+			sentenceIndex: sIdx,
 			sentenceJpRuby: sentence.jpRuby,
 			sentenceVi: sentence.viText
 		};
@@ -363,10 +355,10 @@
 		showToast(`Đã lưu từ "${vocab.headword}" vào Sổ tay FSRS!`);
 	}
 
-	async function handleSaveSentenceToSrs(sentence: ReadingSentence) {
+	async function handleSaveSentenceToSrs(sentence: ReadingSentence, sIdx: number) {
 		const plainJp = stripRubyNotation(sentence.jpRuby);
 		const readingHira = extractHiraganaReading(sentence.jpRuby);
-		const targetId = `reading:${article.slug}:s${sentence.index}`;
+		const targetId = `reading:${article.slug}:s${sIdx}`;
 		await saveItemToSrs({
 			targetType: 'vocab',
 			targetId,
@@ -378,15 +370,15 @@
 			exampleVi: sentence.viText
 		});
 		savedKeys = { ...savedKeys, [targetId]: true };
-		showToast(`Đã lưu Câu ${sentence.index + 1} vào Sổ tay FSRS!`);
+		showToast(`Đã lưu Câu ${sIdx + 1} vào Sổ tay FSRS!`);
 	}
 
-	function handleAskAiSentence(sentence: ReadingSentence) {
+	function handleAskAiSentence(sentence: ReadingSentence, sIdx: number) {
 		const plainJp = stripRubyNotation(sentence.jpRuby);
 		aiDrawer.openExplain({
 			mode: 'micro_tutor',
 			targetType: 'sentence',
-			targetId: `${article.slug}:s${sentence.index}`,
+			targetId: `${article.slug}:s${sIdx}`,
 			targetText: plainJp,
 			customQuestionVi: `Hãy mổ xẻ cấu trúc ngữ pháp, trợ từ và vai trò từng vế của câu này (JLPT ${article.jlptLevel}): "${plainJp}" (Nghĩa: ${sentence.viText})`,
 			userJlptLevel: article.jlptLevel
@@ -492,7 +484,7 @@
 				</span>
 
 				<span class="inline-flex items-center gap-1 text-xs font-medium text-text-secondary">
-					<Clock class="h-3.5 w-3.5 text-brand-yellow-active" />
+					<Clock class="h-3.5 w-3.5 text-brand-yellow-text" />
 					{article.estimatedMinutes} phút · {article.publishedAt}
 				</span>
 			</div>
@@ -514,15 +506,15 @@
 
 		<!-- Danh sách từng câu của bài báo (line-height: 2.05 + Highlight #FEF9C3 khi đang đọc Shadowing) -->
 		<div class="space-y-4">
-			{#each article.sentences as sentence (sentence.index)}
-				{@const isActiveShadowing = activeSentenceIndex === sentence.index}
-				{@const isTranslationVisible = showAllTranslations || Boolean(revealedSentences[sentence.index])}
-				{@const sentenceTargetId = `reading:${article.slug}:s${sentence.index}`}
+			{#each article.sentences as sentence, sIdx (sIdx)}
+				{@const isActiveShadowing = activeSentenceIndex === sIdx}
+				{@const isTranslationVisible = showAllTranslations || Boolean(revealedSentences[sIdx])}
+				{@const sentenceTargetId = `reading:${article.slug}:s${sIdx}`}
 				{@const isSentenceSaved = Boolean(savedKeys[sentenceTargetId])}
 				{@const segments = getSentenceSegments(sentence)}
 
 				<div
-					id="reading-sentence-{sentence.index}"
+					id="reading-sentence-{sIdx}"
 					class="rounded-2xl border p-4 sm:p-5 transition-all {isActiveShadowing
 						? 'bg-[#FEF9C3] border-brand-yellow shadow-xs text-[#1C1917]'
 						: 'bg-bg-canvas border-border-default hover:border-border-strong'}"
@@ -531,8 +523,8 @@
 						<!-- Số thứ tự câu & Nút phát Shadowing 1 câu -->
 						<button
 							type="button"
-							onclick={() => speakSentenceAt(sentence.index, true)}
-							aria-label="Nghe Shadowing câu {sentence.index + 1}"
+							onclick={() => speakSentenceAt(sIdx, true)}
+							aria-label="Nghe Shadowing câu {sIdx + 1}"
 							title="Phát âm câu này (ja-JP)"
 							class="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-xs font-bold transition-colors cursor-pointer {isActiveShadowing
 								? 'bg-brand-yellow border-brand-yellow text-[#1C1917]'
@@ -541,7 +533,7 @@
 							{#if isActiveShadowing && isPlaying}
 								<Volume2 class="h-4 w-4 text-[#1C1917]" />
 							{:else}
-								{sentence.index + 1}
+								{sIdx + 1}
 							{/if}
 						</button>
 
@@ -552,7 +544,7 @@
 									{#if seg.f}
 										<button
 											type="button"
-											onclick={() => handleRubyWordClick(seg, sentence)}
+											onclick={() => handleRubyWordClick(seg, sentence, sIdx)}
 											class="inline cursor-pointer rounded-md px-0.5 transition-colors hover:bg-brand-yellow/30 focus-visible:outline-2 focus-visible:outline-brand-yellow text-[#1C1917] leading-[2.05]"
 											title="Chạm để xem nghĩa & lưu từ {seg.t} vào Sổ tay FSRS"
 										>
@@ -576,7 +568,7 @@
 							{/if}
 
 							<!-- Thẻ tra nhanh từ khóa ngay dưới câu đang chọn -->
-							{#if selectedWord && selectedWord.sentenceIndex === sentence.index}
+							{#if selectedWord && selectedWord.sentenceIndex === sIdx}
 								<div
 									class="mt-2 rounded-xl border border-brand-yellow bg-bg-surface p-3.5 text-text-primary shadow-xs space-y-2"
 								>
@@ -590,7 +582,7 @@
 											{#if selectedWord.vocab.sinoVi}
 												<span
 													data-hanviet-badge
-													class="rounded-md bg-bg-subtle px-2 py-0.5 text-xs font-bold text-brand-yellow-active border border-border-default"
+													class="rounded-md bg-bg-subtle px-2 py-0.5 text-xs font-bold text-brand-yellow-text border border-border-default"
 												>
 													{selectedWord.vocab.sinoVi}
 												</span>
@@ -622,7 +614,7 @@
 											onclick={() => speakShortWord(selectedWord!.vocab.headword)}
 											class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-subtle px-2.5 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint cursor-pointer"
 										>
-											<Volume2 class="h-3.5 w-3.5 text-brand-yellow-active" />
+											<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
 											Nghe từ
 										</button>
 
@@ -661,20 +653,20 @@
 							<div class="flex flex-wrap items-center gap-2 pt-1">
 								<button
 									type="button"
-									onclick={() => speakSentenceAt(sentence.index, true)}
+									onclick={() => speakSentenceAt(sIdx, true)}
 									class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-yellow-soft cursor-pointer"
 								>
-									<Volume2 class="h-3.5 w-3.5 text-brand-yellow-active" />
+									<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
 									<span>Shadowing câu</span>
 								</button>
 
 								{#if !showAllTranslations}
 									<button
 										type="button"
-										onclick={() => toggleSingleTranslation(sentence.index)}
+										onclick={() => toggleSingleTranslation(sIdx)}
 										class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-subtle cursor-pointer"
 									>
-										{#if revealedSentences[sentence.index]}
+										{#if revealedSentences[sIdx]}
 											<EyeOff class="h-3.5 w-3.5" />
 											<span>Ẩn dịch</span>
 										{:else}
@@ -686,21 +678,21 @@
 
 								<button
 									type="button"
-									onclick={() => void handleSaveSentenceToSrs(sentence)}
+									onclick={() => void handleSaveSentenceToSrs(sentence, sIdx)}
 									class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-yellow-soft cursor-pointer"
 								>
 									{#if isSentenceSaved}
 										<Check class="h-3.5 w-3.5 text-success-fg" />
 										<span class="text-success-fg">Đã lưu Sổ tay</span>
 									{:else}
-										<Star class="h-3.5 w-3.5 text-brand-yellow-active" />
+										<Star class="h-3.5 w-3.5 text-brand-yellow-text" />
 										<span>Lưu câu FSRS</span>
 									{/if}
 								</button>
 
 								<button
 									type="button"
-									onclick={() => handleAskAiSentence(sentence)}
+									onclick={() => handleAskAiSentence(sentence, sIdx)}
 									class="inline-flex items-center gap-1 rounded-lg border border-brand-yellow bg-bg-yellow-soft px-2.5 py-1 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow transition-colors cursor-pointer"
 								>
 									<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" />
@@ -747,7 +739,7 @@
 		>
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h2 class="inline-flex items-center gap-2 text-base sm:text-lg font-bold text-text-primary">
-					<BookMarked class="h-5 w-5 text-brand-yellow-active" />
+					<BookMarked class="h-5 w-5 text-brand-yellow-text" />
 					<span>Từ khóa trọng tâm rút từ bài đọc ({keyVocabList.length})</span>
 				</h2>
 				<span class="text-xs text-text-secondary">Lưu nhanh vào Sổ tay FSRS v5 chỉ với 1 chạm</span>
@@ -767,7 +759,7 @@
 								{#if vocab.sinoVi}
 									<span
 										data-hanviet-badge
-										class="rounded bg-bg-surface px-1.5 py-0.5 text-[11px] font-bold text-brand-yellow-active border border-border-default"
+										class="rounded bg-bg-surface px-1.5 py-0.5 text-[11px] font-bold text-brand-yellow-text border border-border-default"
 									>
 										{vocab.sinoVi}
 									</span>
@@ -792,7 +784,7 @@
 								aria-label="Nghe phát âm từ {vocab.headword}"
 								class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-surface text-text-primary hover:bg-bg-yellow-tint cursor-pointer"
 							>
-								<Volume2 class="h-3.5 w-3.5 text-brand-yellow-active" />
+								<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
 							</button>
 
 							<button

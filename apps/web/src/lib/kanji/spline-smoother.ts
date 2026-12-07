@@ -273,6 +273,49 @@ export function computeIncrementalQuadraticSegment(
 }
 
 /**
+ * Computes the live terminal half-step segment from the last quadratic midpoint directly to the
+ * active stylus tip `pCurr` so wet ink never trails half a step behind a stationary pen tip.
+ */
+export function computeTerminalTipSegment(
+	rawPoints: ReadonlyArray<RawStrokePoint>,
+	baseWidth: number = 4.1
+): CalligraphicSegment | null {
+	const n = rawPoints.length;
+	if (n === 0) return null;
+	if (n === 1) {
+		const p = rawPoints[0]!;
+		const pressure = clamp(p.pressure ?? 0.5, 0.05, 1.0);
+		const width = clamp(baseWidth * (0.75 + 0.55 * pressure), 2.4, 5.8);
+		return {
+			x0: p.x,
+			y0: p.y,
+			cx: p.x,
+			cy: p.y,
+			x1: p.x + 0.05,
+			y1: p.y + 0.05,
+			width,
+			isQuadratic: false
+		};
+	}
+
+	const pPrev = rawPoints[n - 2]!;
+	const pCurr = rawPoints[n - 1]!;
+	const width = computeDynamicStrokeWidth(pPrev, pCurr, baseWidth);
+	const midX = (pPrev.x + pCurr.x) * 0.5;
+	const midY = (pPrev.y + pCurr.y) * 0.5;
+	return {
+		x0: midX,
+		y0: midY,
+		cx: midX,
+		cy: midY,
+		x1: pCurr.x,
+		y1: pCurr.y,
+		width,
+		isQuadratic: false
+	};
+}
+
+/**
  * Converts a sequence of raw points into a smooth SVG Quadratic Bezier path string
  * using Centripetal Catmull-Rom smoothing + midpoint quadratic splines.
  */
@@ -302,16 +345,105 @@ export function buildSmoothQuadraticSvgPath(rawPoints: ReadonlyArray<RawStrokePo
 }
 
 /**
- * Pure TypeScript SVG path parser & sampler supporting M/m, L/l, H/h, V/v, C/c, S/s, Q/q
- * (covering 100% of KanjiVG Cubic/Quadratic Bezier paths without browser DOM dependency).
+ * Samples an SVG Elliptical Arc (W3C SVG 1.1 Section F.6.5) into intermediate 2D polyline points.
  */
-export function sampleSvgPath32(
-	svgPath: string,
-	sampleCount: number = DEFAULT_RESAMPLE_COUNT
-): { points: Point2D[]; arcLength: number } {
-	const tokens = svgPath.match(/[MmLlHhVvCcSsQqZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g);
+function sampleEllipticalArc(
+	x1: number,
+	y1: number,
+	rawRx: number,
+	rawRy: number,
+	xAxisRotationDeg: number,
+	largeArcFlag: number,
+	sweepFlag: number,
+	x2: number,
+	y2: number
+): Point2D[] {
+	let rx = Math.abs(rawRx);
+	let ry = Math.abs(rawRy);
+	if (rx < 1e-5 || ry < 1e-5 || (Math.abs(x1 - x2) < 1e-5 && Math.abs(y1 - y2) < 1e-5)) {
+		return [{ x: x2, y: y2 }];
+	}
+
+	const phi = (xAxisRotationDeg * Math.PI) / 180;
+	const cosPhi = Math.cos(phi);
+	const sinPhi = Math.sin(phi);
+
+	const dx2 = (x1 - x2) * 0.5;
+	const dy2 = (y1 - y2) * 0.5;
+	const x1p = cosPhi * dx2 + sinPhi * dy2;
+	const y1p = -sinPhi * dx2 + cosPhi * dy2;
+
+	const rxSq = rx * rx;
+	const rySq = ry * ry;
+	const x1pSq = x1p * x1p;
+	const y1pSq = y1p * y1p;
+
+	const lambda = x1pSq / rxSq + y1pSq / rySq;
+	if (lambda > 1) {
+		const scale = Math.sqrt(lambda);
+		rx *= scale;
+		ry *= scale;
+	}
+
+	const rx2 = rx * rx;
+	const ry2 = ry * ry;
+	const num = Math.max(0, rx2 * ry2 - rx2 * y1pSq - ry2 * x1pSq);
+	const den = rx2 * y1pSq + ry2 * x1pSq;
+	const sign = (largeArcFlag !== 0) === (sweepFlag !== 0) ? -1 : 1;
+	const coef = den > 1e-8 ? sign * Math.sqrt(num / den) : 0;
+
+	const cxp = coef * ((rx * y1p) / ry);
+	const cyp = coef * (-(ry * x1p) / rx);
+
+	const cx = cosPhi * cxp - sinPhi * cyp + (x1 + x2) * 0.5;
+	const cy = sinPhi * cxp + cosPhi * cyp + (y1 + y2) * 0.5;
+
+	const vecAngle = (ux: number, uy: number, vx: number, vy: number): number => {
+		const dot = ux * vx + uy * vy;
+		const mag = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+		if (mag < 1e-8) return 0;
+		const c = clamp(dot / mag, -1, 1);
+		const s = ux * vy - uy * vx < 0 ? -1 : 1;
+		return s * Math.acos(c);
+	};
+
+	const ux = (x1p - cxp) / rx;
+	const uy = (y1p - cyp) / ry;
+	const vx = (-x1p - cxp) / rx;
+	const vy = (-y1p - cyp) / ry;
+
+	const theta1 = vecAngle(1, 0, ux, uy);
+	let dTheta = vecAngle(ux, uy, vx, vy);
+	if (sweepFlag === 0 && dTheta > 0) {
+		dTheta -= 2 * Math.PI;
+	} else if (sweepFlag !== 0 && dTheta < 0) {
+		dTheta += 2 * Math.PI;
+	}
+
+	const steps = Math.max(6, Math.min(24, Math.ceil(Math.abs(dTheta) / (Math.PI / 12))));
+	const pts: Point2D[] = [];
+	for (let s = 1; s <= steps; s++) {
+		const t = theta1 + (dTheta * s) / steps;
+		const cosT = Math.cos(t);
+		const sinT = Math.sin(t);
+		pts.push({
+			x: cosPhi * rx * cosT - sinPhi * ry * sinT + cx,
+			y: sinPhi * rx * cosT + cosPhi * ry * sinT + cy
+		});
+	}
+	return pts;
+}
+
+/**
+ * Pure TypeScript SVG path parser into a dense polyline (without equidistant resampling),
+ * supporting M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z.
+ */
+export function parseSvgPathDense(svgPath: string): Point2D[] {
+	const tokens = svgPath.match(
+		/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g
+	);
 	if (!tokens || tokens.length === 0) {
-		return resampleEquidistant32([], sampleCount);
+		return [];
 	}
 
 	const dense: Point2D[] = [];
@@ -325,14 +457,15 @@ export function sampleSvgPath32(
 	let prevCtrlY = 0;
 	let prevCmd = '';
 
+	const isCmd = (tok: string | undefined): boolean =>
+		tok !== undefined && /^[A-Za-z]$/.test(tok);
+
 	const readNum = (): number => {
+		if (idx >= tokens.length || isCmd(tokens[idx])) return 0;
 		const val = Number(tokens[idx] ?? 0);
 		idx++;
 		return Number.isFinite(val) ? val : 0;
 	};
-
-	const isCmd = (tok: string | undefined): boolean =>
-		tok !== undefined && /^[A-Za-z]$/.test(tok);
 
 	while (idx < tokens.length) {
 		if (isCmd(tokens[idx])) {
@@ -466,6 +599,57 @@ export function sampleSvgPath32(
 				prevCmd = 'Q';
 				break;
 			}
+			case 'T':
+			case 't': {
+				const rel = cmd === 't';
+				const x1 = prevCmd === 'Q' || prevCmd === 'T' ? 2 * curX - prevCtrlX : curX;
+				const y1 = prevCmd === 'Q' || prevCmd === 'T' ? 2 * curY - prevCtrlY : curY;
+				const x = (rel ? curX : 0) + readNum();
+				const y = (rel ? curY : 0) + readNum();
+				const steps = 12;
+				for (let s = 1; s <= steps; s++) {
+					const t = s / steps;
+					const mt = 1 - t;
+					const px = mt * mt * curX + 2 * mt * t * x1 + t * t * x;
+					const py = mt * mt * curY + 2 * mt * t * y1 + t * t * y;
+					dense.push({ x: px, y: py });
+				}
+				prevCtrlX = x1;
+				prevCtrlY = y1;
+				curX = x;
+				curY = y;
+				prevCmd = 'T';
+				break;
+			}
+			case 'A':
+			case 'a': {
+				const rel = cmd === 'a';
+				const rx = readNum();
+				const ry = readNum();
+				const xAxisRotation = readNum();
+				const largeArcFlag = readNum();
+				const sweepFlag = readNum();
+				const x = (rel ? curX : 0) + readNum();
+				const y = (rel ? curY : 0) + readNum();
+				const arcPts = sampleEllipticalArc(
+					curX,
+					curY,
+					rx,
+					ry,
+					xAxisRotation,
+					largeArcFlag,
+					sweepFlag,
+					x,
+					y
+				);
+				for (const pt of arcPts) {
+					dense.push(pt);
+				}
+				curX = x;
+				curY = y;
+				prevCmd = 'A';
+				break;
+			}
 			case 'Z':
 			case 'z': {
 				curX = startX;
@@ -475,11 +659,26 @@ export function sampleSvgPath32(
 				break;
 			}
 			default: {
-				idx++;
+				if (!isCmd(tokens[idx])) {
+					idx++;
+				}
 				break;
 			}
 		}
 	}
 
+	return dense;
+}
+
+/**
+ * Pure TypeScript SVG path parser & sampler supporting M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z
+ * (covering 100% of KanjiVG Cubic/Quadratic/Arc SVG paths without browser DOM dependency).
+ */
+export function sampleSvgPath32(
+	svgPath: string,
+	sampleCount: number = DEFAULT_RESAMPLE_COUNT
+): { points: Point2D[]; arcLength: number } {
+	const dense = parseSvgPathDense(svgPath);
 	return resampleEquidistant32(dense, sampleCount);
 }
+

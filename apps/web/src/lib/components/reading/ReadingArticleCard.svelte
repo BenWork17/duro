@@ -100,7 +100,7 @@
 			class="block focus-visible:outline-2 focus-visible:outline-brand-yellow rounded-lg"
 		>
 			<h2
-				class="font-jp text-lg sm:text-xl font-bold text-text-primary leading-[2.05] group-hover:text-brand-yellow-active transition-colors"
+				class="font-jp text-lg sm:text-xl font-bold text-text-primary leading-[2.05] group-hover:text-brand-yellow-text transition-colors"
 			>
 				<StreamingRubyText text={article.titleRuby} class="jp-prose-ruby leading-[2.05]" />
 			</h2>
@@ -130,11 +130,11 @@
 		<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
 			<div class="flex flex-wrap items-center gap-3">
 				<span class="inline-flex items-center gap-1 font-medium">
-					<Clock class="h-3.5 w-3.5 text-brand-yellow-active" />
+					<Clock class="h-3.5 w-3.5 text-brand-yellow-text" />
 					{article.estimatedMinutes} phút đọc
 				</span>
 				<span class="inline-flex items-center gap-1 font-medium">
-					<Headphones class="h-3.5 w-3.5 text-brand-yellow-active" />
+					<Headphones class="h-3.5 w-3.5 text-brand-yellow-text" />
 					{article.sentences.length} câu Shadowing
 				</span>
 				<span>{article.publishedAt}</span>

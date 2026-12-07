@@ -145,3 +145,76 @@ func TestDeterministicReplayOutOfOrderLogs(t *testing.T) {
 		t.Fatalf("replay mismatch:\nordered=%+v\nshuffled=%+v", cA, cB)
 	}
 }
+
+func TestTsFsrs471ExactVectorParity(t *testing.T) {
+	t.Parallel()
+
+	params := DefaultParameters()
+
+	// 1. Overnight UTC boundary (23:00Z -> 08:00Z = 9 hours apart, 1 UTC calendar day -> elapsedDays == 1)
+	// + Lapse due == +5m & post-lapse stability capped by S_prev / exp(w17*w18)
+	tNight := time.Date(2026, 5, 1, 23, 0, 0, 0, time.UTC)
+	tMorning := time.Date(2026, 5, 2, 8, 0, 0, 0, time.UTC)
+
+	cNew := NewCard("vocab:overnight", tNight)
+	cGrad, _ := StepReview(cNew, RatingEasy, tNight, params) // StateReview, S = 15.69105
+	if cGrad.State != StateReview || math.Abs(cGrad.Stability-15.69105) > 1e-9 {
+		t.Fatalf("unexpected Easy init state=%v S=%v", cGrad.State, cGrad.Stability)
+	}
+
+	cLapse, logLapse := StepReview(cGrad, RatingAgain, tMorning, params)
+	if logLapse.ElapsedDays != 1 {
+		t.Fatalf("expected UTC calendar elapsedDays=1 between 23:00Z and 08:00Z, got %v", logLapse.ElapsedDays)
+	}
+	wantLapseDue := tMorning.Add(5 * time.Minute)
+	if !cLapse.Due.Equal(wantLapseDue) {
+		t.Fatalf("expected lapse due at +5m (%v), got %v", wantLapseDue, cLapse.Due)
+	}
+	expectedCap := cGrad.Stability / math.Exp(params.Weights[17]*params.Weights[18])
+	if cLapse.Stability > expectedCap+1e-12 {
+		t.Fatalf("post-lapse stability %.6f exceeds ts-fsrs short-term cap %.6f", cLapse.Stability, expectedCap)
+	}
+
+	// Relearning + Good after 5m MUST NOT exceed pre-lapse stability!
+	cRecovered, _ := StepReview(cLapse, RatingGood, wantLapseDue, params)
+	if cRecovered.Stability > cGrad.Stability+1e-9 {
+		t.Fatalf("paradox: stability after lapse+relearn (%.6f) exceeded pre-lapse stability (%.6f)",
+			cRecovered.Stability, cGrad.Stability)
+	}
+
+	// 2. Same-day review in StateReview (elapsedDays == 0) must NOT inflate stability via ShortTermStability
+	tSameDay := time.Date(2026, 5, 1, 23, 30, 0, 0, time.UTC)
+	cSameDay, logSameDay := StepReview(cGrad, RatingGood, tSameDay, params)
+	if logSameDay.ElapsedDays != 0 {
+		t.Fatalf("expected same-day elapsedDays=0, got %v", logSameDay.ElapsedDays)
+	}
+	if math.Abs(cSameDay.Stability-cGrad.Stability) > 1e-9 {
+		t.Fatalf("same-day StateReview inflated stability: got %.6f, want unchanged %.6f",
+			cSameDay.Stability, cGrad.Stability)
+	}
+
+	// 3. Monotonic interval constraint Hard <= Good < Easy in StateReview even at low S (~1.2)
+	lowSCard := Card{
+		ID:         "vocab:low-s",
+		State:      StateReview,
+		Stability:  1.2,
+		Difficulty: 6.5,
+		LastReview: time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC),
+		Due:        time.Date(2026, 5, 2, 10, 0, 0, 0, time.UTC),
+	}
+	revNow := time.Date(2026, 5, 2, 10, 0, 0, 0, time.UTC)
+	ch, _ := StepReview(lowSCard, RatingHard, revNow, params)
+	cg, _ := StepReview(lowSCard, RatingGood, revNow, params)
+	ce, _ := StepReview(lowSCard, RatingEasy, revNow, params)
+	if !(ch.ScheduledDays < cg.ScheduledDays && cg.ScheduledDays < ce.ScheduledDays) {
+		t.Fatalf("expected strictly monotonic intervals Hard(%d) < Good(%d) < Easy(%d)",
+			ch.ScheduledDays, cg.ScheduledDays, ce.ScheduledDays)
+	}
+
+	// 4. minInitStability = 0.1 floor
+	custom := DefaultParameters()
+	custom.Weights[0] = 0.02
+	if got := custom.InitialStability(RatingAgain); math.Abs(got-0.1) > 1e-12 {
+		t.Fatalf("expected minInitStability floor 0.1, got %v", got)
+	}
+}

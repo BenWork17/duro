@@ -83,10 +83,12 @@ func buildDeinflectRules() []deinflectRule {
 	add("なかったら", "ない", "neg_cond_tara", "Điều kiện quá khứ phủ định (～なかったら)", maskSurfaceStart, maskAdjI)
 
 	// Adj-i & auxiliary-i inflections (～ない -> ～なかった, ～たい -> ～たくない -> ～たくなかった, High -> 高かった)
+	add("くありませんでした", "い", "adji_polite_past_neg_formal", "Quá khứ phủ định lịch sự (～くありませんでした)", maskSurfaceStart, maskAdjI)
 	add("くありません", "い", "adji_polite_neg_formal", "Phủ định lịch sự (～くありません)", maskSurfaceStart, maskAdjI)
 	add("くなかったです", "い", "adji_polite_past_neg", "Quá khứ phủ định lịch sự (～くなかったです)", maskSurfaceStart, maskAdjI)
 	add("かったです", "い", "adji_polite_past", "Quá khứ lịch sự (～かったです)", maskSurfaceStart, maskAdjI)
 	add("くないです", "い", "adji_polite_neg", "Phủ định lịch sự (～くないです)", maskSurfaceStart, maskAdjI)
+	add("いです", "い", "adji_polite", "Thể lịch sự tính từ -i (～いです)", maskSurfaceStart, maskAdjI|maskAdjIi)
 	add("くなかった", "い", "adji_past_neg", "Quá khứ phủ định (～くなかった)", maskAnyOuter, maskAdjI)
 	add("かったら", "い", "adji_cond_tara", "Điều kiện (～かったら)", maskAnyOuter, maskAdjI)
 	add("かった", "い", "adji_past", "Quá khứ (～かった)", maskAnyOuter, maskAdjI)
@@ -94,8 +96,15 @@ func buildDeinflectRules() []deinflectRule {
 	add("ければ", "い", "adji_cond_ba", "Điều kiện giả định (～ければ)", maskAnyOuter, maskAdjI)
 	add("くて", "い", "adji_te", "Thể nối tiếp (～くて)", maskAnyOuter, maskAdjI)
 	add("くなる", "い", "adji_become", "Biến đổi trạng thái (～くなる)", maskAnyOuter, maskIchidan|maskGodanRu|maskAdjI)
+	add("さそう", "い", "adji_appearance_sa", "Trông có vẻ (～さそう)", maskSurfaceStart, maskAdjI)
+	add("そう", "い", "adji_appearance", "Trông có vẻ (～そう)", maskSurfaceStart, maskAdjI)
+	add("く", "い", "adji_adverbial", "Phó từ hóa tính từ -i (～く)", maskSurfaceStart, maskAdjI)
 
 	// Special irregular いい / よい stems (よかった -> いい, かっこよかった -> かっこいい)
+	add("よくありませんでした", "いい", "ii_polite_past_neg_formal", "Quá khứ phủ định lịch sự của いい", maskSurfaceStart, maskAdjIi|maskAdjI)
+	add("よくありません", "いい", "ii_polite_neg_formal", "Phủ định lịch sự của いい", maskSurfaceStart, maskAdjIi|maskAdjI)
+	add("よくなかったです", "いい", "ii_polite_past_neg", "Quá khứ phủ định lịch sự của いい (～よくなかったです)", maskSurfaceStart, maskAdjIi|maskAdjI)
+	add("よくないです", "いい", "ii_polite_neg", "Phủ định lịch sự của いい (～よくないです)", maskSurfaceStart, maskAdjIi|maskAdjI)
 	add("よかった", "いい", "ii_past", "Quá khứ bất quy tắc của いい (～よかった)", maskSurfaceStart, maskAdjIi|maskAdjI)
 	add("よかったです", "いい", "ii_polite_past", "Quá khứ lịch sự của いい (～よかったです)", maskSurfaceStart, maskAdjIi|maskAdjI)
 	add("よくなかった", "いい", "ii_past_neg", "Quá khứ phủ định của いい (～よくなかった)", maskSurfaceStart, maskAdjIi|maskAdjI)
@@ -103,11 +112,22 @@ func buildDeinflectRules() []deinflectRule {
 	add("よければ", "いい", "ii_cond_ba", "Điều kiện giả định của いい (～よければ)", maskSurfaceStart, maskAdjIi|maskAdjI)
 	add("よかったら", "いい", "ii_cond_tara", "Điều kiện của いい (～よかったら)", maskSurfaceStart, maskAdjIi|maskAdjI)
 	add("よくて", "いい", "ii_te", "Thể nối tiếp của いい (～よくて)", maskSurfaceStart, maskAdjIi|maskAdjI)
+	add("よくなる", "いい", "ii_become", "Biến đổi trạng thái của いい (～よくなる)", maskAnyOuter, maskAdjIi|maskAdjI)
 	add("よさそう", "いい", "ii_appearance", "Trông có vẻ (～よさそう)", maskSurfaceStart, maskAdjIi|maskAdjI)
 	add("よすぎる", "いい", "ii_excess", "Quá mức (～よすぎる)", maskAnyOuter, maskAdjIi|maskAdjI)
+	add("よく", "いい", "ii_adverbial", "Phó từ hóa của いい (～よく)", maskSurfaceStart, maskAdjIi|maskAdjI)
+
+	// Presumptive endings (～だろう / ～でしょう)
+	add("だろう", "", "presumptive_darou", "Thể suy đoán (～だろう)", maskSurfaceStart, maskAdjI|maskAdjIi|maskAdjNa|maskAllVerbs)
+	add("でしょう", "", "presumptive_deshou", "Thể suy đoán lịch sự (～でしょう)", maskSurfaceStart, maskAdjI|maskAdjIi|maskAdjNa|maskAllVerbs)
 
 	// Adj-na endings
+	add("じゃありませんでした", "", "adjna_polite_past_neg", "Quá khứ phủ định lịch sự tính từ -na (～じゃありませんでした)", maskSurfaceStart, maskAdjNa)
+	add("ではありませんでした", "", "adjna_polite_past_neg_formal", "Quá khứ phủ định lịch sự tính từ -na (～ではありませんでした)", maskSurfaceStart, maskAdjNa)
+	add("ではありません", "", "adjna_polite_neg_formal", "Phủ định lịch sự tính từ -na (～ではありません)", maskSurfaceStart, maskAdjNa)
 	add("じゃありません", "", "adjna_polite_neg", "Phủ định lịch sự tính từ -na (～じゃありません)", maskSurfaceStart, maskAdjNa)
+	add("じゃなかったです", "", "adjna_past_neg_polite", "Quá khứ phủ định lịch sự tính từ -na (～じゃなかったです)", maskSurfaceStart, maskAdjNa)
+	add("じゃないです", "", "adjna_neg_polite", "Phủ định lịch sự tính từ -na (～じゃないです)", maskSurfaceStart, maskAdjNa)
 	add("じゃなかった", "", "adjna_past_neg", "Quá khứ phủ định tính từ -na (～じゃなかった)", maskSurfaceStart, maskAdjNa)
 	add("ではなかった", "", "adjna_past_neg_formal", "Quá khứ phủ định tính từ -na (～ではなかった)", maskSurfaceStart, maskAdjNa)
 	add("じゃない", "", "adjna_neg", "Phủ định tính từ -na (～じゃない)", maskSurfaceStart, maskAdjNa)
@@ -115,6 +135,15 @@ func buildDeinflectRules() []deinflectRule {
 	add("だったら", "", "adjna_cond_tara", "Điều kiện tính từ -na (～だったら)", maskSurfaceStart, maskAdjNa)
 	add("だった", "", "adjna_past", "Quá khứ tính từ -na (～だった)", maskSurfaceStart, maskAdjNa)
 	add("でした", "", "adjna_polite_past", "Quá khứ lịch sự tính từ -na (～でした)", maskSurfaceStart, maskAdjNa)
+	add("です", "", "adjna_polite", "Thể lịch sự tính từ -na (～です)", maskSurfaceStart, maskAdjNa)
+	add("になる", "", "adjna_become", "Biến đổi trạng thái tính từ -na (～になる)", maskAnyOuter, maskAdjNa)
+	add("ならば", "", "adjna_cond_naraba", "Điều kiện giả định tính từ -na (～ならば)", maskSurfaceStart, maskAdjNa)
+	add("なら", "", "adjna_cond_ba", "Điều kiện giả định tính từ -na (～なら)", maskSurfaceStart, maskAdjNa)
+	add("そう", "", "adjna_appearance", "Trông có vẻ tính từ -na (～そう)", maskSurfaceStart, maskAdjNa)
+	add("だ", "", "adjna_dict", "Thể từ điển tính từ -na (～だ)", maskSurfaceStart, maskAdjNa)
+	add("な", "", "adjna_attributive", "Định ngữ tính từ -na (～な)", maskSurfaceStart, maskAdjNa)
+	add("に", "", "adjna_adverbial", "Phó từ hóa tính từ -na (～に)", maskSurfaceStart, maskAdjNa)
+	add("で", "", "adjna_te", "Thể nối tiếp tính từ -na (～で)", maskSurfaceStart, maskAdjNa)
 
 	// -------------------------------------------------------------------------
 	// Layer B: Progressive, Completion, Preparation & Colloquial Te-auxiliaries
@@ -165,6 +194,7 @@ func buildDeinflectRules() []deinflectRule {
 	add("れば", "る", "ichidan_ba", "Điều kiện giả định (～れば)", maskAnyOuter, maskIchidan)
 	add("よう", "る", "ichidan_volitional", "Ý chí (～よう)", maskSurfaceStart, maskIchidan)
 	add("ろ", "る", "ichidan_imperative", "Mệnh lệnh (～ろ)", maskSurfaceStart, maskIchidan)
+	add("るな", "る", "verb_prohibitive_ru", "Thể cấm chỉ (～るな)", maskSurfaceStart, maskIchidan|maskGodanRu|maskSuru|maskKuru)
 
 	// Ichidan voice auxiliaries (applied once inner form ends in ～る)
 	add("させられる", "る", "ichidan_caus_pass", "Bị động sai khiến (～させられる)", maskAnyOuter, maskIchidan)
@@ -220,7 +250,7 @@ func buildDeinflectRules() []deinflectRule {
 	}
 
 	// -------------------------------------------------------------------------
-	// Layer E: Godan All 9 Endings + 行く Sokuonbin Exception
+	// Layer E: Godan All 9 Endings + 行く / 問う / Honorific -aru Exceptions
 	// -------------------------------------------------------------------------
 	type godanSpec struct {
 		base    string
@@ -254,14 +284,30 @@ func buildDeinflectRules() []deinflectRule {
 		add(gs.i+"すぎる", gs.base, "godan_sugiru", "Quá mức (～"+gs.i+"すぎる -> ～"+gs.base+")", maskAnyOuter, gs.mask)
 		add(gs.e+"る", gs.base, "godan_potential", "Thể khả năng (～"+gs.e+"る -> ～"+gs.base+")", maskAnyOuter, gs.mask)
 		add(gs.e+"ば", gs.base, "godan_ba", "Điều kiện giả định (～"+gs.e+"ば -> ～"+gs.base+")", maskAnyOuter, gs.mask)
+		add(gs.e, gs.base, "godan_imperative", "Thể mệnh lệnh (～"+gs.e+" -> ～"+gs.base+")", maskSurfaceStart, gs.mask)
+		if gs.base != "る" {
+			add(gs.base+"な", gs.base, "godan_prohibitive", "Thể cấm chỉ (～"+gs.base+"な -> ～"+gs.base+")", maskSurfaceStart, gs.mask)
+		}
 		add(gs.o, gs.base, "godan_volitional", "Thể ý chí (～"+gs.o+" -> ～"+gs.base+")", maskSurfaceStart, gs.mask)
 		add(gs.te, gs.base, "godan_te", "Thể て biến âm (～"+gs.te+" -> ～"+gs.base+")", maskAnyOuter, gs.mask)
 		add(gs.ta+"ら", gs.base, "godan_tara", "Điều kiện (～"+gs.ta+"ら -> ～"+gs.base+")", maskAnyOuter, gs.mask)
 		add(gs.ta, gs.base, "godan_past", "Thể quá khứ biến âm (～"+gs.ta+" -> ～"+gs.base+")", maskAnyOuter, gs.mask)
 	}
 
-	// Special sokuonbin exception for 行く / いく
-	for _, pair := range [][2]string{{"行", "行く"}, {"い", "いく"}} {
+	// Honorific -aru polite / desiderative / imperative stems (くださいます / くださいたい / ください -> くださる)
+	add("います", "る", "honorific_aru_polite", "Thể lịch sự kính ngữ nhóm -aru (～います -> ～る)", maskAnyOuter, maskGodanRu)
+	add("いたい", "る", "honorific_aru_tai", "Thể mong muốn kính ngữ nhóm -aru (～いたい -> ～る)", maskAnyOuter, maskGodanRu)
+	for _, stem := range []string{"くださ", "下さ", "なさ", "いらっしゃ", "おっしゃ", "ござ"} {
+		add(stem+"い", stem+"る", "honorific_aru_imperative", "Thể mệnh lệnh kính ngữ nhóm -aru ("+stem+"い -> "+stem+"る)", maskSurfaceStart, maskGodanRu)
+	}
+
+	// Special u-onbin exception for 問う / 請う / 乞う / 厭う
+	add("うて", "う", "godan_u_onbin_te", "Thể て âm tiện ウ của 問う/請う (～うて -> ～う)", maskAnyOuter, maskGodanU)
+	add("うた", "う", "godan_u_onbin_past", "Quá khứ âm tiện ウ của 問う/請う (～うた -> ～う)", maskAnyOuter, maskGodanU)
+	add("うたら", "う", "godan_u_onbin_tara", "Điều kiện âm tiện ウ của 問う/請う (～うたら -> ～う)", maskAnyOuter, maskGodanU)
+
+	// Special sokuonbin exception for 行く / いく / ゆく
+	for _, pair := range [][2]string{{"行", "行く"}, {"い", "いく"}, {"ゆ", "ゆく"}} {
 		stem, base := pair[0], pair[1]
 		add(stem+"って", base, "iku_te", "Thể て âm tiện đặc biệt của 行く (行って -> 行く)", maskAnyOuter, maskGodanIku|maskGodanKu)
 		add(stem+"った", base, "iku_past", "Quá khứ âm tiện đặc biệt của 行く (行った -> 行く)", maskAnyOuter, maskGodanIku|maskGodanKu)
@@ -299,6 +345,9 @@ func (d *Deinflector) Deinflect(ctx context.Context, query string) *contracts.De
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if ctx.Err() != nil {
+		return nil
+	}
 	q := strings.TrimSpace(query)
 	if q == "" || utf8.RuneCountInString(q) < 2 || utf8.RuneCountInString(q) > 32 {
 		return nil
@@ -332,6 +381,9 @@ func (d *Deinflector) Deinflect(ctx context.Context, query string) *contracts.De
 	var fallbacks []fallbackItem
 
 	for head := 0; head < len(queue); head++ {
+		if ctx.Err() != nil {
+			return nil
+		}
 		cur := queue[head]
 		if cur.depth >= maxDepth {
 			continue
@@ -395,6 +447,9 @@ func (d *Deinflector) Deinflect(ctx context.Context, query string) *contracts.De
 	// 2. Only run Kagome IPADIC fallback when DictLookup had no match
 	if d != nil && d.tok != nil {
 		for _, fb := range fallbacks {
+			if ctx.Err() != nil {
+				return nil
+			}
 			if chain := d.matchKagomeFallback(q, fb.candidate, fb.toMask, fb.steps); chain != nil {
 				return chain
 			}
@@ -534,7 +589,7 @@ func isEntrySuruCapable(e *contracts.VocabEntry) bool {
 }
 
 func isEntryCompatibleWithMask(e *contracts.VocabEntry, candidate string, mask posMask) bool {
-	pg := NormalizePosGroup(e.KanjiHeadword, e.KanaReading, e.PosGroup, firstTag(e.PosTags))
+	pg := NormalizePosGroup(e.KanjiHeadword, e.KanaReading, e.PosGroup, strings.Join(e.PosTags, ","))
 	if isEntrySuruCapable(e) && mask&maskSuru != 0 {
 		return true
 	}
@@ -584,11 +639,4 @@ func isPosGroupCompatibleWithMask(pg string, word string, mask posMask) bool {
 		}
 	}
 	return false
-}
-
-func firstTag(tags []string) string {
-	if len(tags) == 0 {
-		return ""
-	}
-	return tags[0]
 }

@@ -15,6 +15,7 @@
 		class?: string;
 		highlightTerm?: string;
 		hideFurigana?: boolean;
+		isStreaming?: boolean;
 		verifiedReadings?: ReadonlyMap<string, string>;
 		interactiveLookup?: boolean;
 		onWordSelect?: (word: string, anchorRect: DOMRect) => void;
@@ -26,6 +27,7 @@
 		class: className = '',
 		highlightTerm = '',
 		hideFurigana = false,
+		isStreaming = false,
 		verifiedReadings,
 		interactiveLookup = false,
 		onWordSelect
@@ -40,7 +42,7 @@
 		if (segments && segments.length > 0) {
 			return 'none';
 		}
-		return detectMarkdownMode(text);
+		return detectMarkdownMode(text, isStreaming);
 	});
 
 	const resolvedSegments = $derived.by<RubySegment[]>(() => {
@@ -50,17 +52,17 @@
 		if (markdownMode !== 'none') {
 			return [];
 		}
-		return parseRubyNotation(text, verifiedReadings);
+		return parseRubyNotation(text, verifiedReadings, isStreaming);
 	});
 
 	const inlineSpans = $derived.by<MarkdownInlineSpan[]>(() => {
 		if (markdownMode !== 'inline') return [];
-		return parseInlineMarkdownRuby(text, verifiedReadings);
+		return parseInlineMarkdownRuby(text, verifiedReadings, isStreaming);
 	});
 
 	const markdownBlocks = $derived.by<MarkdownRubyBlock[]>(() => {
 		if (markdownMode !== 'block') return [];
-		return parseMarkdownRubyBlocks(text, verifiedReadings);
+		return parseMarkdownRubyBlocks(text, verifiedReadings, isStreaming);
 	});
 
 	const normalizedTerm = $derived(highlightTerm.trim());
@@ -101,6 +103,7 @@
 {#snippet rubySegmentList(segs: RubySegment[])}
 	{#each segs as seg, idx (idx)}
 		{#if seg.f}
+			{@const rtHiddenClass = hideFurigana ? 'invisible opacity-0' : ''}
 			{#if interactiveLookup}
 				<button
 					type="button"
@@ -113,18 +116,24 @@
 						: ''}"
 				>
 					<ruby class="duro-ruby"
-						>{seg.t}<rt class={hideFurigana ? 'invisible opacity-0' : ''}>{seg.f}</rt></ruby
+						>{seg.t}<rp class={rtHiddenClass}>(</rp><rt class={rtHiddenClass}>{seg.f}</rt><rp
+							class={rtHiddenClass}>)</rp
+						></ruby
 					>
 				</button>
 			{:else if isRubyHighlighted(seg.t, normalizedTerm)}
 				<mark class="rounded bg-bg-yellow-tint px-0.5 font-semibold text-text-primary">
 					<ruby class="duro-ruby"
-						>{seg.t}<rt class={hideFurigana ? 'invisible opacity-0' : ''}>{seg.f}</rt></ruby
+						>{seg.t}<rp class={rtHiddenClass}>(</rp><rt class={rtHiddenClass}>{seg.f}</rt><rp
+							class={rtHiddenClass}>)</rp
+						></ruby
 					>
 				</mark>
 			{:else}
 				<ruby class="duro-ruby"
-					>{seg.t}<rt class={hideFurigana ? 'invisible opacity-0' : ''}>{seg.f}</rt></ruby
+					>{seg.t}<rp class={rtHiddenClass}>(</rp><rt class={rtHiddenClass}>{seg.f}</rt><rp
+						class={rtHiddenClass}>)</rp
+					></ruby
 				>
 			{/if}
 		{:else}

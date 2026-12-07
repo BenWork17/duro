@@ -212,10 +212,17 @@ func (t *Tokenizer) ProbeWord(word string) (baseForm, readingHira, posGroup stri
 	if len(tks) == 0 {
 		return word, KatakanaToHiragana(word), ""
 	}
-	first := tks[0]
-	base, ok := first.BaseForm()
+	headTok := tks[0]
+	if len(tks) > 1 {
+		last := tks[len(tks)-1]
+		lp := last.POS()
+		if len(lp) > 0 && (lp[0] == "動詞" || lp[0] == "形容詞") {
+			headTok = last
+		}
+	}
+	base, ok := headTok.BaseForm()
 	if !ok || base == "" || base == "*" {
-		base = first.Surface
+		base = headTok.Surface
 	}
 	var readBuilder strings.Builder
 	for _, tk := range tks {
@@ -227,8 +234,8 @@ func (t *Tokenizer) ProbeWord(word string) (baseForm, readingHira, posGroup stri
 		}
 	}
 
-	posSlice := first.POS()
-	infType, _ := first.InflectionalType()
+	posSlice := headTok.POS()
+	infType, _ := headTok.InflectionalType()
 	pg := inferPosGroupFromIPADIC(base, posSlice, infType)
 	return base, readBuilder.String(), pg
 }
@@ -260,30 +267,52 @@ func inferPosGroupFromIPADIC(base string, pos []string, infType string) string {
 			return "noun"
 		case "動詞":
 			return "godan"
+		case "副詞":
+			return "adverb"
+		case "助詞":
+			return "particle"
+		case "助動詞":
+			return "aux"
+		case "連体詞":
+			return "prenominal"
+		case "接続詞":
+			return "conjunction"
+		case "感動詞":
+			return "interjection"
+		case "接頭詞":
+			return "prefix"
+		case "記号":
+			return "symbol"
 		}
 	}
 	return ""
 }
 
 func splitSentencesPreservingDelims(text string) []string {
-	if len(text) <= 600 {
+	const softChunkBytes = 600
+	const hardChunkBytes = 1800 // Never feed unbounded delimiter-less strings into Kagome Viterbi lattice
+	if len(text) <= softChunkBytes {
 		return []string{text}
 	}
 	var chunks []string
 	chunkStart := 0
-	lastBoundary := 0
 	for i, r := range text {
+		end := i + utf8.RuneLen(r)
+		if end-chunkStart > hardChunkBytes && i > chunkStart {
+			chunks = append(chunks, text[chunkStart:i])
+			chunkStart = i
+		}
 		if r == '。' || r == '！' || r == '？' || r == '\n' {
-			end := i + utf8.RuneLen(r)
-			lastBoundary = end
-			if end-chunkStart >= 600 {
+			if end-chunkStart >= softChunkBytes {
 				chunks = append(chunks, text[chunkStart:end])
 				chunkStart = end
 			}
+		} else if end-chunkStart >= hardChunkBytes {
+			chunks = append(chunks, text[chunkStart:end])
+			chunkStart = end
 		}
 	}
 	if chunkStart < len(text) {
-		_ = lastBoundary
 		chunks = append(chunks, text[chunkStart:])
 	}
 	return chunks

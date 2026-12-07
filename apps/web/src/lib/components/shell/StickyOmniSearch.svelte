@@ -14,11 +14,11 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import RadicalPickerPopover from '$components/dictionary/RadicalPickerPopover.svelte';
 	import HandwritingLookupModal from '$components/kanji/HandwritingLookupModal.svelte';
-	import { recordSearchHistory } from '$db/duro-db';
+	import { recordSearchHistory, type SearchHistoryMeta } from '$db/duro-db';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
-	import type { OmniSuggestItem } from '$types/contracts';
+	import type { OmniSuggestItem, SearchTab } from '$types/contracts';
 
 	interface WebSpeechRecognitionInstance {
 		lang: string;
@@ -39,15 +39,50 @@
 
 	const stats = useDashboardLearningStats();
 	let recognitionRef: WebSpeechRecognitionInstance | null = null;
+	let voiceToastTimer: ReturnType<typeof setTimeout> | null = null;
+	let lastSyncedSearchHref = '';
 
-	// Sync input box when navigating directly to /search?q=...
+	const isListboxVisible = $derived(
+		omniSearch.isDropdownOpen && omniSearch.visualHits.length > 0
+	);
+
+	// Sync input box, direction & radicals whenever /search URL changes (including Browser Back to empty /search)
 	$effect(() => {
-		if (page.url.pathname === '/search') {
+		const href = page.url.href;
+		if (page.url.pathname === '/search' && href !== lastSyncedSearchHref) {
+			lastSyncedSearchHref = href;
 			const urlQ = page.url.searchParams.get('q') ?? '';
-			if (urlQ && omniSearch.query !== urlQ && !omniSearch.isDropdownOpen) {
-				omniSearch.query = urlQ;
+			const urlDir = page.url.searchParams.get('dir');
+			const urlRads = page.url.searchParams.get('radicals');
+			omniSearch.closeDropdown();
+			omniSearch.query = urlQ;
+			if (urlDir === 'auto' || urlDir === 'javi' || urlDir === 'vija') {
+				omniSearch.direction = urlDir;
+			} else {
+				omniSearch.direction = 'auto';
 			}
+			omniSearch.selectedRadicals = urlRads
+				? urlRads
+						.split(',')
+						.map((s) => s.trim())
+						.filter(Boolean)
+				: [];
+		} else if (page.url.pathname !== '/search') {
+			lastSyncedSearchHref = '';
 		}
+	});
+
+	// Clean up Web Speech recognition & toast timer on component teardown
+	$effect(() => {
+		return () => {
+			if (voiceToastTimer) clearTimeout(voiceToastTimer);
+			try {
+				recognitionRef?.stop();
+			} catch {
+				// Ignore inactive recognition stop errors
+			}
+			recognitionRef = null;
+		};
 	});
 
 	function handleGlobalKeydown(e: KeyboardEvent) {
@@ -73,7 +108,11 @@
 		}
 	}
 
-	function submitSearch(customQuery?: string, customTab = omniSearch.activeTab) {
+	function submitSearch(
+		customQuery?: string,
+		customTab: SearchTab = omniSearch.activeTab,
+		historyMeta?: SearchHistoryMeta
+	) {
 		const q = (customQuery ?? omniSearch.query).trim();
 		omniSearch.closeDropdown();
 		radicalOpen = false;
@@ -84,7 +123,7 @@
 		}
 
 		if (q) {
-			void recordSearchHistory(customTab, q).catch(() => {});
+			void recordSearchHistory(customTab, q, historyMeta).catch(() => {});
 		}
 
 		const params = new SvelteURLSearchParams();
@@ -97,8 +136,27 @@
 		void goto(resolve(`/search?${params.toString()}`));
 	}
 
+	function handleToggleDirection() {
+		omniSearch.toggleDirection();
+		if (page.url.pathname === '/search') {
+			const q = omniSearch.query.trim();
+			const urlTab = (page.url.searchParams.get('tab') as SearchTab | null) ?? omniSearch.activeTab;
+			const urlJlpt = page.url.searchParams.get('jlpt') ?? '';
+			const params = new SvelteURLSearchParams();
+			if (q) params.set('q', q);
+			params.set('tab', urlTab);
+			params.set('dir', omniSearch.direction);
+			if (urlJlpt) params.set('jlpt', urlJlpt);
+			if (omniSearch.selectedRadicals.length > 0) {
+				params.set('radicals', omniSearch.selectedRadicals.join(','));
+			}
+			omniSearch.closeDropdown();
+			void goto(resolve(`/search?${params.toString()}`), { keepFocus: true, noScroll: true });
+		}
+	}
+
 	function handleSelectSuggest(hit: OmniSuggestItem) {
-		const targetTab =
+		const targetTab: SearchTab =
 			hit.type === 'kanji'
 				? 'kanji'
 				: hit.type === 'grammar'
@@ -108,11 +166,20 @@
 						: 'vocab';
 		omniSearch.query = hit.headword;
 		omniSearch.setTab(targetTab);
-		submitSearch(hit.headword, targetTab);
+		submitSearch(hit.headword, targetTab, {
+			headword: hit.headword,
+			reading: hit.reading,
+			sinoVi: hit.sinoVietnamese,
+			jlptLevel: hit.jlptLevel,
+			summaryVi: hit.shortMeaningVi,
+			targetType: hit.type === 'kanji' ? 'kanji' : hit.type === 'grammar' ? 'grammar' : 'vocab',
+			targetId: hit.id
+		});
 	}
 
 	function handleInputKeydown(e: KeyboardEvent) {
-		const hits = omniSearch.mergedHits;
+		if (e.isComposing || e.keyCode === 229) return;
+		const hits = omniSearch.visualHits;
 		if (e.key === 'Escape') {
 			omniSearch.closeDropdown();
 			return;
@@ -121,12 +188,23 @@
 			e.preventDefault();
 			omniSearch.isDropdownOpen = true;
 			omniSearch.activeHighlightIdx = (omniSearch.activeHighlightIdx + 1) % hits.length;
+			queueMicrotask(() => {
+				document
+					.getElementById(`omni-opt-${omniSearch.activeHighlightIdx}`)
+					?.scrollIntoView({ block: 'nearest' });
+			});
 			return;
 		}
 		if (e.key === 'ArrowUp' && hits.length > 0) {
 			e.preventDefault();
+			omniSearch.isDropdownOpen = true;
 			omniSearch.activeHighlightIdx =
 				omniSearch.activeHighlightIdx <= 0 ? hits.length - 1 : omniSearch.activeHighlightIdx - 1;
+			queueMicrotask(() => {
+				document
+					.getElementById(`omni-opt-${omniSearch.activeHighlightIdx}`)
+					?.scrollIntoView({ block: 'nearest' });
+			});
 			return;
 		}
 		if (e.key === 'Enter') {
@@ -151,7 +229,11 @@
 	function handleToggleVoiceSearch() {
 		if (typeof window === 'undefined') return;
 		if (isListeningVoice && recognitionRef) {
-			recognitionRef.stop();
+			try {
+				recognitionRef.stop();
+			} catch {
+				// Ignore stop error
+			}
 			isListeningVoice = false;
 			return;
 		}
@@ -164,7 +246,8 @@
 
 		if (!SpeechCtor) {
 			voiceToast = 'Trình duyệt hiện tại chưa hỗ trợ nhận diện giọng nói Web Speech.';
-			setTimeout(() => {
+			if (voiceToastTimer) clearTimeout(voiceToastTimer);
+			voiceToastTimer = setTimeout(() => {
 				voiceToast = null;
 			}, 3000);
 			return;
@@ -190,7 +273,11 @@
 
 		recognitionRef = rec;
 		isListeningVoice = true;
-		rec.start();
+		try {
+			rec.start();
+		} catch {
+			isListeningVoice = false;
+		}
 	}
 </script>
 
@@ -209,18 +296,35 @@
 			D
 		</a>
 
-		<!-- Direction Pill: Nhật ⇄ Việt -->
+		<!-- Direction Pill: Tự động (Nhật ⇄ Việt) -> Nhật → Việt -> Việt → Nhật -->
 		<button
 			type="button"
-			onclick={() => omniSearch.toggleDirection()}
+			onclick={handleToggleDirection}
 			class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
-			title="Chuyển chiều tra cứu Nhật ⇄ Việt"
+			title="Chuyển chiều tra cứu: Tự động (Nhật ⇄ Việt) → Nhật → Việt → Việt → Nhật"
 		>
 			<ArrowLeftRight class="h-3.5 w-3.5" />
-			<span class="hidden sm:inline">
-				{omniSearch.direction === 'vija' ? 'Việt → Nhật' : 'Nhật → Việt'}
+			<span class="sr-only">
+				Chiều tra cứu hiện tại: {omniSearch.direction === 'auto'
+					? 'Tự động Nhật Việt'
+					: omniSearch.direction === 'vija'
+						? 'Việt sang Nhật'
+						: 'Nhật sang Việt'} —
 			</span>
-			<span class="sm:hidden">{omniSearch.direction === 'vija' ? 'VI→JA' : 'JA→VI'}</span>
+			<span class="hidden sm:inline">
+				{omniSearch.direction === 'auto'
+					? 'Nhật ⇄ Việt'
+					: omniSearch.direction === 'vija'
+						? 'Việt → Nhật'
+						: 'Nhật → Việt'}
+			</span>
+			<span class="sm:hidden">
+				{omniSearch.direction === 'auto'
+					? 'JA⇄VI'
+					: omniSearch.direction === 'vija'
+						? 'VI→JA'
+						: 'JA→VI'}
+			</span>
 		</button>
 
 		<!-- Mazii Omni-Search Input Box + Grouped Instant Autocomplete -->
@@ -233,6 +337,15 @@
 				<input
 					bind:this={searchInputEl}
 					type="search"
+					role="combobox"
+					aria-autocomplete="list"
+					aria-expanded={isListboxVisible}
+					aria-controls="duro-omni-listbox"
+					aria-activedescendant={isListboxVisible &&
+					omniSearch.activeHighlightIdx >= 0 &&
+					omniSearch.activeHighlightIdx < omniSearch.visualHits.length
+						? `omni-opt-${omniSearch.activeHighlightIdx}`
+						: undefined}
 					value={omniSearch.query}
 					oninput={(e) => omniSearch.setQuery((e.currentTarget as HTMLInputElement).value, true)}
 					onfocus={() => {
@@ -288,6 +401,8 @@
 
 					<button
 						type="button"
+						data-radical-trigger
+						aria-expanded={radicalOpen}
 						onclick={() => {
 							radicalOpen = !radicalOpen;
 							handwritingOpen = false;
@@ -298,7 +413,9 @@
 							? 'bg-bg-yellow-soft text-text-on-yellow'
 							: 'text-text-secondary hover:bg-bg-yellow-soft hover:text-text-on-yellow'}"
 						title="Tra Kanji theo 214 Bộ thủ Kangxi"
-						aria-label="Bộ thủ 214"
+						aria-label={omniSearch.selectedRadicals.length > 0
+							? `Bộ thủ ${omniSearch.selectedRadicals.length} — Bộ thủ 214`
+							: 'Bộ thủ 214'}
 					>
 						<Puzzle class="h-3.5 w-3.5" />
 						<span class="hidden lg:inline">Bộ thủ</span>
@@ -325,12 +442,10 @@
 				</div>
 			</div>
 
-			<!-- Grouped Instant Autocomplete Dropdown -->
-			{#if omniSearch.isDropdownOpen && omniSearch.mergedHits.length > 0}
+			<!-- Grouped Instant Autocomplete Dropdown (WAI-ARIA 1.2 Listbox) -->
+			{#if isListboxVisible}
 				<div
 					class="absolute top-[calc(100%+6px)] right-0 left-0 z-50 max-h-[420px] overflow-y-auto rounded-2xl border border-border-strong bg-bg-surface p-2 shadow-[var(--shadow-card-hover)]"
-					role="listbox"
-					aria-label="Gợi ý tra cứu tức thì"
 				>
 					<div class="flex items-center justify-between px-2.5 py-1 text-[11px] text-text-muted">
 						<span>
@@ -347,73 +462,80 @@
 						</button>
 					</div>
 
-					{#each [
-						{ label: 'Từ vựng', items: omniSearch.groupedHits.vocab },
-						{ label: 'Hán tự', items: omniSearch.groupedHits.kanji },
-						{ label: 'Ngữ pháp', items: omniSearch.groupedHits.grammar },
-						{ label: 'Câu mẫu', items: omniSearch.groupedHits.examples }
-					] as section (section.label)}
-						{#if section.items.length > 0}
-							<div class="mt-1">
-								<p class="px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-text-muted uppercase">
-									{section.label}
-								</p>
-								{#each section.items as hit (`${hit.type}:${hit.id}:${hit.headword}`)}
-									{@const flatIdx = omniSearch.mergedHits.indexOf(hit)}
-									<button
-										type="button"
-										role="option"
-										aria-selected={omniSearch.activeHighlightIdx === flatIdx}
-										onclick={() => handleSelectSuggest(hit)}
-										class="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors {omniSearch.activeHighlightIdx ===
-										flatIdx
-											? 'bg-bg-yellow-soft text-text-on-yellow'
-											: 'hover:bg-bg-subtle'}"
+					<div id="duro-omni-listbox" role="listbox" aria-label="Gợi ý tra cứu tức thì">
+						{#each [
+							{ label: 'Từ vựng', items: omniSearch.groupedHits.vocab },
+							{ label: 'Hán tự', items: omniSearch.groupedHits.kanji },
+							{ label: 'Ngữ pháp', items: omniSearch.groupedHits.grammar },
+							{ label: 'Câu mẫu', items: omniSearch.groupedHits.examples }
+						] as section, sIdx (section.label)}
+							{#if section.items.length > 0}
+								<div role="group" aria-labelledby="omni-grp-{sIdx}" class="mt-1">
+									<p
+										id="omni-grp-{sIdx}"
+										role="presentation"
+										class="px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-text-muted uppercase"
 									>
-										<div class="min-w-0 flex-1">
-											<div class="flex flex-wrap items-baseline gap-2">
-												<span class="font-jp text-sm font-bold text-text-primary">
-													{hit.headword}
-												</span>
-												{#if hit.reading && hit.reading !== hit.headword}
-													<span class="font-jp text-xs text-text-secondary">{hit.reading}</span>
-												{/if}
-												{#if hit.sinoVietnamese}
-													<span
-														data-hanviet-badge
-														class="rounded bg-bg-yellow-tint px-1.5 py-0.5 text-[10px] font-bold text-text-on-yellow uppercase"
-													>
-														{hit.sinoVietnamese}
+										{section.label}
+									</p>
+									{#each section.items as hit (`${hit.type}:${hit.headword}`)}
+										{@const flatIdx = omniSearch.visualHits.indexOf(hit)}
+										<button
+											id="omni-opt-{flatIdx}"
+											type="button"
+											role="option"
+											aria-selected={omniSearch.activeHighlightIdx === flatIdx}
+											onclick={() => handleSelectSuggest(hit)}
+											class="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors {omniSearch.activeHighlightIdx ===
+											flatIdx
+												? 'bg-bg-yellow-soft text-text-on-yellow'
+												: 'hover:bg-bg-subtle'}"
+										>
+											<div class="min-w-0 flex-1">
+												<div class="flex flex-wrap items-baseline gap-2">
+													<span class="font-jp text-sm font-bold text-text-primary">
+														{hit.headword}
 													</span>
-												{/if}
-												{#if hit.deinflectedLabel}
-													<span
-														class="rounded-full border border-brand-yellow bg-bg-yellow-soft px-2 py-0.5 text-[10px] font-semibold text-text-on-yellow"
-													>
-														{hit.deinflectedLabel}
-													</span>
-												{/if}
+													{#if hit.reading && hit.reading !== hit.headword}
+														<span class="font-jp text-xs text-text-secondary">{hit.reading}</span>
+													{/if}
+													{#if hit.sinoVietnamese}
+														<span
+															data-hanviet-badge
+															class="rounded bg-bg-yellow-tint px-1.5 py-0.5 text-[10px] font-bold text-text-on-yellow uppercase"
+														>
+															{hit.sinoVietnamese}
+														</span>
+													{/if}
+													{#if hit.deinflectedLabel}
+														<span
+															class="rounded-full border border-brand-yellow bg-bg-yellow-soft px-2 py-0.5 text-[10px] font-semibold text-text-on-yellow"
+														>
+															{hit.deinflectedLabel}
+														</span>
+													{/if}
+												</div>
+												<p class="truncate text-xs text-text-secondary">{hit.shortMeaningVi}</p>
 											</div>
-											<p class="truncate text-xs text-text-secondary">{hit.shortMeaningVi}</p>
-										</div>
 
-										{#if hit.jlptLevel}
-											<span
-												class="shrink-0 rounded-full border border-border-strong bg-bg-canvas px-2 py-0.5 text-[10px] font-bold text-text-primary"
-											>
-												{hit.jlptLevel}
-											</span>
-										{/if}
-									</button>
-								{/each}
-							</div>
-						{/if}
-					{/each}
+											{#if hit.jlptLevel}
+												<span
+													class="shrink-0 rounded-full border border-border-strong bg-bg-canvas px-2 py-0.5 text-[10px] font-bold text-text-primary"
+												>
+													{hit.jlptLevel}
+												</span>
+											{/if}
+										</button>
+									{/each}
+								</div>
+							{/if}
+						{/each}
+					</div>
 				</div>
 			{/if}
 		</div>
 
-		<!-- Primary CTA Button: Tra cứu (#F5B800 background, #1C1917 dark text AAA 10.4:1) -->
+		<!-- Primary CTA Button: Tra cứu (#F5B800 background, #1C1917 dark text AAA 10.4:1; :active #C28800 AA+ 6.70:1) -->
 		<button
 			type="button"
 			onclick={() => submitSearch()}
@@ -442,10 +564,11 @@
 			onclick={() => (uiPrefs.mobileProfileDrawerOpen = !uiPrefs.mobileProfileDrawerOpen)}
 			class="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-2.5 text-xs font-bold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft xl:hidden"
 			title="Mở hồ sơ học tập & nhiệm vụ hôm nay"
-			aria-label="Mở hồ sơ học tập"
 		>
-			<Flame class="h-3.5 w-3.5 text-brand-yellow-active" />
+			<span class="sr-only">Mở hồ sơ cá nhân — </span>
+			<Flame class="h-3.5 w-3.5 text-brand-yellow-text" aria-hidden="true" />
 			<span>{stats.current?.streakDays ?? 14}</span>
+			<span class="sr-only"> ngày Streak</span>
 		</button>
 	</div>
 
@@ -474,7 +597,7 @@
 
 <!-- Handwriting Recognition Modal from @web-kanji-copy -->
 <HandwritingLookupModal
-	open={handwritingOpen}
+	bind:open={handwritingOpen}
 	onClose={() => (handwritingOpen = false)}
 	onSelect={handleHandwritingPick}
 />

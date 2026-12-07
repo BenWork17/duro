@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import {
+		AlertCircle,
 		ArrowRight,
 		Award,
 		CheckCircle2,
@@ -19,8 +20,10 @@
 		VolumeX
 	} from '@lucide/svelte';
 	import { kanjiPointerCanvas } from '$actions/kanjiPointerCanvas';
-	import { recordKanjiCopybookResult } from '$db/duro-db';
+	import { duroDb, recordKanjiCopybookResult } from '$db/duro-db';
+	import { deriveFsrsRatingFromCopybook } from '$db/fsrs-scheduler';
 	import {
+		cancelJapaneseSpeech,
 		speakJapaneseText,
 		type CopybookClozePrompt,
 		type KanjiPracticeProfile
@@ -78,7 +81,7 @@
 	let layoutMode = $state<CopybookLayoutMode>('magnified');
 	let gradingProfile = $state<GradingProfile>('lenient');
 	let autoSpeakOnCellDone = $state(true);
-	let zenGhostOpacity = $state(0.25);
+	let zenGhostOpacity = $state(0.2);
 
 	let cells = $state<CopybookCellItem[]>([]);
 	let activeCellIdx = $state(0);
@@ -86,6 +89,7 @@
 	let activeUserPaths = $state<string[]>([]);
 	let activeStrokeScores = $state<number[]>([]);
 	let consecutiveMisses = $state(0);
+	let activeStrokeMisses = $state(0);
 	let stage3HintsUsed = $state(0);
 	let activeCellUsedHint = $state(false);
 	let isRowCompleted = $state(false);
@@ -94,9 +98,17 @@
 	let flashHintStroke = $state(false);
 	let peekFullGhost = $state(false);
 	let feedbackToast = $state<{ kind: 'ok' | 'warn' | 'error'; message: string } | null>(null);
+	let directGridContainer = $state<HTMLElement | null>(null);
 
 	let flashTimer: ReturnType<typeof setTimeout> | null = null;
 	let peekTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function makeSessionLogId(): string {
+		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+			return crypto.randomUUID();
+		}
+		return `zen-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+	}
 
 	function pickClozePrompt(p: KanjiPracticeProfile, stage3Ordinal: number): CopybookClozePrompt {
 		const list = p.clozePrompts;
@@ -106,9 +118,12 @@
 		return {
 			word: p.char,
 			clozeDisplay: `[ ? ] (${p.sinoVietnamese})`,
-			readingHiragana: p.onyomi[0] ?? p.kunyomi[0] ?? p.char,
+			readingHiragana: p.onyomi[0] ?? p.kunyomi[0] ?? '',
 			sinoVietnamese: p.sinoVietnamese,
-			meaningVi: p.meaningVi
+			meaningVi:
+				p.meaningVi && !p.meaningVi.includes(p.char)
+					? p.meaningVi
+					: 'Viết chữ Hán tương ứng từ trí nhớ'
 		};
 	}
 
@@ -146,7 +161,7 @@
 				stage: cfg.stage,
 				ghostOpacity: cfg.opacity,
 				showNumbers: cfg.stage === 1,
-				showArrow: cfg.stage === 1,
+				showArrow: idx === 0,
 				clozePrompt: cfg.stage === 3 ? pickClozePrompt(p, s3Idx++) : undefined,
 				userPaths: [],
 				strokeScores: [],
@@ -170,7 +185,7 @@
 					stage,
 					ghostOpacity: opacity,
 					showNumbers: stage === 1,
-					showArrow: stage === 1,
+					showArrow: idx === 0,
 					clozePrompt: stage === 3 ? pickClozePrompt(p, s3Idx++) : undefined,
 					userPaths: [],
 					strokeScores: [],
@@ -183,7 +198,7 @@
 		}
 
 		// Canonical 10 cells (Default):
-		// GĐ 1 (Ô 1-2): 50% + numbers #F5B800/#1C1917 + dashed arrow
+		// GĐ 1 (Ô 1-2): 50% + numbers #F5B800/#1C1917 (Ô 1 has dashed direction arrow; Ô 2 turns arrow off!)
 		// GĐ 2 (Ô 3-6): 35% -> 20% -> 10% -> 0%
 		// GĐ 3 (Ô 7-10): Memory Curtain + Rotating Cloze Compound Prompts
 		const stage2Opacities10 = [0.35, 0.2, 0.1, 0.0];
@@ -198,7 +213,7 @@
 				stage,
 				ghostOpacity: opacity,
 				showNumbers: stage === 1,
-				showArrow: stage === 1,
+				showArrow: idx === 0,
 				clozePrompt: stage === 3 ? pickClozePrompt(p, s3Idx++) : undefined,
 				userPaths: [],
 				strokeScores: [],
@@ -210,19 +225,40 @@
 		return list10;
 	}
 
+	function clearTransientHints() {
+		if (flashTimer) {
+			clearTimeout(flashTimer);
+			flashTimer = null;
+		}
+		if (peekTimer) {
+			clearTimeout(peekTimer);
+			peekTimer = null;
+		}
+		flashHintStroke = false;
+		peekFullGhost = false;
+	}
+
+	function scrollActiveDirectCellIntoView() {
+		if (!browser || layoutMode !== 'direct_grid') return;
+		requestAnimationFrame(() => {
+			const el = directGridContainer?.querySelector<HTMLElement>('[data-active-copybook-cell="true"]');
+			el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		});
+	}
+
 	function resetCopybook(p: KanjiPracticeProfile, mode: CopybookCellCountMode) {
+		clearTransientHints();
 		cells = buildScaffoldingRow(p, mode);
 		activeCellIdx = 0;
 		currentStrokeIdx = 0;
 		activeUserPaths = [];
 		activeStrokeScores = [];
 		consecutiveMisses = 0;
+		activeStrokeMisses = 0;
 		stage3HintsUsed = 0;
 		activeCellUsedHint = false;
 		isRowCompleted = false;
 		derivedFsrsGrade = null;
-		flashHintStroke = false;
-		peekFullGhost = false;
 		feedbackToast = null;
 	}
 
@@ -248,8 +284,14 @@
 		const mode = cellCountMode;
 		resetCopybook(targetProfile, mode);
 		return () => {
-			if (flashTimer) clearTimeout(flashTimer);
-			if (peekTimer) clearTimeout(peekTimer);
+			clearTransientHints();
+		};
+	});
+
+	$effect(() => {
+		return () => {
+			clearTransientHints();
+			cancelJapaneseSpeech();
 		};
 	});
 
@@ -263,11 +305,18 @@
 		!isRowCompleted && cellCountMode !== 'infinite' && activeCell?.stage === 3
 	);
 
+	function resolveCellGhostOpacity(cell: CopybookCellItem): number {
+		if (cellCountMode === 'infinite') {
+			if (zenGhostOpacity === 0) return 0;
+			return cell.index === 0 ? 0.5 : zenGhostOpacity;
+		}
+		return cell.ghostOpacity;
+	}
+
 	const effectiveGhostOpacity = $derived.by(() => {
 		if (peekFullGhost) return 0.42;
 		if (!activeCell) return 0;
-		if (cellCountMode === 'infinite' && activeCell.index > 0) return zenGhostOpacity;
-		return activeCell.ghostOpacity;
+		return resolveCellGhostOpacity(activeCell);
 	});
 
 	const completedCellsCount = $derived(cells.filter((c) => c.completed).length);
@@ -304,13 +353,15 @@
 		if (flashTimer) clearTimeout(flashTimer);
 		flashTimer = setTimeout(() => {
 			flashHintStroke = false;
+			flashTimer = null;
 		}, 1200);
 	}
 
 	function handleHintOrPeek() {
-		if (isRowCompleted || !activeCell) return;
+		if (isRowCompleted || !activeCell || strokes.length === 0) return;
 
 		if (activeCell.stage === 3) {
+			if (peekFullGhost) return;
 			// Stage 3: 1.5s full-glyph peek + append +1 compensatory blind cell at end of row!
 			stage3HintsUsed += 1;
 			activeCellUsedHint = true;
@@ -318,6 +369,7 @@
 			if (peekTimer) clearTimeout(peekTimer);
 			peekTimer = setTimeout(() => {
 				peekFullGhost = false;
+				peekTimer = null;
 			}, 1500);
 
 			// Cap compensatory blind cells at +4 so row never grows unboundedly
@@ -354,8 +406,11 @@
 			return;
 		}
 
-		// Stage 1-2: Flash current expected stroke for 1.2s
+		// Stage 1-2 (and Zen Infinite): Flash current expected stroke for 1.2s
 		activeCellUsedHint = true;
+		if (cellCountMode === 'infinite' && zenGhostOpacity === 0) {
+			stage3HintsUsed += 1;
+		}
 		triggerSingleStrokeFlash();
 	}
 
@@ -365,46 +420,141 @@
 		activeUserPaths = activeUserPaths.slice(0, -1);
 		activeStrokeScores = activeStrokeScores.slice(0, -1);
 		consecutiveMisses = 0;
+		activeStrokeMisses = 0;
 		feedbackToast = null;
 	}
 
 	function clearCurrentCell() {
 		if (isRowCompleted) return;
+		clearTransientHints();
 		currentStrokeIdx = 0;
 		activeUserPaths = [];
 		activeStrokeScores = [];
 		consecutiveMisses = 0;
+		activeStrokeMisses = 0;
 		feedbackToast = null;
 	}
 
-	async function finalizeEntireRow(updatedCells: CopybookCellItem[]) {
+	async function completeZenInfiniteSession() {
+		if (cellCountMode !== 'infinite' || isRowCompleted) return;
+		const doneCells = cells.filter((c) => c.completed);
+		if (doneCells.length === 0) return;
+
+		clearTransientHints();
+		const normalizedDone = doneCells.map((c, idx) => ({ ...c, index: idx }));
+		cells = normalizedDone;
 		isRowCompleted = true;
-		const stage3Cells = updatedCells.filter((c) => c.stage === 3 && c.completed);
+
+		const overallAvg = Math.round(
+			normalizedDone.reduce((s, c) => s + c.avgScore, 0) / Math.max(normalizedDone.length, 1)
+		);
+
+		// Only derive & grade FSRS when practicing pure 0% Blind Zen recall across >= 3 cells;
+		// otherwise log the Zen tracing session without overwriting Stage-3 blind recall FSRS!
+		if (zenGhostOpacity === 0 && normalizedDone.length >= 3) {
+			let fsrsRating = deriveFsrsRatingFromCopybook({
+				totalCells: normalizedDone.length,
+				completedCells: normalizedDone.length,
+				stage3AvgAccuracy: overallAvg,
+				stage3HintsUsed
+			});
+			if (browser) {
+				try {
+					fsrsRating = await recordKanjiCopybookResult({
+						kanji: profile.char,
+						totalCells: normalizedDone.length,
+						completedCells: normalizedDone.length,
+						stage3AvgAccuracy: overallAvg,
+						stage3HintsUsed
+					});
+				} catch {
+					// Fallback to derived rating
+				}
+			}
+			derivedFsrsGrade = fsrsRating;
+			feedbackToast = {
+				kind: 'ok',
+				message: `Đã hoàn tất & lưu phiên Zen chép mù ${normalizedDone.length} ô chữ 「${profile.char}」 (${overallAvg}%)!`
+			};
+			onRowCompleted?.({
+				kanji: profile.char,
+				totalCells: normalizedDone.length,
+				overallAccuracy: overallAvg,
+				stage3Accuracy: overallAvg,
+				stage3HintsUsed,
+				fsrsGrade: fsrsRating
+			});
+			return;
+		}
+
+		if (browser && typeof indexedDB !== 'undefined') {
+			const nowIso = new Date().toISOString();
+			try {
+				await duroDb.kanjiCopybookSessions.put({
+					id: makeSessionLogId(),
+					kanji: profile.char,
+					sourceMode: 'studio_free',
+					status: 'completed',
+					completedCells: normalizedDone.length,
+					totalCells: normalizedDone.length,
+					stage3AvgAccuracy: overallAvg,
+					stage3HintsUsed,
+					derivedFsrsRating: null,
+					linkedCardId: null,
+					createdAt: nowIso,
+					updatedAt: nowIso,
+					syncedAt: null,
+					activeNum: 1,
+					syncPending: 1
+				});
+			} catch {
+				// Ignore offline DB initialization race
+			}
+		}
+
+		derivedFsrsGrade = null;
+		feedbackToast = {
+			kind: 'ok',
+			message: `Đã lưu phiên tập chép Zen (${normalizedDone.length} ô chữ 「${profile.char}」 · độ chuẩn ${overallAvg}%)!`
+		};
+		onRowCompleted?.({
+			kanji: profile.char,
+			totalCells: normalizedDone.length,
+			overallAccuracy: overallAvg,
+			stage3Accuracy: overallAvg,
+			stage3HintsUsed,
+			fsrsGrade: 3
+		});
+	}
+
+	async function finalizeEntireRow(updatedCells: CopybookCellItem[]) {
+		clearTransientHints();
+		isRowCompleted = true;
+		const completedList = updatedCells.filter((c) => c.completed);
+		const stage3Cells = completedList.filter((c) => c.stage === 3);
 		const stage3Avg =
 			stage3Cells.length > 0
 				? Math.round(stage3Cells.reduce((s, c) => s + c.avgScore, 0) / stage3Cells.length)
 				: Math.round(
-						updatedCells.reduce((s, c) => s + c.avgScore, 0) / Math.max(updatedCells.length, 1)
+						completedList.reduce((s, c) => s + c.avgScore, 0) / Math.max(completedList.length, 1)
 					);
 		const overallAvg = Math.round(
-			updatedCells.reduce((s, c) => s + c.avgScore, 0) / Math.max(updatedCells.length, 1)
+			completedList.reduce((s, c) => s + c.avgScore, 0) / Math.max(completedList.length, 1)
 		);
 
-		let fsrsRating: 1 | 2 | 3 | 4 =
-			stage3HintsUsed >= 2
-				? 1
-				: stage3HintsUsed === 1 || stage3Avg < 72
-					? 2
-					: stage3Avg >= 88
-						? 4
-						: 3;
+		let fsrsRating = deriveFsrsRatingFromCopybook({
+			totalCells: updatedCells.length,
+			completedCells: completedList.length,
+			stage3AvgAccuracy: stage3Avg,
+			stage3HintsUsed
+		});
 
 		if (browser) {
 			try {
 				fsrsRating = await recordKanjiCopybookResult({
 					kanji: profile.char,
 					totalCells: updatedCells.length,
-					completedCells: updatedCells.length,
+					completedCells: completedList.length,
 					stage3AvgAccuracy: stage3Avg,
 					stage3HintsUsed
 				});
@@ -430,16 +580,19 @@
 	}
 
 	async function handleStrokeGraded(res: StrokeGradeResult) {
-		if (!activeCell) return;
+		if (!activeCell || strokes.length === 0) return;
 
 		if (res.passed) {
+			const missPenalty = Math.min(35, activeStrokeMisses * 15);
+			const effectiveStrokeScore = Math.max(40, res.score - missPenalty);
 			consecutiveMisses = 0;
+			activeStrokeMisses = 0;
 			feedbackToast = null;
 			const committedPath =
 				gradingProfile === 'lenient' && expectedStroke ? expectedStroke.svgPath : res.userSvgPath;
 
 			const nextPaths = [...activeUserPaths, committedPath];
-			const nextScores = [...activeStrokeScores, res.score];
+			const nextScores = [...activeStrokeScores, effectiveStrokeScore];
 			activeUserPaths = nextPaths;
 			activeStrokeScores = nextScores;
 			currentStrokeIdx += 1;
@@ -486,8 +639,9 @@
 					}
 				}
 
-				// Zen Infinite mode: append 5 more cells whenever approaching the end
-				if (cellCountMode === 'infinite' && activeCellIdx + 2 >= nextCells.length) {
+				// Zen Infinite mode: append 5 more cells whenever fewer than 2 incomplete cells remain
+				const remainingIncomplete = nextCells.filter((c) => !c.completed).length;
+				if (cellCountMode === 'infinite' && remainingIncomplete <= 1) {
 					const startIdx = nextCells.length;
 					const appended: CopybookCellItem[] = Array.from({ length: 5 }, (_, k) => ({
 						index: startIdx + k,
@@ -506,27 +660,38 @@
 
 				cells = nextCells;
 
-				if (activeCellIdx + 1 < nextCells.length) {
-					activeCellIdx += 1;
+				const nextIncompleteAfter = nextCells.findIndex(
+					(c, idx) => idx > activeCellIdx && !c.completed
+				);
+				const firstIncompleteAny =
+					nextIncompleteAfter !== -1 ? nextIncompleteAfter : nextCells.findIndex((c) => !c.completed);
+
+				if (firstIncompleteAny !== -1) {
+					clearTransientHints();
+					activeCellIdx = firstIncompleteAny;
 					currentStrokeIdx = 0;
 					activeUserPaths = [];
 					activeStrokeScores = [];
 					activeCellUsedHint = false;
+					activeStrokeMisses = 0;
+					consecutiveMisses = 0;
+					scrollActiveDirectCellIntoView();
 				} else {
 					await finalizeEntireRow(nextCells);
 				}
 			}
 		} else {
 			consecutiveMisses += 1;
+			activeStrokeMisses += 1;
 			feedbackToast = {
 				kind: 'error',
 				message: res.feedbackVi
 			};
 
-			// Stage 2 & 3 Rescue Rule: after 2 consecutive misses on the same stroke, flash ONLY that stroke for 1.2s
+			// Stage 2 & 3 (and Blind Zen) Rescue Rule: after 2 consecutive misses on the same stroke, flash ONLY that stroke for 1.2s
 			if (consecutiveMisses >= 2) {
 				activeCellUsedHint = true;
-				if (activeCell.stage === 3) {
+				if (activeCell.stage === 3 || (cellCountMode === 'infinite' && zenGhostOpacity === 0)) {
 					stage3HintsUsed += 1;
 				}
 				triggerSingleStrokeFlash();
@@ -535,12 +700,31 @@
 	}
 
 	function handleJumpToCell(targetIdx: number) {
-		// Prevent jumping ahead during progressive 3-stage scaffolding except in infinite Zen mode or reviewing after row done
-		if (isRowCompleted) return;
-		if (cellCountMode === 'infinite' && targetIdx <= completedCellsCount) {
-			activeCellIdx = targetIdx;
-			clearCurrentCell();
+		// Prevent jumping ahead during progressive 3-stage scaffolding except in infinite Zen mode
+		if (isRowCompleted || targetIdx === activeCellIdx) return;
+		if (cellCountMode !== 'infinite') return;
+
+		const firstIncomplete = cells.findIndex((c) => !c.completed);
+		const maxAllowedIdx = firstIncomplete === -1 ? cells.length - 1 : firstIncomplete;
+		if (targetIdx > maxAllowedIdx) return;
+
+		if (cells[targetIdx]?.completed) {
+			cells = cells.map((c, idx) =>
+				idx === targetIdx
+					? {
+							...c,
+							userPaths: [],
+							strokeScores: [],
+							avgScore: 0,
+							usedHint: false,
+							completed: false
+						}
+					: c
+			);
 		}
+		activeCellIdx = targetIdx;
+		clearCurrentCell();
+		scrollActiveDirectCellIntoView();
 	}
 
 	function openAiMnemonicHelper() {
@@ -806,7 +990,7 @@
 					}}
 					class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow"
 				>
-					<Volume2 class="h-4 w-4 text-brand-yellow-active" />
+					<Volume2 class="h-4 w-4 text-brand-yellow-text" />
 					Nghe phát âm
 				</button>
 
@@ -840,10 +1024,12 @@
 					</div>
 					<p class="mt-1.5 font-jp text-lg font-bold text-text-on-yellow">
 						{activeCell.clozePrompt.clozeDisplay}
-						<span class="ml-2 text-sm font-medium">
-							— {activeCell.clozePrompt.readingHiragana}
-						</span>
-						<span data-hanviet-badge class="ml-2 text-xs font-extrabold text-brand-yellow-active">
+						{#if activeCell.clozePrompt.readingHiragana}
+							<span class="ml-2 text-sm font-medium">
+								— {activeCell.clozePrompt.readingHiragana}
+							</span>
+						{/if}
+						<span data-hanviet-badge class="ml-2 text-xs font-extrabold text-brand-yellow-text">
 							[{activeCell.clozePrompt.sinoVietnamese}]
 						</span>
 						<span class="ml-2 font-sans text-sm font-semibold">
@@ -855,9 +1041,10 @@
 				<button
 					type="button"
 					onclick={handleHintOrPeek}
-					class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow-active/40 bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary transition-colors hover:bg-bg-yellow-soft"
+					disabled={peekFullGhost || strokes.length === 0}
+					class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow-text/40 bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary transition-colors hover:bg-bg-yellow-soft disabled:cursor-not-allowed disabled:opacity-60"
 				>
-					<Eye class="h-3.5 w-3.5 text-brand-yellow-active" />
+					<Eye class="h-3.5 w-3.5 text-brand-yellow-text" />
 					👁 Xem thoáng mẫu 1.5s (+1 ô mù)
 				</button>
 			</div>
@@ -894,7 +1081,7 @@
 						GĐ 3: Chép nhớ ngữ cảnh + Rèm che
 					</span>
 				{:else}
-					<div class="flex items-center gap-1.5">
+					<div class="flex flex-wrap items-center gap-1.5">
 						<span class="text-text-secondary">Bóng mờ Zen:</span>
 						{#each [
 							{ v: 0.45, label: '45%' },
@@ -912,6 +1099,17 @@
 								{zg.label}
 							</button>
 						{/each}
+
+						{#if !isRowCompleted && completedCellsCount >= 1}
+							<button
+								type="button"
+								onclick={completeZenInfiniteSession}
+								class="ml-1 flex cursor-pointer items-center gap-1 rounded-lg bg-text-primary px-2.5 py-1 text-[11px] font-bold text-bg-canvas transition-opacity hover:opacity-90"
+							>
+								<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow" />
+								Hoàn tất phiên Zen ({completedCellsCount} ô)
+							</button>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -930,25 +1128,42 @@
 			{/if}
 		</div>
 
-		{#if layoutMode === 'magnified'}
+		{#if strokes.length === 0}
+			<div
+				role="status"
+				class="flex items-start gap-3 rounded-xl border border-brand-yellow/60 bg-bg-yellow-tint p-4 text-xs text-text-primary"
+			>
+				<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" />
+				<div>
+					<p class="font-bold">
+						Chữ 「{profile.char}」 hiện chưa có dữ liệu vector nét viết KanjiVG ngoại tuyến.
+					</p>
+					<p class="mt-1 text-text-secondary">
+						Bạn vẫn có thể bấm <strong>Xuất PDF A4</strong> ở góc trên để in tờ tập chép cho chữ này, hoặc kết nối tới máy chủ từ điển để tải đầy đủ tọa độ nét chuẩn MEXT.
+					</p>
+				</div>
+			</div>
+		{:else if layoutMode === 'magnified'}
 			<!-- MODE A: Compact Horizontal Synced Copybook Ribbon + Magnified Central Writing Pad -->
 			<div class="flex flex-wrap gap-2 pb-1">
 				{#each cells as cell (cell.index)}
 					{@const isCurrent = !isRowCompleted && cell.index === activeCellIdx}
 					{@const isCurtained = memoryCurtainActive && cell.completed}
+					{@const cellPreviewOpacity = resolveCellGhostOpacity(cell)}
 					<button
 						type="button"
 						onclick={() => handleJumpToCell(cell.index)}
 						disabled={!isRowCompleted && cellCountMode !== 'infinite'}
+						data-active-copybook-cell={isCurrent ? 'true' : undefined}
 						class="relative flex h-16 w-16 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border transition-all sm:h-[68px] sm:w-[68px] {isCurrent
 							? 'border-2 border-brand-yellow bg-bg-canvas shadow-focus-yellow'
 							: cell.completed
 								? 'border-success-fg/45 bg-bg-canvas'
 								: 'border-border-strong bg-bg-subtle/70'}"
-						aria-label="Ô tập chép số {cell.index + 1}"
 					>
+						<span class="sr-only">Ô tập chép số {cell.index + 1} </span>
 						<!-- Mini Genkouyoushi Cell Preview -->
-						<svg viewBox="0 0 109 109" class="h-full w-full">
+						<svg viewBox="0 0 109 109" class="h-full w-full" aria-hidden="true">
 							{@render gridGuideLines(gridStyle)}
 
 							{#if isCurrent}
@@ -987,8 +1202,8 @@
 										stroke-linejoin="round"
 									/>
 								{/each}
-							{:else if !cell.completed && cell.ghostOpacity > 0 && !memoryCurtainActive}
-								<g style="opacity: {cell.ghostOpacity * 0.75}">
+							{:else if !cell.completed && cellPreviewOpacity > 0 && !memoryCurtainActive}
+								<g style="opacity: {cellPreviewOpacity * 0.75}">
 									{#each strokes as s (s.index)}
 										<path
 											d={s.svgPath}
@@ -1009,7 +1224,7 @@
 								class="absolute inset-0 flex flex-col items-center justify-center bg-bg-subtle/92 backdrop-blur-xs"
 								title="Rèm che Trí nhớ đang ẩn chữ đã viết để chống liếc chép vẹt"
 							>
-								<Lock class="h-4 w-4 text-brand-yellow-active" />
+								<Lock class="h-4 w-4 text-brand-yellow-text" />
 								<span class="mt-0.5 text-[9px] font-extrabold text-text-primary">
 									Ô {cell.index + 1} ✓
 								</span>
@@ -1035,7 +1250,9 @@
 							<span
 								class="pointer-events-none absolute right-1 bottom-0.5 text-[8px] font-semibold text-text-muted"
 							>
-								{cell.stage === 3 ? 'Mù' : `${Math.round(cell.ghostOpacity * 100)}%`}
+								{cell.stage === 3 || cellPreviewOpacity === 0
+									? 'Mù'
+									: `${Math.round(cellPreviewOpacity * 100)}%`}
 							</span>
 						{/if}
 					</button>
@@ -1044,6 +1261,7 @@
 
 			<!-- Magnified Central Writing Workspace -->
 			{#if !isRowCompleted && activeCell}
+				{@const showActiveGuides = !(cellCountMode === 'infinite' && zenGhostOpacity === 0)}
 				<div class="mt-5 grid items-start gap-6 lg:grid-cols-[336px_1fr]">
 					<!-- Dual-Layer SVG + 120Hz High-DPI Pointer Canvas -->
 					<div class="flex flex-col items-center">
@@ -1072,8 +1290,8 @@
 									</g>
 								{/if}
 
-								<!-- Stage 1 Dashed Direction Arrow along Expected Stroke -->
-								{#if activeCell.showArrow && expectedStroke}
+								<!-- Stage 1 Dashed Direction Arrow along Expected Stroke (Cell 1 only!) -->
+								{#if activeCell.showArrow && showActiveGuides && expectedStroke}
 									<path
 										d={expectedStroke.svgPath}
 										fill="none"
@@ -1099,7 +1317,7 @@
 								{/if}
 
 								<!-- Stage 1 Yellow Start-Number Badge (#F5B800 circle + #1C1917 dark text, AAA 10.4:1!) -->
-								{#if (activeCell.showNumbers || flashHintStroke) && expectedStroke}
+								{#if ((activeCell.showNumbers && showActiveGuides) || flashHintStroke) && expectedStroke}
 									{@const startPt = expectedStroke.points32[0] ?? { x: 54.5, y: 54.5 }}
 									<circle
 										cx={startPt.x}
@@ -1141,7 +1359,7 @@
 									expectedStroke,
 									remainingStrokes,
 									profile: gradingProfile,
-									disabled: isRowCompleted || currentStrokeIdx >= strokes.length,
+									disabled: isRowCompleted || strokes.length === 0 || currentStrokeIdx >= strokes.length,
 									onStrokeGraded: handleStrokeGraded
 								}}
 								class="absolute inset-0 h-full w-full cursor-crosshair touch-none select-none"
@@ -1192,7 +1410,7 @@
 
 							<p class="mt-2 text-xs text-text-secondary">
 								{#if gradingProfile === 'lenient'}
-									Miễn trừ đuôi móc nhỏ <em>Hane</em> khi viết bằng chuột/điện thoại và tự nắn nét đẹp chuẩn KanjiVG sau khi đặt đúng hướng.
+									Miễn trừ đuôi móc nhỏ <em>Hane</em> khi viết bằng chuột/điện thoại, kiểm soát chuẩn tỷ lệ nét cấu trúc (phân biệt 未/末, 土/士) và tự nắn nét đẹp chuẩn KanjiVG.
 								{:else}
 									Giữ nguyên nét mực bút lông thật của bạn, yêu cầu đủ đuôi móc <em>Hane</em>, góc gập vuông và tỷ lệ nét nghiêm ngặt (phân biệt 未/末, 土/士).
 								{/if}
@@ -1222,7 +1440,8 @@
 								<button
 									type="button"
 									onclick={handleHintOrPeek}
-									class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+									disabled={activeCell.stage === 3 && peekFullGhost}
+									class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow disabled:cursor-not-allowed disabled:opacity-60"
 								>
 									{#if activeCell.stage === 3}
 										<Eye class="h-3.5 w-3.5" />
@@ -1247,6 +1466,17 @@
 										Tự đọc: Tắt
 									{/if}
 								</button>
+
+								{#if cellCountMode === 'infinite' && completedCellsCount >= 1}
+									<button
+										type="button"
+										onclick={completeZenInfiniteSession}
+										class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-text-primary px-3 py-2 text-xs font-bold text-bg-canvas transition-opacity hover:opacity-90"
+									>
+										<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow" />
+										Hoàn tất phiên Zen
+									</button>
+								{/if}
 							</div>
 						</div>
 
@@ -1265,12 +1495,18 @@
 							</div>
 						{:else}
 							<div class="rounded-xl border border-border-default bg-bg-canvas px-4 py-3 text-xs text-text-secondary">
-								{#if activeCell.stage === 1}
+								{#if cellCountMode === 'infinite'}
+									<strong>Chế độ Tự do Zen (∞):</strong> Luyện viết thư giãn với mức bóng mờ
+									<strong>{zenGhostOpacity === 0 ? '0% (Chép mù)' : `${Math.round(zenGhostOpacity * 100)}%`}</strong>.
+									Khi muốn kết thúc và lưu lịch sử luyện tập, bấm <strong>Hoàn tất phiên Zen</strong>.
+								{:else if activeCell.stage === 1}
 									<strong>Giai đoạn 1 (Tập tô dẫn đường):</strong> Đặt bút vào chấm vàng số
 									<strong class="rounded bg-brand-yellow px-1.5 py-0.5 text-text-on-yellow">
 										{currentStrokeIdx + 1}
 									</strong>
-									và kéo theo hướng mũi tên nét đứt.
+									{activeCell.showArrow
+										? 'và kéo theo hướng mũi tên nét đứt.'
+										: 'và chủ động nhớ lại chiều kéo nét vừa tập ở Ô 1.'}
 								{:else if activeCell.stage === 2}
 									<strong>Giai đoạn 2 (Giảm dần bóng mẫu {Math.round(activeCell.ghostOpacity * 100)}%):</strong>
 									Căn cân đối 4 góc phần tư trong ô chữ Điền 田. Nếu quên nét quá 2 lần, nét đó sẽ tự nháy sáng hỗ trợ!
@@ -1285,56 +1521,96 @@
 			{/if}
 		{:else}
 			<!-- MODE B: Direct-on-Grid Large Squares Mode for iPad / Tablet / Apple Pencil -->
-			<div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bg-subtle px-3.5 py-2.5 text-xs">
-				<span class="font-semibold text-text-primary">
-					✍️ Chế độ Viết trực tiếp lên hàng ô lớn (iPad / Stylus): Viết xong ô đang sáng vàng là đặt bút viết luôn ô kế tiếp!
-				</span>
-				<div class="flex flex-wrap items-center gap-2">
-					<button
-						type="button"
-						onclick={() => setGradingMode(gradingProfile === 'lenient' ? 'strict' : 'lenient')}
-						class="cursor-pointer rounded-lg border border-border-strong bg-bg-surface px-2.5 py-1 font-bold text-text-primary"
-					>
-						Chấm: {gradingProfile === 'lenient' ? 'Dễ chịu' : 'Khắt khe'}
-					</button>
-					<button
-						type="button"
-						onclick={undoLastStroke}
-						disabled={currentStrokeIdx === 0 || isRowCompleted}
-						class="cursor-pointer rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
-					>
-						↩ Hoàn tác
-					</button>
-					<button
-						type="button"
-						onclick={clearCurrentCell}
-						disabled={currentStrokeIdx === 0 || isRowCompleted}
-						class="cursor-pointer rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
-					>
-						🧹 Xóa ô
-					</button>
-					<button
-						type="button"
-						onclick={handleHintOrPeek}
-						disabled={isRowCompleted}
-						class="cursor-pointer rounded-lg bg-brand-yellow px-2.5 py-1 font-bold text-text-on-yellow disabled:opacity-40"
-					>
-						💡 Gợi ý
-					</button>
+			<div class="sticky top-16 z-10 mb-3 space-y-2 rounded-xl border border-border-default bg-bg-subtle/95 px-3.5 py-2.5 text-xs backdrop-blur-xs">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<span class="font-semibold text-text-primary">
+						✍️ Chế độ Viết trực tiếp lên hàng ô lớn (iPad / Stylus): Viết xong ô đang sáng vàng là đặt bút viết luôn ô kế tiếp!
+					</span>
+					<div class="flex flex-wrap items-center gap-2">
+						<button
+							type="button"
+							onclick={() => setGradingMode(gradingProfile === 'lenient' ? 'strict' : 'lenient')}
+							class="cursor-pointer rounded-lg border border-border-strong bg-bg-surface px-2.5 py-1 font-bold text-text-primary"
+						>
+							Chấm: {gradingProfile === 'lenient' ? 'Dễ chịu' : 'Khắt khe'}
+						</button>
+						<button
+							type="button"
+							onclick={undoLastStroke}
+							disabled={currentStrokeIdx === 0 || isRowCompleted}
+							class="cursor-pointer rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
+						>
+							↩ Hoàn tác
+						</button>
+						<button
+							type="button"
+							onclick={clearCurrentCell}
+							disabled={currentStrokeIdx === 0 || isRowCompleted}
+							class="cursor-pointer rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
+						>
+							🧹 Xóa ô
+						</button>
+						<button
+							type="button"
+							onclick={handleHintOrPeek}
+							disabled={isRowCompleted || (activeCell?.stage === 3 && peekFullGhost)}
+							class="cursor-pointer rounded-lg bg-brand-yellow px-2.5 py-1 font-bold text-text-on-yellow disabled:opacity-40"
+						>
+							💡 {activeCell?.stage === 3 ? 'Mẫu 1.5s (+1 ô)' : 'Gợi ý'}
+						</button>
+						{#if cellCountMode === 'infinite' && !isRowCompleted && completedCellsCount >= 1}
+							<button
+								type="button"
+								onclick={completeZenInfiniteSession}
+								class="cursor-pointer rounded-lg bg-text-primary px-2.5 py-1 font-bold text-bg-canvas"
+							>
+								✓ Hoàn tất phiên Zen
+							</button>
+						{/if}
+					</div>
 				</div>
+
+				{#if memoryCurtainActive && activeCell?.clozePrompt}
+					<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-yellow bg-bg-yellow-tint px-3 py-1.5 text-text-on-yellow">
+						<p class="font-jp text-xs font-bold">
+							🔒 Ô {activeCell.index + 1}{activeCell.isBonusBlindCell ? '+' : ''}:
+							<span class="text-sm">{activeCell.clozePrompt.clozeDisplay}</span>
+							{#if activeCell.clozePrompt.readingHiragana}
+								<span class="ml-1 font-medium">— {activeCell.clozePrompt.readingHiragana}</span>
+							{/if}
+							<span class="ml-1 font-extrabold text-brand-yellow-text">
+								[{activeCell.clozePrompt.sinoVietnamese}]
+							</span>
+							<span class="ml-1 font-sans font-semibold">— {activeCell.clozePrompt.meaningVi}</span>
+						</p>
+					</div>
+				{/if}
 			</div>
 
-			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+			<div bind:this={directGridContainer} class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
 				{#each cells as cell (cell.index)}
 					{@const isCurrent = !isRowCompleted && cell.index === activeCellIdx}
 					{@const isCurtained = memoryCurtainActive && cell.completed}
+					{@const cellPreviewOpacity = resolveCellGhostOpacity(cell)}
+					{@const showCellGuides = !(cellCountMode === 'infinite' && zenGhostOpacity === 0)}
+					{@const canJump = !isCurrent && !isRowCompleted && cellCountMode === 'infinite'}
 					<div
+						data-active-copybook-cell={isCurrent ? 'true' : undefined}
 						class="relative aspect-square w-full select-none overflow-hidden rounded-2xl border transition-all {isCurrent
 							? 'border-2 border-brand-yellow bg-bg-canvas shadow-focus-yellow'
 							: cell.completed
 								? 'border-success-fg/45 bg-bg-canvas'
 								: 'border-border-strong bg-bg-subtle/60'}"
 					>
+						{#if canJump}
+							<button
+								type="button"
+								onclick={() => handleJumpToCell(cell.index)}
+								class="absolute inset-0 z-10 cursor-pointer bg-transparent"
+								aria-label="Chuyển tới Ô {cell.index + 1}"
+							></button>
+						{/if}
+
 						<svg viewBox="0 0 109 109" class="pointer-events-none absolute inset-0 h-full w-full">
 							{@render gridGuideLines(gridStyle)}
 
@@ -1353,7 +1629,7 @@
 										{/each}
 									</g>
 								{/if}
-								{#if cell.showArrow && expectedStroke}
+								{#if cell.showArrow && showCellGuides && expectedStroke}
 									<path
 										d={expectedStroke.svgPath}
 										fill="none"
@@ -1373,7 +1649,7 @@
 										class="animate-pulse"
 									/>
 								{/if}
-								{#if (cell.showNumbers || flashHintStroke) && expectedStroke}
+								{#if ((cell.showNumbers && showCellGuides) || flashHintStroke) && expectedStroke}
 									{@const startPt = expectedStroke.points32[0] ?? { x: 54.5, y: 54.5 }}
 									<circle cx={startPt.x} cy={startPt.y} r="6.2" fill="#F5B800" />
 									<text
@@ -1408,8 +1684,8 @@
 										stroke-linejoin="round"
 									/>
 								{/each}
-							{:else if !cell.completed && cell.ghostOpacity > 0 && !memoryCurtainActive}
-								<g style="opacity: {cell.ghostOpacity * 0.7}">
+							{:else if !cell.completed && cellPreviewOpacity > 0 && !memoryCurtainActive}
+								<g style="opacity: {cellPreviewOpacity * 0.7}">
 									{#each strokes as s (s.index)}
 										<path
 											d={s.svgPath}
@@ -1431,7 +1707,7 @@
 									expectedStroke,
 									remainingStrokes,
 									profile: gradingProfile,
-									disabled: isRowCompleted,
+									disabled: isRowCompleted || strokes.length === 0 || currentStrokeIdx >= strokes.length,
 									onStrokeGraded: handleStrokeGraded
 								}}
 								class="absolute inset-0 h-full w-full cursor-crosshair touch-none select-none"
@@ -1443,7 +1719,7 @@
 							<div
 								class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-bg-subtle/92 backdrop-blur-xs"
 							>
-								<Lock class="h-5 w-5 text-brand-yellow-active" />
+								<Lock class="h-5 w-5 text-brand-yellow-text" />
 								<span class="mt-1 text-xs font-bold text-text-primary">Ô {cell.index + 1} ✓</span>
 							</div>
 						{/if}
@@ -1453,7 +1729,9 @@
 								? 'bg-brand-yellow text-text-on-yellow'
 								: 'bg-bg-surface/80 text-text-muted'}"
 						>
-							Ô {cell.index + 1} · GĐ{cell.stage}
+							{cellCountMode === 'infinite'
+								? `Ô ${cell.index + 1}`
+								: `Ô ${cell.index + 1} · GĐ${cell.stage}`}
 						</span>
 
 						{#if cell.completed && !isCurtained}

@@ -4,8 +4,10 @@ import {
 	buildSmoothQuadraticSvgPath,
 	computeIncrementalQuadraticSegment,
 	computePolylineArcLength,
+	computeTerminalTipSegment,
 	KANJIVG_VIEWBOX_SIZE,
 	resampleEquidistant32,
+	type CalligraphicSegment,
 	type RawStrokePoint
 } from '$lib/kanji/spline-smoother';
 import {
@@ -37,6 +39,8 @@ export interface KanjiPointerCanvasParams {
 
 const PALM_REJECTION_WINDOW_MS = 800;
 const MICRO_JITTER_MIN_STEP_KVG = 1.1;
+const SOFT_COORD_MIN = -6;
+const SOFT_COORD_MAX = KANJIVG_VIEWBOX_SIZE + 6; // 115: prevents 90-deg wall-sliding on long Harai sweeps
 
 /**
  * High-frequency 120Hz-240Hz Svelte Action for Kanji & Kana handwriting on High-DPI <canvas>.
@@ -62,62 +66,19 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 	let activePointerId: number | null = null;
 	let lastPenActivityMs = -Infinity;
 	let rawPoints: RawStrokePoint[] = [];
+	let committedSegments: CalligraphicSegment[] = [];
+	let cachedRect: DOMRect | null = null;
 	let cssWidth = 280;
 	let cssHeight = 280;
 	let errorFadeTimer: ReturnType<typeof setTimeout> | null = null;
-
-	function resizeCanvas() {
-		if (!ctx) return;
-		const rect = canvas.getBoundingClientRect();
-		if (rect.width <= 0 || rect.height <= 0) return;
-		cssWidth = rect.width;
-		cssHeight = rect.height;
-		const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-		canvas.width = Math.round(rect.width * dpr);
-		canvas.height = Math.round(rect.height * dpr);
-		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		ctx.lineCap = 'round';
-		ctx.lineJoin = 'round';
-	}
-
-	const resizeObserver =
-		typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resizeCanvas()) : null;
-	resizeObserver?.observe(canvas);
-	resizeCanvas();
 
 	function clearCanvas() {
 		if (!ctx) return;
 		ctx.clearRect(0, 0, cssWidth + 2, cssHeight + 2);
 	}
 
-	function toKanjiSpacePoint(e: PointerEvent): RawStrokePoint {
-		const rect = canvas.getBoundingClientRect();
-		const scaleX = KANJIVG_VIEWBOX_SIZE / Math.max(rect.width, 1);
-		const scaleY = KANJIVG_VIEWBOX_SIZE / Math.max(rect.height, 1);
-		const pressure =
-			e.pointerType === 'pen' && e.pressure > 0
-				? e.pressure
-				: e.pressure > 0 && e.pressure !== 0.5
-					? e.pressure
-					: 0.5;
-		return {
-			x: Math.min(KANJIVG_VIEWBOX_SIZE, Math.max(0, (e.clientX - rect.left) * scaleX)),
-			y: Math.min(KANJIVG_VIEWBOX_SIZE, Math.max(0, (e.clientY - rect.top) * scaleY)),
-			pressure,
-			timestamp: e.timeStamp || performance.now()
-		};
-	}
-
-	function drawIncrementalInk() {
+	function drawSegment(seg: CalligraphicSegment, pxScaleX: number, pxScaleY: number, avgScale: number) {
 		if (!ctx) return;
-		const seg = computeIncrementalQuadraticSegment(rawPoints, 4.1);
-		if (!seg) return;
-
-		const pxScaleX = cssWidth / KANJIVG_VIEWBOX_SIZE;
-		const pxScaleY = cssHeight / KANJIVG_VIEWBOX_SIZE;
-		const avgScale = (pxScaleX + pxScaleY) * 0.5;
-
-		ctx.strokeStyle = params.inkColor ?? '#1C1917';
 		ctx.lineWidth = seg.width * avgScale;
 		ctx.beginPath();
 		ctx.moveTo(seg.x0 * pxScaleX, seg.y0 * pxScaleY);
@@ -132,6 +93,78 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 			ctx.lineTo(seg.x1 * pxScaleX, seg.y1 * pxScaleY);
 		}
 		ctx.stroke();
+	}
+
+	function renderWetInk() {
+		if (!ctx) return;
+		clearCanvas();
+		if (rawPoints.length === 0) return;
+
+		const pxScaleX = cssWidth / KANJIVG_VIEWBOX_SIZE;
+		const pxScaleY = cssHeight / KANJIVG_VIEWBOX_SIZE;
+		const avgScale = (pxScaleX + pxScaleY) * 0.5;
+
+		ctx.strokeStyle = params.inkColor ?? '#1C1917';
+		ctx.lineCap = 'round';
+		ctx.lineJoin = 'round';
+
+		for (const seg of committedSegments) {
+			drawSegment(seg, pxScaleX, pxScaleY, avgScale);
+		}
+
+		// Connect final half-step seamlessly right up to the live stylus tip
+		const tipSeg = computeTerminalTipSegment(rawPoints, 4.1);
+		if (tipSeg) {
+			drawSegment(tipSeg, pxScaleX, pxScaleY, avgScale);
+		}
+	}
+
+	function resizeCanvas() {
+		if (!ctx) return;
+		const rect = canvas.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) return;
+		cachedRect = rect;
+		cssWidth = rect.width;
+		cssHeight = rect.height;
+		const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+		const nextW = Math.round(rect.width * dpr);
+		const nextH = Math.round(rect.height * dpr);
+		if (canvas.width !== nextW || canvas.height !== nextH) {
+			canvas.width = nextW;
+			canvas.height = nextH;
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.lineCap = 'round';
+			ctx.lineJoin = 'round';
+			if (activePointerId !== null && rawPoints.length > 0) {
+				renderWetInk();
+			}
+		}
+	}
+
+	const resizeObserver =
+		typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resizeCanvas()) : null;
+	resizeObserver?.observe(canvas);
+	resizeCanvas();
+
+	function toKanjiSpacePoint(e: PointerEvent): RawStrokePoint {
+		const rect =
+			cachedRect && cachedRect.width > 0 && cachedRect.height > 0
+				? cachedRect
+				: (cachedRect = canvas.getBoundingClientRect());
+		const scaleX = KANJIVG_VIEWBOX_SIZE / Math.max(rect.width, 1);
+		const scaleY = KANJIVG_VIEWBOX_SIZE / Math.max(rect.height, 1);
+		const pressure =
+			e.pointerType === 'pen' && e.pressure > 0
+				? e.pressure
+				: e.pressure > 0 && e.pressure !== 0.5
+					? e.pressure
+					: 0.5;
+		return {
+			x: Math.min(SOFT_COORD_MAX, Math.max(SOFT_COORD_MIN, (e.clientX - rect.left) * scaleX)),
+			y: Math.min(SOFT_COORD_MAX, Math.max(SOFT_COORD_MIN, (e.clientY - rect.top) * scaleY)),
+			pressure,
+			timestamp: e.timeStamp || performance.now()
+		};
 	}
 
 	function flashRejectedStroke(points: ReadonlyArray<RawStrokePoint>) {
@@ -182,9 +215,7 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 			clearCanvas();
 		}
 
-		if (cssWidth <= 0 || canvas.width === 0) {
-			resizeCanvas();
-		}
+		resizeCanvas();
 
 		e.preventDefault();
 		try {
@@ -195,6 +226,8 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 
 		activePointerId = e.pointerId;
 		rawPoints = [toKanjiSpacePoint(e)];
+		committedSegments = [];
+		renderWetInk();
 		params.onStrokeStart?.();
 	}
 
@@ -207,14 +240,23 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 
 		const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
 		const events = coalesced.length > 0 ? coalesced : [e];
+		let added = false;
 
 		for (const ev of events) {
 			const pt = toKanjiSpacePoint(ev);
 			const prev = rawPoints[rawPoints.length - 1];
 			if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) >= MICRO_JITTER_MIN_STEP_KVG) {
 				rawPoints.push(pt);
-				drawIncrementalInk();
+				const seg = computeIncrementalQuadraticSegment(rawPoints, 4.1);
+				if (seg) {
+					committedSegments.push(seg);
+				}
+				added = true;
 			}
+		}
+
+		if (added) {
+			renderWetInk();
 		}
 	}
 
@@ -240,6 +282,7 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 		activePointerId = null;
 		const captured = rawPoints;
 		rawPoints = [];
+		committedSegments = [];
 		clearCanvas();
 
 		// Accidental touch / micro-tap filter (< 4.0 KanjiVG units)
@@ -283,29 +326,66 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 		params.onStrokeGraded?.(grade);
 	}
 
-	function handlePointerCancel(e: PointerEvent) {
-		if (e.pointerId !== activePointerId) return;
+	function abortActiveStroke(pointerId?: number | null) {
+		const idToRelease = pointerId ?? activePointerId;
+		if (idToRelease !== null) {
+			try {
+				if (canvas.hasPointerCapture(idToRelease)) {
+					canvas.releasePointerCapture(idToRelease);
+				}
+			} catch {
+				// Ignore synthetic or already-revoked pointer capture
+			}
+		}
 		activePointerId = null;
 		rawPoints = [];
+		committedSegments = [];
 		clearCanvas();
+	}
+
+	function handlePointerCancel(e: PointerEvent) {
+		if (e.pointerId !== activePointerId) return;
+		abortActiveStroke(e.pointerId);
+	}
+
+	function handleWindowBlur() {
+		if (activePointerId !== null) {
+			abortActiveStroke(activePointerId);
+		}
 	}
 
 	canvas.addEventListener('pointerdown', handlePointerDown, { passive: false });
 	canvas.addEventListener('pointermove', handlePointerMove, { passive: false });
 	canvas.addEventListener('pointerup', finalizeStroke);
 	canvas.addEventListener('pointercancel', handlePointerCancel);
+	canvas.addEventListener('lostpointercapture', handlePointerCancel);
+	if (typeof window !== 'undefined') {
+		window.addEventListener('blur', handleWindowBlur);
+	}
 
 	return {
 		update(nextParams) {
+			const strokeTargetChanged = nextParams.expectedStroke !== params.expectedStroke;
+			const becameDisabled = Boolean(nextParams.disabled) && !params.disabled;
+			const modeChanged = (nextParams.mode ?? 'graded') !== (params.mode ?? 'graded');
 			params = nextParams;
+			if (activePointerId !== null && (strokeTargetChanged || becameDisabled || modeChanged)) {
+				abortActiveStroke(activePointerId);
+			}
 		},
 		destroy() {
 			if (errorFadeTimer) clearTimeout(errorFadeTimer);
+			abortActiveStroke(activePointerId);
 			resizeObserver?.disconnect();
 			canvas.removeEventListener('pointerdown', handlePointerDown);
 			canvas.removeEventListener('pointermove', handlePointerMove);
 			canvas.removeEventListener('pointerup', finalizeStroke);
 			canvas.removeEventListener('pointercancel', handlePointerCancel);
+			canvas.removeEventListener('lostpointercapture', handlePointerCancel);
+			if (typeof window !== 'undefined') {
+				window.removeEventListener('blur', handleWindowBlur);
+			}
 		}
 	};
 };
+

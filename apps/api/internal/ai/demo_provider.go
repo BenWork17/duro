@@ -552,13 +552,18 @@ func EvaluateLearnerSentence(text string, tokens []contracts.TokenInfo) (*contra
 		baseRuby = trimmed
 	}
 
-	// Rule 1: Adj-i + でした mistake (e.g. 面白いでした -> 面白かったです; note IPADIC splits でした into "でし" + "た")
+	// Rule 1: Adj-i + でした mistake (e.g. 面白いでした -> 面白かったです; いいでした -> よかったです; note IPADIC splits でした into "でし" + "た")
 	for i := 0; i+1 < len(tokens); i++ {
 		if tokens[i].POS == "adj-i" && strings.HasSuffix(tokens[i].Surface, "い") {
 			isDeshita := tokens[i+1].Surface == "でした" ||
 				(i+2 < len(tokens) && tokens[i+1].Surface == "でし" && tokens[i+2].Surface == "た")
 			if isDeshita {
 				stemRuby := strings.TrimSuffix(tokens[i].RubyNotation, "い") + "かったです"
+				if tokens[i].Surface == "いい" || strings.HasSuffix(tokens[i].Surface, "かっこいい") || strings.HasSuffix(tokens[i].Surface, "カッコいい") {
+					stemRuby = strings.TrimSuffix(tokens[i].RubyNotation, "いい") + "よかったです"
+				} else if tokens[i].RubyNotation == "[良]{い}い" {
+					stemRuby = "[良]{よ}かったです"
+				}
 				fixed := strings.Replace(baseRuby, tokens[i].RubyNotation+"でした", stemRuby, 1)
 				return &contracts.AIGrammarFix{
 					HasError:          true,

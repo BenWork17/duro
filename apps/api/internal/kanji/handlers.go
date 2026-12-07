@@ -51,6 +51,7 @@ func writeJSON(w http.ResponseWriter, status int, cacheControl string, payload a
 
 func writeProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detailVi string) {
 	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(contracts.ProblemDetail{
 		Type:      "https://duro.vn/problems/" + strings.ToLower(strings.ReplaceAll(code, "_", "-")),
@@ -122,18 +123,26 @@ func (h *Handler) HandleGetKanji(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusInternalServerError, "KANJI_FETCH_FAILED", "Lỗi tải chi tiết chữ Hán", "Không thể tải thông tin chữ Hán lúc này.")
 		return
 	}
+	if entry == nil {
+		writeProblem(w, r, http.StatusNotFound, "KANJI_NOT_FOUND", "Không tìm thấy chữ Hán", "Chữ Hán yêu cầu chưa có trong cơ sở dữ liệu.")
+		return
+	}
 	writeJSON(w, http.StatusOK, "public, max-age=86400", entry)
 }
 
 func (h *Handler) HandleGetKanjiVG(w http.ResponseWriter, r *http.Request) {
 	ch := decodeCharParam(r)
 	entry, err := h.repo.GetKanjiByChar(r.Context(), ch)
-	if errors.Is(err, sql.ErrNoRows) || entry == nil || entry.KanjiVG == nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		writeProblem(w, r, http.StatusNotFound, "KANJIVG_NOT_FOUND", "Không tìm thấy vector nét viết KanjiVG", "Chữ Hán yêu cầu chưa có dữ liệu nét viết KanjiVG.")
 		return
 	}
 	if err != nil {
 		writeProblem(w, r, http.StatusInternalServerError, "KANJIVG_FETCH_FAILED", "Lỗi tải nét viết KanjiVG", "Không thể tải vector nét viết chữ Hán.")
+		return
+	}
+	if entry == nil || entry.KanjiVG == nil {
+		writeProblem(w, r, http.StatusNotFound, "KANJIVG_NOT_FOUND", "Không tìm thấy vector nét viết KanjiVG", "Chữ Hán yêu cầu chưa có dữ liệu nét viết KanjiVG.")
 		return
 	}
 	writeJSON(w, http.StatusOK, "public, max-age=86400", entry.KanjiVG)

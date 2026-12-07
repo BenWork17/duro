@@ -36,18 +36,24 @@
 
 	$effect(() => {
 		const ch = entry.char;
+		let cancelled = false;
 		void isItemSavedInSrs('kanji', ch)
 			.then((ok) => {
-				savedInSrs = ok;
+				if (!cancelled) savedInSrs = ok;
 			})
 			.catch(() => {});
 
 		void getPersonalNote('kanji', ch)
 			.then((existing) => {
+				if (cancelled) return;
 				noteText = existing ?? '';
-				if (existing) noteOpen = true;
+				noteOpen = Boolean(existing);
 			})
 			.catch(() => {});
+
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	async function handleSaveKanji() {
@@ -298,7 +304,7 @@
 						</div>
 						<a
 							href={resolve('/study/knowledge-graph')}
-							class="text-[11px] font-semibold text-brand-yellow-active hover:underline"
+							class="text-[11px] font-semibold text-brand-yellow-text hover:underline"
 						>
 							Mở bản đồ →
 						</a>

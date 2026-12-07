@@ -99,15 +99,15 @@
 		<!-- Skill Tags & Pass Criteria -->
 		<div class="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
 			<span class="inline-flex items-center gap-1 rounded-lg bg-bg-canvas px-2 py-1 border border-border-default">
-				<FileText class="h-3.5 w-3.5 text-brand-yellow-active" />
+				<FileText class="h-3.5 w-3.5 text-brand-yellow-text" />
 				Từ vựng · Ngữ pháp
 			</span>
 			<span class="inline-flex items-center gap-1 rounded-lg bg-bg-canvas px-2 py-1 border border-border-default">
-				<Columns2 class="h-3.5 w-3.5 text-brand-yellow-active" />
+				<Columns2 class="h-3.5 w-3.5 text-brand-yellow-text" />
 				Split-pane Dokkai
 			</span>
 			<span class="inline-flex items-center gap-1 rounded-lg bg-bg-canvas px-2 py-1 border border-border-default">
-				<Headphones class="h-3.5 w-3.5 text-brand-yellow-active" />
+				<Headphones class="h-3.5 w-3.5 text-brand-yellow-text" />
 				Audio Choukai
 			</span>
 		</div>
@@ -124,7 +124,7 @@
 			<div>
 				<p class="text-text-secondary">Chuẩn đỗ · Điểm liệt</p>
 				<p class="mt-0.5 font-bold text-text-primary inline-flex items-center gap-1">
-					<ShieldCheck class="h-3.5 w-3.5 text-brand-yellow-active shrink-0" />
+					<ShieldCheck class="h-3.5 w-3.5 text-brand-yellow-text shrink-0" />
 					<span>
 						{exam.passTotalScore}/{exam.totalMaxScore}đ
 						{#if exam.sections[0] && exam.sections[0].minPassScore > 0}
@@ -138,7 +138,7 @@
 				<p class="text-text-secondary">Điểm cao nhất</p>
 				{#if summary && summary.bestScore !== null}
 					<p class="mt-0.5 font-bold text-text-primary inline-flex items-center gap-1">
-						<Trophy class="h-3.5 w-3.5 text-brand-yellow-active" />
+						<Trophy class="h-3.5 w-3.5 text-brand-yellow-text" />
 						<span>{summary.bestScore} / {exam.totalMaxScore}đ</span>
 					</p>
 				{:else}

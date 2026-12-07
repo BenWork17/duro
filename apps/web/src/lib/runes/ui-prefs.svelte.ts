@@ -1,4 +1,14 @@
 import { browser } from '$app/environment';
+import { liveQuery } from 'dexie';
+import {
+	duroDb,
+	getUserSettings,
+	hasIndexedDb,
+	updateUserSettings,
+	type UserUnifiedSettings
+} from '$db/duro-db';
+import { stripRubyToPlain } from '$japanese/ruby-parser';
+import { cancelJapaneseSpeech, speakJapaneseText } from '$japanese/tts';
 import type { JlptLevel } from '$types/contracts';
 
 export type KanjiGradingProfile = 'lenient' | 'strict';
@@ -19,9 +29,17 @@ interface StoredUIPrefs {
 
 const STORAGE_KEY = 'duro:ui-prefs:v1';
 
-/** Strip [漢字]{ふりがな} notation to plain Japanese surface text for crisp Web Speech TTS */
+function isValidJlptLevel(val: unknown): val is JlptLevel {
+	return val === 'N5' || val === 'N4' || val === 'N3' || val === 'N2' || val === 'N1';
+}
+
+function isValidRetentionPreset(val: unknown): val is FsrsRetentionPreset {
+	return val === 0.85 || val === 0.9 || val === 0.93;
+}
+
+/** Strip [漢字]{ふりがな} & Markdown notation to plain Japanese surface text for crisp Web Speech TTS */
 export function stripRubyForSpeech(input: string): string {
-	return input.replace(/\[([^\]]+)\]\{[^}]*\}/g, '$1').trim();
+	return stripRubyToPlain(input).trim();
 }
 
 class UIPrefsState {
@@ -37,9 +55,16 @@ class UIPrefsState {
 	gradingProfile = $state<KanjiGradingProfile>('lenient');
 	mobileProfileDrawerOpen = $state(false);
 
+	#dirtyTargetJlpt = false;
+	#dirtyFsrsRetention = false;
+	#pendingDexieWrites = 0;
+	#dexieWatcherAttached = false;
+	#initialSyncPromise: Promise<void> | null = null;
+
 	constructor() {
 		if (browser) {
 			this.#hydrateFromStorage();
+			void this.syncWithDexie();
 		}
 	}
 
@@ -58,13 +83,7 @@ class UIPrefsState {
 			if (typeof parsed.sidebarCollapsed === 'boolean') {
 				this.sidebarCollapsed = parsed.sidebarCollapsed;
 			}
-			if (
-				parsed.targetJlpt === 'N5' ||
-				parsed.targetJlpt === 'N4' ||
-				parsed.targetJlpt === 'N3' ||
-				parsed.targetJlpt === 'N2' ||
-				parsed.targetJlpt === 'N1'
-			) {
+			if (isValidJlptLevel(parsed.targetJlpt)) {
 				this.targetJlpt = parsed.targetJlpt;
 			}
 			if (typeof parsed.ttsRate === 'number' && Number.isFinite(parsed.ttsRate)) {
@@ -73,11 +92,7 @@ class UIPrefsState {
 			if (typeof parsed.ttsVoiceURI === 'string' || parsed.ttsVoiceURI === null) {
 				this.ttsVoiceURI = parsed.ttsVoiceURI ?? null;
 			}
-			if (
-				parsed.fsrsRetention === 0.85 ||
-				parsed.fsrsRetention === 0.9 ||
-				parsed.fsrsRetention === 0.93
-			) {
+			if (isValidRetentionPreset(parsed.fsrsRetention)) {
 				this.fsrsRetention = parsed.fsrsRetention;
 			}
 			if (parsed.gradingProfile === 'lenient' || parsed.gradingProfile === 'strict') {
@@ -86,6 +101,110 @@ class UIPrefsState {
 			this.#syncRootDataset();
 		} catch {
 			// Ignore storage errors in strict incognito modes
+		}
+	}
+
+	/**
+	 * Two-way synchronization between `localStorage` (`uiPrefs`) and Dexie `duroDb.userSettings`
+	 * so changing `targetJlpt` or `fsrsRetention` on `/settings`, `/study`, or Backup Restore
+	 * stays 100% consistent across UI and the FSRS v5 scheduling engine.
+	 */
+	syncWithDexie = async (): Promise<void> => {
+		if (!browser || !hasIndexedDb()) return;
+		if (this.#initialSyncPromise) return this.#initialSyncPromise;
+
+		this.#initialSyncPromise = (async () => {
+			try {
+				let hasLocal = false;
+				try {
+					hasLocal = localStorage.getItem(STORAGE_KEY) !== null;
+				} catch {
+					hasLocal = false;
+				}
+
+				const existingRow = await duroDb.userSettings.get('default');
+				const dbSettings = existingRow ?? (await getUserSettings());
+
+				if (hasLocal) {
+					const patch: Partial<UserUnifiedSettings> = {};
+					if (!this.#dirtyTargetJlpt && existingRow?.targetJlptLevel !== this.targetJlpt) {
+						patch.targetJlptLevel = this.targetJlpt;
+					}
+					if (!this.#dirtyFsrsRetention && existingRow?.desiredRetention !== this.fsrsRetention) {
+						patch.desiredRetention = this.fsrsRetention;
+					}
+					if (!existingRow || Object.keys(patch).length > 0) {
+						await this.#writeDexieSettings({
+							targetJlptLevel: this.targetJlpt,
+							desiredRetention: this.fsrsRetention,
+							...patch
+						});
+					}
+				} else {
+					let changed = false;
+					if (!this.#dirtyTargetJlpt && isValidJlptLevel(dbSettings.targetJlptLevel)) {
+						this.targetJlpt = dbSettings.targetJlptLevel;
+						changed = true;
+					}
+					if (!this.#dirtyFsrsRetention && isValidRetentionPreset(dbSettings.desiredRetention)) {
+						this.fsrsRetention = dbSettings.desiredRetention;
+						changed = true;
+					}
+					if (changed) {
+						this.#persist();
+					}
+				}
+
+				this.#attachDexieLiveWatcher();
+			} catch {
+				// Ignore IndexedDB unavailable in restricted mode
+			}
+		})();
+
+		return this.#initialSyncPromise;
+	};
+
+	#attachDexieLiveWatcher() {
+		if (!browser || !hasIndexedDb() || this.#dexieWatcherAttached) return;
+		this.#dexieWatcherAttached = true;
+		try {
+			liveQuery(() => duroDb.userSettings.get('default')).subscribe({
+				next: (row) => {
+					if (!row || this.#pendingDexieWrites > 0) return;
+					let changed = false;
+					if (isValidJlptLevel(row.targetJlptLevel) && row.targetJlptLevel !== this.targetJlpt) {
+						this.targetJlpt = row.targetJlptLevel;
+						changed = true;
+					}
+					if (
+						isValidRetentionPreset(row.desiredRetention) &&
+						row.desiredRetention !== this.fsrsRetention
+					) {
+						this.fsrsRetention = row.desiredRetention;
+						changed = true;
+					}
+					if (changed) {
+						this.#persist();
+					}
+				},
+				error: () => {
+					// Ignore Dexie liveQuery closed/unavailable errors
+				}
+			});
+		} catch {
+			// Ignore environments without IndexedDB liveQuery support
+		}
+	}
+
+	async #writeDexieSettings(patch: Partial<UserUnifiedSettings>): Promise<void> {
+		if (!browser || !hasIndexedDb()) return;
+		this.#pendingDexieWrites += 1;
+		try {
+			await updateUserSettings(patch);
+		} catch {
+			// Ignore IndexedDB write errors in restricted mode
+		} finally {
+			this.#pendingDexieWrites = Math.max(0, this.#pendingDexieWrites - 1);
 		}
 	}
 
@@ -171,8 +290,10 @@ class UIPrefsState {
 	};
 
 	setTargetJlpt = (level: JlptLevel) => {
+		this.#dirtyTargetJlpt = true;
 		this.targetJlpt = level;
 		this.#persist();
+		void this.#writeDexieSettings({ targetJlptLevel: level });
 	};
 
 	setTtsRate = (rate: number) => {
@@ -186,8 +307,10 @@ class UIPrefsState {
 	};
 
 	setFsrsRetention = (retention: FsrsRetentionPreset) => {
+		this.#dirtyFsrsRetention = true;
 		this.fsrsRetention = retention;
 		this.#persist();
+		void this.#writeDexieSettings({ desiredRetention: retention });
 	};
 
 	setGradingProfile = (profile: KanjiGradingProfile) => {
@@ -195,25 +318,16 @@ class UIPrefsState {
 		this.#persist();
 	};
 
-	/** Speak Japanese text clearly via Web Speech API (ja-JP) */
-	speakJapanese = (rawText: string, customRate?: number) => {
-		if (!browser || !('speechSynthesis' in window)) return;
-		const plain = stripRubyForSpeech(rawText);
-		if (!plain) return;
+	/** Speak Japanese text clearly via centralized V8-GC-safe Web Speech utility (`$japanese/tts`) */
+	speakJapanese = (rawText: string, customRate?: number): boolean => {
+		return speakJapaneseText(rawText, {
+			rate: customRate ?? this.ttsRate,
+			voiceURI: this.ttsVoiceURI
+		});
+	};
 
-		window.speechSynthesis.cancel();
-		const utter = new SpeechSynthesisUtterance(plain);
-		utter.lang = 'ja-JP';
-		utter.rate = customRate ?? this.ttsRate;
-
-		const voices = window.speechSynthesis.getVoices();
-		const matched =
-			(this.ttsVoiceURI && voices.find((v) => v.voiceURI === this.ttsVoiceURI)) ||
-			voices.find((v) => v.lang === 'ja-JP' || v.lang.toLowerCase().startsWith('ja'));
-		if (matched) {
-			utter.voice = matched;
-		}
-		window.speechSynthesis.speak(utter);
+	cancelSpeech = (): void => {
+		cancelJapaneseSpeech();
 	};
 }
 

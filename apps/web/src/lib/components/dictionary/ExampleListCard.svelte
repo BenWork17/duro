@@ -18,11 +18,15 @@
 
 	$effect(() => {
 		const id = example.id;
+		let cancelled = false;
 		void isItemSavedInSrs('vocab', `sent:${id}`)
 			.then((ok) => {
-				saved = ok;
+				if (!cancelled) saved = ok;
 			})
 			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	async function handleSaveSentence() {

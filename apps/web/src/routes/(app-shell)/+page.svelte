@@ -173,7 +173,7 @@
 				<span class="text-lg font-extrabold text-text-primary">
 					{stats.vocabMasteredCount} / {stats.vocabTotalTarget}
 				</span>
-				<span class="text-xs font-bold text-brand-yellow-active">{vocabPct}%</span>
+				<span class="text-xs font-bold text-brand-yellow-text">{vocabPct}%</span>
 			</div>
 			<div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
 				<div
@@ -201,7 +201,7 @@
 				<span class="text-lg font-extrabold text-text-primary">
 					{stats.kanjiPracticedCount} / {stats.kanjiTotalTarget} chữ
 				</span>
-				<span class="text-xs font-bold text-brand-yellow-active">{kanjiPct}%</span>
+				<span class="text-xs font-bold text-brand-yellow-text">{kanjiPct}%</span>
 			</div>
 			<div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
 				<div
@@ -246,7 +246,7 @@
 			<h2 class="text-base font-extrabold text-text-primary">Tiếp tục lộ trình đang học</h2>
 			<a
 				href={resolve('/study/knowledge-graph')}
-				class="inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-active hover:underline"
+				class="inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-text hover:underline"
 			>
 				Bản đồ tổng thể
 				<ArrowRight class="h-3.5 w-3.5" />
@@ -424,7 +424,7 @@
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center justify-between">
 			<h2 class="text-base font-extrabold text-text-primary">Vừa tra cứu & Ghi nhớ gần đây</h2>
-			<a href={resolve('/study/notebooks')} class="text-xs font-bold text-brand-yellow-active hover:underline">
+			<a href={resolve('/study/notebooks')} class="text-xs font-bold text-brand-yellow-text hover:underline">
 				Mở Sổ tay →
 			</a>
 		</div>
@@ -454,7 +454,7 @@
 							<td class="py-3 pr-4">
 								<a
 									href={resolve(`/search?q=${encodeURIComponent(item.headword)}&tab=${recentTab}`)}
-									class="font-jp font-bold text-text-primary hover:text-brand-yellow-active"
+									class="font-jp font-bold text-text-primary hover:text-brand-yellow-text"
 								>
 									{item.headword}
 								</a>

@@ -7,6 +7,7 @@
 	import { MAX_ACTIVE_GHOSTS, toggleVacationFreeze, updateUserSettings } from '$db/duro-db';
 	import { MASTERY_STATE_META, MODALITY_LADDER_META } from '$db/fsrs-scheduler';
 	import { useStudyWorkspaceLive } from '$runes/dexie-live.svelte';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { MasteryVisualState } from '$types/contracts';
 	import {
 		Bot,
@@ -28,6 +29,7 @@
 	let isPlayingSession = $state(false);
 	let forcedStep = $state<1 | 2 | 3 | 4 | 5 | 6 | undefined>(undefined);
 	let showFreezeModal = $state(false);
+	let isTogglingFreeze = $state(false);
 
 	const snap = $derived(workspace.current);
 
@@ -40,16 +42,36 @@
 		})
 	);
 
-	const leechCount = $derived(
-		snap.errors.filter((e) => e.isLeech).length || snap.cards.filter((c) => c.isLeech).length
-	);
+	const leechCount = $derived(snap.activeLeechCount);
+
+	// Auto-reset persisted backlogRescueMode to 'off' once overdue backlog drops back below safe daily threshold
+	$effect(() => {
+		if (workspace.isLoading || snap.settings.vacationFreeze.isActive) return;
+		if (snap.settings.backlogRescueMode === 'off') return;
+		const totalSlotTarget = Math.max(10, Math.min(28, snap.settings.dailyCardTarget || 24));
+		const safeThreshold = Math.round(totalSlotTarget * 0.7);
+		if (dailyPlan.overdueBacklogCount <= safeThreshold) {
+			void updateUserSettings({ backlogRescueMode: 'off' });
+		}
+	});
 
 	function start15MinSession(step?: 1 | 2 | 3 | 4 | 5 | 6) {
 		forcedStep = step;
 		isPlayingSession = true;
 	}
 
+	async function handleUnfreezeBanner() {
+		if (isTogglingFreeze) return;
+		isTogglingFreeze = true;
+		try {
+			await toggleVacationFreeze(false);
+		} finally {
+			isTogglingFreeze = false;
+		}
+	}
+
 	async function handleRetentionPreset(val: 0.85 | 0.9 | 0.93) {
+		uiPrefs.setFsrsRetention(val);
 		await updateUserSettings({ desiredRetention: val });
 	}
 
@@ -68,9 +90,9 @@
 
 <div class="mx-auto max-w-5xl space-y-5 pb-10">
 	<StudySubNav
-		dueCount={dailyPlan.quotaBreakdown.dueCount}
+		dueCount={snap.dueCardCount}
 		ghostCount={snap.activeGhosts.length}
-		{leechCount}
+		leechCount={snap.activeLeechCount}
 		foldersCount={snap.folders.length}
 		isFrozen={snap.settings.vacationFreeze.isActive}
 		onOpenFreezeTriage={() => (showFreezeModal = true)}
@@ -106,8 +128,9 @@
 					</div>
 					<button
 						type="button"
-						onclick={() => toggleVacationFreeze(false)}
-						class="rounded-xl bg-brand-yellow px-4 py-2.5 text-xs font-bold text-text-on-yellow shadow-xs hover:bg-brand-yellow-hover"
+						disabled={isTogglingFreeze}
+						onclick={handleUnfreezeBanner}
+						class="rounded-xl bg-brand-yellow px-4 py-2.5 text-xs font-bold text-text-on-yellow shadow-xs hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-50"
 					>
 						Kết thúc kỳ nghỉ & Học ngay
 					</button>

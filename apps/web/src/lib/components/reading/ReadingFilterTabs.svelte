@@ -70,7 +70,7 @@
 						: 'bg-bg-subtle text-text-primary border border-border-default hover:bg-bg-yellow-tint hover:text-[#1C1917]'}"
 				>
 					{#if tab.id === 'saved'}
-						<Star class="h-4 w-4 shrink-0 {isActive ? 'fill-[#1C1917] text-[#1C1917]' : 'text-brand-yellow-active'}" />
+						<Star class="h-4 w-4 shrink-0 {isActive ? 'fill-[#1C1917] text-[#1C1917]' : 'text-brand-yellow-text'}" />
 					{/if}
 					<span>{tab.label}</span>
 					<span

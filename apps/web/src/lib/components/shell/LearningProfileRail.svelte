@@ -8,6 +8,7 @@
 		Sparkles,
 		Stethoscope
 	} from '@lucide/svelte';
+	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
@@ -24,6 +25,7 @@
 	const dashOffset = $derived(CIRCUMFERENCE * (1 - progressPct / 100));
 
 	const greetingVi = $derived.by(() => {
+		if (!browser) return 'Xin chào';
 		const hour = new Date().getHours();
 		if (hour < 12) return 'Chào buổi sáng';
 		if (hour < 18) return 'Chào buổi chiều';
@@ -183,7 +185,7 @@
 			<h3 class="text-xs font-extrabold tracking-wide text-text-secondary uppercase">
 				Nhiệm vụ hôm nay ({totalQueueToday})
 			</h3>
-			<a href={resolve('/study')} class="text-[11px] font-bold text-brand-yellow-active hover:underline">
+			<a href={resolve('/study')} class="text-[11px] font-bold text-brand-yellow-text hover:underline">
 				Tất cả →
 			</a>
 		</div>

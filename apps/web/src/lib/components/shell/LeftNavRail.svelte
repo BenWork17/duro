@@ -112,6 +112,7 @@
 </script>
 
 <aside
+	data-left-nav-rail
 	aria-label="Thanh điều hướng chính"
 	class="no-print sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border-default bg-bg-surface transition-[width] duration-200 ease-out md:flex {uiPrefs.sidebarCollapsed
 		? 'w-[72px]'
@@ -130,7 +131,7 @@
 				D
 			</span>
 			{#if !uiPrefs.sidebarCollapsed}
-				<div class="min-w-0">
+				<div data-rail-expanded-only class="min-w-0">
 					<span class="block text-base font-extrabold tracking-tight text-text-primary">DURO</span>
 					<span class="block truncate text-[11px] font-medium text-text-muted">
 						Từ điển & Chống quên
@@ -146,6 +147,7 @@
 			<div>
 				{#if !uiPrefs.sidebarCollapsed}
 					<p
+						data-rail-expanded-only
 						class="mb-1.5 px-2.5 text-[10px] font-bold tracking-[0.08em] text-text-muted uppercase"
 					>
 						{group.title}
@@ -159,6 +161,7 @@
 						<li>
 							<a
 								href={resolve(item.href)}
+								aria-current={active ? 'page' : undefined}
 								title={uiPrefs.sidebarCollapsed ? item.label : undefined}
 								class="group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-colors {uiPrefs.sidebarCollapsed
 									? 'justify-center'
@@ -179,7 +182,9 @@
 								/>
 
 								{#if !uiPrefs.sidebarCollapsed}
-									<span class="min-w-0 flex-1 truncate">{item.label}</span>
+									<span data-rail-label class="duro-rail-label min-w-0 flex-1 truncate">
+										{item.label}
+									</span>
 								{/if}
 
 								{#if item.showDueBadge && totalDueBadge > 0}
@@ -191,6 +196,7 @@
 										</span>
 									{:else}
 										<span
+											data-rail-expanded-only
 											class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-yellow px-1.5 text-[11px] font-extrabold text-text-on-yellow"
 										>
 											{totalDueBadge}
@@ -215,14 +221,14 @@
 				: 'justify-between'}"
 			aria-label={uiPrefs.sidebarCollapsed
 				? 'Mở rộng thanh điều hướng (Phím [)'
-				: 'Thu gọn thanh điều hướng (Phím [)'}
+				: undefined}
 			title="Phím tắt: ["
 		>
 			{#if uiPrefs.sidebarCollapsed}
 				<ChevronRight class="h-4 w-4" />
 			{:else}
-				<span>Thu gọn khung</span>
-				<span class="inline-flex items-center gap-1 text-[11px] text-text-muted">
+				<span data-rail-expanded-only>Thu gọn khung</span>
+				<span data-rail-expanded-only class="inline-flex items-center gap-1 text-[11px] text-text-muted">
 					<kbd class="rounded border border-border-strong bg-bg-surface px-1 py-0.5 text-[10px]">[</kbd>
 					<ChevronLeft class="h-3.5 w-3.5" />
 				</span>

@@ -59,7 +59,7 @@ func OpenDictRO(dbPath string) (*sql.DB, error) {
 		"_pragma=mmap_size(536870912)",
 		"_pragma=temp_store(MEMORY)",
 		"_pragma=query_only(ON)",
-		"_pragma=cache_size(-65536)",
+		"_pragma=cache_size(-4096)",
 	})
 
 	db, err := sql.Open("sqlite", dsn)
@@ -78,7 +78,7 @@ func OpenDictRO(dbPath string) (*sql.DB, error) {
 	}
 
 	// Explicitly verify/apply required PRAGMAs on initial warm connection.
-	if _, err := db.Exec(`PRAGMA mmap_size=536870912; PRAGMA temp_store=MEMORY; PRAGMA query_only=ON;`); err != nil {
+	if _, err := db.Exec(`PRAGMA mmap_size=536870912; PRAGMA temp_store=MEMORY; PRAGMA query_only=ON; PRAGMA cache_size=-4096;`); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlitepool.OpenDictRO apply pragmas: %w", err)
 	}
@@ -130,11 +130,10 @@ func OpenRuntimeWAL(dbPath string) (writer *sql.DB, reader *sql.DB, err error) {
 
 	readerDSN := buildFileURI(absPath, []string{
 		"mode=ro",
-		"_pragma=journal_mode(WAL)",
-		"_pragma=synchronous(NORMAL)",
 		"_pragma=busy_timeout(5000)",
 		"_pragma=query_only(ON)",
 		"_pragma=temp_store(MEMORY)",
+		"_pragma=cache_size(-2048)",
 		"_pragma=mmap_size(67108864)",
 	})
 

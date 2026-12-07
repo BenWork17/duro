@@ -56,7 +56,11 @@
 
 	const speeds: ShadowingSpeed[] = [0.75, 1.0, 1.25];
 	const displaySentenceNum = $derived(
-		activeSentenceIndex >= 0 ? activeSentenceIndex + 1 : 1
+		totalSentences <= 0
+			? 0
+			: activeSentenceIndex >= 0
+				? Math.min(totalSentences, activeSentenceIndex + 1)
+				: 1
 	);
 </script>
 
@@ -96,7 +100,7 @@
 		<!-- Nhóm 2: Trình phát Audio Shadowing Web Speech API ja-JP -->
 		<div class="flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-xl bg-bg-subtle px-2.5 py-1.5 border border-border-default">
 			<span class="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-text-primary mr-1">
-				<Volume2 class="h-3.5 w-3.5 text-brand-yellow-active" />
+				<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
 				Shadowing:
 			</span>
 
@@ -149,6 +153,9 @@
 				type="button"
 				onclick={onToggleRepeatMode}
 				aria-pressed={playbackMode === 'repeat_one'}
+				aria-label={playbackMode === 'repeat_one'
+					? 'Lặp 1 câu — Đang bật lặp 1 câu Shadowing'
+					: 'Cả bài — Đang phát liên tục toàn bài'}
 				title={playbackMode === 'repeat_one'
 					? 'Đang bật lặp 1 câu để nhại giọng Shadowing'
 					: 'Đang phát liên tục toàn bài'}
@@ -188,6 +195,7 @@
 			type="button"
 			onclick={onToggleBookmark}
 			aria-pressed={isBookmarked}
+			aria-label={isBookmarked ? 'Đã lưu ⭐ — Bỏ lưu bài đọc' : 'Lưu bài đọc yêu thích'}
 			class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold border transition-colors cursor-pointer {isBookmarked
 				? 'bg-bg-yellow-soft border-brand-yellow text-[#1C1917]'
 				: 'bg-bg-canvas border-border-default text-text-secondary hover:bg-bg-yellow-tint hover:text-[#1C1917]'}"

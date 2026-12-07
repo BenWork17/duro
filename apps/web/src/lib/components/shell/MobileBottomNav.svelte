@@ -49,6 +49,7 @@
 			<li class="flex justify-center">
 				<a
 					href={resolve(item.href)}
+					aria-current={active ? 'page' : undefined}
 					class="relative flex min-h-[48px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] transition-colors {active
 						? 'bg-bg-yellow-soft font-bold text-text-on-yellow'
 						: 'font-medium text-text-secondary hover:text-text-primary'}"

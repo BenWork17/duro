@@ -78,6 +78,7 @@
 	>
 		<a
 			href={resolve('/study')}
+			aria-current={isTabActive('/study') ? 'page' : undefined}
 			class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition {isTabActive(
 				'/study'
 			)
@@ -99,6 +100,7 @@
 
 		<a
 			href={resolve('/study/notebooks')}
+			aria-current={isTabActive('/study/notebooks') ? 'page' : undefined}
 			class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition {isTabActive(
 				'/study/notebooks'
 			)
@@ -116,6 +118,7 @@
 
 		<a
 			href={resolve('/study/knowledge-graph')}
+			aria-current={isTabActive('/study/knowledge-graph') ? 'page' : undefined}
 			class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition {isTabActive(
 				'/study/knowledge-graph'
 			)
@@ -128,6 +131,7 @@
 
 		<a
 			href={resolve('/study/leech-clinic')}
+			aria-current={isTabActive('/study/leech-clinic') ? 'page' : undefined}
 			class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition {isTabActive(
 				'/study/leech-clinic'
 			)

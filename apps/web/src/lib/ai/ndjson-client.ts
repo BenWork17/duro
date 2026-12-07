@@ -43,7 +43,7 @@ async function consumeNdjsonResponse(
 	res: Response,
 	onEvent: (event: AIStreamEvent) => void,
 	signal?: AbortSignal
-): Promise<void> {
+): Promise<{ emittedAny: boolean }> {
 	if (!res.body) {
 		throw new Error('Empty ReadableStream body');
 	}
@@ -63,7 +63,12 @@ async function consumeNdjsonResponse(
 		}
 		if (!cleaned || cleaned === '[DONE]') return;
 
-		const parsed = JSON.parse(cleaned) as AIStreamEvent;
+		let parsed: AIStreamEvent;
+		try {
+			parsed = JSON.parse(cleaned) as AIStreamEvent;
+		} catch {
+			return;
+		}
 		if (!emittedAny && headerCacheHit && parsed.cacheHit === undefined) {
 			parsed.cacheHit = true;
 		}
@@ -74,8 +79,8 @@ async function consumeNdjsonResponse(
 	try {
 		while (true) {
 			if (signal?.aborted) {
-				await reader.cancel();
-				return;
+				await reader.cancel().catch(() => {});
+				return { emittedAny };
 			}
 			const { value, done } = await reader.read();
 			if (done) break;
@@ -94,6 +99,13 @@ async function consumeNdjsonResponse(
 		if (buffer.trim()) {
 			emitParsedLine(buffer);
 		}
+		return { emittedAny };
+	} catch (err) {
+		await reader.cancel().catch(() => {});
+		if (err && typeof err === 'object') {
+			Object.assign(err, { emittedAny });
+		}
+		throw err;
 	} finally {
 		reader.releaseLock();
 	}
@@ -130,7 +142,7 @@ async function postNdjsonWithRetry(
 				continue;
 			}
 
-			// Structured RFC 9457 Problem Details (e.g. 429 quota exceeded or 400 validation)
+			// Structured RFC 9457 Problem Details (e.g. 429 quota exceeded, 413 payload too large, 400 validation)
 			const contentType = res.headers.get('content-type') ?? '';
 			if (contentType.includes('json')) {
 				const problem = (await res.json()) as Partial<ProblemDetail>;
@@ -144,11 +156,33 @@ async function postNdjsonWithRetry(
 				});
 				return 'ok';
 			}
+
+			if (res.status >= 400 && res.status < 500) {
+				onEvent({
+					type: 'error',
+					errorCode: `HTTP_${res.status}`,
+					detailVi: `Yêu cầu AI không hợp lệ hoặc vượt giới hạn (HTTP ${res.status}).`
+				});
+				return 'ok';
+			}
 		} catch (err) {
 			if (isAbortError(err, signal)) {
 				return 'ok';
 			}
-			// Connection refused / offline -> try next candidate or local tutor fallback
+			if (
+				err &&
+				typeof err === 'object' &&
+				'emittedAny' in err &&
+				(err as { emittedAny?: boolean }).emittedAny === true
+			) {
+				onEvent({
+					type: 'error',
+					errorCode: 'STREAM_INTERRUPTED',
+					detailVi: 'Kết nối luồng AI bị gián đoạn giữa chừng. Bạn hãy thử gửi lại nhé.'
+				});
+				return 'ok';
+			}
+			// Connection refused / offline before any chunk was emitted -> try next candidate or local tutor fallback
 		}
 	}
 

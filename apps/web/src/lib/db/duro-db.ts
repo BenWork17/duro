@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type DBCore, type DBCoreMutateRequest, type EntityTable } from 'dexie';
 import {
 	applyTelemetryGradeGuard,
 	computeBacklogRescueScore,
@@ -11,6 +11,7 @@ import {
 	DEFAULT_FSRS_V5_WEIGHTS,
 	LEECH_THRESHOLD,
 	MAX_ACTIVE_GHOSTS,
+	type AiConversationMessageRecord,
 	type AiConversationThread,
 	type DailyStudySession,
 	type ErrorBankEntry,
@@ -18,7 +19,9 @@ import {
 	type FolderColorTag,
 	type FsrsCardStateNum,
 	type FsrsGradeNum,
+	type GhostFailedContext,
 	type GhostReviewItem,
+	type GhostSourceTrigger,
 	type ItemPersonalNote,
 	type JlptExamAttempt,
 	type KanjiCopybookSession,
@@ -26,6 +29,7 @@ import {
 	type ReadingArticleProgress,
 	type RecallModality,
 	type SearchHistoryItem,
+	type SearchHistoryMeta,
 	type SrsCard,
 	type SrsReviewLog,
 	type StudyFolder,
@@ -39,6 +43,10 @@ export const SYSTEM_DEFAULT_FOLDER_ID = 'folder-default-core';
 
 export function hasIndexedDb(): boolean {
 	return typeof indexedDB !== 'undefined';
+}
+
+export function normalizeBookmarkedFlag(val: boolean | number | null | undefined): 0 | 1 {
+	return val === true || val === 1 ? 1 : 0;
 }
 
 function makeUuid(): string {
@@ -63,8 +71,76 @@ function makeSyncMeta(id: string, nowIso: string): SyncMetadata {
 		updatedAt: nowIso,
 		syncedAt: null,
 		deletedAt: null,
-		version: 1
+		version: 1,
+		activeNum: 1,
+		syncPending: 1
 	};
+}
+
+function normalizeRecordForW3cIndexes(
+	tableName: string,
+	raw: unknown
+): unknown {
+	if (!raw || typeof raw !== 'object') return raw;
+	const rec = raw as Record<string, unknown>;
+
+	if (tableName !== 'searchHistory') {
+		rec.syncPending = rec.syncedAt ? 0 : 1;
+	}
+	if (
+		tableName !== 'searchHistory' &&
+		tableName !== 'srsReviewLogs' &&
+		tableName !== 'userSettings'
+	) {
+		rec.activeNum = rec.deletedAt ? 0 : 1;
+	}
+
+	switch (tableName) {
+		case 'studyFolders': {
+			const pid = typeof rec.parentFolderId === 'string' ? rec.parentFolderId : null;
+			rec.parentFolderId = pid;
+			rec.parentFolderKey = pid ?? '';
+			break;
+		}
+		case 'srsCards': {
+			rec.suspendedNum = rec.isSuspended ? 1 : 0;
+			rec.leechNum = rec.isLeech ? 1 : 0;
+			if (typeof rec.pendingFreezeOffsetMs !== 'number') {
+				rec.pendingFreezeOffsetMs = 0;
+			}
+			if (typeof rec.leechResolvedCount !== 'number') {
+				rec.leechResolvedCount = 0;
+			}
+			break;
+		}
+		case 'errorBank': {
+			rec.leechNum = rec.isLeech ? 1 : 0;
+			break;
+		}
+		case 'readingProgress': {
+			rec.isBookmarked = rec.isBookmarked === true || rec.isBookmarked === 1 ? 1 : 0;
+			if (typeof rec.progressPct === 'number' && rec.scrollPct === undefined) {
+				rec.scrollPct = rec.progressPct;
+			} else if (typeof rec.scrollPct === 'number' && rec.progressPct === undefined) {
+				rec.progressPct = rec.scrollPct;
+			} else if (typeof rec.scrollPercent === 'number' && rec.progressPct === undefined) {
+				rec.progressPct = rec.scrollPercent;
+			}
+			break;
+		}
+		case 'jlptExamAttempts': {
+			if (typeof rec.isPassed === 'boolean' && rec.passed === undefined) {
+				rec.passed = rec.isPassed;
+			} else if (typeof rec.passed === 'boolean' && rec.isPassed === undefined) {
+				rec.isPassed = rec.passed;
+			}
+			if (rec.status === 'completed' && rec.submittedAt === undefined) {
+				rec.submittedAt = typeof rec.updatedAt === 'string' ? rec.updatedAt : null;
+			}
+			break;
+		}
+	}
+	return rec;
 }
 
 // =============================================================================
@@ -89,6 +165,7 @@ export class DuroDatabase extends Dexie {
 	constructor(name = 'DuroUnifiedDB') {
 		super(name);
 
+		// Keep version(1) schema 100% intact for seamless IndexedDB upgrade history
 		this.version(1).stores({
 			studyFolders: 'id, parentFolderId, sortOrder, *tags, updatedAt, syncedAt, deletedAt',
 			itemNotes: 'id, &[targetType+targetId], updatedAt, syncedAt, deletedAt',
@@ -108,6 +185,96 @@ export class DuroDatabase extends Dexie {
 			aiConversations: 'id, mode, contextKey, updatedAt, syncedAt',
 			searchHistory: 'id, [tab+query], tab, searchedAt',
 			userSettings: 'id, updatedAt, syncedAt'
+		});
+
+		// Version 2: W3C IndexedDB valid numeric/string index keys (0 | 1, '' for root) while keeping parentFolderId
+		this.version(2)
+			.stores({
+				studyFolders:
+					'id, parentFolderId, parentFolderKey, activeNum, sortOrder, *tags, updatedAt, syncPending',
+				itemNotes: 'id, &[targetType+targetId], activeNum, updatedAt, syncPending',
+				srsCards:
+					'id, &[targetType+targetId], [suspendedNum+dueAt], suspendedNum, leechNum, activeNum, jlptLevel, state, dueAt, *folderIds, *tags, updatedAt, syncPending',
+				srsReviewLogs:
+					'id, cardId, sessionId, reviewedAt, [cardId+reviewedAt], modality, rating, syncPending',
+				ghostReviews:
+					'id, parentCardId, status, [status+dueAt], [targetType+targetId], dueAt, updatedAt, syncPending',
+				errorBank:
+					'id, &[targetType+targetId], leechNum, cardId, errorCategory, occurrenceCount, lastErrorAt, updatedAt, syncPending',
+				dailySessions: 'id, studyDateLocal, sessionMode, completedAt, updatedAt, syncPending',
+				kanjiCopybookSessions:
+					'id, kanji, status, [kanji+status], linkedCardId, updatedAt, syncPending',
+				jlptExamAttempts:
+					'id, examId, status, [examId+status], jlptLevel, updatedAt, syncPending',
+				readingProgress: 'id, &articleSlug, status, isBookmarked, updatedAt, syncPending',
+				aiConversations: 'id, mode, contextKey, updatedAt, syncPending',
+				searchHistory: 'id, [tab+query], tab, searchedAt',
+				userSettings: 'id, updatedAt, syncPending'
+			})
+			.upgrade(async (tx) => {
+				const allTableNames = [
+					'studyFolders',
+					'itemNotes',
+					'srsCards',
+					'srsReviewLogs',
+					'ghostReviews',
+					'errorBank',
+					'dailySessions',
+					'kanjiCopybookSessions',
+					'jlptExamAttempts',
+					'readingProgress',
+					'aiConversations',
+					'searchHistory',
+					'userSettings'
+				] as const;
+
+				for (const tableName of allTableNames) {
+					await tx
+						.table(tableName)
+						.toCollection()
+						.modify((rec: Record<string, unknown>) => {
+							if (tableName === 'searchHistory') {
+								if (!rec.headword && typeof rec.query === 'string') {
+									rec.headword = rec.query;
+								}
+								return;
+							}
+							if (tableName === 'userSettings') {
+								rec.syncPending = rec.syncedAt ? 0 : 1;
+								const vf = rec.vacationFreeze as Record<string, unknown> | undefined;
+								if (vf && vf.graceStudyDateLocal === undefined) {
+									vf.graceStudyDateLocal = null;
+								}
+								return;
+							}
+							normalizeRecordForW3cIndexes(tableName, rec);
+						});
+				}
+			});
+
+		// Ensure all runtime writes (add/put/bulkPut/update/modify) preserve valid W3C IndexedDB numeric keys
+		this.use({
+			stack: 'dbcore',
+			name: 'DuroW3cIndexKeyNormalizer',
+			create(downlevelDatabase: DBCore): DBCore {
+				return {
+					...downlevelDatabase,
+					table(tableName: string) {
+						const downlevelTable = downlevelDatabase.table(tableName);
+						return {
+							...downlevelTable,
+							mutate(req: DBCoreMutateRequest) {
+								if (req.type === 'add' || req.type === 'put') {
+									for (let i = 0; i < req.values.length; i++) {
+										normalizeRecordForW3cIndexes(tableName, req.values[i]);
+									}
+								}
+								return downlevelTable.mutate(req);
+							}
+						};
+					}
+				};
+			}
 		});
 	}
 }
@@ -139,7 +306,8 @@ export function createDefaultUserSettings(nowIso = new Date().toISOString()): Us
 			plannedEndAt: null,
 			plannedDays: 3,
 			accumulatedFreezeDays: 0,
-			freezeOffsetMs: 0
+			freezeOffsetMs: 0,
+			graceStudyDateLocal: null
 		},
 		backlogRescueMode: 'off',
 		silentCommuteMode: false,
@@ -148,7 +316,9 @@ export function createDefaultUserSettings(nowIso = new Date().toISOString()): Us
 		updatedAt: nowIso,
 		syncedAt: null,
 		deletedAt: null,
-		version: 1
+		version: 1,
+		activeNum: 1,
+		syncPending: 1
 	};
 }
 
@@ -158,21 +328,24 @@ let seedInFlight: Promise<void> | null = null;
  * Seeds a realistic, rich N5–N3 local study dataset on first visit (~13 SRS cards across all
  * mastery states, 2-level notebooks, 2 active Ghost cards, 2 Leech Clinic profiles, and 7-day
  * habit bars) so the Figma Learning Dashboard & FSRS Study Center are immediately alive.
+ * Respects `userSettings.get('default')` so users who clear their demo cards never get re-seeded.
  */
 export async function ensureInitialDemoStudyData(): Promise<void> {
 	if (!hasIndexedDb()) return;
 	if (seedInFlight) return seedInFlight;
 
-	seedInFlight = (async () => {
-		const [existingCards, existingFolders] = await Promise.all([
-			duroDb.srsCards.count(),
-			duroDb.studyFolders.count()
-		]);
+	seedInFlight = Dexie.ignoreTransaction(() =>
+		(async () => {
+			const [existingSettings, existingCards, existingFolders] = await Promise.all([
+				duroDb.userSettings.get('default'),
+				duroDb.srsCards.count(),
+				duroDb.studyFolders.count()
+			]);
+		if (existingSettings?.id === 'default') {
+			return;
+		}
 		if (existingCards > 0 || existingFolders > 0) {
-			const settings = await duroDb.userSettings.get('default');
-			if (!settings) {
-				await duroDb.userSettings.put(createDefaultUserSettings());
-			}
+			await duroDb.userSettings.put(createDefaultUserSettings());
 			return;
 		}
 
@@ -188,6 +361,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				name: 'Sổ tay Cốt lõi N5–N3',
 				description: 'Từ vựng, Kanji và Ngữ pháp trọng tâm đang ôn luyện mỗi ngày',
 				parentFolderId: null,
+				parentFolderKey: '',
 				icon: 'BookMarked',
 				colorTag: 'honey',
 				tags: ['JLPT', 'Cốt lõi'],
@@ -199,6 +373,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				name: 'Họ Thanh phù 青 (THANH → セイ)',
 				description: 'Nhóm chữ Hình thanh chung âm On セイ để học 1 nhớ 6',
 				parentFolderId: SYSTEM_DEFAULT_FOLDER_ID,
+				parentFolderKey: SYSTEM_DEFAULT_FOLDER_ID,
 				icon: 'Network',
 				colorTag: 'amber',
 				tags: ['Thanh phù', 'Hán Việt', 'N4-N2'],
@@ -210,6 +385,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				name: 'Ngữ pháp Đối chiếu Dễ nhầm',
 				description: 'Các cặp mẫu câu dễ chọn nhầm trong bài thi JLPT N4–N3',
 				parentFolderId: SYSTEM_DEFAULT_FOLDER_ID,
+				parentFolderKey: SYSTEM_DEFAULT_FOLDER_ID,
 				icon: 'Scale',
 				colorTag: 'stone',
 				tags: ['Ngữ pháp', 'Đối chiếu'],
@@ -221,6 +397,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				name: 'Từ vựng Đọc báo Duro News',
 				description: 'Từ mới trích ra khi đọc tin tức phân cấp tiếng Nhật',
 				parentFolderId: null,
+				parentFolderKey: '',
 				icon: 'Newspaper',
 				colorTag: 'emerald',
 				tags: ['Đọc báo', 'Đời sống'],
@@ -232,6 +409,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				name: 'Giao tiếp Công sở & IT Nhật Bản',
 				description: 'Từ vựng Hou-Ren-Sou, thanh toán và báo cáo dự án',
 				parentFolderId: null,
+				parentFolderKey: '',
 				icon: 'Briefcase',
 				colorTag: 'sky',
 				tags: ['Công sở', 'Kaiwa'],
@@ -246,45 +424,51 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 					SrsCard,
 					'id' | 'targetType' | 'targetId' | 'headword' | 'reading' | 'meaningVi'
 				>
-		): SrsCard => ({
-			...makeSyncMeta(partial.id, nowIso),
-			targetType: partial.targetType,
-			targetId: partial.targetId,
-			headword: partial.headword,
-			reading: partial.reading,
-			meaningVi: partial.meaningVi,
-			sinoVi: partial.sinoVi,
-			jlptLevel: partial.jlptLevel ?? 'N4',
-			exampleRuby: partial.exampleRuby,
-			exampleVi: partial.exampleVi,
-			examplesPool: partial.examplesPool,
-			phoneticClusterId: partial.phoneticClusterId,
-			grammarAxis: partial.grammarAxis,
-			folderIds: partial.folderIds ?? [SYSTEM_DEFAULT_FOLDER_ID],
-			tags: partial.tags ?? [],
-			dueAt: partial.dueAt ?? nowIso,
-			stability: partial.stability ?? 0,
-			difficulty: partial.difficulty ?? 5.2,
-			elapsedDays: partial.elapsedDays ?? 0,
-			scheduledDays: partial.scheduledDays ?? 0,
-			learningSteps: partial.learningSteps ?? 0,
-			reps: partial.reps ?? 0,
-			lapses: partial.lapses ?? 0,
-			state: partial.state ?? 0,
-			lastReviewAt: partial.lastReviewAt ?? null,
-			lastModality: partial.lastModality ?? null,
-			lastExampleSentenceIndex: 0,
-			kanjiWriteMasteryScore: partial.kanjiWriteMasteryScore ?? 65,
-			aiUsageVerifiedCount: partial.aiUsageVerifiedCount ?? 0,
-			totalWrongCount: partial.totalWrongCount ?? 0,
-			isLeech: partial.isLeech ?? false,
-			leechFlaggedAt: partial.leechFlaggedAt ?? null,
-			leechResolvedCount: partial.leechResolvedCount ?? 0,
-			confusedWithIds: partial.confusedWithIds ?? [],
-			confusableHint: partial.confusableHint,
-			personalMnemonicVi: partial.personalMnemonicVi ?? null,
-			isSuspended: false
-		});
+		): SrsCard => {
+			const isLeech = partial.isLeech ?? false;
+			return {
+				...makeSyncMeta(partial.id, nowIso),
+				targetType: partial.targetType,
+				targetId: partial.targetId,
+				headword: partial.headword,
+				reading: partial.reading,
+				meaningVi: partial.meaningVi,
+				sinoVi: partial.sinoVi,
+				jlptLevel: partial.jlptLevel ?? 'N4',
+				exampleRuby: partial.exampleRuby,
+				exampleVi: partial.exampleVi,
+				examplesPool: partial.examplesPool,
+				phoneticClusterId: partial.phoneticClusterId,
+				grammarAxis: partial.grammarAxis,
+				folderIds: partial.folderIds ?? [SYSTEM_DEFAULT_FOLDER_ID],
+				tags: partial.tags ?? [],
+				dueAt: partial.dueAt ?? nowIso,
+				stability: partial.stability ?? 0,
+				difficulty: partial.difficulty ?? 5.2,
+				elapsedDays: partial.elapsedDays ?? 0,
+				scheduledDays: partial.scheduledDays ?? 0,
+				learningSteps: partial.learningSteps ?? 0,
+				reps: partial.reps ?? 0,
+				lapses: partial.lapses ?? 0,
+				state: partial.state ?? 0,
+				lastReviewAt: partial.lastReviewAt ?? null,
+				pendingFreezeOffsetMs: 0,
+				lastModality: partial.lastModality ?? null,
+				lastExampleSentenceIndex: 0,
+				kanjiWriteMasteryScore: partial.kanjiWriteMasteryScore ?? 65,
+				aiUsageVerifiedCount: partial.aiUsageVerifiedCount ?? 0,
+				totalWrongCount: partial.totalWrongCount ?? 0,
+				isLeech,
+				leechNum: isLeech ? 1 : 0,
+				leechFlaggedAt: partial.leechFlaggedAt ?? null,
+				leechResolvedCount: partial.leechResolvedCount ?? 0,
+				confusedWithIds: partial.confusedWithIds ?? [],
+				confusableHint: partial.confusableHint,
+				personalMnemonicVi: partial.personalMnemonicVi ?? null,
+				isSuspended: false,
+				suspendedNum: 0
+			};
+		};
 
 		const demoCards: SrsCard[] = [
 			makeDemoCard({
@@ -871,8 +1055,11 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				duroDb.itemNotes
 			],
 			async () => {
-				const countCheck = await duroDb.srsCards.count();
-				if (countCheck > 0) return;
+				const [settingsCheck, countCheck] = await Promise.all([
+					duroDb.userSettings.get('default'),
+					duroDb.srsCards.count()
+				]);
+				if (settingsCheck?.id === 'default' || countCheck > 0) return;
 				await duroDb.userSettings.put(createDefaultUserSettings(nowIso));
 				await duroDb.studyFolders.bulkPut(folders);
 				await duroDb.srsCards.bulkPut(demoCards);
@@ -884,7 +1071,8 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				await duroDb.itemNotes.bulkPut(demoNotes);
 			}
 		);
-	})().finally(() => {
+	})()
+	).finally(() => {
 		seedInFlight = null;
 	});
 
@@ -921,6 +1109,7 @@ export async function saveItemToSrs(params: {
 				...makeSyncMeta(SYSTEM_DEFAULT_FOLDER_ID, nowIso),
 				name: 'Sổ tay Cốt lõi N5–N3',
 				parentFolderId: null,
+				parentFolderKey: '',
 				icon: 'BookMarked',
 				colorTag: 'honey',
 				tags: ['Cốt lõi'],
@@ -950,9 +1139,12 @@ export async function saveItemToSrs(params: {
 				folderIds: mergedFolders,
 				tags: mergedTags,
 				deletedAt: null,
+				activeNum: 1,
 				isSuspended: false,
+				suspendedNum: 0,
 				updatedAt: nowIso,
 				syncedAt: null,
+				syncPending: 1,
 				version: existing.version + 1
 			});
 			return existing.id;
@@ -974,17 +1166,20 @@ export async function saveItemToSrs(params: {
 			folderIds: [targetFolder],
 			tags: params.tags ?? (params.jlptLevel ? [params.jlptLevel] : []),
 			...fsrsInit,
+			pendingFreezeOffsetMs: 0,
 			lastModality: null,
 			lastExampleSentenceIndex: 0,
 			kanjiWriteMasteryScore: 0,
 			aiUsageVerifiedCount: 0,
 			totalWrongCount: 0,
 			isLeech: false,
+			leechNum: 0,
 			leechFlaggedAt: null,
 			leechResolvedCount: 0,
 			confusedWithIds: [],
 			personalMnemonicVi: null,
-			isSuspended: false
+			isSuspended: false,
+			suspendedNum: 0
 		};
 
 		await duroDb.srsCards.add(newCard);
@@ -1024,15 +1219,20 @@ export async function recordWrongAnswerGhost(params: {
 	targetId: string;
 	headword: string;
 	reading?: string;
+	sinoVi?: string;
 	meaningVi: string;
 	promptContext: string;
-	source: 'srs' | 'jlpt_mock' | 'ai_chat';
+	failedPromptContext?: GhostFailedContext;
+	confusedWithTargetId?: string;
+	source: GhostSourceTrigger;
 }): Promise<void> {
 	if (!hasIndexedDb()) return;
 
 	const now = new Date();
 	const nowIso = now.toISOString();
 	const due4hIso = new Date(now.getTime() + 4 * 3_600_000).toISOString();
+	const resolvedConfusedId =
+		params.confusedWithTargetId ?? params.failedPromptContext?.confusedWithTargetId;
 
 	await duroDb.transaction(
 		'rw',
@@ -1056,38 +1256,70 @@ export async function recordWrongAnswerGhost(params: {
 					targetId: params.targetId,
 					headword: params.headword,
 					reading: params.reading ?? '',
+					sinoVi: params.sinoVi,
 					meaningVi: params.meaningVi,
 					jlptLevel: null,
 					folderIds: [SYSTEM_DEFAULT_FOLDER_ID],
 					tags: [params.source === 'jlpt_mock' ? 'Sai đề JLPT' : 'Cần ôn kỹ'],
 					...fsrsInit,
+					pendingFreezeOffsetMs: 0,
 					lastModality: null,
 					lastExampleSentenceIndex: 0,
 					kanjiWriteMasteryScore: 0,
 					aiUsageVerifiedCount: 0,
 					totalWrongCount: 1,
 					isLeech: false,
+					leechNum: 0,
 					leechFlaggedAt: null,
 					leechResolvedCount: 0,
-					confusedWithIds: [],
+					confusedWithIds: resolvedConfusedId ? [resolvedConfusedId] : [],
 					personalMnemonicVi: null,
-					isSuspended: false
+					isSuspended: false,
+					suspendedNum: 0
 				};
 				await duroDb.srsCards.add(card);
-			} else if (params.source !== 'srs') {
-				const nextWrong = card.totalWrongCount + 1;
-				const nextLeech =
-					card.isLeech || nextWrong >= LEECH_THRESHOLD || card.lapses >= LEECH_THRESHOLD;
-				await duroDb.srsCards.update(card.id, {
-					totalWrongCount: nextWrong,
-					isLeech: nextLeech,
-					leechFlaggedAt: nextLeech && !card.leechFlaggedAt ? nowIso : card.leechFlaggedAt,
-					updatedAt: nowIso,
-					syncedAt: null,
-					version: card.version + 1
-				});
-				card = { ...card, totalWrongCount: nextWrong, isLeech: nextLeech };
+			} else {
+				const effectiveThreshold = ((card.leechResolvedCount ?? 0) + 1) * LEECH_THRESHOLD;
+				const nextConfusedIds = resolvedConfusedId
+					? Array.from(new Set([...(card.confusedWithIds ?? []), resolvedConfusedId]))
+					: card.confusedWithIds;
+
+				if (params.source !== 'srs') {
+					const nextWrong = card.totalWrongCount + 1;
+					const nextLeech =
+						card.isLeech ||
+						nextWrong >= effectiveThreshold ||
+						card.lapses >= effectiveThreshold;
+					await duroDb.srsCards.update(card.id, {
+						totalWrongCount: nextWrong,
+						isLeech: nextLeech,
+						leechNum: nextLeech ? 1 : 0,
+						leechFlaggedAt: nextLeech && !card.leechFlaggedAt ? nowIso : card.leechFlaggedAt,
+						confusedWithIds: nextConfusedIds,
+						updatedAt: nowIso,
+						syncedAt: null,
+						syncPending: 1,
+						version: card.version + 1
+					});
+					card = {
+						...card,
+						totalWrongCount: nextWrong,
+						isLeech: nextLeech,
+						leechNum: nextLeech ? 1 : 0,
+						confusedWithIds: nextConfusedIds
+					};
+				} else if (resolvedConfusedId && nextConfusedIds.length !== card.confusedWithIds.length) {
+					await duroDb.srsCards.update(card.id, {
+						confusedWithIds: nextConfusedIds,
+						updatedAt: nowIso,
+						syncedAt: null,
+						syncPending: 1
+					});
+					card = { ...card, confusedWithIds: nextConfusedIds };
+				}
 			}
+
+			const effectiveLeechThreshold = ((card.leechResolvedCount ?? 0) + 1) * LEECH_THRESHOLD;
 
 			const existingError = await duroDb.errorBank
 				.where('[targetType+targetId]')
@@ -1096,23 +1328,29 @@ export async function recordWrongAnswerGhost(params: {
 
 			const nextOccurrence = (existingError?.occurrenceCount ?? 0) + 1;
 			const promoteLeech =
-				nextOccurrence >= LEECH_THRESHOLD ||
-				card.lapses >= LEECH_THRESHOLD ||
-				card.totalWrongCount >= LEECH_THRESHOLD;
+				nextOccurrence >= effectiveLeechThreshold ||
+				card.lapses >= effectiveLeechThreshold ||
+				card.totalWrongCount >= effectiveLeechThreshold;
 
 			if (existingError) {
+				const nextErrLeech = existingError.isLeech || promoteLeech;
 				await duroDb.errorBank.update(existingError.id, {
 					headword: params.headword || existingError.headword,
 					reading: params.reading ?? existingError.reading,
+					sinoVi: params.sinoVi ?? existingError.sinoVi ?? card.sinoVi,
 					meaningVi: params.meaningVi || existingError.meaningVi,
 					cardId: card.id,
 					occurrenceCount: nextOccurrence,
-					isLeech: existingError.isLeech || promoteLeech,
+					isLeech: nextErrLeech,
+					leechNum: nextErrLeech ? 1 : 0,
 					lastErrorAt: nowIso,
 					sampleMistakeSnapshot: params.promptContext || existingError.sampleMistakeSnapshot,
 					sourceHistory: [...existingError.sourceHistory, params.source],
+					deletedAt: null,
+					activeNum: 1,
 					updatedAt: nowIso,
 					syncedAt: null,
+					syncPending: 1,
 					version: existingError.version + 1
 				});
 			} else {
@@ -1122,11 +1360,13 @@ export async function recordWrongAnswerGhost(params: {
 					targetId: params.targetId,
 					headword: params.headword,
 					reading: params.reading,
+					sinoVi: params.sinoVi ?? card.sinoVi,
 					meaningVi: params.meaningVi,
 					cardId: card.id,
 					errorCategory: inferErrorCategory(params.targetType, params.promptContext),
 					occurrenceCount: 1,
 					isLeech: promoteLeech,
+					leechNum: promoteLeech ? 1 : 0,
 					lastErrorAt: nowIso,
 					sampleMistakeSnapshot: params.promptContext,
 					clinicCompletedAt: null,
@@ -1137,9 +1377,11 @@ export async function recordWrongAnswerGhost(params: {
 			if (promoteLeech && !card.isLeech) {
 				await duroDb.srsCards.update(card.id, {
 					isLeech: true,
+					leechNum: 1,
 					leechFlaggedAt: card.leechFlaggedAt ?? nowIso,
 					updatedAt: nowIso,
-					syncedAt: null
+					syncedAt: null,
+					syncPending: 1
 				});
 			}
 
@@ -1148,16 +1390,22 @@ export async function recordWrongAnswerGhost(params: {
 
 			const ghostId = `ghost:${params.targetType}:${params.targetId}`;
 			const existingGhost = await duroDb.ghostReviews.get(ghostId);
+			const nextFailedPromptContext =
+				params.failedPromptContext ?? existingGhost?.failedPromptContext;
 
 			if (existingGhost && existingGhost.status === 'active') {
 				await duroDb.ghostReviews.update(ghostId, {
 					promptContext: params.promptContext,
+					failedPromptContext: nextFailedPromptContext,
 					source: params.source,
 					ghostStage: 1,
 					consecutiveCorrect: 0,
 					dueAt: due4hIso,
+					deletedAt: null,
+					activeNum: 1,
 					updatedAt: nowIso,
 					syncedAt: null,
+					syncPending: 1,
 					version: existingGhost.version + 1
 				});
 				return;
@@ -1172,10 +1420,11 @@ export async function recordWrongAnswerGhost(params: {
 				targetType: params.targetType,
 				targetId: params.targetId,
 				headword: params.headword,
-				reading: params.reading,
-				sinoVi: card.sinoVi,
+				reading: params.reading ?? card.reading,
+				sinoVi: params.sinoVi ?? card.sinoVi,
 				meaningVi: params.meaningVi,
 				promptContext: params.promptContext,
+				failedPromptContext: nextFailedPromptContext,
 				source: params.source,
 				ghostStage: 1,
 				consecutiveCorrect: 0,
@@ -1238,7 +1487,9 @@ export async function recordKanjiCopybookResult(params: {
 				linkedCardId: card?.id ?? params.linkedCardId ?? null,
 				createdAt: nowIso,
 				updatedAt: nowIso,
-				syncedAt: null
+				syncedAt: null,
+				activeNum: 1,
+				syncPending: 1
 			});
 
 			if (card) {
@@ -1259,14 +1510,31 @@ export async function recordKanjiCopybookResult(params: {
 	return rating;
 }
 
+/**
+ * Backwards-compatible search history recorder supporting:
+ * - `recordSearchHistory(tab, query)`
+ * - `recordSearchHistory(tab, query, summaryVi)`
+ * - `recordSearchHistory(tab, query, summaryVi, meta)`
+ * - `recordSearchHistory(tab, query, meta)`
+ */
 export async function recordSearchHistory(
 	tab: string,
 	query: string,
-	summaryVi?: string
+	summaryViOrMeta?: string | SearchHistoryMeta,
+	meta?: SearchHistoryMeta
 ): Promise<void> {
 	if (!hasIndexedDb()) return;
 	const trimmed = query.trim();
 	if (!trimmed) return;
+
+	const resolvedMeta: SearchHistoryMeta =
+		typeof summaryViOrMeta === 'object' && summaryViOrMeta !== null
+			? summaryViOrMeta
+			: (meta ?? {});
+	const resolvedSummaryVi =
+		typeof summaryViOrMeta === 'string'
+			? summaryViOrMeta
+			: resolvedMeta.summaryVi;
 
 	const nowIso = new Date().toISOString();
 	await duroDb.transaction('rw', [duroDb.searchHistory], async () => {
@@ -1276,7 +1544,13 @@ export async function recordSearchHistory(
 			.first();
 		if (existing) {
 			await duroDb.searchHistory.update(existing.id, {
-				summaryVi: summaryVi ?? existing.summaryVi,
+				headword: resolvedMeta.headword ?? existing.headword,
+				reading: resolvedMeta.reading ?? existing.reading,
+				sinoVi: resolvedMeta.sinoVi ?? existing.sinoVi,
+				jlptLevel: resolvedMeta.jlptLevel ?? existing.jlptLevel,
+				targetType: resolvedMeta.targetType ?? existing.targetType,
+				targetId: resolvedMeta.targetId ?? existing.targetId,
+				summaryVi: resolvedSummaryVi ?? existing.summaryVi,
 				searchedAt: nowIso
 			});
 		} else {
@@ -1284,8 +1558,13 @@ export async function recordSearchHistory(
 				id: makeUuid(),
 				tab,
 				query: trimmed,
-				headword: trimmed,
-				summaryVi,
+				headword: resolvedMeta.headword ?? trimmed,
+				reading: resolvedMeta.reading,
+				sinoVi: resolvedMeta.sinoVi,
+				jlptLevel: resolvedMeta.jlptLevel,
+				targetType: resolvedMeta.targetType,
+				targetId: resolvedMeta.targetId,
+				summaryVi: resolvedSummaryVi,
 				searchedAt: nowIso
 			});
 		}
@@ -1324,8 +1603,10 @@ export async function savePersonalNote(
 			await duroDb.itemNotes.update(existing.id, {
 				content: clamped,
 				deletedAt: null,
+				activeNum: 1,
 				updatedAt: nowIso,
 				syncedAt: null,
+				syncPending: 1,
 				version: existing.version + 1
 			});
 		} else {
@@ -1345,7 +1626,8 @@ export async function savePersonalNote(
 			await duroDb.srsCards.update(linkedCard.id, {
 				personalMnemonicVi: clamped.trim() || null,
 				updatedAt: nowIso,
-				syncedAt: null
+				syncedAt: null,
+				syncPending: 1
 			});
 		}
 	});
@@ -1366,6 +1648,120 @@ export async function getPersonalNote(targetType: string, targetId: string): Pro
 	return card?.personalMnemonicVi ?? '';
 }
 
+/**
+ * Atomically increments `aiUsageVerifiedCount` and records `lastModality: 'ai_roleplay'`
+ * for SRS cards actively produced by the learner in Duro AI Sensei Mode 4.
+ */
+export async function incrementCardAiVerifiedUsage(cardIds: string[]): Promise<void> {
+	if (!hasIndexedDb() || !Array.isArray(cardIds) || cardIds.length === 0) return;
+	const uniqueIds = Array.from(
+		new Set(cardIds.filter((id) => typeof id === 'string' && id.trim().length > 0))
+	);
+	if (uniqueIds.length === 0) return;
+
+	const nowIso = new Date().toISOString();
+	await duroDb.transaction('rw', [duroDb.srsCards], async () => {
+		await duroDb.srsCards
+			.where('id')
+			.anyOf(uniqueIds)
+			.modify((card) => {
+				card.lastModality = 'ai_roleplay';
+				card.aiUsageVerifiedCount = (card.aiUsageVerifiedCount ?? 0) + 1;
+				card.updatedAt = nowIso;
+				card.syncedAt = null;
+				card.syncPending = 1;
+				card.version = (card.version ?? 1) + 1;
+			});
+	});
+}
+
+// =============================================================================
+// Duro AI Sensei Local Conversation Persistence (duroDb.aiConversations)
+// =============================================================================
+
+export async function getAiConversationThread(
+	contextKey: string
+): Promise<AiConversationThread | null> {
+	if (!hasIndexedDb() || !contextKey.trim()) return null;
+	const matches = await duroDb.aiConversations
+		.where('contextKey')
+		.equals(contextKey.trim())
+		.toArray();
+	const active = matches
+		.filter((t) => !t.deletedAt)
+		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+	return active[0] ?? null;
+}
+
+export async function upsertAiConversationThread(params: {
+	id?: string;
+	mode: string;
+	contextKey: string;
+	scenarioId?: string;
+	completedMissions?: string[];
+	messages: AiConversationMessageRecord[];
+}): Promise<AiConversationThread> {
+	const nowIso = new Date().toISOString();
+	const cleanKey = params.contextKey.trim();
+	const fallbackRecord: AiConversationThread = {
+		id: params.id ?? `ai-thread:${cleanKey}`,
+		userId: null,
+		mode: params.mode,
+		contextKey: cleanKey,
+		scenarioId: params.scenarioId,
+		completedMissions: params.completedMissions,
+		messages: params.messages,
+		createdAt: nowIso,
+		updatedAt: nowIso,
+		syncedAt: null,
+		deletedAt: null,
+		version: 1,
+		activeNum: 1,
+		syncPending: 1
+	};
+
+	if (!hasIndexedDb() || !cleanKey) {
+		return fallbackRecord;
+	}
+
+	return duroDb.transaction('rw', [duroDb.aiConversations], async () => {
+		const existing = await duroDb.aiConversations
+			.where('contextKey')
+			.equals(cleanKey)
+			.first();
+
+		const nextRecord: AiConversationThread = {
+			id: existing?.id ?? params.id ?? `ai-thread:${cleanKey}`,
+			userId: existing?.userId ?? null,
+			mode: params.mode,
+			contextKey: cleanKey,
+			scenarioId: params.scenarioId ?? existing?.scenarioId,
+			completedMissions: params.completedMissions ?? existing?.completedMissions,
+			messages: params.messages,
+			createdAt: existing?.createdAt ?? nowIso,
+			updatedAt: nowIso,
+			syncedAt: null,
+			deletedAt: null,
+			version: (existing?.version ?? 0) + 1,
+			activeNum: 1,
+			syncPending: 1
+		};
+
+		await duroDb.aiConversations.put(nextRecord);
+		return nextRecord;
+	});
+}
+
+export async function deleteAiConversationThread(contextKey: string): Promise<void> {
+	if (!hasIndexedDb() || !contextKey.trim()) return;
+	const cleanKey = contextKey.trim();
+	await duroDb.transaction('rw', [duroDb.aiConversations], async () => {
+		await duroDb.aiConversations.where('contextKey').equals(cleanKey).delete();
+		await duroDb.aiConversations.delete(cleanKey);
+		await duroDb.aiConversations.delete(`ai-thread:${cleanKey}`);
+	});
+}
+
 // =============================================================================
 // Study Center Core Transactions: FSRS Reviews, Ghost Slaying, Leech Cure, Freeze
 // =============================================================================
@@ -1376,8 +1772,10 @@ async function applySrsReviewInsideTx(params: {
 	modality: RecallModality;
 	responseTimeMs: number;
 	hintsUsedCount: number;
+	editsCount?: number;
 	copybookAccuracy?: number;
 	confusedDistractorId?: string | null;
+	failedPromptContext?: GhostFailedContext;
 	sessionId?: string | null;
 	bypassTelemetryClamp?: boolean;
 	now?: Date;
@@ -1392,6 +1790,7 @@ async function applySrsReviewInsideTx(params: {
 		: applyTelemetryGradeGuard(params.grade, {
 				responseTimeMs: params.responseTimeMs,
 				hintsUsedCount: params.hintsUsedCount,
+				editsCount: params.editsCount,
 				copybookAccuracy: params.copybookAccuracy
 			});
 
@@ -1405,8 +1804,11 @@ async function applySrsReviewInsideTx(params: {
 	const isWrong = effectiveGrade === 1;
 	const nextTotalWrong = isWrong ? params.card.totalWrongCount + 1 : params.card.totalWrongCount;
 	const nextLapses = nextFsrs.lapses;
+	const effectiveLeechThreshold = ((params.card.leechResolvedCount ?? 0) + 1) * LEECH_THRESHOLD;
 	const nextIsLeech =
-		params.card.isLeech || nextLapses >= LEECH_THRESHOLD || nextTotalWrong >= LEECH_THRESHOLD;
+		params.card.isLeech ||
+		nextLapses >= effectiveLeechThreshold ||
+		nextTotalWrong >= effectiveLeechThreshold;
 
 	const nextWriteScore =
 		params.copybookAccuracy !== undefined
@@ -1418,6 +1820,10 @@ async function applySrsReviewInsideTx(params: {
 			? params.card.aiUsageVerifiedCount + 1
 			: params.card.aiUsageVerifiedCount;
 
+	const nextConfusedIds = params.confusedDistractorId
+		? Array.from(new Set([...(params.card.confusedWithIds ?? []), params.confusedDistractorId]))
+		: params.card.confusedWithIds;
+
 	const patch: Partial<SrsCard> = {
 		dueAt: nextFsrs.due.toISOString(),
 		stability: nextFsrs.stability,
@@ -1428,16 +1834,20 @@ async function applySrsReviewInsideTx(params: {
 		lapses: nextLapses,
 		state: nextFsrs.state as unknown as FsrsCardStateNum,
 		lastReviewAt: nowIso,
+		pendingFreezeOffsetMs: 0,
 		lastModality: params.modality,
 		lastExampleSentenceIndex: params.card.lastExampleSentenceIndex + 1,
 		kanjiWriteMasteryScore: nextWriteScore,
 		aiUsageVerifiedCount: nextAiCount,
 		totalWrongCount: nextTotalWrong,
 		isLeech: nextIsLeech,
+		leechNum: nextIsLeech ? 1 : 0,
 		leechFlaggedAt:
 			nextIsLeech && !params.card.leechFlaggedAt ? nowIso : params.card.leechFlaggedAt,
+		confusedWithIds: nextConfusedIds,
 		updatedAt: nowIso,
 		syncedAt: null,
+		syncPending: 1,
 		version: params.card.version + 1
 	};
 
@@ -1461,22 +1871,56 @@ async function applySrsReviewInsideTx(params: {
 		modality: params.modality,
 		responseTimeMs: params.responseTimeMs,
 		hintsUsedCount: params.hintsUsedCount,
+		editsCount: params.editsCount,
 		copybookAccuracy: params.copybookAccuracy,
 		confusedDistractorId: params.confusedDistractorId ?? null,
 		reviewedAt: nowIso,
-		syncedAt: null
+		syncedAt: null,
+		syncPending: 1
 	});
 
-	await bumpTodayHabitProgressInsideTx(!isWrong, Math.round(params.responseTimeMs / 1000), now);
+	const clampedCardSeconds = Math.min(90, Math.max(3, Math.round(params.responseTimeMs / 1000)));
+	await bumpTodayHabitProgressInsideTx(!isWrong, clampedCardSeconds, now);
 
 	if (isWrong) {
+		const pool = params.card.examplesPool ?? [];
+		const pickedExample =
+			pool.length > 0
+				? pool[params.card.lastExampleSentenceIndex % pool.length]
+				: undefined;
+		const autoClozeJp = pickedExample?.jpRuby ?? params.card.exampleRuby;
+		const autoTransVi =
+			pickedExample?.viText ?? params.card.exampleVi ?? params.card.meaningVi;
+
+		const resolvedFailedContext: GhostFailedContext | undefined = params.failedPromptContext
+			? {
+					...params.failedPromptContext,
+					confusedWithTargetId:
+						params.failedPromptContext.confusedWithTargetId ??
+						params.confusedDistractorId ??
+						undefined
+				}
+			: autoClozeJp
+				? {
+						clozeSentenceJp: autoClozeJp,
+						translationVi: autoTransVi,
+						nuanceHintVi: pickedExample?.nuanceHintVi ?? params.card.meaningVi,
+						confusedWithTargetId: params.confusedDistractorId ?? undefined
+					}
+				: params.confusedDistractorId
+					? { confusedWithTargetId: params.confusedDistractorId }
+					: undefined;
+
 		await recordWrongAnswerGhost({
 			targetType: params.card.targetType,
 			targetId: params.card.targetId,
 			headword: params.card.headword,
 			reading: params.card.reading,
+			sinoVi: params.card.sinoVi,
 			meaningVi: params.card.meaningVi,
 			promptContext: `Quên trong phiên ôn FSRS (${params.modality})`,
+			failedPromptContext: resolvedFailedContext,
+			confusedWithTargetId: params.confusedDistractorId ?? undefined,
 			source: 'srs'
 		});
 	}
@@ -1515,7 +1959,8 @@ async function bumpTodayHabitProgressInsideTx(
 					? (existingSession.completedAt ?? nowIso)
 					: existingSession.completedAt,
 			updatedAt: nowIso,
-			syncedAt: null
+			syncedAt: null,
+			syncPending: 1
 		});
 	} else {
 		await duroDb.dailySessions.add({
@@ -1534,15 +1979,20 @@ async function bumpTodayHabitProgressInsideTx(
 	}
 
 	if (settings.lastStudyDateLocal !== todayStr) {
+		const isProtectedByFreeze =
+			settings.vacationFreeze.isActive ||
+			settings.vacationFreeze.graceStudyDateLocal === todayStr;
 		const nextStreak =
-			settings.lastStudyDateLocal === yesterdayStr || settings.vacationFreeze.isActive
+			settings.lastStudyDateLocal === yesterdayStr || isProtectedByFreeze
 				? settings.streakDays + 1
-				: Math.max(1, settings.streakDays);
+				: 1;
 		await duroDb.userSettings.put({
 			...settings,
 			streakDays: nextStreak,
 			lastStudyDateLocal: todayStr,
-			updatedAt: nowIso
+			updatedAt: nowIso,
+			syncedAt: null,
+			syncPending: 1
 		});
 	}
 }
@@ -1553,8 +2003,10 @@ export async function submitSrsCardReview(params: {
 	modality: RecallModality;
 	responseTimeMs: number;
 	hintsUsedCount?: number;
+	editsCount?: number;
 	copybookAccuracy?: number;
 	confusedDistractorId?: string | null;
+	failedPromptContext?: GhostFailedContext;
 	sessionId?: string | null;
 	now?: Date;
 }): Promise<{ effectiveGrade: FsrsGradeNum; updatedCard: SrsCard } | null> {
@@ -1579,13 +2031,40 @@ export async function submitSrsCardReview(params: {
 				modality: params.modality,
 				responseTimeMs: params.responseTimeMs,
 				hintsUsedCount: params.hintsUsedCount ?? 0,
+				editsCount: params.editsCount,
 				copybookAccuracy: params.copybookAccuracy,
 				confusedDistractorId: params.confusedDistractorId,
+				failedPromptContext: params.failedPromptContext,
 				sessionId: params.sessionId,
 				now: params.now
 			});
 		}
 	);
+}
+
+async function promoteOldestQueuedGhostInsideTx(nowMs: number, nowIso: string): Promise<void> {
+	const hr = 3_600_000;
+	const settings = await duroDb.userSettings.get('default');
+	const maxActive = settings?.maxActiveGhosts ?? MAX_ACTIVE_GHOSTS;
+	const activeCount = await duroDb.ghostReviews.where('status').equals('active').count();
+	if (activeCount >= maxActive) return;
+
+	const slotsAvailable = maxActive - activeCount;
+	const oldestQueued = await duroDb.ghostReviews
+		.where('status')
+		.equals('queued')
+		.sortBy('createdAt');
+
+	const candidates = oldestQueued.filter((g) => !g.deletedAt).slice(0, slotsAvailable);
+	for (const candidate of candidates) {
+		await duroDb.ghostReviews.update(candidate.id, {
+			status: 'active',
+			dueAt: new Date(nowMs + 4 * hr).toISOString(),
+			updatedAt: nowIso,
+			syncedAt: null,
+			syncPending: 1
+		});
+	}
 }
 
 export async function submitGhostReview(params: {
@@ -1604,7 +2083,13 @@ export async function submitGhostReview(params: {
 
 	return duroDb.transaction(
 		'rw',
-		[duroDb.ghostReviews, duroDb.srsReviewLogs, duroDb.dailySessions, duroDb.userSettings],
+		[
+			duroDb.ghostReviews,
+			duroDb.srsCards,
+			duroDb.srsReviewLogs,
+			duroDb.dailySessions,
+			duroDb.userSettings
+		],
 		async () => {
 			const ghost = await duroDb.ghostReviews.get(params.ghostId);
 			if (!ghost) return null;
@@ -1638,10 +2123,12 @@ export async function submitGhostReview(params: {
 				slainAt: nextStatus === 'slain' ? nowIso : null,
 				updatedAt: nowIso,
 				syncedAt: null,
+				syncPending: 1,
 				version: ghost.version + 1
 			});
 
 			if (ghost.parentCardId) {
+				const parentCard = await duroDb.srsCards.get(ghost.parentCardId);
 				await duroDb.srsReviewLogs.add({
 					id: makeUuid(),
 					userId: null,
@@ -1649,46 +2136,31 @@ export async function submitGhostReview(params: {
 					sessionId: null,
 					isGhostReview: true,
 					rating: cleanSuccess ? 3 : 1,
-					stateBefore: 2,
+					stateBefore: parentCard?.state ?? 2,
 					dueBefore: ghost.dueAt,
-					stabilityBefore: 0,
-					difficultyBefore: 0,
+					stabilityBefore: parentCard?.stability ?? 0,
+					difficultyBefore: parentCard?.difficulty ?? 0,
 					elapsedDays: 0,
 					lastElapsedDays: 0,
 					scheduledDays: nextStatus === 'slain' ? 0 : nextStage === 2 ? 1 : 2,
-					learningStepsBefore: 0,
+					learningStepsBefore: parentCard?.learningSteps ?? 0,
 					modality: 'cloze_context',
 					responseTimeMs: params.responseTimeMs ?? 8_000,
 					hintsUsedCount: params.hintsUsedCount ?? 0,
 					reviewedAt: nowIso,
-					syncedAt: null
+					syncedAt: null,
+					syncPending: 1
 				});
 			}
 
-			await bumpTodayHabitProgressInsideTx(
-				cleanSuccess,
-				Math.round((params.responseTimeMs ?? 8_000) / 1000),
-				now
+			const clampedSeconds = Math.min(
+				90,
+				Math.max(3, Math.round((params.responseTimeMs ?? 8_000) / 1000))
 			);
+			await bumpTodayHabitProgressInsideTx(cleanSuccess, clampedSeconds, now);
 
 			if (nextStatus === 'slain') {
-				const settings = await duroDb.userSettings.get('default');
-				const maxActive = settings?.maxActiveGhosts ?? MAX_ACTIVE_GHOSTS;
-				const activeCount = await duroDb.ghostReviews.where('status').equals('active').count();
-				if (activeCount < maxActive) {
-					const oldestQueued = await duroDb.ghostReviews
-						.where('status')
-						.equals('queued')
-						.sortBy('createdAt');
-					const candidate = oldestQueued[0];
-					if (candidate) {
-						await duroDb.ghostReviews.update(candidate.id, {
-							status: 'active',
-							dueAt: new Date(nowMs + 4 * hr).toISOString(),
-							updatedAt: nowIso
-						});
-					}
-				}
+				await promoteOldestQueuedGhostInsideTx(nowMs, nowIso);
 			}
 
 			return {
@@ -1706,6 +2178,7 @@ export async function completeLeechClinicCure(params: {
 }): Promise<void> {
 	if (!hasIndexedDb()) return;
 	const now = new Date();
+	const nowMs = now.getTime();
 	const nowIso = now.toISOString();
 	const mnemonic = params.personalMnemonicVi.trim().slice(0, 1000);
 
@@ -1725,10 +2198,12 @@ export async function completeLeechClinicCure(params: {
 
 			await duroDb.errorBank.update(errEntry.id, {
 				isLeech: false,
+				leechNum: 0,
 				personalMnemonicVi: mnemonic || errEntry.personalMnemonicVi,
 				clinicCompletedAt: nowIso,
 				updatedAt: nowIso,
 				syncedAt: null,
+				syncPending: 1,
 				version: errEntry.version + 1
 			});
 
@@ -1740,14 +2215,20 @@ export async function completeLeechClinicCure(params: {
 						.first();
 
 			if (card) {
+				const wasUnseen = card.state === 0 || card.reps === 0;
 				await duroDb.srsCards.update(card.id, {
 					isLeech: false,
-					leechResolvedCount: card.leechResolvedCount + 1,
+					leechNum: 0,
+					leechResolvedCount: (card.leechResolvedCount ?? 0) + 1,
 					personalMnemonicVi: mnemonic || card.personalMnemonicVi,
+					state: wasUnseen ? 1 : card.state,
+					reps: wasUnseen ? Math.max(1, card.reps) : card.reps,
+					lastReviewAt: card.lastReviewAt ?? nowIso,
 					stability: Math.max(card.stability, 3.5),
-					dueAt: new Date(now.getTime() + 2 * 86_400_000).toISOString(),
+					dueAt: new Date(nowMs + 2 * 86_400_000).toISOString(),
 					updatedAt: nowIso,
 					syncedAt: null,
+					syncPending: 1,
 					version: card.version + 1
 				});
 			}
@@ -1763,15 +2244,18 @@ export async function completeLeechClinicCure(params: {
 
 			const ghostId = `ghost:${errEntry.targetType}:${errEntry.targetId}`;
 			const ghost = await duroDb.ghostReviews.get(ghostId);
-			if (ghost && ghost.status === 'active') {
+			if (ghost && (ghost.status === 'active' || ghost.status === 'queued')) {
 				await duroDb.ghostReviews.update(ghostId, {
 					status: 'slain',
 					consecutiveCorrect: 3,
 					slainAt: nowIso,
-					updatedAt: nowIso
+					updatedAt: nowIso,
+					syncedAt: null,
+					syncPending: 1
 				});
 			}
 
+			await promoteOldestQueuedGhostInsideTx(nowMs, nowIso);
 			await bumpTodayHabitProgressInsideTx(true, 180, now);
 		}
 	);
@@ -1785,82 +2269,163 @@ export async function getUserSettings(): Promise<UserUnifiedSettings> {
 	if (!hasIndexedDb()) return createDefaultUserSettings();
 	const found = await duroDb.userSettings.get('default');
 	if (found) return found;
-	const created = createDefaultUserSettings();
-	await duroDb.userSettings.put(created);
-	return created;
+	return createDefaultUserSettings();
 }
 
 export async function updateUserSettings(
 	patch: Partial<UserUnifiedSettings>
 ): Promise<UserUnifiedSettings> {
-	const current = await getUserSettings();
-	const updated: UserUnifiedSettings = {
-		...current,
-		...patch,
-		id: 'default',
-		updatedAt: new Date().toISOString()
-	};
-	if (hasIndexedDb()) {
-		await duroDb.userSettings.put(updated);
+	const nowIso = new Date().toISOString();
+	if (!hasIndexedDb()) {
+		const fallback = createDefaultUserSettings(nowIso);
+		return {
+			...fallback,
+			...patch,
+			vacationFreeze: patch.vacationFreeze
+				? { ...fallback.vacationFreeze, ...patch.vacationFreeze }
+				: fallback.vacationFreeze,
+			id: 'default',
+			updatedAt: nowIso
+		};
 	}
-	return updated;
+
+	return duroDb.transaction('rw', [duroDb.userSettings], async () => {
+		const current = (await duroDb.userSettings.get('default')) ?? createDefaultUserSettings(nowIso);
+		const updated: UserUnifiedSettings = {
+			...current,
+			...patch,
+			vacationFreeze: patch.vacationFreeze
+				? { ...current.vacationFreeze, ...patch.vacationFreeze }
+				: current.vacationFreeze,
+			id: 'default',
+			updatedAt: nowIso,
+			syncedAt: null,
+			syncPending: 1
+		};
+		await duroDb.userSettings.put(updated);
+		return updated;
+	});
 }
 
 export async function toggleVacationFreeze(
 	activate: boolean,
-	plannedDays = 3
+	plannedDays = 3,
+	now: Date = new Date()
 ): Promise<UserUnifiedSettings> {
-	const now = new Date();
 	const nowIso = now.toISOString();
-	const current = await getUserSettings();
+
+	if (!hasIndexedDb()) {
+		const fallback = createDefaultUserSettings(nowIso);
+		if (activate) {
+			const clampedDays = Math.max(1, Math.min(14, plannedDays));
+			return {
+				...fallback,
+				vacationFreeze: {
+					...fallback.vacationFreeze,
+					isActive: true,
+					startedAt: nowIso,
+					plannedEndAt: new Date(now.getTime() + clampedDays * 86_400_000).toISOString(),
+					plannedDays: clampedDays
+				}
+			};
+		}
+		return fallback;
+	}
 
 	if (activate) {
 		const clampedDays = Math.max(1, Math.min(14, plannedDays));
 		const plannedEndIso = new Date(now.getTime() + clampedDays * 86_400_000).toISOString();
-		return updateUserSettings({
-			vacationFreeze: {
-				isActive: true,
-				startedAt: nowIso,
-				plannedEndAt: plannedEndIso,
-				plannedDays: clampedDays,
-				accumulatedFreezeDays: current.vacationFreeze.accumulatedFreezeDays,
-				freezeOffsetMs: current.vacationFreeze.freezeOffsetMs
-			}
+		return duroDb.transaction('rw', [duroDb.userSettings], async () => {
+			const current =
+				(await duroDb.userSettings.get('default')) ?? createDefaultUserSettings(nowIso);
+			const nextSettings: UserUnifiedSettings = {
+				...current,
+				updatedAt: nowIso,
+				syncedAt: null,
+				syncPending: 1,
+				vacationFreeze: {
+					isActive: true,
+					startedAt: nowIso,
+					plannedEndAt: plannedEndIso,
+					plannedDays: clampedDays,
+					accumulatedFreezeDays: current.vacationFreeze.accumulatedFreezeDays,
+					freezeOffsetMs: current.vacationFreeze.freezeOffsetMs,
+					graceStudyDateLocal: current.vacationFreeze.graceStudyDateLocal ?? null
+				}
+			};
+			await duroDb.userSettings.put(nextSettings);
+			return nextSettings;
 		});
 	}
 
-	const startedMs = current.vacationFreeze.startedAt
-		? new Date(current.vacationFreeze.startedAt).getTime()
-		: now.getTime();
-	const frozenDurationMs = Math.max(0, now.getTime() - startedMs);
-	const frozenDays = Math.round(frozenDurationMs / 86_400_000);
-
-	if (hasIndexedDb() && frozenDurationMs > 60_000) {
-		await duroDb.transaction('rw', [duroDb.srsCards, duroDb.ghostReviews], async () => {
-			const cards = await duroDb.srsCards.toArray();
-			for (const c of cards) {
-				if (c.deletedAt || c.state === 0) continue;
-				const shiftedDue = new Date(new Date(c.dueAt).getTime() + frozenDurationMs).toISOString();
-				await duroDb.srsCards.update(c.id, { dueAt: shiftedDue, updatedAt: nowIso });
+	return duroDb.transaction(
+		'rw',
+		[duroDb.userSettings, duroDb.srsCards, duroDb.ghostReviews],
+		async () => {
+			const fresh =
+				(await duroDb.userSettings.get('default')) ?? createDefaultUserSettings(nowIso);
+			if (!fresh.vacationFreeze.isActive) {
+				return fresh;
 			}
-			const ghosts = await duroDb.ghostReviews.where('status').equals('active').toArray();
-			for (const g of ghosts) {
-				const shiftedDue = new Date(new Date(g.dueAt).getTime() + frozenDurationMs).toISOString();
-				await duroDb.ghostReviews.update(g.id, { dueAt: shiftedDue, updatedAt: nowIso });
-			}
-		});
-	}
 
-	return updateUserSettings({
-		vacationFreeze: {
-			isActive: false,
-			startedAt: null,
-			plannedEndAt: null,
-			plannedDays: current.vacationFreeze.plannedDays,
-			accumulatedFreezeDays: current.vacationFreeze.accumulatedFreezeDays + frozenDays,
-			freezeOffsetMs: current.vacationFreeze.freezeOffsetMs + frozenDurationMs
+			const clampedPlannedDays = Math.min(14, Math.max(1, fresh.vacationFreeze.plannedDays || 3));
+			const maxAllowedMs = clampedPlannedDays * 86_400_000;
+			const startedMs = fresh.vacationFreeze.startedAt
+				? new Date(fresh.vacationFreeze.startedAt).getTime()
+				: now.getTime();
+			const rawElapsedMs = Math.max(0, now.getTime() - startedMs);
+			const frozenDurationMs = Math.min(maxAllowedMs, rawElapsedMs);
+			const frozenDays = Math.round(frozenDurationMs / 86_400_000);
+
+			if (frozenDurationMs > 60_000) {
+				const cards = await duroDb.srsCards.toArray();
+				const updatedCards = cards
+					.filter((c) => !c.deletedAt && c.state !== 0)
+					.map((c) => ({
+						...c,
+						dueAt: new Date(new Date(c.dueAt).getTime() + frozenDurationMs).toISOString(),
+						pendingFreezeOffsetMs: (c.pendingFreezeOffsetMs ?? 0) + frozenDurationMs,
+						updatedAt: nowIso,
+						syncedAt: null,
+						syncPending: 1 as const
+					}));
+				if (updatedCards.length > 0) {
+					await duroDb.srsCards.bulkPut(updatedCards);
+				}
+
+				const ghosts = await duroDb.ghostReviews.where('status').equals('active').toArray();
+				if (ghosts.length > 0) {
+					await duroDb.ghostReviews.bulkPut(
+						ghosts.map((g) => ({
+							...g,
+							dueAt: new Date(new Date(g.dueAt).getTime() + frozenDurationMs).toISOString(),
+							updatedAt: nowIso,
+							syncedAt: null,
+							syncPending: 1 as const
+						}))
+					);
+				}
+			}
+
+			const nextSettings: UserUnifiedSettings = {
+				...fresh,
+				updatedAt: nowIso,
+				syncedAt: null,
+				syncPending: 1,
+				vacationFreeze: {
+					isActive: false,
+					startedAt: null,
+					plannedEndAt: null,
+					plannedDays: clampedPlannedDays,
+					accumulatedFreezeDays: fresh.vacationFreeze.accumulatedFreezeDays + frozenDays,
+					freezeOffsetMs: fresh.vacationFreeze.freezeOffsetMs + frozenDurationMs,
+					graceStudyDateLocal: formatLocalDate(now)
+				}
+			};
+			await duroDb.userSettings.put(nextSettings);
+			return nextSettings;
 		}
-	});
+	);
 }
 
 export async function applyBacklogRescueStrategy(
@@ -1893,7 +2458,12 @@ export async function applyBacklogRescueStrategy(
 				if (dayBucket === 0) continue;
 				const card = ranked[idx]!;
 				const nextDue = new Date(nowMs + dayBucket * day).toISOString();
-				await duroDb.srsCards.update(card.id, { dueAt: nextDue, updatedAt: nowIso });
+				await duroDb.srsCards.update(card.id, {
+					dueAt: nextDue,
+					updatedAt: nowIso,
+					syncedAt: null,
+					syncPending: 1
+				});
 				rescheduled++;
 			}
 			await updateUserSettings({ backlogRescueMode: 'retrievability_7d' });
@@ -1913,7 +2483,9 @@ export async function applyBacklogRescueStrategy(
 				const offsetDays = 3 + (idx % 10);
 				await duroDb.srsCards.update(card.id, {
 					dueAt: new Date(nowMs + offsetDays * day).toISOString(),
-					updatedAt: nowIso
+					updatedAt: nowIso,
+					syncedAt: null,
+					syncPending: 1
 				});
 			}
 			await updateUserSettings({ backlogRescueMode: 'safe_postpone' });
@@ -1935,7 +2507,9 @@ export async function applyBacklogRescueStrategy(
 			const offsetDays = 1 + Math.floor(idx / 15);
 			await duroDb.srsCards.update(card.id, {
 				dueAt: new Date(nowMs + offsetDays * day).toISOString(),
-				updatedAt: nowIso
+				updatedAt: nowIso,
+				syncedAt: null,
+				syncPending: 1
 			});
 		}
 		await updateUserSettings({ backlogRescueMode: 'micro_restart' });
@@ -1951,6 +2525,45 @@ export async function applyBacklogRescueStrategy(
 // 2-Tier Notebook (StudyFolder) & Card Management Helpers
 // =============================================================================
 
+async function validateAndResolveParentFolderId(
+	rawParentId: string | null | undefined,
+	selfFolderId?: string
+): Promise<string | null> {
+	const cleanParentId = typeof rawParentId === 'string' ? rawParentId.trim() : '';
+	if (!cleanParentId) return null;
+
+	if (selfFolderId && cleanParentId === selfFolderId) {
+		throw new Error('FOLDER_CYCLE_DETECTED: Sổ tay không thể tự trỏ làm thư mục cha của chính nó.');
+	}
+
+	if (!hasIndexedDb()) return cleanParentId;
+
+	const parent = await duroDb.studyFolders.get(cleanParentId);
+	if (!parent || parent.deletedAt) {
+		throw new Error('PARENT_FOLDER_NOT_FOUND: Thư mục cha không tồn tại hoặc đã bị xóa.');
+	}
+
+	if (parent.parentFolderId !== null) {
+		throw new Error(
+			'MAX_FOLDER_DEPTH_EXCEEDED: Sổ tay Duro chỉ hỗ trợ tối đa 2 tầng thư mục (Thư mục gốc → Thư mục con).'
+		);
+	}
+
+	if (selfFolderId) {
+		const existingChildren = await duroDb.studyFolders
+			.where('parentFolderId')
+			.equals(selfFolderId)
+			.toArray();
+		if (existingChildren.some((c) => !c.deletedAt)) {
+			throw new Error(
+				'MAX_FOLDER_DEPTH_EXCEEDED: Không thể chuyển thư mục gốc đang chứa thư mục con xuống tầng 2.'
+			);
+		}
+	}
+
+	return parent.id;
+}
+
 export async function createStudyFolder(params: {
 	name: string;
 	description?: string;
@@ -1960,22 +2573,40 @@ export async function createStudyFolder(params: {
 	icon?: string;
 }): Promise<StudyFolder> {
 	const nowIso = new Date().toISOString();
-	const count = hasIndexedDb() ? await duroDb.studyFolders.count() : 0;
-	const folder: StudyFolder = {
-		...makeSyncMeta(makeUuid(), nowIso),
-		name: params.name.trim() || 'Sổ tay mới',
-		description: params.description?.trim(),
-		parentFolderId: params.parentFolderId ?? null,
-		icon: params.icon ?? 'FolderHeart',
-		colorTag: params.colorTag ?? 'honey',
-		tags: params.tags ?? [],
-		isSystemDefault: false,
-		sortOrder: count + 1
-	};
-	if (hasIndexedDb()) {
-		await duroDb.studyFolders.add(folder);
+	if (!hasIndexedDb()) {
+		const cleanParent = params.parentFolderId?.trim() || null;
+		return {
+			...makeSyncMeta(makeUuid(), nowIso),
+			name: params.name.trim() || 'Sổ tay mới',
+			description: params.description?.trim(),
+			parentFolderId: cleanParent,
+			parentFolderKey: cleanParent ?? '',
+			icon: params.icon ?? 'FolderHeart',
+			colorTag: params.colorTag ?? 'honey',
+			tags: params.tags ?? [],
+			isSystemDefault: false,
+			sortOrder: 1
+		};
 	}
-	return folder;
+
+	return duroDb.transaction('rw', [duroDb.studyFolders], async () => {
+		const resolvedParentId = await validateAndResolveParentFolderId(params.parentFolderId);
+		const count = await duroDb.studyFolders.count();
+		const folder: StudyFolder = {
+			...makeSyncMeta(makeUuid(), nowIso),
+			name: params.name.trim() || 'Sổ tay mới',
+			description: params.description?.trim(),
+			parentFolderId: resolvedParentId,
+			parentFolderKey: resolvedParentId ?? '',
+			icon: params.icon ?? 'FolderHeart',
+			colorTag: params.colorTag ?? 'honey',
+			tags: params.tags ?? [],
+			isSystemDefault: false,
+			sortOrder: count + 1
+		};
+		await duroDb.studyFolders.add(folder);
+		return folder;
+	});
 }
 
 export async function updateStudyFolder(
@@ -1985,13 +2616,25 @@ export async function updateStudyFolder(
 	>
 ): Promise<void> {
 	if (!hasIndexedDb()) return;
-	const existing = await duroDb.studyFolders.get(folderId);
-	if (!existing) return;
-	await duroDb.studyFolders.update(folderId, {
-		...patch,
-		updatedAt: new Date().toISOString(),
-		syncedAt: null,
-		version: existing.version + 1
+	await duroDb.transaction('rw', [duroDb.studyFolders], async () => {
+		const existing = await duroDb.studyFolders.get(folderId);
+		if (!existing) return;
+
+		const nextParentId =
+			'parentFolderId' in patch
+				? await validateAndResolveParentFolderId(patch.parentFolderId, folderId)
+				: existing.parentFolderId;
+
+		await duroDb.studyFolders.update(folderId, {
+			...patch,
+			...(patch.name !== undefined ? { name: patch.name.trim() || existing.name } : {}),
+			parentFolderId: nextParentId,
+			parentFolderKey: nextParentId ?? '',
+			updatedAt: new Date().toISOString(),
+			syncedAt: null,
+			syncPending: 1,
+			version: existing.version + 1
+		});
 	});
 }
 
@@ -2005,7 +2648,13 @@ export async function deleteStudyFolder(folderId: string): Promise<void> {
 
 		const children = await duroDb.studyFolders.where('parentFolderId').equals(folderId).toArray();
 		for (const child of children) {
-			await duroDb.studyFolders.update(child.id, { parentFolderId: null, updatedAt: nowIso });
+			await duroDb.studyFolders.update(child.id, {
+				parentFolderId: null,
+				parentFolderKey: '',
+				updatedAt: nowIso,
+				syncedAt: null,
+				syncPending: 1
+			});
 		}
 
 		const cardsInFolder = await duroDb.srsCards.where('folderIds').equals(folderId).toArray();
@@ -2013,14 +2662,18 @@ export async function deleteStudyFolder(folderId: string): Promise<void> {
 			const remaining = c.folderIds.filter((id) => id !== folderId);
 			await duroDb.srsCards.update(c.id, {
 				folderIds: remaining.length > 0 ? remaining : [SYSTEM_DEFAULT_FOLDER_ID],
-				updatedAt: nowIso
+				updatedAt: nowIso,
+				syncedAt: null,
+				syncPending: 1
 			});
 		}
 
 		await duroDb.studyFolders.update(folderId, {
 			deletedAt: nowIso,
+			activeNum: 0,
 			updatedAt: nowIso,
-			syncedAt: null
+			syncedAt: null,
+			syncPending: 1
 		});
 	});
 }
@@ -2045,10 +2698,13 @@ export async function updateSrsCardMetadata(
 	if (!hasIndexedDb()) return;
 	const card = await duroDb.srsCards.get(cardId);
 	if (!card) return;
+	const nextSuspended = patch.isSuspended ?? card.isSuspended;
 	await duroDb.srsCards.update(cardId, {
 		...patch,
+		suspendedNum: nextSuspended ? 1 : 0,
 		updatedAt: new Date().toISOString(),
 		syncedAt: null,
+		syncPending: 1,
 		version: card.version + 1
 	});
 }
@@ -2059,17 +2715,25 @@ export async function deleteSrsCard(cardId: string): Promise<void> {
 	await duroDb.transaction('rw', [duroDb.srsCards, duroDb.ghostReviews], async () => {
 		await duroDb.srsCards.update(cardId, {
 			deletedAt: nowIso,
+			activeNum: 0,
 			updatedAt: nowIso,
-			syncedAt: null
+			syncedAt: null,
+			syncPending: 1
 		});
 		const ghosts = await duroDb.ghostReviews.where('parentCardId').equals(cardId).toArray();
 		for (const g of ghosts) {
-			await duroDb.ghostReviews.update(g.id, { status: 'dismissed', updatedAt: nowIso });
+			await duroDb.ghostReviews.update(g.id, {
+				status: 'dismissed',
+				updatedAt: nowIso,
+				syncedAt: null,
+				syncPending: 1
+			});
 		}
 	});
 }
 
 export async function clearAllStudyDataForTesting(): Promise<void> {
 	if (!hasIndexedDb()) return;
+	seedInFlight = null;
 	await Promise.all(duroDb.tables.map((t) => t.clear()));
 }

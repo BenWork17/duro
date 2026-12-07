@@ -14,20 +14,20 @@
 	interface Props {
 		open?: boolean;
 		isOpen?: boolean;
-		onClose: () => void;
+		onClose?: () => void;
 		onSelect: (char: string) => void;
 		onSubmitSearch?: (query: string) => void;
 	}
 
 	let {
-		open = $bindable(),
+		open = $bindable(false),
 		isOpen,
 		onClose,
 		onSelect,
 		onSubmitSearch
 	}: Props = $props();
 
-	const isVisible = $derived(isOpen !== undefined ? isOpen : open !== undefined ? open : true);
+	const isVisible = $derived(isOpen !== undefined ? isOpen : open);
 
 	let drawnStrokes = $state<FreeformStrokePayload[]>([]);
 	let candidates = $state.raw<HandwritingCandidate[]>([]);
@@ -64,6 +64,9 @@
 				if (!data) return;
 				if (data.type === 'ready') {
 					indexedCount = data.indexedCount;
+					if (drawnStrokes.length > 0) {
+						dispatchRecognition(drawnStrokes);
+					}
 					return;
 				}
 				if (data.type === 'result' && data.seq >= reqSeq) {
@@ -132,6 +135,7 @@
 	}
 
 	function clearCanvas() {
+		reqSeq += 1;
 		drawnStrokes = [];
 		candidates = [];
 		tookMs = 0;
@@ -144,10 +148,8 @@
 	}
 
 	function handleClose() {
-		if (open !== undefined) {
-			open = false;
-		}
-		onClose();
+		open = false;
+		onClose?.();
 	}
 
 	function handleSearchComposed() {
@@ -349,7 +351,7 @@
 									</span>
 									<span
 										data-hanviet-badge
-										class="mt-1 line-clamp-1 text-[10px] font-bold tracking-tight text-brand-yellow-active"
+										class="mt-1 line-clamp-1 text-[10px] font-bold tracking-tight text-brand-yellow-text"
 									>
 										{item.sinoVi}
 									</span>
@@ -398,7 +400,7 @@
 										}}
 										class="flex cursor-pointer items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow"
 									>
-										<Sparkles class="h-3.5 w-3.5 text-brand-yellow-active" />
+										<Sparkles class="h-3.5 w-3.5 text-brand-yellow-text" />
 										Tập chép
 									</button>
 								{/if}

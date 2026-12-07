@@ -2,6 +2,7 @@
 	import { Check, ExternalLink, Sparkles, Star, Volume2, X } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import { saveItemToSrs } from '$db/duro-db';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
@@ -9,6 +10,8 @@
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 
 	let savedJustNow = $state(false);
+	let popoverEl = $state<HTMLDivElement | null>(null);
+	let selectionTimer: ReturnType<typeof setTimeout> | null = null;
 
 	$effect(() => {
 		// Reset saved badge whenever selected text changes
@@ -16,16 +19,50 @@
 		savedJustNow = false;
 	});
 
+	// Auto-close popover on route navigation
+	let lastUrl = '';
+	$effect(() => {
+		const currentUrl = page.url.href;
+		if (lastUrl && lastUrl !== currentUrl && quickLookup.isOpen) {
+			quickLookup.close();
+		}
+		lastUrl = currentUrl;
+	});
+
+	$effect(() => {
+		return () => {
+			if (selectionTimer) clearTimeout(selectionTimer);
+		};
+	});
+
+	function scheduleSelectionCheck(delayMs = 25) {
+		if (selectionTimer) clearTimeout(selectionTimer);
+		selectionTimer = setTimeout(() => {
+			quickLookup.handleDocumentSelection();
+		}, delayMs);
+	}
+
+	const hasResolvedMeaning = $derived(
+		Boolean(
+			quickLookup.matchedVocab?.sensesVi?.[0]?.glossesVi?.length ||
+				quickLookup.matchedKanji?.meaningVi ||
+				quickLookup.tokenHint?.shortGlossVi
+		)
+	);
+
 	const popoverPosition = $derived.by(() => {
 		if (typeof window === 'undefined') {
 			return { top: 80, left: 24 };
 		}
-		const maxLeft = Math.max(16, window.innerWidth - 348);
+		const popW = Math.min(332, window.innerWidth - 24);
+		const popH = popoverEl?.offsetHeight ?? 196;
+		const bottomSafePad = window.innerWidth < 768 ? 76 : 16;
+		const maxLeft = Math.max(12, window.innerWidth - popW - 12);
 		const left = Math.min(maxLeft, Math.max(12, quickLookup.anchor.left));
 		const preferBelow = quickLookup.anchor.bottom + 10;
 		const top =
-			preferBelow + 210 > window.innerHeight
-				? Math.max(12, quickLookup.anchor.top - 196)
+			preferBelow + popH + bottomSafePad > window.innerHeight
+				? Math.max(12, quickLookup.anchor.top - popH - 10)
 				: preferBelow;
 		return { top, left };
 	});
@@ -59,7 +96,7 @@
 	);
 
 	async function handleSaveQuick() {
-		if (savedJustNow) return;
+		if (savedJustNow || quickLookup.isLoading || !hasResolvedMeaning) return;
 		await saveItemToSrs({
 			targetType: quickLookup.matchedKanji && !quickLookup.matchedVocab ? 'kanji' : 'vocab',
 			targetId:
@@ -93,8 +130,22 @@
 	}
 </script>
 
+<svelte:window
+	onscroll={() => {
+		if (quickLookup.isOpen) quickLookup.close();
+	}}
+/>
+
 <svelte:document
-	onmouseup={() => setTimeout(() => quickLookup.handleDocumentSelection(), 15)}
+	onpointerdown={(e) => {
+		if (!quickLookup.isOpen) return;
+		const target = e.target as Element | null;
+		if (!target?.closest('[data-quick-lookup-popover]')) {
+			quickLookup.close();
+		}
+	}}
+	onmouseup={() => scheduleSelectionCheck(15)}
+	ontouchend={() => scheduleSelectionCheck(120)}
 	onkeydown={(e) => {
 		if (e.key === 'Escape' && quickLookup.isOpen) {
 			quickLookup.close();
@@ -104,6 +155,7 @@
 
 {#if quickLookup.isOpen}
 	<div
+		bind:this={popoverEl}
 		data-quick-lookup-popover
 		style="top: {popoverPosition.top}px; left: {popoverPosition.left}px;"
 		class="fixed z-50 w-[332px] max-w-[calc(100vw-24px)] rounded-2xl border border-border-strong bg-bg-surface p-3.5 shadow-[var(--shadow-card-hover)]"
@@ -168,7 +220,8 @@
 			<button
 				type="button"
 				onclick={handleSaveQuick}
-				class="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border py-1.5 text-[11px] font-semibold transition-colors {savedJustNow
+				disabled={quickLookup.isLoading || (!hasResolvedMeaning && !savedJustNow)}
+				class="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 {savedJustNow
 					? 'border-brand-yellow bg-brand-yellow text-text-on-yellow'
 					: 'border-border-default bg-bg-subtle text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 			>

@@ -7,8 +7,42 @@ import (
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 )
 
+func splitPosTags(pt string) []string {
+	if pt == "" {
+		return nil
+	}
+	parts := strings.FieldsFunc(pt, func(r rune) bool {
+		return r == ',' || r == ';' || r == ' ' || r == '\t'
+	})
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if t := strings.TrimSpace(p); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func hasPosTag(pt, target string) bool {
+	for _, tok := range splitPosTags(pt) {
+		if tok == target {
+			return true
+		}
+	}
+	return false
+}
+
+func hasPosTagPrefix(pt, prefix string) bool {
+	for _, tok := range splitPosTags(pt) {
+		if tok == prefix || strings.HasPrefix(tok, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // NormalizePosGroup normalizes Duro posGroup or JMdict posTag strings into one of:
-// "godan" | "ichidan" | "suru" | "kuru" | "adj-i" | "adj-na".
+// "godan" | "ichidan" | "suru" | "kuru" | "adj-i" | "adj-na" (or "" for non-conjugatable POS).
 func NormalizePosGroup(headword, readingHira, posGroup, posTag string) string {
 	pg := strings.ToLower(strings.TrimSpace(posGroup))
 	pt := strings.ToLower(strings.TrimSpace(posTag))
@@ -22,28 +56,45 @@ func NormalizePosGroup(headword, readingHira, posGroup, posTag string) string {
 		return "suru"
 	case "vk":
 		return "kuru"
-	case "adj_i", "i-adj":
+	case "adj_i", "i-adj", "adj-ix":
 		return "adj-i"
 	case "adj_na", "na-adj":
 		return "adj-na"
+	case "noun", "n", "adverb", "adv", "particle", "prt", "aux", "prenominal",
+		"conjunction", "interjection", "prefix", "suffix", "symbol", "whitespace", "other":
+		switch {
+		case hasPosTag(pt, "vs") || hasPosTagPrefix(pt, "vs-"):
+			return "suru"
+		case hasPosTag(pt, "adj-na"):
+			return "adj-na"
+		case hasPosTagPrefix(pt, "adj-i"):
+			return "adj-i"
+		default:
+			return ""
+		}
 	}
 	if strings.HasPrefix(pg, "v5") {
 		return "godan"
 	}
 
 	switch {
-	case pt == "v1" || strings.HasPrefix(pt, "v1-"):
+	case hasPosTag(pt, "v1") || hasPosTagPrefix(pt, "v1-"):
 		return "ichidan"
-	case strings.HasPrefix(pt, "v5"):
+	case hasPosTagPrefix(pt, "v5"):
 		return "godan"
-	case pt == "vk":
+	case hasPosTag(pt, "vk"):
 		return "kuru"
-	case strings.HasPrefix(pt, "vs"):
+	case hasPosTag(pt, "vs") || hasPosTagPrefix(pt, "vs-"):
 		return "suru"
-	case strings.HasPrefix(pt, "adj-i") || pt == "adj-ix":
+	case hasPosTagPrefix(pt, "adj-i"):
 		return "adj-i"
-	case strings.HasPrefix(pt, "adj-na"):
+	case hasPosTag(pt, "adj-na"):
 		return "adj-na"
+	case hasPosTag(pt, "n") || hasPosTag(pt, "adv") || hasPosTag(pt, "prt") ||
+		hasPosTag(pt, "conj") || hasPosTag(pt, "int") || hasPosTag(pt, "pn") ||
+		hasPosTag(pt, "num") || hasPosTag(pt, "ctr") || hasPosTag(pt, "pref") ||
+		hasPosTag(pt, "suf") || hasPosTag(pt, "exp"):
+		return ""
 	}
 
 	// Heuristic fallback from headword/reading when callers omit explicit posGroup
@@ -68,7 +119,7 @@ func NormalizePosGroup(headword, readingHira, posGroup, posTag string) string {
 }
 
 // Conjugate deterministically generates all 15 canonical conjugation forms for Japanese
-// verbs (godan all 9 endings + 行く/ある exceptions, ichidan, suru, kuru) and adjectives
+// verbs (godan all 9 endings + 行く/ある/問う exceptions, ichidan, suru, kuru) and adjectives
 // (adj-i + いい/よい exception, adj-na).
 //
 // Matches dict.Repository.SetConjugator signature 1:1.
@@ -149,23 +200,36 @@ func conjugateGodan15(hw, rd, posTag string) []contracts.ConjugationForm {
 		return nil
 	}
 
-	// Special sokuonbin exception for 行く (いく / ゆく) and compounds ending in 行く (e.g. 持って行く)
+	// Special sokuonbin exception for 行く (いく / ゆく) and compounds ending in 行く / ていく / でいく (e.g. 持って行く, 連れていく)
 	pt := strings.ToLower(strings.TrimSpace(posTag))
-	isIku := pt == "v5k-s" ||
+	isIku := hasPosTag(pt, "v5k-s") ||
 		strings.HasSuffix(hw, "行く") ||
 		strings.HasSuffix(hw, "ゆく") ||
-		((hw == "いく" || rd == "いく" || rd == "ゆく") && ending == 'く')
+		(strings.HasSuffix(hw, "いく") && (hw == "いく" || strings.HasSuffix(hw, "ていく") || strings.HasSuffix(hw, "でいく"))) ||
+		((rd == "いく" || rd == "ゆく" || strings.HasSuffix(rd, "ていく") || strings.HasSuffix(rd, "でいく")) && ending == 'く')
 	if isIku {
 		row.teSuf = "って"
 		row.taSuf = "った"
 		row.taraSuf = "ったら"
 	}
 
+	// Special u-onbin exception for 問う / 請う / 乞う / 厭う (v5u-s) -> 問うて / 問うた / 問うたら
+	isUOnbin := hasPosTag(pt, "v5u-s") ||
+		hw == "問う" || strings.HasSuffix(hw, "問う") ||
+		hw == "請う" || strings.HasSuffix(hw, "請う") ||
+		hw == "乞う" || strings.HasSuffix(hw, "乞う") ||
+		hw == "厭う" || strings.HasSuffix(hw, "厭う")
+	if isUOnbin && ending == 'う' {
+		row.teSuf = "うて"
+		row.taSuf = "うた"
+		row.taraSuf = "うたら"
+	}
+
 	// Special negative exception for ある / 有る / 在る (v5r-i) -> ない
-	isAru := pt == "v5r-i" || ((hw == "ある" || hw == "有る" || hw == "在る") && rd == "ある")
+	isAru := hasPosTag(pt, "v5r-i") || ((hw == "ある" || hw == "有る" || hw == "在る") && rd == "ある")
 
 	// Special polite/imperative exception for 5 honorific -aru verbs (いらっしゃる, おっしゃる, くださる, なさる, ござる)
-	isHonorificAru := pt == "v5aru" ||
+	isHonorificAru := hasPosTag(pt, "v5aru") ||
 		rd == "いらっしゃる" || rd == "おっしゃる" || rd == "くださる" || rd == "なさる" || rd == "ござる"
 
 	iStemHw := hwStem + row.iKana
@@ -179,21 +243,23 @@ func conjugateGodan15(hw, rd, posTag string) []contracts.ConjugationForm {
 		impRd = rdStem + "い"
 	}
 
+	endStr := string(ending)
 	negHw := hwStem + row.aKana + "ない"
 	negRd := rdStem + row.aKana + "ない"
+	negFormula := "Đổi đuôi -" + endStr + " sang cột -a (" + row.aKana + ") + ない"
 	if isAru {
 		negHw = "ない"
 		negRd = "ない"
+		negFormula = "Ngoại lệ bất quy tắc: phủ định của ある là ない (không dùng あらない)"
 	}
 
 	causPassHw := hwStem + row.aKana + "せられる"
 	causPassRd := rdStem + row.aKana + "せられる"
 
-	endStr := string(ending)
 	return []contracts.ConjugationForm{
 		makeForm("dictionary", "辞書形", "Thể từ điển (Nguyên mẫu)", hw, rd, "Nguyên mẫu động từ nhóm I (-"+endStr+")"),
 		makeForm("polite", "ます形", "Thể lịch sự (～ます)", iStemHw+"ます", iStemRd+"ます", "Đổi đuôi -"+endStr+" sang cột -i ("+row.iKana+") + ます"),
-		makeForm("negative", "ない形", "Thể phủ định (～ない)", negHw, negRd, "Đổi đuôi -"+endStr+" sang cột -a ("+row.aKana+") + ない"),
+		makeForm("negative", "ない形", "Thể phủ định (～ない)", negHw, negRd, negFormula),
 		makeForm("past", "た形", "Thể quá khứ (～た)", hwStem+row.taSuf, rdStem+row.taSuf, "Biến âm đuôi -"+endStr+" -> "+row.taSuf),
 		makeForm("te", "て形", "Thể nối tiếp (～て)", hwStem+row.teSuf, rdStem+row.teSuf, "Biến âm đuôi -"+endStr+" -> "+row.teSuf),
 		makeForm("potential", "可能形", "Thể khả năng (Có thể)", hwStem+row.eKana+"る", rdStem+row.eKana+"る", "Đổi đuôi -"+endStr+" sang cột -e ("+row.eKana+") + る"),
@@ -291,13 +357,33 @@ func conjugateKuru15(hw, rd string) []contracts.ConjugationForm {
 	}
 }
 
+func isIrregularIiAdjective(hw, rd string) bool {
+	if hw == "いい" || hw == "よい" || hw == "良い" {
+		return true
+	}
+	// Reject non-いい adjectives whose stem ends in い (e.g. かわいい / 可愛い -> かわいかった!)
+	if strings.HasSuffix(rd, "かわいい") || strings.HasSuffix(hw, "可愛い") {
+		return false
+	}
+	for _, suf := range []string{
+		"かっこいい", "カッコいい", "がいい", "もいい", "はいい",
+		"ていい", "でいい", "ばいい", "らいい", "といい",
+		"ちょうどいい", "気持ちいい", "心地いい", "運がいい", "仲がいい", "頭がいい",
+	} {
+		if strings.HasSuffix(hw, suf) || strings.HasSuffix(rd, suf) {
+			return true
+		}
+	}
+	return strings.HasSuffix(hw, "良い") && (strings.HasSuffix(rd, "いい") || strings.HasSuffix(rd, "よい"))
+}
+
 func conjugateAdjI15(hw, rd string) []contracts.ConjugationForm {
 	// Irregular いい / よい (and compounds like かっこいい / 頭がいい / 良い)
 	var hwStem, rdStem string
 	isIi := false
 
 	switch {
-	case strings.HasSuffix(hw, "いい") && strings.HasSuffix(rd, "いい"):
+	case isIrregularIiAdjective(hw, rd) && strings.HasSuffix(hw, "いい") && strings.HasSuffix(rd, "いい"):
 		hwStem = strings.TrimSuffix(hw, "いい") + "よ"
 		rdStem = strings.TrimSuffix(rd, "いい") + "よ"
 		isIi = true

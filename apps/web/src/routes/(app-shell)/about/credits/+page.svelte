@@ -103,7 +103,7 @@
 	<!-- Open Lexicographical & Vector Datasets -->
 	<section class="space-y-3">
 		<div class="flex items-center gap-2 px-1">
-			<Scale class="h-4 w-4 text-brand-yellow-active" />
+			<Scale class="h-4 w-4 text-brand-yellow-text" />
 			<h2 class="text-sm font-extrabold tracking-wide text-text-primary uppercase">
 				Các Bộ Dữ Liệu Từ Điển, Hán Tự & Câu Mẫu Mở
 			</h2>
@@ -132,7 +132,7 @@
 							href={src.url}
 							target="_blank"
 							rel="noopener noreferrer"
-							class="inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-active hover:underline"
+							class="inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-text hover:underline"
 						>
 							Xem giấy phép gốc
 							<ExternalLink class="h-3 w-3" />
@@ -146,7 +146,7 @@
 	<!-- Open-Source Software Engines & Original Content Pledge -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-			<BookCheck class="h-4 w-4 text-brand-yellow-active" />
+			<BookCheck class="h-4 w-4 text-brand-yellow-text" />
 			<h2>Thư Viện Mã Nguồn Mở & Nội Dung Sư Phạm Gốc Duro</h2>
 		</div>
 

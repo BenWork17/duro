@@ -9,6 +9,11 @@
 		Volume2
 	} from '@lucide/svelte';
 	import {
+		cancelJapaneseSpeech,
+		getJapaneseVoices,
+		isJapaneseTtsSupported
+	} from '$japanese/tts';
+	import {
 		uiPrefs,
 		type FsrsRetentionPreset,
 		type KanjiGradingProfile
@@ -51,24 +56,27 @@
 
 	let jaVoices = $state<SpeechSynthesisVoice[]>([]);
 	let savedNotice = $state(false);
+	let savedNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 
 	$effect(() => {
-		if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+		void uiPrefs.syncWithDexie();
+		if (!isJapaneseTtsSupported()) return;
 		const loadVoices = () => {
-			jaVoices = window.speechSynthesis
-				.getVoices()
-				.filter((v) => v.lang.toLowerCase().startsWith('ja'));
+			jaVoices = getJapaneseVoices();
 		};
 		loadVoices();
-		window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+		window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
 		return () => {
-			window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+			window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+			if (savedNoticeTimer) clearTimeout(savedNoticeTimer);
+			cancelJapaneseSpeech();
 		};
 	});
 
 	function flashSaved() {
 		savedNotice = true;
-		setTimeout(() => {
+		if (savedNoticeTimer) clearTimeout(savedNoticeTimer);
+		savedNoticeTimer = setTimeout(() => {
 			savedNotice = false;
 		}, 1600);
 	}
@@ -104,7 +112,7 @@
 	<!-- 1. JLPT Target Level -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-			<Target class="h-4 w-4 text-brand-yellow-active" />
+			<Target class="h-4 w-4 text-brand-yellow-text" />
 			<h2>Cấp độ Mục tiêu JLPT (Hiển thị trên Vòng tiến độ Hồ sơ & Gia sư AI)</h2>
 		</div>
 
@@ -131,7 +139,7 @@
 	<!-- 2. FSRS Desired Retention (85% / 90% / 93%) -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-			<BrainCircuit class="h-4 w-4 text-brand-yellow-active" />
+			<BrainCircuit class="h-4 w-4 text-brand-yellow-text" />
 			<h2>Mức Duy Trì Trí Nhớ Mục Tiêu Thuật Toán FSRS v5</h2>
 		</div>
 
@@ -158,7 +166,7 @@
 	<!-- 3. Display, Furigana, Han-Viet, Quick-Lookup & Kanji Copybook Grading -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-			<Eye class="h-4 w-4 text-brand-yellow-active" />
+			<Eye class="h-4 w-4 text-brand-yellow-text" />
 			<h2>Hiển thị Tiếng Nhật & Tương tác Thông minh</h2>
 		</div>
 
@@ -294,7 +302,7 @@
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-				<Volume2 class="h-4 w-4 text-brand-yellow-active" />
+				<Volume2 class="h-4 w-4 text-brand-yellow-text" />
 				<h2>Giọng đọc & Tốc độ Phát âm Tiếng Nhật (ja-JP TTS)</h2>
 			</div>
 

@@ -26,7 +26,8 @@
 | :--- | :---: | :--- |
 | `--color-brand-yellow` | `#F5B800` | Màu chủ đạo (Logo Duro, nút hành động chính, vòng tiến độ, chấm nét 1) |
 | `--color-brand-yellow-hover` | `#D99B00` | Trạng thái hover của nút chính |
-| `--color-brand-yellow-active` | `#B47B00` | Trạng thái nhấn (pressed) & chữ/nhãn nhấn màu vàng sẫm trên nền trắng (`>= 4.6:1`) |
+| `--color-brand-yellow-active` | `#C28800` | Màu nền nút chính trạng thái nhấn (`:active` / pressed) đi kèm chữ `#1C1917` (`6.70:1` WCAG AA+) |
+| `--color-brand-yellow-text` | `#854D0E` | Chữ, link, nhãn Hán Việt và icon tông vàng đậm trên nền sáng (`7.05:1` trên `#FFFFFF`, `6.57:1` trên `#FAF6EA` — chuẩn WCAG AA/AAA) |
 | `--color-brand-yellow-bright` | `#FACC15` | Điểm nhấn phụ (icon sao đã lưu Sổ tay, huy hiệu Streak) |
 
 ### 2.3. Màu chữ & Quy tắc Tương phản Sinh tử (WCAG AAA)
@@ -34,13 +35,13 @@
 | :--- | :---: | :--- |
 | `--color-text-primary` | `#1C1917` | Mực chính (mục từ Kanji, tiêu đề, nghĩa chính, nét bút viết tay) |
 | `--color-text-secondary` | `#57534E` | Mô tả phụ, câu dịch ví dụ, Furigana `<rt>`, nhãn mục |
-| `--color-text-muted` | `#78716C` | Placeholder tìm kiếm, bóng mờ Kanji mẫu, thời gian lịch sử |
+| `--color-text-muted` | `#5F5953` | Placeholder tìm kiếm, bóng mờ Kanji mẫu, thời gian lịch sử (`6.39:1` trên `#FAF6EA` WCAG AA+) |
 | `--color-text-on-yellow` | `#1C1917` | **BẮT BUỘC** dùng cho mọi chữ & icon đặt trên nền vàng (`~10.4:1` WCAG AAA) |
 
 > [!CAUTION]
 > **QUY TẮC TƯƠNG PHẢN BẮT BUỘC (KIỂM ĐỊNH TỰ ĐỘNG BẰNG AXE PLAYWRIGHT):**
-> - **CẤM TUYỆT ĐỐI** đặt chữ hoặc icon màu trắng (`#FFFFFF`) trên bất kỳ nền màu vàng nào (`#F5B800`, `#FACC15`, `#FEF3C7`, `#FEF9C3`). Mọi nội dung trên nền vàng bắt buộc dùng `--color-text-on-yellow` (`#1C1917`).
-> - Khi cần chữ nhấn tông vàng trên nền trắng, bắt buộc dùng `--color-brand-yellow-active` (`#B47B00` hoặc `#A16207`).
+> - **CẤM TUYỆT ĐỐI** đặt chữ hoặc icon màu trắng (`#FFFFFF`) trên bất kỳ nền màu vàng nào (`#F5B800`, `#FACC15`, `#C28800`, `#FEF3C7`, `#FEF9C3`). Mọi nội dung trên nền vàng bắt buộc dùng `--color-text-on-yellow` (`#1C1917`).
+> - Tách biệt rõ hai vai trò: dùng `--color-brand-yellow-text` (`#854D0E`, lớp `text-brand-yellow-text`) cho chữ/icon/nhãn Hán Việt trên nền sáng; chỉ dùng `--color-brand-yellow-active` (`#C28800`, lớp `active:bg-brand-yellow-active`) cho nền nút bấm khi nhấn giữ.
 
 ### 2.4. Đường viền, Ngữ nghĩa & Cấp độ JLPT
 - **Borders:** `--color-border-default: #EDE6D6` · `--color-border-strong: #D6CCB8` · `--color-border-focus: #F5B800` (kèm vòng sáng `0 0 0 4px rgba(245, 184, 0, 0.22)`).
@@ -52,7 +53,7 @@ Dùng thống nhất trên Bản đồ Độ phủ Kanji/Từ vựng, Đồ th�
 
 | Cấp | Mã trạng thái | Điều kiện FSRS v5 | Màu nền | Màu viền | Màu chữ |
 | :-: | :--- | :--- | :---: | :---: | :---: |
-| **0** | `unseen` *(Chưa học)* | Chưa có trong `srsCards` | `#FAF6EA` | `#EDE6D6` | `#78716C` |
+| **0** | `unseen` *(Chưa học)* | Chưa có trong `srsCards` | `#FAF6EA` | `#EDE6D6` | `#5F5953` |
 | **1** | `learning` *(Đang làm quen)* | Stability $S < 3$ ngày | `#E0F2FE` | `#7DD3FC` | `#075985` |
 | **2** | `memorizing` *(Đang ghi nhớ)* | $3 \le S < 21$ ngày | `#FEF3C7` | `#F5B800` | **`#1C1917`** |
 | **3** | `fading_due` *(Sắp quên / Có Ghost)* | Retrievability $R < 88\%$ hoặc có Ghost | `#FFEDD5` | `#EA580C` | `#9A3412` |
@@ -76,8 +77,8 @@ Dùng thống nhất trên Bản đồ Độ phủ Kanji/Từ vựng, Đồ th�
 
 Thay cho header truyền thống rời rạc, Duro v3.0 sử dụng khung **Hybrid App Shell 3 vùng** giữ cố định không unmount khi chuyển route trong `(app-shell)`:
 
-1. **Vùng 1 — Left Navigation Rail (`232px` mở rộng ⇄ `72px` thu gọn, phím `[`):**
-   - Nền trắng ấm `#FAF6EA` / `#FFFFFF`, viền phải `#EDE6D6`.
+1. **Vùng 1 — Left Navigation Rail (`232px` mở rộng ⇄ `72px` thu gọn, phím `[`, Zero-CLS):**
+   - Nền trắng ấm `#FAF6EA` / `#FFFFFF`, viền phải `#EDE6D6`; thuộc tính `html[data-rail="collapsed"]` giữ cứng chiều rộng `72px` và ẩn nhãn văn bản ngay từ khung hình đầu tiên trước khi JS hydrate (`CLS = 0.000`).
    - Gồm Logo **Duro** (`#F5B800` + chữ `#1C1917`) và các nhóm điều hướng cốt lõi: `Tổng quan` (`/`), `Tra cứu` (`/search`), `Dịch & Tách từ` (`/translate`), `Tập chép Kanji` (`/kanji-studio`), `Ôn tập & Sổ tay` (`/study`), `Đọc báo` (`/reading`), `Phòng thi JLPT` (`/jlpt`), `Duro AI Sensei` (`/ai-sensei`). Mục đang mở dùng pill `#FEF3C7`, chấm nhấn `#F5B800` và chữ đậm `#1C1917`.
 2. **Vùng 2 — Center Workspace & Sticky Mazii Omni-Search:**
    - Đỉnh vùng giữa luôn gắn dính (`sticky top-0 z-30`) thanh **Omni-Search** tích hợp: công tắc chiều `Nhật ⇄ Việt`, ô nhập nhanh (phím `/` hoặc `Ctrl+K`), gợi ý Romaji→Kana tức thì, nút Vẽ tay / Bộ thủ / Giọng nói, công tắc toàn cục `[あ Furigana]` và nút `[✨ Hỏi Duro AI]`.
@@ -97,5 +98,5 @@ Thay cho header truyền thống rời rạc, Duro v3.0 sử dụng khung **Hybr
 
 - **Bo góc & Đổ bóng ấm:** Thẻ chính `rounded-2xl` (`16px`), Nút/Input/Ô chữ điền `rounded-xl` (`12px`), Nhãn/Chip `rounded-full`; bóng đổ ấm nhẹ `--shadow-card: 0 4px 20px rgba(28, 25, 23, 0.04)`.
 - **Đầy đủ 4 Trạng thái Màn hình:** *Data Ready*, *Empty State* (luôn có chip gợi ý tra nhanh `食べる`, `勉強`, `〜てもいい` & thẻ Từ vựng hôm nay), *Warm Skeleton Shimmer* (`#FAF6EA` → `#FEF9C3`) và *Friendly Error State* tiếng Việt.
-- **Chuẩn In Vở Tập Chép Kanji PDF A4 (`@page { size: A4 }`):**
-  - Toàn bộ giao diện điều hướng ẩn hoàn toàn khi in (`@media print`), chỉ giữ vùng `#duro-printable-worksheet` với `-webkit-print-color-adjust: exact; print-color-adjust: exact;` và đường kẻ chữ thập Genkouyoushi vector sắc nét ở `300–1200 DPI`.
+- **Chuẩn In Vở Tập Chép Kanji PDF A4 (`@page { size: A4 portrait; margin: 0; }`):**
+  - Portal `#duro-printable-worksheet` trực tiếp dưới `document.body`; khi in (`@media print`) ẩn toàn bộ phần tử anh em (`display: none !important;`), mỗi tờ `.duro-a4-print-page` dùng `position: static; width: 210mm; height: 297mm; break-after: page;` (`:last-child` đặt `break-after: auto`) với `-webkit-print-color-adjust: exact; print-color-adjust: exact;` và đường kẻ chữ thập Genkouyoushi vector sắc nét ở `300–1200 DPI`.

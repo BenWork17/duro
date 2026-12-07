@@ -14,7 +14,9 @@
 		X,
 		Zap
 	} from '@lucide/svelte';
+	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { cancelJapaneseSpeech } from '$japanese/tts';
 	import { SMART_PROMPT_CHIPS_BY_TYPE, type TutorTargetType } from '$lib/ai/scenarios';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import type { JlptLevel } from '$types/contracts';
@@ -22,6 +24,22 @@
 	import StreamingRubyText from './StreamingRubyText.svelte';
 
 	let customQuestion = $state('');
+
+	beforeNavigate(() => {
+		cancelJapaneseSpeech();
+		if (aiDrawer.isOpen && !aiDrawer.isPinned) {
+			aiDrawer.close();
+		} else {
+			aiDrawer.stopStreaming();
+		}
+	});
+
+	$effect(() => {
+		return () => {
+			cancelJapaneseSpeech();
+			aiDrawer.stopStreaming();
+		};
+	});
 
 	const JLPT_LEVELS: JlptLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
 
@@ -253,13 +271,10 @@
 
 					<button
 						type="button"
-						onclick={() =>
-							aiDrawer.speakJapanese(
-								aiDrawer.streamedText || aiDrawer.activeRequest?.targetText || ''
-							)}
+						onclick={() => aiDrawer.speakActiveTargetJapanese()}
 						class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border-default bg-bg-surface text-text-primary transition-colors hover:bg-bg-yellow-tint"
-						aria-label="Nghe đọc tiếng Nhật"
-						title="Đọc tiếng Nhật (ja-JP)"
+						aria-label="Nghe đọc tiếng Nhật mục tiêu"
+						title="Đọc câu/từ tiếng Nhật mục tiêu (ja-JP)"
 					>
 						<Volume2 class="h-3.5 w-3.5" />
 					</button>
@@ -285,8 +300,7 @@
 
 						<button
 							type="button"
-							onclick={() =>
-								aiDrawer.speakJapanese(aiDrawer.activeRequest?.targetText ?? '')}
+							onclick={() => aiDrawer.speakActiveTargetJapanese()}
 							class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-default bg-bg-subtle text-text-primary transition-colors hover:bg-bg-yellow-tint"
 							aria-label="Nghe phát âm mục đang tra"
 						>
@@ -296,8 +310,10 @@
 
 					<div class="mt-2.5 flex flex-wrap items-center gap-2">
 						{#if resolvedTargetType === 'kanji' || extractedKanjiParam}
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-							<a href="/kanji-studio?kanji={encodeURIComponent(extractedKanjiParam || aiDrawer.activeRequest.targetText)}"
+							<a
+								href={resolve(
+									`/kanji-studio?kanji=${encodeURIComponent(extractedKanjiParam || aiDrawer.activeRequest.targetText)}`
+								)}
 								onclick={() => {
 									if (!aiDrawer.isPinned) aiDrawer.close();
 								}}
@@ -399,6 +415,7 @@
 							<button
 								type="button"
 								onclick={aiDrawer.stopStreaming}
+								aria-label="Dừng phản hồi AI"
 								class="inline-flex items-center gap-1 rounded-lg bg-bg-subtle px-2 py-0.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 							>
 								<Square class="h-3 w-3" />
@@ -408,7 +425,10 @@
 					</div>
 
 					<div class="text-sm text-text-primary sm:text-[15px]">
-						<StreamingRubyText text={aiDrawer.streamedText} />
+						<StreamingRubyText
+							text={aiDrawer.streamedText}
+							isStreaming={aiDrawer.isStreaming}
+						/>
 						{#if aiDrawer.isStreaming}
 							<span
 								class="ml-1 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-brand-yellow align-middle"

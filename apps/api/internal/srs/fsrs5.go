@@ -14,9 +14,11 @@ const (
 	FSRS5Factor = 19.0 / 81.0
 	FSRS5Decay  = -0.5
 
-	minStability  = 0.01
-	minDifficulty = 1.0
-	maxDifficulty = 10.0
+	minInitStability = 0.1
+	minStability     = 0.01
+	maxStability     = 36500.0
+	minDifficulty    = 1.0
+	maxDifficulty    = 10.0
 )
 
 // DefaultWeights holds the canonical 19 weights of FSRS-5 (matching ts-fsrs).
@@ -178,11 +180,11 @@ func NextInterval(stability, requestRetention float64, maxInterval int) int {
 	return ivl
 }
 
-// InitialStability returns S_0(G) = max(w[G-1], 0.01) for G in 1..4.
+// InitialStability returns S_0(G) = clamp(w[G-1], 0.1, 36500) for G in 1..4 (matching ts-fsrs@4.7.1 init_stability).
 func (p Parameters) InitialStability(r Rating) float64 {
 	w := p.normalized().Weights
 	idx := clampRatingIndex(r)
-	return math.Max(w[idx], minStability)
+	return math.Min(math.Max(w[idx], minInitStability), maxStability)
 }
 
 // InitialDifficulty returns FSRS-5 D_0(G) = clamp(w[4] - exp(w[5]*(G-1)) + 1, 1, 10).
@@ -200,7 +202,7 @@ func (p Parameters) ShortTermStability(s float64, r Rating) float64 {
 	w := p.normalized().Weights
 	g := float64(clampRating(r))
 	next := s * math.Exp(w[17]*(g-3.0+w[18]))
-	return math.Max(next, minStability)
+	return clampStability(next)
 }
 
 // NextDifficulty updates D using FSRS-5 linear damping and mean reversion toward D_0(Easy):
@@ -238,19 +240,23 @@ func (p Parameters) NextRecallStability(d, s, retrievability float64, r Rating) 
 		(math.Exp(w[10]*(1.0-retrievability)) - 1.0) *
 		hardPenalty *
 		easyBonus
-	return math.Max(s*(1.0+inc), minStability)
+	return clampStability(s * (1.0 + inc))
 }
 
-// NextForgetStability updates S after a lapse (Again):
-//
-//	S'_f(D, S, R) = min(w[11] * D^(-w[12]) * ((S + 1)^w[13] - 1) * exp(w[14]*(1 - R)), S)
+// NextForgetStability updates S after a lapse (Again), applying ts-fsrs@4.7.1 short-term cap
+// S / exp(w[17]*w[18]) when EnableShortTerm is enabled so relearning cannot exceed pre-lapse stability.
 func (p Parameters) NextForgetStability(d, s, retrievability float64) float64 {
-	w := p.normalized().Weights
+	norm := p.normalized()
+	w := norm.Weights
 	sf := w[11] *
 		math.Pow(clampDifficulty(d), -w[12]) *
 		(math.Pow(math.Max(s, minStability)+1.0, w[13]) - 1.0) *
 		math.Exp(w[14]*(1.0-retrievability))
-	return math.Max(math.Min(sf, s), minStability)
+	capS := s
+	if norm.EnableShortTerm {
+		capS = s / math.Exp(w[17]*w[18])
+	}
+	return clampStability(math.Min(sf, math.Max(capS, minStability)))
 }
 
 // StepReview executes one deterministic FSRS-5 review transition for rating 1..4.
@@ -261,11 +267,12 @@ func StepReview(card Card, rating Rating, now time.Time, params Parameters) (Car
 
 	var elapsedDays float64
 	if prevState != StateNew && !card.LastReview.IsZero() && now.After(card.LastReview) {
-		// Follow ts-fsrs day delta precision (fractional days floored to whole day for >=1d, or exact days).
-		elapsedDays = math.Floor(now.Sub(card.LastReview).Hours() / 24.0)
-		if elapsedDays < 0 {
-			elapsedDays = 0
-		}
+		// Follow ts-fsrs@4.7.1 dateDiffInDays across 00:00 UTC calendar day boundaries.
+		lastUTC := card.LastReview.UTC()
+		nowUTC := now.UTC()
+		lastMidnight := time.Date(lastUTC.Year(), lastUTC.Month(), lastUTC.Day(), 0, 0, 0, 0, time.UTC)
+		nowMidnight := time.Date(nowUTC.Year(), nowUTC.Month(), nowUTC.Day(), 0, 0, 0, 0, time.UTC)
+		elapsedDays = math.Max(0, math.Round(nowMidnight.Sub(lastMidnight).Hours()/24.0))
 	}
 
 	next := card
@@ -340,24 +347,36 @@ func StepReview(card Card, rating Rating, now time.Time, params Parameters) (Car
 
 	case StateReview:
 		next.Difficulty = p.NextDifficulty(card.Difficulty, r)
-		if p.EnableShortTerm && elapsedDays < 1.0 {
-			next.Stability = p.ShortTermStability(card.Stability, r)
-		} else {
-			ret := Retrievability(elapsedDays, card.Stability)
-			if r == RatingAgain {
-				next.Stability = p.NextForgetStability(card.Difficulty, card.Stability, ret)
-			} else {
-				next.Stability = p.NextRecallStability(card.Difficulty, card.Stability, ret, r)
-			}
-		}
-
+		ret := Retrievability(elapsedDays, card.Stability)
 		if r == RatingAgain {
+			next.Stability = p.NextForgetStability(card.Difficulty, card.Stability, ret)
 			next.Lapses++
 			next.State = StateRelearning
 			next.ScheduledDays = 0
-			next.Due = now.Add(10 * time.Minute)
+			next.Due = now.Add(5 * time.Minute)
 		} else {
-			ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
+			sHard := p.NextRecallStability(card.Difficulty, card.Stability, ret, RatingHard)
+			sGood := p.NextRecallStability(card.Difficulty, card.Stability, ret, RatingGood)
+			sEasy := p.NextRecallStability(card.Difficulty, card.Stability, ret, RatingEasy)
+
+			hardIvl := NextInterval(sHard, p.RequestRetention, p.MaximumInterval)
+			goodIvl := NextInterval(sGood, p.RequestRetention, p.MaximumInterval)
+			hardIvl = min(hardIvl, goodIvl)
+			goodIvl = min(max(goodIvl, hardIvl+1), p.MaximumInterval)
+			easyIvl := min(max(NextInterval(sEasy, p.RequestRetention, p.MaximumInterval), goodIvl+1), p.MaximumInterval)
+
+			var ivl int
+			switch r {
+			case RatingHard:
+				next.Stability = sHard
+				ivl = hardIvl
+			case RatingGood:
+				next.Stability = sGood
+				ivl = goodIvl
+			case RatingEasy:
+				next.Stability = sEasy
+				ivl = easyIvl
+			}
 			next.State = StateReview
 			next.ScheduledDays = ivl
 			next.Due = now.AddDate(0, 0, ivl)
@@ -419,4 +438,14 @@ func clampDifficulty(d float64) float64 {
 		return maxDifficulty
 	}
 	return d
+}
+
+func clampStability(s float64) float64 {
+	if s < minStability {
+		return minStability
+	}
+	if s > maxStability {
+		return maxStability
+	}
+	return s
 }

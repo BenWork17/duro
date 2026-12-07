@@ -5,6 +5,7 @@
 		CheckCircle2,
 		Eraser,
 		Eye,
+		Lightbulb,
 		PenTool,
 		RotateCcw,
 		Sparkles,
@@ -23,7 +24,7 @@
 		type KanaEntry,
 		type KanaScript
 	} from '$lib/kanji/kana-data';
-	import { speakJapaneseText } from '$lib/kanji/kanjivg-client';
+	import { cancelJapaneseSpeech, speakJapaneseText } from '$lib/kanji/kanjivg-client';
 	import type { StrokeGradeResult } from '$lib/kanji/stroke-grader';
 
 	type ScriptViewMode = 'hiragana' | 'katakana' | 'both';
@@ -38,6 +39,8 @@
 	let currentStrokeIdx = $state(0);
 	let userStrokePaths = $state<string[]>([]);
 	let strokeScores = $state<number[]>([]);
+	let consecutiveMisses = $state(0);
+	let flashRescueStroke = $state(false);
 	let padFeedback = $state<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
 	// Optional 60s Kana Speed Reflex Mini-Quiz
@@ -46,6 +49,34 @@
 	let quizOptions = $state<KanaEntry[]>([]);
 	let quizStreak = $state(0);
 	let quizFeedback = $state<string | null>(null);
+
+	let quizTimer: ReturnType<typeof setTimeout> | null = null;
+	let rescueFlashTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function clearRescueFlash() {
+		if (rescueFlashTimer) {
+			clearTimeout(rescueFlashTimer);
+			rescueFlashTimer = null;
+		}
+		flashRescueStroke = false;
+	}
+
+	function triggerRescueFlash() {
+		flashRescueStroke = true;
+		if (rescueFlashTimer) clearTimeout(rescueFlashTimer);
+		rescueFlashTimer = setTimeout(() => {
+			flashRescueStroke = false;
+			rescueFlashTimer = null;
+		}, 1100);
+	}
+
+	$effect(() => {
+		return () => {
+			if (quizTimer) clearTimeout(quizTimer);
+			clearRescueFlash();
+			cancelJapaneseSpeech();
+		};
+	});
 
 	const activeRows = $derived(
 		activeCategory === 'seion'
@@ -73,6 +104,8 @@
 	);
 
 	function resetPracticePad() {
+		clearRescueFlash();
+		consecutiveMisses = 0;
 		currentStrokeIdx = 0;
 		userStrokePaths = [];
 		strokeScores = [];
@@ -100,6 +133,8 @@
 
 	function undoPadStroke() {
 		if (currentStrokeIdx <= 0) return;
+		clearRescueFlash();
+		consecutiveMisses = 0;
 		currentStrokeIdx -= 1;
 		userStrokePaths = userStrokePaths.slice(0, -1);
 		strokeScores = strokeScores.slice(0, -1);
@@ -108,9 +143,12 @@
 
 	function handleKanaStrokeGraded(res: StrokeGradeResult) {
 		if (res.passed) {
+			clearRescueFlash();
+			consecutiveMisses = 0;
 			const path = expectedStroke ? expectedStroke.svgPath : res.userSvgPath;
+			const nextScores = [...strokeScores, res.score];
 			userStrokePaths = [...userStrokePaths, path];
-			strokeScores = [...strokeScores, res.score];
+			strokeScores = nextScores;
 			currentStrokeIdx += 1;
 			padFeedback = null;
 
@@ -119,15 +157,19 @@
 				padFeedback = {
 					kind: 'ok',
 					text: `Viết chuẩn chữ 「${activePracticeGlyph}」 (${selectedEntry.romaji}) — Độ chính xác ${Math.round(
-						([...strokeScores].reduce((a, b) => a + b, 0)) / Math.max(strokeScores.length, 1)
+						nextScores.reduce((a, b) => a + b, 0) / Math.max(nextScores.length, 1)
 					)}%!`
 				};
 			}
 		} else {
+			consecutiveMisses += 1;
 			padFeedback = {
 				kind: 'error',
 				text: res.feedbackVi
 			};
+			if (consecutiveMisses >= 2) {
+				triggerRescueFlash();
+			}
 		}
 	}
 
@@ -146,6 +188,10 @@
 
 	function toggleQuiz() {
 		quizOpen = !quizOpen;
+		if (quizTimer) {
+			clearTimeout(quizTimer);
+			quizTimer = null;
+		}
 		if (quizOpen) {
 			quizStreak = 0;
 			nextQuizQuestion();
@@ -157,7 +203,9 @@
 			quizStreak += 1;
 			speakJapaneseText(quizPromptEntry.hiragana);
 			quizFeedback = `Chính xác! ${quizPromptEntry.hiragana} / ${quizPromptEntry.katakana} = "${quizPromptEntry.romaji}"`;
-			setTimeout(() => {
+			if (quizTimer) clearTimeout(quizTimer);
+			quizTimer = setTimeout(() => {
+				quizTimer = null;
 				if (quizOpen) nextQuizQuestion();
 			}, 650);
 		} else {
@@ -237,7 +285,7 @@
 						Âm Romaji <span class="rounded-lg bg-brand-yellow px-2.5 py-0.5 text-base font-extrabold text-text-on-yellow">{quizPromptEntry.romaji.toUpperCase()}</span> ứng với chữ Kana nào?
 					</p>
 					{#if quizFeedback}
-						<p class="mt-1 text-xs font-semibold text-brand-yellow-active">{quizFeedback}</p>
+						<p class="mt-1 text-xs font-semibold text-brand-yellow-text">{quizFeedback}</p>
 					{/if}
 				</div>
 
@@ -359,7 +407,7 @@
 						>
 							<span class="font-jp text-xs font-bold text-text-primary">{row.rowLabelJp}</span>
 							<span class="mt-0.5 flex items-center gap-0.5 text-[10px] font-semibold text-text-muted">
-								<Volume2 class="h-2.5 w-2.5 text-brand-yellow-active" />
+								<Volume2 class="h-2.5 w-2.5 text-brand-yellow-text" />
 								{row.rowLabelRomaji}
 							</span>
 						</button>
@@ -384,7 +432,7 @@
 											<span class="text-base font-semibold text-text-secondary">{cell.katakana}</span>
 										</div>
 									{/if}
-									<span class="mt-0.5 text-[11px] font-bold text-brand-yellow-active">
+									<span class="mt-0.5 text-[11px] font-bold text-brand-yellow-text">
 										{cell.romaji}
 									</span>
 								</button>
@@ -435,7 +483,7 @@
 					aria-label="Phát âm chữ {activePracticeGlyph}"
 					title="Phát âm TTS ja-JP"
 				>
-					<Volume2 class="h-4 w-4 text-brand-yellow-active" />
+					<Volume2 class="h-4 w-4 text-brand-yellow-text" />
 				</button>
 			</div>
 
@@ -449,7 +497,7 @@
 							({selectedEntry.exampleReading})
 						</span>
 					</p>
-					<p class="text-xs font-semibold text-brand-yellow-active">
+					<p class="text-xs font-semibold text-brand-yellow-text">
 						{selectedEntry.exampleMeaningVi}
 					</p>
 				</div>
@@ -458,7 +506,7 @@
 					onclick={() => speakJapaneseText(selectedEntry.exampleReading)}
 					class="flex cursor-pointer items-center gap-1 rounded-xl bg-bg-surface px-2.5 py-1.5 text-xs font-bold text-text-primary shadow-2xs transition-colors hover:bg-bg-yellow-soft"
 				>
-					<Volume2 class="h-3.5 w-3.5 text-brand-yellow-active" />
+					<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
 					Nghe từ
 				</button>
 			</div>
@@ -546,7 +594,19 @@
 							</g>
 						{/if}
 
-						{#if ghostGuideOn && expectedStroke}
+						{#if flashRescueStroke && expectedStroke}
+							<path
+								d={expectedStroke.svgPath}
+								fill="none"
+								stroke="#F5B800"
+								stroke-width="5.2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								class="animate-pulse"
+							/>
+						{/if}
+
+						{#if (ghostGuideOn || flashRescueStroke) && expectedStroke}
 							{@const startPt = expectedStroke.points32[0] ?? { x: 54.5, y: 54.5 }}
 							<path
 								d={expectedStroke.svgPath}
@@ -605,7 +665,7 @@
 
 				<div class="mt-3 flex w-full max-w-[264px] items-center justify-between text-xs text-text-secondary">
 					<span class="flex items-center gap-1 font-semibold text-text-primary">
-						<PenTool class="h-3.5 w-3.5 text-brand-yellow-active" />
+						<PenTool class="h-3.5 w-3.5 text-brand-yellow-text" />
 						Nét {Math.min(currentStrokeIdx + 1, activeVgData.strokes.length)} / {activeVgData.strokes.length}
 					</span>
 					{#if avgPadAccuracy > 0}
@@ -623,6 +683,17 @@
 						<Undo2 class="h-3.5 w-3.5" />
 						Hoàn tác
 					</button>
+					{#if !ghostGuideOn && !isPadCompleted}
+						<button
+							type="button"
+							onclick={triggerRescueFlash}
+							class="flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-bg-yellow-soft px-2.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
+							title="Nháy gợi ý nét đang viết trong 1.1 giây"
+						>
+							<Lightbulb class="h-3.5 w-3.5" />
+							Gợi ý
+						</button>
+					{/if}
 					<button
 						type="button"
 						onclick={resetPracticePad}

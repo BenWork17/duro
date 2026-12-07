@@ -34,18 +34,24 @@
 
 	$effect(() => {
 		const id = entry.id;
+		let cancelled = false;
 		void isItemSavedInSrs('grammar', id)
 			.then((ok) => {
-				savedInSrs = ok;
+				if (!cancelled) savedInSrs = ok;
 			})
 			.catch(() => {});
 
 		void getPersonalNote('grammar', id)
 			.then((existing) => {
+				if (cancelled) return;
 				noteText = existing ?? '';
-				if (existing) noteOpen = true;
+				noteOpen = Boolean(existing);
 			})
 			.catch(() => {});
+
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	async function handleSaveGrammar() {
@@ -135,7 +141,7 @@
 					{entry.title}
 				{/if}
 			</h2>
-			<p class="mt-1 text-base font-semibold text-brand-yellow-active">{entry.meaningVi}</p>
+			<p class="mt-1 text-base font-semibold text-brand-yellow-text">{entry.meaningVi}</p>
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2">
@@ -240,7 +246,7 @@
 				</span>
 				<a
 					href={resolve('/study/knowledge-graph')}
-					class="text-xs font-semibold text-brand-yellow-active hover:underline"
+					class="text-xs font-semibold text-brand-yellow-text hover:underline"
 				>
 					Xem Ma trận 12 trục đối chiếu →
 				</a>

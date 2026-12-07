@@ -58,8 +58,8 @@ const PROFILE_THRESHOLDS: Record<GradingProfile, GradingThresholds> = {
 		maxStart: 26.0,
 		maxEnd: 28.0,
 		minDir: 0.55,
-		minLenRatio: 0.52,
-		maxLenRatio: 1.65,
+		minLenRatio: 0.66,
+		maxLenRatio: 1.38,
 		maxCenter: 26.0,
 		maxFrechet: 27.0,
 		minShape: 0.52,
@@ -354,10 +354,20 @@ export function evaluateStroke5Gates(
 		cornersPassed
 	};
 
-	// Gate 2 Check: 100% Reverse-Direction Stroke Detection (S_dir < 0)
+	// Gate 2 Check: 100% Reverse-Direction Stroke Detection (including closed loops like Handakuon ゜)
 	const reversedT = [...T].reverse();
 	const fReversed = discreteFrechetDistance(U, reversedT);
-	if (sDir < -0.25 || (sDir < 0 && fReversed <= 30.0 && fReversed < fSpatial)) {
+	const sDirReversed = computeCosineDirectionSimilarity(U, reversedT);
+	const isReversedClosedLoop =
+		sDir < thresholds.minDir &&
+		sDirReversed >= 0.65 &&
+		fReversed <= 26.0 &&
+		fReversed + 3.0 < fSpatial;
+	if (
+		sDir < -0.25 ||
+		(sDir < 0 && fReversed <= 30.0 && fReversed < fSpatial) ||
+		isReversedClosedLoop
+	) {
 		// Verify user didn't actually write a valid later stroke before reporting reverse direction
 		let matchedLater = false;
 		for (const future of remainingStrokes) {

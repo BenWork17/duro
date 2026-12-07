@@ -1,3 +1,4 @@
+import * as wanakana from 'wanakana';
 import {
 	computeBacklogRescueScore,
 	computeRetrievability,
@@ -59,6 +60,10 @@ function normalizeAnswerCandidate(s: string): string {
 	return s.replace(/^〜|^~/, '').trim();
 }
 
+function escapeRegExp(s: string): string {
+	return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function buildClozePromptForCard(
 	card: SrsCard,
 	ghost?: GhostReviewItem
@@ -85,20 +90,71 @@ export function buildClozePromptForCard(
 		(card.sinoVi ? `${card.meaningVi} · Hán Việt: ${card.sinoVi}` : card.meaningVi);
 
 	const cleanHeadword = normalizeAnswerCandidate(card.headword);
-	const cleanReading = normalizeAnswerCandidate(card.reading.split(/[・,;/\s]/)[0] ?? card.reading);
+	const rawReadingTokens = card.reading
+		.split(/[・,;/\s]+/)
+		.map((t) => normalizeAnswerCandidate(t))
+		.filter((t) => t.length > 0);
+
+	const readingTokens: string[] = [];
+	for (const tok of rawReadingTokens) {
+		const dotStripped = tok.replace(/\./g, '');
+		if (dotStripped) readingTokens.push(dotStripped);
+		if (tok.includes('.')) {
+			const stemOnly = tok.split('.')[0]?.trim() ?? '';
+			if (stemOnly) readingTokens.push(stemOnly);
+		}
+	}
+
+	const cleanReading = readingTokens[0] ?? normalizeAnswerCandidate(card.reading);
+	const hiraReadingTokens = readingTokens.map((t) => wanakana.toHiragana(t));
+	const romajiReadingTokens = hiraReadingTokens
+		.filter((t) => wanakana.isKana(t))
+		.map((t) => wanakana.toRomaji(t).toLowerCase())
+		.filter((t) => t.length > 0);
+
+	const kanjiStem = cleanHeadword.replace(/[\u3040-\u309f]+$/, '');
+	const hasOkurigana = kanjiStem.length > 0 && kanjiStem !== cleanHeadword;
 
 	let blanked = rawRuby;
 	if (!blanked.includes('[ _____ ]')) {
-		const escapedHead = cleanHeadword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-		const rubyTokenRe = new RegExp(`\\[${escapedHead}\\]\\{[^}]*\\}`, 'g');
-		if (rubyTokenRe.test(blanked)) {
+		const escapedHead = escapeRegExp(cleanHeadword);
+		const rubyTokenRe = cleanHeadword ? new RegExp(`\\[${escapedHead}\\]\\{[^}]*\\}`, 'g') : null;
+		const escapedStem = hasOkurigana ? escapeRegExp(kanjiStem) : '';
+		const stemInflectedRubyRe = hasOkurigana
+			? new RegExp(`\\[${escapedStem}\\]\\{[^}]*\\}[\\u3040-\\u309f]{1,12}`, 'g')
+			: null;
+		const compoundRubyContainingHeadRe = cleanHeadword
+			? new RegExp(`\\[([^\\[\\]]*${escapedHead}[^\\[\\]]*)\\]\\{[^}]*\\}`, 'g')
+			: null;
+		const plainStemInflectedRe = hasOkurigana
+			? new RegExp(`${escapedStem}[\\u3040-\\u309f]{1,12}`, 'g')
+			: null;
+
+		if (rubyTokenRe && rubyTokenRe.test(blanked)) {
+			rubyTokenRe.lastIndex = 0;
 			blanked = blanked.replace(rubyTokenRe, '[ _____ ]');
+		} else if (stemInflectedRubyRe && stemInflectedRubyRe.test(blanked)) {
+			stemInflectedRubyRe.lastIndex = 0;
+			blanked = blanked.replace(stemInflectedRubyRe, '[ _____ ]');
+		} else if (compoundRubyContainingHeadRe && compoundRubyContainingHeadRe.test(blanked)) {
+			compoundRubyContainingHeadRe.lastIndex = 0;
+			blanked = blanked.replace(compoundRubyContainingHeadRe, (_match, base: string) =>
+				base.split(cleanHeadword).join('[ _____ ]')
+			);
+		} else if (plainStemInflectedRe && plainStemInflectedRe.test(blanked)) {
+			plainStemInflectedRe.lastIndex = 0;
+			blanked = blanked.replace(plainStemInflectedRe, '[ _____ ]');
 		} else if (cleanHeadword && blanked.includes(cleanHeadword)) {
 			blanked = blanked.replace(cleanHeadword, '[ _____ ]');
 		} else if (cleanReading && blanked.includes(cleanReading)) {
 			blanked = blanked.replace(cleanReading, '[ _____ ]');
 		} else {
-			blanked = `${blanked}  （→ [ _____ ]）`;
+			const matchedHira = hiraReadingTokens.find((h) => h.length >= 2 && blanked.includes(h));
+			if (matchedHira) {
+				blanked = blanked.replace(matchedHira, '[ _____ ]');
+			} else {
+				blanked = `${blanked}  （→ [ _____ ]）`;
+			}
 		}
 	}
 
@@ -108,6 +164,9 @@ export function buildClozePromptForCard(
 				cleanHeadword,
 				card.headword.trim(),
 				cleanReading,
+				...readingTokens,
+				...hiraReadingTokens,
+				...romajiReadingTokens,
 				stripRubyMarkup(cleanHeadword)
 			].filter((v) => v.length > 0)
 		)
@@ -116,7 +175,7 @@ export function buildClozePromptForCard(
 	return {
 		promptRubyWithBlank: blanked,
 		fullSentenceRuby: rawRuby.includes('[ _____ ]')
-			? rawRuby.replace('[ _____ ]', `[${cleanHeadword}]{${cleanReading}}`)
+			? rawRuby.replace('[ _____ ]', `[${cleanHeadword}]{${hiraReadingTokens[0] ?? cleanReading}}`)
 			: rawRuby,
 		translationVi,
 		nuanceHintVi,
@@ -127,7 +186,8 @@ export function buildClozePromptForCard(
 /**
  * Compose the scientific "15 Minutes Anti-Forgetting Daily Queue" (~900 seconds, ~20–26 items):
  * - Standard ratio: 70% Due FSRS Cards · 20% Active Ghosts & Leeches · 10% Graph-Linked New Cards
- * - Backlog Rescue ratio: 80% Rescue-ranked Due Cards · 20% Ghosts/Leeches · 0% New Cards
+ * - Backlog Rescue ratio: 80% Rescue-ranked Due Cards · 20% Ghosts/Leeches · 0% New Cards (auto-deactivates once backlog <= safe daily threshold)
+ * - Dynamic Slot Rollover: unused Ghost/Due slots roll over cleanly up to `maxNewItemsPerDay`
  * - Vacation Freeze: pauses new cards and reports frozen shield status
  */
 export function composeDaily15MinSession(params: {
@@ -174,19 +234,19 @@ export function composeDaily15MinSession(params: {
 		return true;
 	});
 
+	const totalSlotTarget = Math.max(10, Math.min(28, settings.dailyCardTarget || 24));
+	const safeBacklogThreshold = Math.round(totalSlotTarget * 0.7);
 	const overdueBacklogCount = dueLearnedCards.length;
 	const isBacklogRescueActive =
-		settings.backlogRescueMode !== 'off' || overdueBacklogCount > 45;
+		(settings.backlogRescueMode !== 'off' && overdueBacklogCount > safeBacklogThreshold) ||
+		overdueBacklogCount > 45;
 
-	const totalSlotTarget = Math.max(10, Math.min(28, settings.dailyCardTarget || 24));
-	const dueQuota = Math.round(totalSlotTarget * (isBacklogRescueActive ? 0.8 : 0.7));
+	const baseDueQuota = Math.round(totalSlotTarget * (isBacklogRescueActive ? 0.8 : 0.7));
 	const ghostLeechQuota = Math.round(totalSlotTarget * 0.2);
-	const newGraphQuota = isBacklogRescueActive
+	const maxNewPerDay = settings.maxNewItemsPerDay > 0 ? settings.maxNewItemsPerDay : 5;
+	const baseNewGraphQuota = isBacklogRescueActive
 		? 0
-		: Math.min(
-				settings.maxNewItemsPerDay || 5,
-				Math.max(2, totalSlotTarget - dueQuota - ghostLeechQuota)
-			);
+		: Math.min(maxNewPerDay, Math.max(2, totalSlotTarget - baseDueQuota - ghostLeechQuota));
 
 	// 1. Rank 70% Due FSRS Cards: prioritize optimal Retrievability window (close to desiredRetention or rescue score)
 	const sortedDue = [...dueLearnedCards].sort((a, b) => {
@@ -209,17 +269,21 @@ export function composeDaily15MinSession(params: {
 		}
 	}
 
-	const pickedDue = dueRegular.slice(0, dueQuota);
-
-	// 2. Build 20% Ghost + Leech items
+	// 2. Build 20% Ghost + Leech items first so unused slots roll over dynamically
 	const cardById = new Map(liveCards.map((c) => [c.id, c]));
 	const cardByTarget = new Map(liveCards.map((c) => [`${c.targetType}:${c.targetId}`, c]));
 
 	const pickedGhosts = dueGhosts.slice(0, ghostLeechQuota);
 	const remainingLeechSlots = Math.max(0, ghostLeechQuota - pickedGhosts.length);
 	const pickedLeechCards = dueLeeches.slice(0, remainingLeechSlots);
+	const unusedGhostSlots = Math.max(
+		0,
+		ghostLeechQuota - pickedGhosts.length - pickedLeechCards.length
+	);
 
-	// 3. Build 10% Graph-Linked New Cards (prefer sharing phoneticClusterId or grammarAxis with today's due cards!)
+	const pickedDue = dueRegular.slice(0, baseDueQuota + unusedGhostSlots);
+
+	// 3. Build 10% Graph-Linked New Cards with Dynamic Slot Rollover up to `maxNewItemsPerDay`
 	const activePhoneticClusters = new Set(
 		pickedDue.map((c) => c.phoneticClusterId).filter(Boolean)
 	);
@@ -234,7 +298,15 @@ export function composeDaily15MinSession(params: {
 			(b.grammarAxis && activeGrammarAxes.has(b.grammarAxis) ? 15 : 0);
 		return scoreB - scoreA;
 	});
-	const pickedNew = rankedNew.slice(0, newGraphQuota);
+
+	const remainingTotalSlots = Math.max(
+		0,
+		totalSlotTarget - pickedDue.length - pickedGhosts.length - pickedLeechCards.length
+	);
+	const effectiveNewQuota = isBacklogRescueActive
+		? 0
+		: Math.min(maxNewPerDay, Math.max(baseNewGraphQuota, remainingTotalSlots));
+	const pickedNew = rankedNew.slice(0, effectiveNewQuota);
 
 	const siblingPool = liveCards.map((c) => ({
 		id: c.id,

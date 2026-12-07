@@ -3,7 +3,7 @@
 # ==============================================================================
 FROM golang:1.24-alpine AS builder
 
-RUN apk add --no-cache ca-certificates tzdata upx
+RUN apk add --no-cache ca-certificates tzdata
 
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -15,7 +15,7 @@ COPY . .
 RUN mkdir -p /out/data && \
     if [ -d "./cmd/seed-builder" ]; then \
       CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/seed-builder ./cmd/seed-builder && \
-      /out/seed-builder --input=./seed/m1-curated --output=/out/data/duro_dict.db; \
+      /out/seed-builder --input=./data/seed --output=/out/data/duro_dict.db --skip-web; \
     else \
       touch /out/data/duro_dict.db; \
     fi
@@ -24,8 +24,7 @@ RUN mkdir -p /out/data && \
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w -buildid=" -o /out/duro-api ./cmd/server && \
-    upx --best --lzma /out/duro-api
+    go build -trimpath -ldflags="-s -w -buildid=" -o /out/duro-api ./cmd/server
 
 # ==============================================================================
 # Stage 2: Minimal Distroless Static Runtime (Non-Root ~2.2MB base)

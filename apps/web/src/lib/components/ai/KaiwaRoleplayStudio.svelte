@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
+	import { beforeNavigate } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
 		BookmarkPlus,
@@ -26,6 +29,17 @@
 		X,
 		Zap
 	} from '@lucide/svelte';
+	import {
+		deleteAiConversationThread,
+		duroDb,
+		ensureInitialDemoStudyData,
+		getAiConversationThread,
+		hasIndexedDb,
+		incrementCardAiVerifiedUsage,
+		saveItemToSrs,
+		upsertAiConversationThread,
+		type AiConversationMessageRecord
+	} from '$db/duro-db';
 	import { streamAiChat, streamAiExplain } from '$lib/ai/ndjson-client';
 	import {
 		FALLBACK_SRS_TARGETS,
@@ -37,7 +51,9 @@
 		type SrsRecallTargetCard
 	} from '$lib/ai/scenarios';
 	import { stripRubyToPlain } from '$japanese/ruby-parser';
+	import { cancelJapaneseSpeech, speakJapaneseText } from '$japanese/tts';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type {
 		AIBackendMode,
 		AIChatMessage,
@@ -52,66 +68,14 @@
 	import StreamingRubyText from './StreamingRubyText.svelte';
 
 	export type StudioMainTab = 'roleplay' | 'register' | 'srs_recall';
+	type SttTargetTab = 'roleplay' | 'register' | 'srs';
 
 	interface Props {
 		initialTab?: StudioMainTab;
+		requestedCardsCsv?: string;
 	}
 
-	let { initialTab }: Props = $props();
-
-	// =========================================================================
-	// Flexible Local-First Dexie ($db/duro-db) Loader via Vite import.meta.glob
-	// =========================================================================
-	interface RawDexieSrsCard {
-		id: string;
-		targetType: 'vocab' | 'kanji' | 'grammar';
-		targetId: string;
-		headword: string;
-		reading: string;
-		meaningVi: string;
-		sinoVi?: string;
-		jlptLevel?: string | null;
-		dueAt?: string;
-		stability?: number;
-		lapses?: number;
-		totalWrongCount?: number;
-		isLeech?: boolean | number;
-		aiUsageVerifiedCount?: number;
-		isSuspended?: boolean | number;
-		deletedAt?: string | null;
-	}
-
-	interface DuroDbModuleLike {
-		duroDb?: {
-			srsCards?: {
-				toArray: () => Promise<RawDexieSrsCard[]>;
-				update?: (id: string, changes: Record<string, unknown>) => Promise<unknown>;
-			};
-		};
-		ensureInitialDemoStudyData?: () => Promise<void>;
-		saveItemToSrs?: (params: {
-			targetType: 'vocab' | 'kanji' | 'grammar';
-			targetId: string;
-			headword: string;
-			reading: string;
-			meaningVi: string;
-			sinoVi?: string;
-			jlptLevel?: string;
-		}) => Promise<string>;
-	}
-
-	const duroDbLoaders = import.meta.glob<DuroDbModuleLike>('/src/lib/db/duro-db.ts');
-
-	async function loadDuroDbModule(): Promise<DuroDbModuleLike | null> {
-		if (!browser) return null;
-		const loaders = Object.values(duroDbLoaders);
-		if (loaders.length === 0) return null;
-		try {
-			return await loaders[0]();
-		} catch {
-			return null;
-		}
-	}
+	let { initialTab, requestedCardsCsv }: Props = $props();
 
 	// =========================================================================
 	// Web Speech Recognition (ja-JP Push-to-Talk) Minimal Safe Type Definitions
@@ -158,17 +122,110 @@
 	let ttsRate = $state<0.75 | 1.0>(1.0);
 	let autoSpeakAi = $state(false);
 
-	// Sync initialTab prop or URL `?tab=...` query once on mount / URL change
+	// Push-to-talk STT state separated per tab (`M-P3-13`)
+	let listeningTarget = $state<SttTargetTab | null>(null);
+	let sttNoticeVi = $state<string | null>(null);
+	let activeRecognizer: BrowserSpeechRecognition | null = null;
+
+	// Stream controllers & monotonic sequence guards (`M-P1-27`)
+	let roleplayAbort: AbortController | null = null;
+	let registerAbort: AbortController | null = null;
+	let srsAbort: AbortController | null = null;
+	let roleplaySeq = 0;
+	let registerSeq = 0;
+	let srsSeq = 0;
+
+	const resolvedCardsQuery = $derived(
+		(requestedCardsCsv ?? page.url?.searchParams?.get('cards') ?? '').trim()
+	);
+	const requestedCardTokens = $derived.by<string[]>(() => {
+		if (!resolvedCardsQuery) return [];
+		return resolvedCardsQuery
+			.split(',')
+			.map((part) => {
+				try {
+					return decodeURIComponent(part).trim();
+				} catch {
+					return part.trim();
+				}
+			})
+			.filter(Boolean);
+	});
+	const srsContextKey = $derived(
+		requestedCardTokens.length > 0
+			? `srs:cards:${requestedCardTokens.join(',')}`
+			: 'srs:active_recall'
+	);
+
+	function stopActiveSpeechRecognition() {
+		const rec = activeRecognizer;
+		activeRecognizer = null;
+		listeningTarget = null;
+		if (rec) {
+			rec.onresult = null;
+			rec.onerror = null;
+			rec.onend = null;
+			try {
+				rec.stop();
+			} catch {
+				// Ignore recognizer stop errors
+			}
+		}
+	}
+
+	function cleanupAllStudioStreamsAndAudio() {
+		roleplaySeq += 1;
+		registerSeq += 1;
+		srsSeq += 1;
+		roleplayAbort?.abort();
+		roleplayAbort = null;
+		registerAbort?.abort();
+		registerAbort = null;
+		srsAbort?.abort();
+		srsAbort = null;
+		roleplayStreaming = false;
+		registerStreaming = false;
+		srsStreaming = false;
+		stopActiveSpeechRecognition();
+		cancelJapaneseSpeech();
+	}
+
+	function switchStudioTab(nextTab: StudioMainTab) {
+		if (listeningTarget !== null) {
+			stopActiveSpeechRecognition();
+		}
+		activeTab = nextTab;
+	}
+
+	// Cleanup toàn diện TTS, Micro SpeechRecognition & 3 AbortController khi rời trang
+	beforeNavigate(() => {
+		cleanupAllStudioStreamsAndAudio();
+	});
+
+	$effect(() => {
+		return () => {
+			cleanupAllStudioStreamsAndAudio();
+		};
+	});
+
+	// Sync initialTab prop or URL `?tab=srs&cards=...` query on mount / URL change
 	$effect(() => {
 		const qTab = page.url?.searchParams?.get('tab');
+		const qCards = page.url?.searchParams?.get('cards');
+		let resolved: StudioMainTab | null = null;
 		if (qTab === 'register' || qTab === 'keigo') {
-			activeTab = 'register';
+			resolved = 'register';
 		} else if (qTab === 'srs' || qTab === 'srs_recall') {
-			activeTab = 'srs_recall';
+			resolved = 'srs_recall';
 		} else if (qTab === 'roleplay') {
-			activeTab = 'roleplay';
+			resolved = 'roleplay';
+		} else if (qCards) {
+			resolved = 'srs_recall';
 		} else if (initialTab) {
-			activeTab = initialTab;
+			resolved = initialTab;
+		}
+		if (resolved && untrack(() => activeTab) !== resolved) {
+			switchStudioTab(resolved);
 		}
 	});
 
@@ -198,17 +255,10 @@
 	});
 
 	function speakJapanese(rubyOrPlain: string, overrideRate?: number) {
-		if (!browser || !('speechSynthesis' in window)) return;
-		const plain = stripRubyToPlain(rubyOrPlain).trim();
-		if (!plain) return;
-		window.speechSynthesis.cancel();
-		const utter = new SpeechSynthesisUtterance(plain);
-		utter.lang = 'ja-JP';
-		utter.rate = overrideRate ?? ttsRate;
-		const voices = window.speechSynthesis.getVoices();
-		const jaVoice = voices.find((v) => v.lang === 'ja-JP' || v.lang.startsWith('ja'));
-		if (jaVoice) utter.voice = jaVoice;
-		window.speechSynthesis.speak(utter);
+		speakJapaneseText(rubyOrPlain, {
+			rate: overrideRate ?? ttsRate,
+			voiceURI: uiPrefs.ttsVoiceURI
+		});
 	}
 
 	// =========================================================================
@@ -228,7 +278,16 @@
 	let levelFilter = $state<'ALL' | JlptLevel>('ALL');
 	let selectedScenarioId = $state<string>(KAIWA_SCENARIOS[0].id);
 	let completedMissionSet = $state<string[]>([]);
-	let roleplayMessages = $state<StudioChatBubble[]>([]);
+	let roleplayMessages = $state<StudioChatBubble[]>([
+		{
+			id: `opening-${KAIWA_SCENARIOS[0].id}`,
+			role: 'assistant',
+			contentRuby: KAIWA_SCENARIOS[0].openingRuby,
+			translationVi: KAIWA_SCENARIOS[0].openingVi,
+			showFurigana: true,
+			translationRevealed: false
+		}
+	]);
 	let roleplayInput = $state('');
 	let roleplayStreaming = $state(false);
 	let showSuggestionLifeline = $state(true);
@@ -237,12 +296,7 @@
 	);
 	let inlineLookupEntry = $state<QuickGlossaryEntry | null>(null);
 	let savedWordToast = $state<string | null>(null);
-
-	// Push-to-talk STT state
-	let isListeningStt = $state(false);
-	let sttNoticeVi = $state<string | null>(null);
-	let activeRecognizer: BrowserSpeechRecognition | null = null;
-	let roleplayAbort: AbortController | null = null;
+	let hydratedScenarioId = '';
 
 	const filteredScenarios = $derived.by<KaiwaScenario[]>(() => {
 		if (levelFilter === 'ALL') return KAIWA_SCENARIOS;
@@ -255,13 +309,8 @@
 
 	const completedMissionsCount = $derived(completedMissionSet.length);
 
-	function resetRoleplaySession(scenario: KaiwaScenario) {
-		roleplayAbort?.abort();
-		roleplayStreaming = false;
-		completedMissionSet = [];
-		currentSuggestions = scenario.initialSuggestions;
-		inlineLookupEntry = null;
-		roleplayMessages = [
+	function buildDefaultRoleplayOpening(scenario: KaiwaScenario): StudioChatBubble[] {
+		return [
 			{
 				id: `opening-${scenario.id}`,
 				role: 'assistant',
@@ -273,22 +322,110 @@
 		];
 	}
 
-	// Initialize first scenario opening message cleanly
+	function mapSavedMessagesToBubbles(
+		prefix: string,
+		records: AiConversationMessageRecord[]
+	): StudioChatBubble[] {
+		return records.map((rec, idx) => ({
+			id: rec.id ?? `${prefix}-restored-${idx}`,
+			role: rec.role,
+			contentRuby: rec.contentRuby,
+			translationVi: rec.translationVi,
+			showFurigana: true,
+			translationRevealed: rec.role === 'user',
+			isStreaming: false
+		}));
+	}
+
+	function mapBubblesToSavedMessages(bubbles: StudioChatBubble[]): AiConversationMessageRecord[] {
+		const nowIso = new Date().toISOString();
+		return bubbles
+			.filter((m) => m.contentRuby.trim().length > 0)
+			.map((m) => ({
+				id: m.id,
+				role: m.role,
+				contentRuby: m.contentRuby,
+				translationVi: m.translationVi,
+				timestamp: nowIso
+			}));
+	}
+
+	async function persistRoleplayThread(
+		scenario: KaiwaScenario,
+		bubbles: StudioChatBubble[],
+		missionsDone: string[]
+	): Promise<void> {
+		if (!hasIndexedDb()) return;
+		const serialized = mapBubblesToSavedMessages(bubbles);
+		if (serialized.length === 0) return;
+		try {
+			await upsertAiConversationThread({
+				mode: 'roleplay',
+				contextKey: `roleplay:${scenario.id}`,
+				scenarioId: scenario.id,
+				completedMissions: [...missionsDone],
+				messages: serialized
+			});
+		} catch {
+			// Ignore Dexie persistence errors in strict private modes
+		}
+	}
+
+	async function hydrateRoleplayScenario(scenario: KaiwaScenario, deleteStoredFirst = false) {
+		const seq = ++roleplaySeq;
+		roleplayAbort?.abort();
+		roleplayAbort = null;
+		roleplayStreaming = false;
+		cancelJapaneseSpeech();
+		completedMissionSet = [];
+		currentSuggestions = scenario.initialSuggestions;
+		inlineLookupEntry = null;
+		roleplayMessages = buildDefaultRoleplayOpening(scenario);
+		hydratedScenarioId = scenario.id;
+
+		if (!hasIndexedDb()) return;
+		const contextKey = `roleplay:${scenario.id}`;
+
+		if (deleteStoredFirst) {
+			try {
+				await deleteAiConversationThread(contextKey);
+			} catch {
+				// Ignore delete error
+			}
+			return;
+		}
+
+		try {
+			const saved = await getAiConversationThread(contextKey);
+			if (seq !== roleplaySeq || !saved || saved.messages.length === 0) return;
+			roleplayMessages = mapSavedMessagesToBubbles(`rp-${scenario.id}`, saved.messages);
+			completedMissionSet = Array.isArray(saved.completedMissions)
+				? saved.completedMissions
+				: [];
+		} catch {
+			// Fallback to fresh opening message
+		}
+	}
+
+	function resetRoleplaySession(scenario: KaiwaScenario) {
+		void hydrateRoleplayScenario(scenario, true);
+	}
+
+	// Hydrate persisted conversation thread from duroDb.aiConversations on mount / scenario change
 	$effect(() => {
 		const sc = activeScenario;
-		if (
-			roleplayMessages.length === 0 ||
-			!roleplayMessages[0].id.endsWith(sc.id)
-		) {
-			resetRoleplaySession(sc);
+		if (!browser) return;
+		if (hydratedScenarioId !== sc.id) {
+			void hydrateRoleplayScenario(sc, false);
 		}
 	});
 
 	function selectScenario(id: string) {
+		if (id === selectedScenarioId) return;
 		selectedScenarioId = id;
 		const sc = KAIWA_SCENARIOS.find((s) => s.id === id);
 		if (sc) {
-			resetRoleplaySession(sc);
+			void hydrateRoleplayScenario(sc, false);
 		}
 	}
 
@@ -340,10 +477,9 @@
 		jlpt?: string;
 		meaningVi: string;
 	}) {
-		const mod = await loadDuroDbModule();
-		if (mod?.saveItemToSrs) {
+		if (hasIndexedDb()) {
 			try {
-				await mod.saveItemToSrs({
+				await saveItemToSrs({
 					targetType: 'vocab',
 					targetId: `vocab:${item.word}`,
 					headword: item.word,
@@ -362,7 +498,7 @@
 		}, 2400);
 	}
 
-	function togglePushToTalk(target: 'roleplay' | 'register' | 'srs') {
+	function togglePushToTalk(target: SttTargetTab) {
 		const Ctor = getSpeechRecognitionCtor();
 		if (!Ctor) {
 			sttNoticeVi =
@@ -373,10 +509,13 @@
 			return;
 		}
 
-		if (isListeningStt && activeRecognizer) {
-			activeRecognizer.stop();
-			isListeningStt = false;
+		if (listeningTarget === target && activeRecognizer) {
+			stopActiveSpeechRecognition();
 			return;
+		}
+
+		if (activeRecognizer) {
+			stopActiveSpeechRecognition();
 		}
 
 		sttNoticeVi = null;
@@ -408,17 +547,29 @@
 		};
 
 		rec.onerror = () => {
-			isListeningStt = false;
+			if (activeRecognizer === rec) {
+				activeRecognizer = null;
+				listeningTarget = null;
+			}
 			sttNoticeVi = 'Không nhận diện được âm thanh Micro. Hãy kiểm tra quyền Micro trình duyệt.';
 		};
 
 		rec.onend = () => {
-			isListeningStt = false;
+			if (activeRecognizer === rec) {
+				activeRecognizer = null;
+				listeningTarget = null;
+			}
 		};
 
 		activeRecognizer = rec;
-		isListeningStt = true;
-		rec.start();
+		listeningTarget = target;
+		try {
+			rec.start();
+		} catch {
+			listeningTarget = null;
+			activeRecognizer = null;
+			sttNoticeVi = 'Không thể khởi động Micro nhận diện giọng nói. Hãy thử lại.';
+		}
 	}
 
 	function evaluateLocalMissionKeywords(userText: string) {
@@ -439,6 +590,11 @@
 		const rawInput = (overrideRubyOrPlain ?? roleplayInput).trim();
 		if (!rawInput || roleplayStreaming) return;
 
+		if (listeningTarget === 'roleplay') {
+			stopActiveSpeechRecognition();
+		}
+
+		const scenarioSnapshot = activeScenario;
 		const plainUserMsg = stripRubyToPlain(rawInput);
 		roleplayInput = '';
 
@@ -447,7 +603,7 @@
 			contentRuby: m.contentRuby
 		}));
 
-		const missionsPayload: AIMissionItem[] = activeScenario.missions.map((m) => ({
+		const missionsPayload: AIMissionItem[] = scenarioSnapshot.missions.map((m) => ({
 			id: m.id,
 			labelVi: m.labelVi,
 			isCompleted: completedMissionSet.includes(m.id)
@@ -481,6 +637,7 @@
 		roleplayAbort?.abort();
 		const ctrl = new AbortController();
 		roleplayAbort = ctrl;
+		const seq = ++roleplaySeq;
 		roleplayStreaming = true;
 
 		let finalAiText = '';
@@ -489,13 +646,14 @@
 			await streamAiChat(
 				{
 					mode: 'roleplay',
-					scenarioId: activeScenario.id,
-					userJlptLevel: activeScenario.jlptLevel,
+					scenarioId: scenarioSnapshot.id,
+					userJlptLevel: scenarioSnapshot.jlptLevel,
 					userMessage: plainUserMsg,
 					history: historyPayload,
 					missions: missionsPayload
 				},
 				(ev: AIStreamEvent) => {
+					if (seq !== roleplaySeq || ctrl.signal.aborted) return;
 					if (ev.backendMode) backendMode = ev.backendMode;
 					if (typeof ev.cacheHit === 'boolean') lastCacheHit = ev.cacheHit;
 
@@ -549,12 +707,17 @@
 				ctrl.signal
 			);
 		} finally {
-			roleplayStreaming = false;
-			roleplayMessages = roleplayMessages.map((m) =>
-				m.id === aiBubbleId ? { ...m, isStreaming: false } : m
-			);
-			if (autoSpeakAi && finalAiText) {
-				speakJapanese(finalAiText);
+			if (seq === roleplaySeq) {
+				roleplayStreaming = false;
+				roleplayMessages = roleplayMessages.map((m) =>
+					m.id === aiBubbleId ? { ...m, isStreaming: false } : m
+				);
+				if (!ctrl.signal.aborted) {
+					void persistRoleplayThread(scenarioSnapshot, roleplayMessages, completedMissionSet);
+					if (autoSpeakAi && finalAiText) {
+						speakJapanese(finalAiText);
+					}
+				}
 			}
 		}
 	}
@@ -571,16 +734,20 @@
 	let registerExplanationRuby = $state('');
 	let registerTranslationVi = $state<string | null>(null);
 	let registerFollowUps = $state.raw<string[]>([]);
-	let registerAbort: AbortController | null = null;
 
 	async function runRegisterAnalysis(customSentence?: string) {
 		const target = (customSentence ?? registerInput).trim();
-		if (!target || registerStreaming) return;
+		if (!target || (!customSentence && registerStreaming)) return;
 		if (customSentence) registerInput = customSentence;
+
+		if (listeningTarget === 'register') {
+			stopActiveSpeechRecognition();
+		}
 
 		registerAbort?.abort();
 		const ctrl = new AbortController();
 		registerAbort = ctrl;
+		const seq = ++registerSeq;
 
 		registerAnalyzedSource = target;
 		registerStreaming = true;
@@ -597,9 +764,10 @@
 					mode: 'register_check',
 					targetType: 'sentence',
 					targetText: target,
-					userJlptLevel: 'N3'
+					userJlptLevel: uiPrefs.targetJlpt
 				},
 				(ev: AIStreamEvent) => {
+					if (seq !== registerSeq || ctrl.signal.aborted) return;
 					if (ev.backendMode) backendMode = ev.backendMode;
 					if (typeof ev.cacheHit === 'boolean') lastCacheHit = ev.cacheHit;
 
@@ -628,7 +796,9 @@
 				ctrl.signal
 			);
 		} finally {
-			registerStreaming = false;
+			if (seq === registerSeq) {
+				registerStreaming = false;
+			}
 		}
 	}
 
@@ -651,7 +821,7 @@
 	let srsChatInput = $state('');
 	let srsStreaming = $state(false);
 	let srsSuggestions = $state.raw<AISuggestedReply[]>([]);
-	let srsAbort: AbortController | null = null;
+	let hydratedSrsContextKey = '';
 
 	const srsMatchedCount = $derived(srsTargets.filter((t) => t.matched).length);
 
@@ -660,7 +830,7 @@
 		vi: string;
 	} {
 		const meanings = cards
-			.slice(0, 3)
+			.slice(0, 4)
 			.map((c) => `「${c.meaningVi}」`)
 			.join('、');
 		return {
@@ -671,37 +841,73 @@
 		};
 	}
 
-	async function hydrateSrsTargetsFromDexie() {
-		const mod = await loadDuroDbModule();
+	async function persistSrsRecallThread(
+		contextKey: string,
+		cards: SrsRecallTargetCard[],
+		bubbles: StudioChatBubble[]
+	): Promise<void> {
+		if (!hasIndexedDb()) return;
+		const serialized = mapBubblesToSavedMessages(bubbles);
+		if (serialized.length === 0) return;
+		const matchedIds = cards
+			.filter((c) => c.matched)
+			.flatMap((c) => [c.cardId, c.targetId]);
+		try {
+			await upsertAiConversationThread({
+				mode: 'srs_recall',
+				contextKey,
+				completedMissions: Array.from(new Set(matchedIds)),
+				messages: serialized
+			});
+		} catch {
+			// Ignore Dexie write errors
+		}
+	}
+
+	async function hydrateSrsTargetsFromDexie(forceFresh = false) {
+		const seq = ++srsSeq;
+		srsAbort?.abort();
+		srsAbort = null;
+		srsStreaming = false;
+		if (forceFresh) {
+			cancelJapaneseSpeech();
+		}
+
+		const targetTokens = requestedCardTokens;
+		const contextKey = srsContextKey;
+		hydratedSrsContextKey = contextKey;
+
+		if (forceFresh && hasIndexedDb()) {
+			try {
+				await deleteAiConversationThread(contextKey);
+			} catch {
+				// Ignore delete error
+			}
+		}
+
 		let loadedCards: SrsRecallTargetCard[] = [];
 
-		if (mod?.duroDb?.srsCards) {
+		if (hasIndexedDb()) {
 			try {
-				if (mod.ensureInitialDemoStudyData) {
-					await mod.ensureInitialDemoStudyData();
-				}
-				const allRaw = await mod.duroDb.srsCards.toArray();
+				await ensureInitialDemoStudyData();
+				const allRaw = await duroDb.srsCards.toArray();
 				const nowIso = new Date().toISOString();
 				const active = allRaw.filter(
-					(c) => !c.deletedAt && !c.isSuspended && c.headword && c.meaningVi
+					(c) =>
+						!c.deletedAt &&
+						c.activeNum !== 0 &&
+						!c.isSuspended &&
+						c.suspendedNum !== 1 &&
+						c.headword &&
+						c.meaningVi
 				);
 
-				// Priority: (1) Leech / high lapses -> (2) Due cards -> (3) Lowest stability
-				active.sort((a, b) => {
-					const aLeech = Boolean(a.isLeech) || (a.lapses ?? 0) >= 3 || (a.totalWrongCount ?? 0) >= 3 ? 1 : 0;
-					const bLeech = Boolean(b.isLeech) || (b.lapses ?? 0) >= 3 || (b.totalWrongCount ?? 0) >= 3 ? 1 : 0;
-					if (aLeech !== bLeech) return bLeech - aLeech;
-
-					const aDue = (a.dueAt ?? '') <= nowIso ? 1 : 0;
-					const bDue = (b.dueAt ?? '') <= nowIso ? 1 : 0;
-					if (aDue !== bDue) return bDue - aDue;
-
-					return (a.stability ?? 0) - (b.stability ?? 0);
-				});
-
-				loadedCards = active.slice(0, 4).map((c) => {
+				const toRecallCard = (c: (typeof active)[number]): SrsRecallTargetCard => {
 					const isLeech =
-						Boolean(c.isLeech) || (c.lapses ?? 0) >= 3 || (c.totalWrongCount ?? 0) >= 3;
+						Boolean(c.isLeech) ||
+						c.leechNum === 1 ||
+						(c.lapses ?? 0) >= 3 ||
+						(c.totalWrongCount ?? 0) >= 3;
 					const isDue = (c.dueAt ?? '') <= nowIso;
 					return {
 						cardId: c.id,
@@ -711,27 +917,103 @@
 						reading: c.reading || c.headword,
 						sinoVi: c.sinoVi,
 						meaningVi: c.meaningVi,
-						jlptLevel: c.jlptLevel ?? 'N4',
+						jlptLevel: c.jlptLevel ?? uiPrefs.targetJlpt,
 						isLeech,
 						isDue,
 						matched: false,
 						socraticHintVi: `Đặt câu tiếng Nhật vận dụng nghĩa "${c.meaningVi}"`
 					};
-				});
+				};
+
+				if (targetTokens.length > 0) {
+					const pickedIds: string[] = [];
+					for (const tok of targetTokens) {
+						const match = active.find(
+							(c) =>
+								!pickedIds.includes(c.id) &&
+								(c.id === tok || c.targetId === tok || c.headword === tok)
+						);
+						if (match) {
+							pickedIds.push(match.id);
+							loadedCards.push(toRecallCard(match));
+							continue;
+						}
+						const fbMatch = FALLBACK_SRS_TARGETS.find(
+							(f) => f.cardId === tok || f.targetId === tok || f.headword === tok
+						);
+						if (fbMatch && !pickedIds.includes(fbMatch.cardId)) {
+							pickedIds.push(fbMatch.cardId);
+							loadedCards.push({ ...fbMatch, matched: false });
+						}
+					}
+				}
+
+				if (loadedCards.length === 0) {
+					// Priority: (1) Leech / high lapses -> (2) Due cards -> (3) Lowest stability
+					active.sort((a, b) => {
+						const aLeech =
+							Boolean(a.isLeech) ||
+							a.leechNum === 1 ||
+							(a.lapses ?? 0) >= 3 ||
+							(a.totalWrongCount ?? 0) >= 3
+								? 1
+								: 0;
+						const bLeech =
+							Boolean(b.isLeech) ||
+							b.leechNum === 1 ||
+							(b.lapses ?? 0) >= 3 ||
+							(b.totalWrongCount ?? 0) >= 3
+								? 1
+								: 0;
+						if (aLeech !== bLeech) return bLeech - aLeech;
+
+						const aDue = (a.dueAt ?? '') <= nowIso ? 1 : 0;
+						const bDue = (b.dueAt ?? '') <= nowIso ? 1 : 0;
+						if (aDue !== bDue) return bDue - aDue;
+
+						return (a.stability ?? 0) - (b.stability ?? 0);
+					});
+
+					loadedCards = active.slice(0, 4).map(toRecallCard);
+				}
 			} catch {
 				loadedCards = [];
 			}
 		}
 
-		if (loadedCards.length >= 2) {
-			srsTargets = loadedCards;
+		if (seq !== srsSeq) return;
+
+		let resolvedTargets: SrsRecallTargetCard[];
+		if (loadedCards.length >= 1) {
+			resolvedTargets = loadedCards;
 			srsSourceLabel = 'dexie';
 		} else {
-			srsTargets = FALLBACK_SRS_TARGETS.map((c) => ({ ...c, matched: false }));
+			resolvedTargets = FALLBACK_SRS_TARGETS.map((c) => ({ ...c, matched: false }));
 			srsSourceLabel = 'fallback';
 		}
 
-		const opening = buildSocraticOpening(srsTargets);
+		if (!forceFresh && hasIndexedDb()) {
+			try {
+				const savedThread = await getAiConversationThread(contextKey);
+				if (seq === srsSeq && savedThread && savedThread.messages.length > 0) {
+					const matchedSet = new Set(savedThread.completedMissions ?? []);
+					srsTargets = resolvedTargets.map((card) => ({
+						...card,
+						matched: matchedSet.has(card.cardId) || matchedSet.has(card.targetId)
+					}));
+					srsMessages = mapSavedMessagesToBubbles('srs', savedThread.messages);
+					srsSuggestions = [];
+					return;
+				}
+			} catch {
+				// Fallback to fresh opening
+			}
+		}
+
+		if (seq !== srsSeq) return;
+
+		srsTargets = resolvedTargets;
+		const opening = buildSocraticOpening(resolvedTargets);
 		srsMessages = [
 			{
 				id: `srs-open-${Date.now()}`,
@@ -745,9 +1027,16 @@
 		srsSuggestions = [];
 	}
 
+	function resetSrsRecallSession() {
+		void hydrateSrsTargetsFromDexie(true);
+	}
+
+	// Hydrate SRS cards and persisted thread on mount or whenever `?cards=...` query changes
 	$effect(() => {
-		if (browser && srsMessages.length === 0) {
-			void hydrateSrsTargetsFromDexie();
+		const targetKey = srsContextKey;
+		if (!browser) return;
+		if (hydratedSrsContextKey !== targetKey || untrack(() => srsMessages.length === 0)) {
+			void hydrateSrsTargetsFromDexie(false);
 		}
 	});
 
@@ -795,19 +1084,11 @@
 			return card;
 		});
 
-		if (newlyVerifiedCardIds.length > 0) {
-			const mod = await loadDuroDbModule();
-			if (mod?.duroDb?.srsCards?.update) {
-				for (const cid of newlyVerifiedCardIds) {
-					try {
-						await mod.duroDb.srsCards.update(cid, {
-							lastModality: 'ai_roleplay',
-							updatedAt: new Date().toISOString()
-						});
-					} catch {
-						// Ignore demo fallback IDs not in IndexedDB
-					}
-				}
+		if (newlyVerifiedCardIds.length > 0 && hasIndexedDb()) {
+			try {
+				await incrementCardAiVerifiedUsage(newlyVerifiedCardIds);
+			} catch {
+				// Ignore demo fallback IDs not present in duroDb.srsCards
 			}
 		}
 	}
@@ -816,6 +1097,11 @@
 		const raw = (overrideText ?? srsChatInput).trim();
 		if (!raw || srsStreaming) return;
 
+		if (listeningTarget === 'srs') {
+			stopActiveSpeechRecognition();
+		}
+
+		const contextKeySnapshot = srsContextKey;
 		const plainMsg = stripRubyToPlain(raw);
 		srsChatInput = '';
 
@@ -851,6 +1137,7 @@
 		srsAbort?.abort();
 		const ctrl = new AbortController();
 		srsAbort = ctrl;
+		const seq = ++srsSeq;
 		srsStreaming = true;
 
 		let replyText = '';
@@ -859,13 +1146,16 @@
 			await streamAiChat(
 				{
 					mode: 'srs_recall',
-					userJlptLevel: 'N3',
+					userJlptLevel: uiPrefs.targetJlpt,
 					userMessage: plainMsg,
 					history: historyPayload,
 					srsTargetIds: srsTargets.map((t) => t.targetId)
 				},
 				(ev: AIStreamEvent) => {
+					if (seq !== srsSeq || ctrl.signal.aborted) return;
 					if (ev.backendMode) backendMode = ev.backendMode;
+					if (typeof ev.cacheHit === 'boolean') lastCacheHit = ev.cacheHit;
+
 					if (ev.type === 'turn_evaluation') {
 						if (ev.grammarFix) {
 							srsMessages = srsMessages.map((m) =>
@@ -891,17 +1181,35 @@
 									}
 								: m
 						);
+					} else if (ev.type === 'error') {
+						srsMessages = srsMessages.map((m) =>
+							m.id === aId
+								? {
+										...m,
+										contentRuby:
+											m.contentRuby ||
+											'すみません、[通信]{つうしん}エラーが[発生]{はっせい}しました。',
+										translationVi: ev.detailVi ?? 'Đã xảy ra lỗi kết nối.',
+										isStreaming: false
+									}
+								: m
+						);
 					}
 				},
 				ctrl.signal
 			);
 		} finally {
-			srsStreaming = false;
-			srsMessages = srsMessages.map((m) =>
-				m.id === aId ? { ...m, isStreaming: false } : m
-			);
-			if (autoSpeakAi && replyText) {
-				speakJapanese(replyText);
+			if (seq === srsSeq) {
+				srsStreaming = false;
+				srsMessages = srsMessages.map((m) =>
+					m.id === aId ? { ...m, isStreaming: false } : m
+				);
+				if (!ctrl.signal.aborted) {
+					void persistSrsRecallThread(contextKeySnapshot, srsTargets, srsMessages);
+					if (autoSpeakAi && replyText) {
+						speakJapanese(replyText);
+					}
+				}
 			}
 		}
 	}
@@ -1004,7 +1312,7 @@
 				type="button"
 				role="tab"
 				aria-selected={activeTab === 'roleplay'}
-				onclick={() => (activeTab = 'roleplay')}
+				onclick={() => switchStudioTab('roleplay')}
 				class="flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all {activeTab ===
 				'roleplay'
 					? 'bg-brand-yellow text-text-on-yellow shadow-xs'
@@ -1018,7 +1326,7 @@
 				type="button"
 				role="tab"
 				aria-selected={activeTab === 'register'}
-				onclick={() => (activeTab = 'register')}
+				onclick={() => switchStudioTab('register')}
 				class="flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all {activeTab ===
 				'register'
 					? 'bg-brand-yellow text-text-on-yellow shadow-xs'
@@ -1032,7 +1340,7 @@
 				type="button"
 				role="tab"
 				aria-selected={activeTab === 'srs_recall'}
-				onclick={() => (activeTab = 'srs_recall')}
+				onclick={() => switchStudioTab('srs_recall')}
 				class="flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all {activeTab ===
 				'srs_recall'
 					? 'bg-brand-yellow text-text-on-yellow shadow-xs'
@@ -1050,8 +1358,7 @@
 			class="flex items-center justify-between rounded-2xl border border-success-fg/30 bg-success-bg px-4 py-2.5 text-sm font-semibold text-success-fg"
 		>
 			<span>✓ {savedWordToast}</span>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a href="/study" class="underline hover:no-underline">Mở Sổ tay FSRS →</a>
+			<a href={resolve('/study')} class="underline hover:no-underline">Mở Sổ tay FSRS →</a>
 		</div>
 	{/if}
 
@@ -1271,6 +1578,7 @@
 										<StreamingRubyText
 											text={msg.contentRuby}
 											hideFurigana={!msg.showFurigana}
+											isStreaming={Boolean(msg.isStreaming)}
 											interactiveLookup={true}
 											onWordSelect={(w) => handleInlineWordSelect(w)}
 										/>
@@ -1287,9 +1595,6 @@
 											type="button"
 											onclick={() => toggleBubbleTranslation(msg.id)}
 											class="mt-2.5 block w-full cursor-pointer rounded-xl bg-bg-subtle px-3 py-2 text-left text-xs leading-relaxed text-text-secondary transition-all hover:bg-bg-yellow-tint/50"
-											aria-label={msg.translationRevealed
-												? 'Ẩn bản dịch tiếng Việt'
-												: 'Chạm để mở bản dịch tiếng Việt'}
 										>
 											<span
 												class="block transition-all duration-200 {msg.translationRevealed
@@ -1523,14 +1828,16 @@
 						<button
 							type="button"
 							onclick={() => togglePushToTalk('roleplay')}
-							class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all {isListeningStt
+							aria-pressed={listeningTarget === 'roleplay'}
+							class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all {listeningTarget ===
+							'roleplay'
 								? 'animate-pulse border-brand-yellow bg-brand-yellow text-text-on-yellow'
 								: 'border-border-strong bg-bg-subtle text-text-primary hover:bg-bg-yellow-tint'}"
-							aria-label={isListeningStt
-								? 'Đang nghe giọng nói tiếng Nhật, bấm để dừng'
-								: 'Nhấn để nói tiếng Nhật Push-to-Talk'}
+							aria-label={listeningTarget === 'roleplay'
+								? 'Đang nghe... Bấm để dừng'
+								: 'Nói Kaiwa — Nhấn để nói tiếng Nhật'}
 						>
-							{#if isListeningStt}
+							{#if listeningTarget === 'roleplay'}
 								<MicOff class="h-4 w-4" />
 								<span class="hidden sm:inline">Đang nghe...</span>
 							{:else}
@@ -1619,10 +1926,22 @@
 						<button
 							type="button"
 							onclick={() => togglePushToTalk('register')}
-							class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
+							aria-pressed={listeningTarget === 'register'}
+							aria-label={listeningTarget === 'register'
+								? 'Đang nghe... Bấm để dừng'
+								: 'Đọc giọng nói — Nhập câu bằng Micro'}
+							class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all {listeningTarget ===
+							'register'
+								? 'animate-pulse border-brand-yellow bg-brand-yellow font-bold text-text-on-yellow'
+								: 'border-border-default bg-bg-subtle text-text-primary hover:bg-bg-yellow-tint'}"
 						>
-							<Mic class="h-3.5 w-3.5" />
-							<span>Đọc giọng nói</span>
+							{#if listeningTarget === 'register'}
+								<MicOff class="h-3.5 w-3.5" />
+								<span>Đang nghe...</span>
+							{:else}
+								<Mic class="h-3.5 w-3.5" />
+								<span>Đọc giọng nói</span>
+							{/if}
 						</button>
 						<button
 							type="button"
@@ -1669,7 +1988,10 @@
 								Phân tích chuyên sâu từ Duro AI Sensei
 							</h3>
 							<div class="text-sm text-text-primary sm:text-[15px]">
-								<StreamingRubyText text={registerExplanationRuby} />
+								<StreamingRubyText
+									text={registerExplanationRuby}
+									isStreaming={registerStreaming}
+								/>
 							</div>
 							{#if registerTranslationVi}
 								<p class="mt-3 rounded-xl bg-bg-subtle px-3 py-2 text-xs text-text-secondary">
@@ -1750,7 +2072,16 @@
 
 						<button
 							type="button"
-							onclick={() => void hydrateSrsTargetsFromDexie()}
+							onclick={resetSrsRecallSession}
+							class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
+						>
+							<RotateCcw class="h-3.5 w-3.5" />
+							<span>Làm lại</span>
+						</button>
+
+						<button
+							type="button"
+							onclick={resetSrsRecallSession}
 							class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 						>
 							<RefreshCw class="h-3.5 w-3.5" />
@@ -1817,8 +2148,8 @@
 							</div>
 
 							{#if card.usedHiraganaOnly && kanjiOnly}
-								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-								<a href="/kanji-studio?kanji={encodeURIComponent(kanjiOnly)}"
+								<a
+									href={resolve(`/kanji-studio?kanji=${encodeURIComponent(kanjiOnly)}`)}
 									class="mt-2 inline-flex items-center gap-1 rounded-lg bg-bg-surface px-2 py-1 text-[11px] font-bold text-text-primary hover:bg-bg-yellow-soft"
 								>
 									<PenTool class="h-3 w-3" />
@@ -1843,7 +2174,13 @@
 									<StreamingRubyText
 										text={msg.contentRuby}
 										hideFurigana={!msg.showFurigana}
+										isStreaming={Boolean(msg.isStreaming)}
 									/>
+									{#if msg.isStreaming}
+										<span
+											class="ml-1 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-brand-yellow align-middle"
+										></span>
+									{/if}
 								</div>
 
 								{#if msg.translationVi}
@@ -1935,13 +2272,22 @@
 					<button
 						type="button"
 						onclick={() => togglePushToTalk('srs')}
-						class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold {isListeningStt
+						aria-pressed={listeningTarget === 'srs'}
+						class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all {listeningTarget ===
+						'srs'
 							? 'animate-pulse border-brand-yellow bg-brand-yellow text-text-on-yellow'
 							: 'border-border-strong bg-bg-subtle text-text-primary hover:bg-bg-yellow-tint'}"
-						aria-label="Nói câu vận dụng từ vựng bằng Micro"
+						aria-label={listeningTarget === 'srs'
+							? 'Đang nghe... Bấm để dừng'
+							: 'Nói câu — Đặt câu vận dụng bằng Micro'}
 					>
-						<Mic class="h-4 w-4" />
-						<span class="hidden sm:inline">Nói câu</span>
+						{#if listeningTarget === 'srs'}
+							<MicOff class="h-4 w-4" />
+							<span class="hidden sm:inline">Đang nghe...</span>
+						{:else}
+							<Mic class="h-4 w-4" />
+							<span class="hidden sm:inline">Nói câu</span>
+						{/if}
 					</button>
 
 					<label for="srs-recall-chat-input" class="sr-only">

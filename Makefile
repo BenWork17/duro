@@ -5,7 +5,7 @@ PNPM ?= pnpm
 
 ## Run Go 1.24 API (:8080) and Svelte 5 Vite Dev Server (:5173) concurrently
 dev:
-	@trap 'kill 0' INT TERM EXIT; \
+	@trap 'trap - INT TERM EXIT; kill 0 2>/dev/null || true' INT TERM EXIT; \
 	(cd apps/api && $(GO) run ./cmd/server) & \
 	$(PNPM) --filter @duro/web run dev & \
 	wait
@@ -18,7 +18,7 @@ dev-web:
 
 ## Compile open-data Milestone 1 curated corpus into SQLite FTS5 duro_dict.db
 seed:
-	cd apps/api && mkdir -p data && $(GO) run ./cmd/seed-builder --input=./seed/m1-curated --output=./data/duro_dict.db
+	cd apps/api && mkdir -p data && $(GO) run ./cmd/seed-builder --input=./data/seed --output=./data/duro_dict.db
 
 ## Production builds for both Go static binary (CGO_ENABLED=0) and SvelteKit bundle
 build: build-api build-web

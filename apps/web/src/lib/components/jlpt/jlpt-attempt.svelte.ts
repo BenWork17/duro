@@ -1,7 +1,7 @@
 import { browser } from '$app/environment';
 import { liveQuery, type Table } from 'dexie';
 import { createSubscriber } from 'svelte/reactivity';
-import { duroDb, recordWrongAnswerGhost } from '$db/duro-db';
+import { duroDb, hasIndexedDb, recordWrongAnswerGhost } from '$db/duro-db';
 import { nowIsoString } from '$components/reading/reading-data';
 import type { JlptExam, JlptQuestion } from '$types/contracts';
 import {
@@ -19,6 +19,7 @@ export interface JlptAttemptRecord {
 	id: string;
 	userId: string | null;
 	examId: string;
+	examTitleVi?: string;
 	jlptLevel: string;
 	status: 'in_progress' | 'completed';
 	remainingSeconds: number;
@@ -27,15 +28,20 @@ export interface JlptAttemptRecord {
 	currentQuestionId: string;
 	isPaused: boolean;
 	totalScore?: number;
+	maxScore?: number;
+	passed?: boolean;
 	isPassed?: boolean;
 	hasParalysisFailure?: boolean;
 	sectionScores: Record<string, number> | EvaluatedSectionResult[];
 	ghostPushedCount?: number;
+	submittedAt?: string | null;
 	createdAt: string;
 	updatedAt: string;
 	syncedAt: string | null;
 	deletedAt: string | null;
 	version: number;
+	activeNum?: 0 | 1;
+	syncPending?: 0 | 1;
 }
 
 export interface ExamAttemptSummary {
@@ -53,8 +59,16 @@ function getAttemptsTable(): Table<JlptAttemptRecord, string> {
 }
 
 function normalizeAttemptRecord(raw: JlptAttemptRecord): JlptAttemptRecord {
+	const resolvedPassed =
+		typeof raw.isPassed === 'boolean'
+			? raw.isPassed
+			: typeof raw.passed === 'boolean'
+				? raw.passed
+				: undefined;
 	return {
 		...raw,
+		passed: resolvedPassed,
+		isPassed: resolvedPassed,
 		answersMap: raw.answersMap && typeof raw.answersMap === 'object' ? raw.answersMap : {},
 		flaggedQuestionIds: Array.isArray(raw.flaggedQuestionIds) ? raw.flaggedQuestionIds : [],
 		currentQuestionId: typeof raw.currentQuestionId === 'string' ? raw.currentQuestionId : '',
@@ -82,6 +96,86 @@ function computeTotalScoreFromRecord(rec: JlptAttemptRecord): number {
 }
 
 /**
+ * Tổng hợp snapshot trạng thái làm bài & điểm cao nhất theo từng `examId` từ `duroDb.jlptExamAttempts`.
+ */
+export async function getExamAttemptsSummarySnapshot(
+	exams: JlptExam[]
+): Promise<Record<string, ExamAttemptSummary>> {
+	if (!hasIndexedDb()) return {};
+	const examsById: Record<string, JlptExam> = {};
+	for (const ex of exams) {
+		examsById[ex.id] = ex;
+	}
+
+	const table = getAttemptsTable();
+	const rows = await table.toArray();
+	const grouped: Record<string, JlptAttemptRecord[]> = {};
+	for (const raw of rows) {
+		if (!raw || !raw.examId || raw.deletedAt || raw.activeNum === 0) continue;
+		const norm = normalizeAttemptRecord(raw);
+		const arr = grouped[norm.examId] ?? [];
+		arr.push(norm);
+		grouped[norm.examId] = arr;
+	}
+
+	const out: Record<string, ExamAttemptSummary> = {};
+	for (const [examId, list] of Object.entries(grouped)) {
+		list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+		const inProg = list.find((a) => a.status === 'in_progress') ?? null;
+		const completed = list.filter((a) => a.status === 'completed');
+		const examDef = examsById[examId];
+
+		let bestScore: number | null = null;
+		let bestPassed = false;
+
+		for (const comp of completed) {
+			const score = examDef
+				? evaluateJlptAttempt(examDef, comp.answersMap).totalScore
+				: computeTotalScoreFromRecord(comp);
+			const passed =
+				typeof comp.isPassed === 'boolean'
+					? comp.isPassed
+					: typeof comp.passed === 'boolean'
+						? comp.passed
+						: examDef
+							? evaluateJlptAttempt(examDef, comp.answersMap).isPassed
+							: score >= 90;
+
+			if (bestScore === null || score > bestScore) {
+				bestScore = score;
+			}
+			if (passed) bestPassed = true;
+		}
+
+		const latestCompleted = completed[0] ?? null;
+		let listingStatus: ExamListingStatus = 'unstarted';
+		if (inProg) {
+			listingStatus = 'in_progress';
+		} else if (latestCompleted) {
+			const latestPassed =
+				typeof latestCompleted.isPassed === 'boolean'
+					? latestCompleted.isPassed
+					: typeof latestCompleted.passed === 'boolean'
+						? latestCompleted.passed
+						: bestPassed;
+			listingStatus = latestPassed ? 'passed' : 'failed';
+		}
+
+		out[examId] = {
+			examId,
+			listingStatus,
+			bestScore,
+			bestPassed,
+			completedCount: completed.length,
+			inProgressAttempt: inProg,
+			latestCompletedAttempt: latestCompleted
+		};
+	}
+
+	return out;
+}
+
+/**
  * Svelte 5 Reactive Subscription tổng hợp trạng thái làm bài & điểm cao nhất theo từng `examId`
  * trực tiếp từ bảng `duroDb.jlptExamAttempts`.
  */
@@ -94,76 +188,9 @@ export function createExamAttemptsSummaryLive(getExams: () => JlptExam[]): {
 	const examsSnapshot = $derived(getExams());
 
 	const subscribe = createSubscriber((update) => {
-		if (!browser) return () => {};
-		const examsById: Record<string, JlptExam> = {};
-		for (const ex of examsSnapshot) {
-			examsById[ex.id] = ex;
-		}
-
-		const table = getAttemptsTable();
-		const sub = liveQuery(async () => {
-			const rows = await table.toArray();
-			const grouped: Record<string, JlptAttemptRecord[]> = {};
-			for (const raw of rows) {
-				if (!raw || !raw.examId || raw.deletedAt) continue;
-				const norm = normalizeAttemptRecord(raw);
-				const arr = grouped[norm.examId] ?? [];
-				arr.push(norm);
-				grouped[norm.examId] = arr;
-			}
-
-			const out: Record<string, ExamAttemptSummary> = {};
-			for (const [examId, list] of Object.entries(grouped)) {
-				list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-				const inProg = list.find((a) => a.status === 'in_progress') ?? null;
-				const completed = list.filter((a) => a.status === 'completed');
-				const examDef = examsById[examId];
-
-				let bestScore: number | null = null;
-				let bestPassed = false;
-
-				for (const comp of completed) {
-					const score = examDef
-						? evaluateJlptAttempt(examDef, comp.answersMap).totalScore
-						: computeTotalScoreFromRecord(comp);
-					const passed =
-						typeof comp.isPassed === 'boolean'
-							? comp.isPassed
-							: examDef
-								? evaluateJlptAttempt(examDef, comp.answersMap).isPassed
-								: score >= 90;
-
-					if (bestScore === null || score > bestScore) {
-						bestScore = score;
-					}
-					if (passed) bestPassed = true;
-				}
-
-				const latestCompleted = completed[0] ?? null;
-				let listingStatus: ExamListingStatus = 'unstarted';
-				if (inProg) {
-					listingStatus = 'in_progress';
-				} else if (latestCompleted) {
-					const latestPassed =
-						typeof latestCompleted.isPassed === 'boolean'
-							? latestCompleted.isPassed
-							: bestPassed;
-					listingStatus = latestPassed ? 'passed' : 'failed';
-				}
-
-				out[examId] = {
-					examId,
-					listingStatus,
-					bestScore,
-					bestPassed,
-					completedCount: completed.length,
-					inProgressAttempt: inProg,
-					latestCompletedAttempt: latestCompleted
-				};
-			}
-
-			return out;
-		}).subscribe({
+		if (!browser || !hasIndexedDb()) return () => {};
+		const currentExams = examsSnapshot;
+		const sub = liveQuery(() => getExamAttemptsSummarySnapshot(currentExams)).subscribe({
 			next: (res) => {
 				summaryMap = res;
 				loading = false;
@@ -209,12 +236,13 @@ export async function loadOrCreateExamAttempt(
 	const firstQ = flattenExamQuestions(exam)[0]?.question.id ?? '';
 	const nowIso = nowIsoString();
 
-	if (!browser) {
+	if (!hasIndexedDb()) {
 		return {
 			attempt: {
 				id: `ssr-${exam.id}`,
 				userId: null,
 				examId: exam.id,
+				examTitleVi: exam.titleVi,
 				jlptLevel: exam.level,
 				status: 'in_progress',
 				remainingSeconds: exam.durationMinutes * 60,
@@ -222,12 +250,16 @@ export async function loadOrCreateExamAttempt(
 				flaggedQuestionIds: [],
 				currentQuestionId: firstQ,
 				isPaused: false,
+				maxScore: exam.totalMaxScore,
 				sectionScores: {},
+				submittedAt: null,
 				createdAt: nowIso,
 				updatedAt: nowIso,
 				syncedAt: null,
 				deletedAt: null,
-				version: 1
+				version: 1,
+				activeNum: 1,
+				syncPending: 1
 			},
 			restoredFromInProgress: false
 		};
@@ -243,7 +275,7 @@ export async function loadOrCreateExamAttempt(
 	}
 
 	const activeList = matching
-		.filter((r) => !r.deletedAt)
+		.filter((r) => !r.deletedAt && r.activeNum !== 0)
 		.map(normalizeAttemptRecord)
 		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
@@ -268,6 +300,7 @@ export async function loadOrCreateExamAttempt(
 		id: makeUuid(),
 		userId: null,
 		examId: exam.id,
+		examTitleVi: exam.titleVi,
 		jlptLevel: exam.level,
 		status: 'in_progress',
 		remainingSeconds: exam.durationMinutes * 60,
@@ -275,12 +308,16 @@ export async function loadOrCreateExamAttempt(
 		flaggedQuestionIds: [],
 		currentQuestionId: firstQ,
 		isPaused: false,
+		maxScore: exam.totalMaxScore,
 		sectionScores: {},
+		submittedAt: null,
 		createdAt: nowIso,
 		updatedAt: nowIso,
 		syncedAt: null,
 		deletedAt: null,
-		version: 1
+		version: 1,
+		activeNum: 1,
+		syncPending: 1
 	};
 
 	await table.put(fresh);
@@ -288,7 +325,8 @@ export async function loadOrCreateExamAttempt(
 }
 
 /**
- * Tạo một lượt thi lại (`Retake`) hoàn toàn mới trên cùng đề thi (vẫn giữ lịch sử điểm cao nhất cũ).
+ * Tạo một lượt thi lại (`Retake`) hoàn toàn mới trên cùng đề thi (vẫn giữ lịch sử điểm cao nhất cũ)
+ * và đóng mềm (`deletedAt = nowIso`, `activeNum = 0`) mọi bản ghi `in_progress` cũ của cùng `examId`.
  */
 export async function startFreshExamAttempt(exam: JlptExam): Promise<JlptAttemptRecord> {
 	const firstQ = flattenExamQuestions(exam)[0]?.question.id ?? '';
@@ -297,6 +335,7 @@ export async function startFreshExamAttempt(exam: JlptExam): Promise<JlptAttempt
 		id: makeUuid(),
 		userId: null,
 		examId: exam.id,
+		examTitleVi: exam.titleVi,
 		jlptLevel: exam.level,
 		status: 'in_progress',
 		remainingSeconds: exam.durationMinutes * 60,
@@ -304,37 +343,79 @@ export async function startFreshExamAttempt(exam: JlptExam): Promise<JlptAttempt
 		flaggedQuestionIds: [],
 		currentQuestionId: firstQ,
 		isPaused: false,
+		maxScore: exam.totalMaxScore,
 		sectionScores: {},
+		submittedAt: null,
 		createdAt: nowIso,
 		updatedAt: nowIso,
 		syncedAt: null,
 		deletedAt: null,
-		version: 1
+		version: 1,
+		activeNum: 1,
+		syncPending: 1
 	};
 
-	if (browser) {
+	if (hasIndexedDb()) {
 		const table = getAttemptsTable();
-		await table.put(fresh);
+		await duroDb.transaction('rw', duroDb.jlptExamAttempts, async () => {
+			const existing = await table.where('examId').equals(exam.id).toArray();
+			for (const row of existing) {
+				if (row.status === 'in_progress' && !row.deletedAt && row.activeNum !== 0) {
+					await table.update(row.id, {
+						deletedAt: nowIso,
+						activeNum: 0,
+						syncPending: 1,
+						updatedAt: nowIso
+					});
+				}
+			}
+			await table.put(fresh);
+		});
 	}
 	return fresh;
 }
 
 /**
  * Auto-save tức thì đáp án đang chọn, cờ "Xem lại", câu hiện tại và số giây còn lại vào `duroDb.jlptExamAttempts`.
+ * Kiểm tra trạng thái bên trong transaction Dexie để KHÔNG BAO GIỜ ghi đè `in_progress` lên bản ghi đã `completed`.
  */
 export async function autoSaveJlptAttemptNow(
 	attempt: JlptAttemptRecord
 ): Promise<JlptAttemptRecord> {
+	const plainAttempt = $state.snapshot(attempt) as JlptAttemptRecord;
+	if (plainAttempt.status !== 'in_progress') {
+		return plainAttempt;
+	}
 	const nowIso = nowIsoString();
 	const next: JlptAttemptRecord = {
-		...attempt,
+		...plainAttempt,
+		answersMap: { ...plainAttempt.answersMap },
+		flaggedQuestionIds: [...plainAttempt.flaggedQuestionIds],
 		updatedAt: nowIso,
 		syncedAt: null,
-		version: (attempt.version ?? 1) + 1
+		activeNum: 1,
+		syncPending: 1,
+		version: (plainAttempt.version ?? 1) + 1
 	};
-	if (browser) {
+	if (hasIndexedDb()) {
 		const table = getAttemptsTable();
-		await table.put(next);
+		let lockedExisting: JlptAttemptRecord | null = null;
+		await duroDb.transaction('rw', duroDb.jlptExamAttempts, async () => {
+			const currentInDb = await table.get(plainAttempt.id);
+			if (
+				currentInDb &&
+				(currentInDb.status === 'completed' ||
+					Boolean(currentInDb.deletedAt) ||
+					currentInDb.activeNum === 0)
+			) {
+				lockedExisting = currentInDb;
+				return;
+			}
+			await table.put(next);
+		});
+		if (lockedExisting) {
+			return normalizeAttemptRecord(lockedExisting);
+		}
 	}
 	return next;
 }
@@ -366,7 +447,8 @@ function buildGhostTargetFromQuestion(exam: JlptExam, q: JlptQuestion) {
 /**
  * Nộp bài thi thử JLPT CBT:
  * 1. Tính tổng điểm & kiểm tra điểm liệt từng phần (`minPassScore`)
- * 2. Lưu trạng thái `completed` vào `duroDb.jlptExamAttempts`
+ * 2. Chốt trạng thái `completed` vào `duroDb.jlptExamAttempts` TRƯỚC khi chạy vòng lặp ghi Ghost
+ *    (chặn mọi lệnh `autoSaveJlptAttemptNow` đến trễ và chống nộp đúp nhân đôi Ghost/ErrorBank)
  * 3. Tự động đẩy toàn bộ câu làm sai / bỏ trống vào `recordWrongAnswerGhost` (`GhostReviews` + `ErrorBank`)
  */
 export async function submitExamAttemptAndRecordGhosts(
@@ -377,19 +459,64 @@ export async function submitExamAttemptAndRecordGhosts(
 	evaluation: EvaluatedExamResult;
 	ghostPushedCount: number;
 }> {
-	const evaluation = evaluateJlptAttempt(exam, attempt.answersMap);
+	const plainAttempt = $state.snapshot(attempt) as JlptAttemptRecord;
+	const evaluation = evaluateJlptAttempt(exam, plainAttempt.answersMap);
 	const sectionScoresMap: Record<string, number> = {};
 	for (const secRes of evaluation.sectionResults) {
 		sectionScoresMap[secRes.sectionId] = secRes.score;
 	}
 
+	const preLockIso = nowIsoString();
+	const preLockedAttempt: JlptAttemptRecord = {
+		...plainAttempt,
+		answersMap: { ...plainAttempt.answersMap },
+		flaggedQuestionIds: [...plainAttempt.flaggedQuestionIds],
+		examTitleVi: exam.titleVi,
+		status: 'completed',
+		isPaused: false,
+		totalScore: evaluation.totalScore,
+		maxScore: evaluation.totalMaxScore,
+		passed: evaluation.isPassed,
+		isPassed: evaluation.isPassed,
+		hasParalysisFailure: evaluation.hasParalysisFailure,
+		sectionScores: sectionScoresMap,
+		submittedAt: preLockIso,
+		updatedAt: preLockIso,
+		syncedAt: null,
+		deletedAt: null,
+		activeNum: 1,
+		syncPending: 1,
+		version: (plainAttempt.version ?? 1) + 1
+	};
+
+	if (hasIndexedDb()) {
+		const table = getAttemptsTable();
+		let alreadyCompleted: JlptAttemptRecord | null = null;
+		await duroDb.transaction('rw', duroDb.jlptExamAttempts, async () => {
+			const existing = await table.get(plainAttempt.id);
+			if (existing?.status === 'completed') {
+				alreadyCompleted = existing;
+				return;
+			}
+			await table.put(preLockedAttempt);
+		});
+		if (alreadyCompleted) {
+			const normDone = normalizeAttemptRecord(alreadyCompleted);
+			return {
+				completedAttempt: normDone,
+				evaluation: evaluateJlptAttempt(exam, normDone.answersMap),
+				ghostPushedCount: normDone.ghostPushedCount ?? 0
+			};
+		}
+	}
+
 	let ghostPushedCount = 0;
 	const allQuestions = flattenExamQuestions(exam);
 
-	if (browser) {
+	if (hasIndexedDb()) {
 		for (const item of allQuestions) {
 			const q = item.question;
-			const picked = attempt.answersMap[q.id];
+			const picked = plainAttempt.answersMap[q.id];
 			if (picked !== q.correctOptionId) {
 				try {
 					const ghostPayload = buildGhostTargetFromQuestion(exam, q);
@@ -405,22 +532,15 @@ export async function submitExamAttemptAndRecordGhosts(
 		}
 	}
 
-	const nowIso = nowIsoString();
+	const finalIso = nowIsoString();
 	const completedAttempt: JlptAttemptRecord = {
-		...attempt,
-		status: 'completed',
-		isPaused: false,
-		totalScore: evaluation.totalScore,
-		isPassed: evaluation.isPassed,
-		hasParalysisFailure: evaluation.hasParalysisFailure,
-		sectionScores: sectionScoresMap,
+		...preLockedAttempt,
 		ghostPushedCount,
-		updatedAt: nowIso,
-		syncedAt: null,
-		version: (attempt.version ?? 1) + 1
+		updatedAt: finalIso,
+		version: preLockedAttempt.version + 1
 	};
 
-	if (browser) {
+	if (hasIndexedDb()) {
 		const table = getAttemptsTable();
 		await table.put(completedAttempt);
 	}

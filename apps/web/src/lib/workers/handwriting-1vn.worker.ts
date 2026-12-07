@@ -1,4 +1,4 @@
-import type { KanjiEntry, KanjiVGData, Point2D } from '$types/contracts';
+import type { KanjiVGData, Point2D } from '$types/contracts';
 import { ALL_KANA_ENTRIES, getKanaPracticeVGData } from '$lib/kanji/kana-data';
 import { EMBEDDED_KANJI_PROFILES } from '$lib/kanji/kanjivg-client';
 import { computePolylineArcLength, resampleEquidistant32, sampleSvgPath32 } from '$lib/kanji/spline-smoother';
@@ -330,9 +330,9 @@ function bootstrapEmbeddedTemplates() {
 		});
 	}
 
-	// 2. Seion Hiragana & Katakana so beginners drawing Kana in search also find them
+	// 2. Seion & Dakuon/Handakuon Hiragana & Katakana (142 single-glyph Kana templates)
 	for (const kana of ALL_KANA_ENTRIES) {
-		if (kana.category !== 'seion') continue;
+		if (kana.category === 'yoon') continue;
 		indexCharacterTemplate({
 			char: kana.hiragana,
 			sinoVi: `HIRA · ${kana.romaji.toUpperCase()}`,
@@ -350,83 +350,69 @@ function bootstrapEmbeddedTemplates() {
 	}
 }
 
-let remoteEnriched = false;
+type BundleKanjiVGItem = KanjiVGData & {
+	sinoVietnamese?: string;
+	meaningVi?: string;
+	jlptLevel?: string;
+};
 
-async function enrichTemplatesFromStaticBundles() {
-	if (remoteEnriched || typeof fetch === 'undefined') return;
-	remoteEnriched = true;
+export function enrichHandwritingFromBundlePayload(
+	payload:
+		| BundleKanjiVGItem[]
+		| Record<string, BundleKanjiVGItem>
+		| { items?: BundleKanjiVGItem[]; kanji?: Record<string, BundleKanjiVGItem> }
+): number {
+	bootstrapEmbeddedTemplates();
 
-	const metaMap = new Map<string, { sinoVi: string; meaningVi: string; jlpt: string }>();
+	const vgs: BundleKanjiVGItem[] = Array.isArray(payload)
+		? payload
+		: 'items' in payload && Array.isArray(payload.items)
+			? payload.items
+			: 'kanji' in payload && payload.kanji && typeof payload.kanji === 'object'
+				? Object.values(payload.kanji)
+				: Object.values(payload).filter(
+						(v): v is BundleKanjiVGItem =>
+							Boolean(v && typeof v === 'object' && 'char' in v && 'strokes' in v)
+					);
 
-	// Optional enrichment from /data/core-seed.json
-	try {
-		const seedRes = await fetch('/data/core-seed.json', { headers: { Accept: 'application/json' } });
-		if (seedRes.ok) {
-			const seedJson = (await seedRes.json()) as {
-				kanji?: KanjiEntry[];
-				kanjiItems?: KanjiEntry[];
-			};
-			const kanjiList = seedJson.kanji ?? seedJson.kanjiItems ?? [];
-			for (const k of kanjiList) {
-				if (k?.char) {
-					metaMap.set(k.char, {
-						sinoVi: k.sinoVietnamese || 'HÁN TỰ',
-						meaningVi: k.meaningVi || k.char,
-						jlpt: String(k.jlptLevel || 'N3')
-					});
-					if (k.kanjiVg) {
-						indexCharacterTemplate({
-							char: k.char,
-							sinoVi: k.sinoVietnamese || 'HÁN TỰ',
-							meaningVi: k.meaningVi || k.char,
-							jlptLevel: String(k.jlptLevel || 'N3'),
-							vg: k.kanjiVg
-						});
-					}
-				}
-			}
-		}
-	} catch {
-		// Offline safe
+	for (const vg of vgs) {
+		if (!vg?.char || !Array.isArray(vg.strokes) || vg.strokes.length === 0) continue;
+		const existing = templateRegistry.get(vg.char);
+		indexCharacterTemplate({
+			char: vg.char,
+			sinoVi: vg.sinoVietnamese || existing?.sinoVi || 'HÁN TỰ',
+			meaningVi: vg.meaningVi || existing?.meaningVi || `Chữ Hán (${vg.strokeCount} nét)`,
+			jlptLevel: String(vg.jlptLevel || existing?.jlptLevel || 'N3'),
+			vg
+		});
 	}
 
-	// Optional enrichment from /data/kanjivg-bundle.json
-	try {
-		const vgRes = await fetch('/data/kanjivg-bundle.json', {
+	return templateRegistry.size;
+}
+
+let enrichPromise: Promise<void> | null = null;
+
+export function enrichTemplatesFromStaticBundles(fetchFn?: typeof fetch): Promise<void> {
+	const f = fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+	if (!f) return Promise.resolve();
+	if (enrichPromise) return enrichPromise;
+
+	enrichPromise = (async () => {
+		const vgRes = await f('/data/kanjivg-bundle.json', {
 			headers: { Accept: 'application/json' }
 		});
-		if (vgRes.ok) {
-			const payload = (await vgRes.json()) as
-				| KanjiVGData[]
-				| Record<string, KanjiVGData>
-				| { items?: KanjiVGData[]; kanji?: Record<string, KanjiVGData> };
+		if (!vgRes.ok) throw new Error(`HTTP ${vgRes.status}`);
+		const payload = (await vgRes.json()) as
+			| BundleKanjiVGItem[]
+			| Record<string, BundleKanjiVGItem>
+			| { items?: BundleKanjiVGItem[]; kanji?: Record<string, BundleKanjiVGItem> };
+		enrichHandwritingFromBundlePayload(payload);
+	})().catch(() => {
+		// Reset promise so transient offline errors can retry on next opening
+		enrichPromise = null;
+	});
 
-			const vgs: KanjiVGData[] = Array.isArray(payload)
-				? payload
-				: 'items' in payload && Array.isArray(payload.items)
-					? payload.items
-					: 'kanji' in payload && payload.kanji && typeof payload.kanji === 'object'
-						? Object.values(payload.kanji)
-						: Object.values(payload).filter(
-								(v): v is KanjiVGData =>
-									Boolean(v && typeof v === 'object' && 'char' in v && 'strokes' in v)
-							);
-
-			for (const vg of vgs) {
-				const existing = templateRegistry.get(vg.char);
-				const meta = metaMap.get(vg.char);
-				indexCharacterTemplate({
-					char: vg.char,
-					sinoVi: meta?.sinoVi ?? existing?.sinoVi ?? 'HÁN TỰ',
-					meaningVi: meta?.meaningVi ?? existing?.meaningVi ?? `Chữ Hán (${vg.strokeCount} nét)`,
-					jlptLevel: meta?.jlpt ?? existing?.jlptLevel ?? 'N3',
-					vg
-				});
-			}
-		}
-	} catch {
-		// Offline safe
-	}
+	return enrichPromise;
 }
 
 export function warmupHandwritingIndex(): number {
@@ -539,6 +525,7 @@ if (isDedicatedWorker) {
 		}
 
 		if (msg.type === 'recognize') {
+			await enrichTemplatesFromStaticBundles();
 			const t0 = performance.now();
 			const candidates = recognizeHandwriting1vN(msg.strokes ?? [], 12);
 			const tookMs = Number((performance.now() - t0).toFixed(2));

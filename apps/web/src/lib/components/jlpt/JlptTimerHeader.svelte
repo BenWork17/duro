@@ -63,6 +63,7 @@
 		<div class="flex items-center gap-2.5 min-w-0">
 			<a
 				href={resolve('/jlpt')}
+				aria-label="Thoát (Đã lưu) — Quay về danh sách đề thi"
 				title="Tạm thoát về danh sách đề (đã Auto-save)"
 				class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint shrink-0"
 			>
@@ -131,7 +132,7 @@
 				aria-expanded={isPaletteOpenMobile}
 				class="xl:hidden inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-3 py-1.5 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint cursor-pointer"
 			>
-				<ListChecks class="h-4 w-4 text-brand-yellow-active" />
+				<ListChecks class="h-4 w-4 text-brand-yellow-text" />
 				<span>Bảng câu ({answeredCount}/{totalQuestions})</span>
 			</button>
 
