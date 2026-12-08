@@ -398,7 +398,8 @@ export function enrichTemplatesFromStaticBundles(fetchFn?: typeof fetch): Promis
 	if (enrichPromise) return enrichPromise;
 
 	enrichPromise = (async () => {
-		const vgRes = await f('/data/kanjivg-bundle.json', {
+		const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+		const vgRes = await f(`${baseUrl}/data/kanjivg-bundle.json`, {
 			headers: { Accept: 'application/json' }
 		});
 		if (!vgRes.ok) throw new Error(`HTTP ${vgRes.status}`);

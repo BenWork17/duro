@@ -62,6 +62,27 @@ make build  # Build static Go binary (apps/api/bin/duro-api) + SvelteKit product
 
 ---
 
+## CI/CD & Triển khai Production (GitHub Actions)
+
+Kho mã được tích hợp sẵn 2 pipeline tự động trong `.github/workflows/`:
+
+1. **[`ci.yml`](.github/workflows/ci.yml) — Cổng Kiểm Định Chất Lượng Full-Stack (Mọi Push & Pull Request):**
+   - **Backend Go 1.24 (`go-api`):** Biên dịch `duro_dict.db`, chạy `CGO_ENABLED=0 go vet ./...`, `go test -race ./...` và đóng gói binary tĩnh `duro-api`.
+   - **Frontend Svelte 5 (`web-quality`):** Chạy `svelte-check --fail-on-warnings`, `eslint`, `vitest` (`46/46`), build SSR/Edge mặc định và build Static SPA (`DURO_ADAPTER=static`).
+   - **Full-Stack E2E & WCAG (`e2e-wcag`):** Khởi chạy đồng thời Go API + SvelteKit và kiểm thử 16 kịch bản Playwright (Desktop `1440×900` & Mobile `390×844`) kèm `@axe-core/playwright` chuẩn WCAG 2.1 A/AA.
+
+2. **[`cd-deploy.yml`](.github/workflows/cd-deploy.yml) — Đóng Gói Container & Deploy Tự Động (`main` & `workflow_dispatch`):**
+   - **GitHub Container Registry (Tự động 100%, không cần thêm Secret):** Xuất bản 2 image `ghcr.io/benwork17/duro-api:latest` (`apps/api/Dockerfile` distroless) và `ghcr.io/benwork17/duro-web:latest` (`apps/web/Dockerfile` Nginx SPA + streaming proxy). Triển khai trên mọi VPS chỉ với:
+     ```bash
+     docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
+     ```
+   - **GitHub Pages / Static SPA:** Luôn xuất sẵn gói tĩnh `duro-web-static-spa` (`index.html` + `404.html` + `.nojekyll`) và tự động phát hành lên GitHub Pages ngay khi bật *Settings → Pages → Source: GitHub Actions*.
+   - **Vercel / Cloudflare Pages (Frontend) + Fly.io Singapore `sin` (Go API):**
+     - Import `apps/web` (đã có sẵn [`apps/web/vercel.json`](apps/web/vercel.json)) vào Vercel hoặc Cloudflare Pages và đặt biến `PUBLIC_API_BASE_URL` trỏ về URL Go API.
+     - Thêm `FLY_API_TOKEN` vào *GitHub Settings → Secrets and variables → Actions* để `cd-deploy.yml` tự động deploy [`apps/api/fly.toml`](apps/api/fly.toml) lên cụm Singapore (`sin`) mỗi khi merge vào `main` (đặt `fly secrets set GEMINI_API_KEY=...` trên Fly.io để bật Gemini / Vertex Express trực tuyến).
+
+---
+
 ## Tài liệu Nguồn chân lý (Source of Truth)
 
 1. [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) — Đặc tả sản phẩm toàn diện (12 phân hệ Mazii + 3 trụ cột mới, hợp đồng dữ liệu mở, kiến trúc Monorepo & lộ trình 4 giai đoạn).

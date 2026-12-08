@@ -1,0 +1,206 @@
+name: CD — Deploy Containers, Static Web & Go API
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: cd-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-containers:
+    name: Build & Publish Docker Images (GHCR)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      api_image: ${{ steps.meta.outputs.api_image }}
+      web_image: ${{ steps.meta.outputs.web_image }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute Lowercase GHCR Image Names & Tags
+        id: meta
+        run: |
+          OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          echo "owner_lc=${OWNER_LC}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "api_image=ghcr.io/${OWNER_LC}/duro-api" >> "$GITHUB_OUTPUT"
+          echo "web_image=ghcr.io/${OWNER_LC}/duro-web" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push duro-api (Go 1.24 Distroless + FTS5 Seed DB)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/api
+          file: ./apps/api/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.api_image }}:latest
+            ${{ steps.meta.outputs.api_image }}:sha-${{ steps.meta.outputs.short_sha }}
+          cache-from: type=gha,scope=duro-api
+          cache-to: type=gha,mode=max,scope=duro-api
+
+      - name: Build & Push duro-web (Svelte 5 Static SPA + Nginx Proxy)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/web/Dockerfile
+          push: true
+          build-args: |
+            PUBLIC_API_BASE_URL=${{ vars.PUBLIC_API_BASE_URL }}
+          tags: |
+            ${{ steps.meta.outputs.web_image }}:latest
+            ${{ steps.meta.outputs.web_image }}:sha-${{ steps.meta.outputs.short_sha }}
+          cache-from: type=gha,scope=duro-web
+          cache-to: type=gha,mode=max,scope=duro-web
+
+      - name: Write GHCR Deployment Summary
+        run: |
+          {
+            echo "### Published Production Container Images (GHCR)"
+            echo "- **Go 1.24 API:** \`${{ steps.meta.outputs.api_image }}:latest\` (\`:sha-${{ steps.meta.outputs.short_sha }}\`)"
+            echo "- **Svelte 5 Web:** \`${{ steps.meta.outputs.web_image }}:latest\` (\`:sha-${{ steps.meta.outputs.short_sha }}\`)"
+            echo "- Run anywhere via \`docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-static-web:
+    name: Build Static SPA Bundle & Check GitHub Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    outputs:
+      pages_enabled: ${{ steps.pages_probe.outputs.enabled }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Probe GitHub Pages Configuration
+        id: pages_probe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          if PAGES_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/pages" 2>/dev/null); then
+            CNAME=$(echo "$PAGES_JSON" | jq -r '.cname // empty')
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            if [ -n "$CNAME" ]; then
+              echo "base_path=" >> "$GITHUB_OUTPUT"
+            else
+              echo "base_path=/${REPO_NAME}" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "base_path=${{ vars.BASE_PATH }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Static SPA Bundle (apps/web/build)
+        env:
+          DURO_ADAPTER: static
+          BASE_PATH: ${{ steps.pages_probe.outputs.base_path }}
+          PUBLIC_API_BASE_URL: ${{ vars.PUBLIC_API_BASE_URL }}
+        run: pnpm --filter @duro/web run build
+
+      - name: Upload Downloadable Static SPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: duro-web-static-spa
+          path: apps/web/build
+          retention-days: 14
+
+      - name: Upload GitHub Pages Artifact (when Pages is enabled)
+        if: steps.pages_probe.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/build
+
+      - name: GitHub Pages Status Note (when Pages is not yet enabled)
+        if: steps.pages_probe.outputs.enabled != 'true'
+        run: |
+          {
+            echo "### Static SPA Bundle Ready (\`duro-web-static-spa\`)"
+            echo "- GitHub Pages is not yet enabled on \`${GITHUB_REPOSITORY}\` (or repository is private without GitHub Pro Pages)."
+            echo "- Enable **Settings → Pages → Build and deployment → Source: GitHub Actions** (or import \`apps/web\` into Vercel / Cloudflare Pages) for automatic public web hosting."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-github-pages:
+    name: Deploy Static Web to GitHub Pages
+    needs: [build-static-web]
+    if: needs.build-static-web.outputs.pages_enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-fly-api:
+    name: Deploy Go 1.24 API to Fly.io (Singapore sin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check FLY_API_TOKEN availability
+        id: fly_check
+        env:
+          FLY_TOKEN_PRESENT: ${{ secrets.FLY_API_TOKEN != '' }}
+        run: |
+          echo "enabled=${FLY_TOKEN_PRESENT}" >> "$GITHUB_OUTPUT"
+          if [ "${FLY_TOKEN_PRESENT}" != "true" ]; then
+            {
+              echo "### Fly.io Auto-Deploy Standby"
+              echo "- Add \`FLY_API_TOKEN\` in **Settings → Secrets and variables → Actions** to enable automatic Singapore (\`sin\`) deployments of \`apps/api/fly.toml\` on every merge to \`main\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Checkout repository
+        if: steps.fly_check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup flyctl
+        if: steps.fly_check.outputs.enabled == 'true'
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy Duro Go API to Fly.io
+        if: steps.fly_check.outputs.enabled == 'true'
+        working-directory: apps/api
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only --config fly.toml

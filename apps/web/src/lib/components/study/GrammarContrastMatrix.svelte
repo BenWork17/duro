@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { buildApiUrl } from '$api/client';
 	import { saveItemToSrs } from '$db/duro-db';
 	import { FALLBACK_GRAMMAR_CLUSTERS, GRAMMAR_12_AXES } from '$db/phonetic-graph';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
@@ -17,11 +18,15 @@
 	$effect(() => {
 		if (!browser) return;
 		const ctrl = new AbortController();
-		fetch('/api/v1/dict/grammar-clusters', {
+		fetch(buildApiUrl('/api/v1/dict/grammar-clusters'), {
 			headers: { Accept: 'application/json' },
 			signal: ctrl.signal
 		})
-			.then((res) => (res.ok ? res.json() : null))
+			.then(async (res) => {
+				if (res.ok) return res.json();
+				await res.body?.cancel().catch(() => {});
+				return null;
+			})
 			.then((data: unknown) => {
 				const arr = Array.isArray(data)
 					? (data as GrammarContrastCluster[])

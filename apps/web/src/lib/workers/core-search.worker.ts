@@ -192,7 +192,8 @@ async function ensureCoreSeedLoaded(): Promise<void> {
 
 	seedLoadingPromise = (async () => {
 		try {
-			const res = await fetch('/data/core-seed.json', { cache: 'force-cache' });
+			const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+			const res = await fetch(`${baseUrl}/data/core-seed.json`, { cache: 'force-cache' });
 			if (!res.ok) return;
 			const json = (await res.json()) as CoreSeedBundle | OmniSuggestItem[];
 

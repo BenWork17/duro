@@ -1,5 +1,41 @@
-import adapter from '@sveltejs/adapter-auto';
+import fs from 'node:fs';
+import path from 'node:path';
+import adapterAuto from '@sveltejs/adapter-auto';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+/**
+ * Built-in SvelteKit 2 static SPA adapter (`index.html` + `404.html` + `.nojekyll`)
+ * enabled via `DURO_ADAPTER=static` for GitHub Pages, Nginx containers, and static CDNs.
+ * @param {string} out
+ * @returns {import('@sveltejs/kit').Adapter}
+ */
+function createStaticSpaAdapter(out = 'build') {
+	return {
+		name: 'duro-adapter-static-spa',
+		async adapt(builder) {
+			builder.rimraf(out);
+			builder.mkdirp(out);
+			builder.generateEnvModule();
+			builder.writeClient(out);
+			builder.writePrerendered(out);
+
+			const fallback404 = path.join(out, '404.html');
+			await builder.generateFallback(fallback404);
+
+			const indexHtml = path.join(out, 'index.html');
+			if (!fs.existsSync(indexHtml)) {
+				fs.copyFileSync(fallback404, indexHtml);
+			}
+			fs.writeFileSync(path.join(out, '.nojekyll'), '');
+			builder.log.minor(`Wrote static SPA bundle (index.html + 404.html) to "${out}"`);
+		}
+	};
+}
+
+const rawBasePath = (process.env.BASE_PATH ?? '').trim().replace(/\/$/, '');
+const normalizedBasePath = /** @type {'' | `/${string}`} */ (
+	rawBasePath && !rawBasePath.startsWith('/') ? `/${rawBasePath}` : rawBasePath
+);
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
@@ -15,7 +51,10 @@ const config = {
 	},
 
 	kit: {
-		adapter: adapter(),
+		adapter: process.env.DURO_ADAPTER === 'static' ? createStaticSpaAdapter('build') : adapterAuto(),
+		paths: {
+			base: normalizedBasePath
+		},
 		alias: {
 			$components: 'src/lib/components',
 			$runes: 'src/lib/runes',

@@ -1600,6 +1600,12 @@ export function registerCoreSeedPayload(seedJson: {
 	}
 }
 
+function resolveStaticAssetUrl(assetPath: string): string {
+	const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+	const clean = assetPath.startsWith('/') ? assetPath : `/${assetPath}`;
+	return `${base}${clean}`;
+}
+
 /**
  * Lazily loads `/data/kanjivg-bundle.json` once and merges into memory cache.
  */
@@ -1609,7 +1615,7 @@ export async function preloadKanjiVgBundle(fetchFn?: typeof fetch): Promise<void
 
 	bundleLoadPromise = (async () => {
 		const f = fetchFn ?? fetch;
-		const res = await f('/data/kanjivg-bundle.json', {
+		const res = await f(resolveStaticAssetUrl('/data/kanjivg-bundle.json'), {
 			headers: { Accept: 'application/json' }
 		});
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1634,7 +1640,7 @@ export async function preloadCoreSeedProfiles(fetchFn?: typeof fetch): Promise<v
 
 	coreSeedLoadPromise = (async () => {
 		const f = fetchFn ?? fetch;
-		const res = await f('/data/core-seed.json', {
+		const res = await f(resolveStaticAssetUrl('/data/core-seed.json'), {
 			headers: { Accept: 'application/json' }
 		});
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
