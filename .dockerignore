@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+**/node_modules
+**/.svelte-kit
+**/build
+**/dist
+**/test-results
+**/playwright-report
+apps/api/bin
+apps/api/data/*.db
+apps/api/data/*.db-shm
+apps/api/data/*.db-wal
+*.log

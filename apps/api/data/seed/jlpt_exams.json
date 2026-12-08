@@ -1,0 +1,348 @@
+[
+  {
+    "id": "jlpt-n5-mock-01",
+    "examType": "JLPT",
+    "level": "N5",
+    "titleVi": "Đề Thi Thử JLPT N5 Tiêu Chuẩn — Đề Số 01 (Đủ 3 Kỹ Năng CBT)",
+    "durationMinutes": 45,
+    "totalMaxScore": 180,
+    "passTotalScore": 80,
+    "sections": [
+      {
+        "id": "n5-sec-lang",
+        "titleVi": "Phần 1: Kiến thức Ngôn ngữ (Chữ Hán · Từ vựng · Ngữ pháp)",
+        "skillCategory": "language_knowledge",
+        "durationMinutes": 15,
+        "maxScore": 60,
+        "minPassScore": 19,
+        "questions": [
+          {
+            "id": "n5-q1",
+            "number": 1,
+            "skillType": "moji_goi",
+            "promptRuby": "「**学校**」の　よみかたは　どれですか。",
+            "options": [
+              { "id": "A", "textRuby": "がっこう" },
+              { "id": "B", "textRuby": "がこう" },
+              { "id": "C", "textRuby": "かっごう" },
+              { "id": "D", "textRuby": "がっこ" }
+            ],
+            "correctOptionId": "A",
+            "explanationVi": "「学校」 (HỌC HIỆU - trường học) có biến âm xúc âm っ và trường âm う: đọc chuẩn là **がっこう** (gakkou). Người mới học rất dễ thiếu っ (B) hoặc thiếu う ở cuối (D).",
+            "points": 15,
+            "relatedEntryIds": ["vocab-gakkou"]
+          },
+          {
+            "id": "n5-q2",
+            "number": 2,
+            "skillType": "moji_goi",
+            "promptRuby": "[毎朝]{まいあさ}　しんぶんを　（　　）から、[会社]{かいしゃ}へ　[行]{い}きます。",
+            "options": [
+              { "id": "A", "textRuby": "[飲]{の}んで" },
+              { "id": "B", "textRuby": "[読]{よ}んで" },
+              { "id": "C", "textRuby": "[聞]{き}いて" },
+              { "id": "D", "textRuby": "[登]{のぼ}って" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Đi với 「新聞 (しんぶん - tờ báo)」 dùng động từ 「読む (よむ - đọc)」 -> chia thể て để nối với 〜てから (sau khi làm A thì làm B): **読んで**.",
+            "points": 15,
+            "relatedEntryIds": ["vocab-yomu"]
+          },
+          {
+            "id": "n5-q3",
+            "number": 3,
+            "skillType": "bunpou",
+            "promptRuby": "[明日]{あした}は　[大切]{たいせつ}な　[試験]{しけん}が　ありますから、[早]{はや}く　（　　）ほうが　いいですよ。",
+            "options": [
+              { "id": "A", "textRuby": "[寝]{ね}る" },
+              { "id": "B", "textRuby": "[寝]{ね}た" },
+              { "id": "C", "textRuby": "[寝]{ね}て" },
+              { "id": "D", "textRuby": "[寝]{ね}ます" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Cấu trúc đưa lời khuyên nên làm gì trong tiếng Nhật dùng động từ chia thể quá khứ **V-た + ほうがいい** (「寝たほうがいい」 = nên đi ngủ sớm).",
+            "points": 15,
+            "relatedEntryIds": ["gram-tahougaii"]
+          },
+          {
+            "id": "n5-q4",
+            "number": 4,
+            "skillType": "bunpou",
+            "promptRuby": "わたしは　ひらがな（　　）　わかりません。カタカナは　まだ　[難]{むずか}しいです。",
+            "options": [
+              { "id": "A", "textRuby": "だけ" },
+              { "id": "B", "textRuby": "しか" },
+              { "id": "C", "textRuby": "ごろ" },
+              { "id": "D", "textRuby": "など" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Phía sau có đuôi phủ định 「わかりません」, đồng thời nhấn mạnh mới chỉ biết mỗi Hiragana (chưa biết Katakana), nên bắt buộc chọn **しか** (〜しか〜ない).",
+            "points": 15,
+            "relatedEntryIds": ["gram-shika"]
+          }
+        ]
+      },
+      {
+        "id": "n5-sec-read",
+        "titleVi": "Phần 2: Đọc hiểu (Dokkai Split-Pane)",
+        "skillCategory": "reading",
+        "durationMinutes": 15,
+        "maxScore": 60,
+        "minPassScore": 19,
+        "questions": [
+          {
+            "id": "n5-q5",
+            "number": 5,
+            "skillType": "dokkai",
+            "passageRuby": "ミンさんへ\n[今日]{きょう}の　[午後]{ごご}、[図書館]{としょかん}で　[一緒]{いっしょ}に　[日本語]{にほんご}を　[勉強]{べんきょう}しませんか。わたしは　[二時]{にじ}に　[授業]{じゅぎょう}が　[終]{お}わりますから、[二時半]{にじはん}に　[駅]{えき}の　[前]{まえ}で　[待]{ま}っています。[新]{あたら}しい　[辞書]{じしょ}も　[持]{も}って[行]{い}きますね。\nさくらより",
+            "promptRuby": "さくらさんと　ミンさんは　[何時]{なんじ}に　どこで　[会]{あ}いますか。",
+            "options": [
+              { "id": "A", "textRuby": "[二時]{にじ}に　[図書館]{としょかん}の　[中]{なか}" },
+              { "id": "B", "textRuby": "[二時半]{にじはん}に　[駅]{えき}の　[前]{まえ}" },
+              { "id": "C", "textRuby": "[二時]{にじ}に　[学校]{がっこう}の　[前]{まえ}" },
+              { "id": "D", "textRuby": "[二時半]{にじはん}に　[図書館]{としょかん}の　[前]{まえ}" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Trong tin nhắn, Sakura viết 2 giờ mới tan học (「二時に授業が終わりますから」) nên sẽ đợi ở **trước nhà ga lúc 2 giờ rưỡi** (「二時半に駅の前で待っています」). Bẫy thường gặp là nhầm mốc 2 giờ hoặc địa điểm thư viện!",
+            "points": 30,
+            "relatedEntryIds": ["vocab-benkyou-suru", "vocab-matsu"]
+          },
+          {
+            "id": "n5-q6",
+            "number": 6,
+            "skillType": "dokkai",
+            "passageRuby": "わたしは　[先週]{せんしゅう}、[駅]{えき}の　[近]{ちか}くの　[本屋]{ほんや}で　[漢字]{かんじ}の　ノートを　[買]{か}いました。[値段]{ねだん}は　[三百円]{さんびゃくえん}で、とても　[安]{やす}かったです。[今]{いま}は　[毎日]{まいにち}　[十個]{じゅっこ}ずつ　[漢字]{かんじ}を　[書]{か}く　[練習]{れんしゅう}を　しています。",
+            "promptRuby": "この[人]{ひと}は　[今]{いま}、[毎日]{まいにち}　[何]{なに}を　していますか。",
+            "options": [
+              { "id": "A", "textRuby": "[本屋]{ほんや}で　ノートを　[買]{か}っています。" },
+              { "id": "B", "textRuby": "[漢字]{かんじ}を　[書]{か}く　[練習]{れんしゅう}を　しています。" },
+              { "id": "C", "textRuby": "[駅]{えき}の　[近]{ちか}くで　[働]{はたら}いています。" },
+              { "id": "D", "textRuby": "[英語]{えいご}の　[本]{ほん}を　[読]{よ}んでいます。" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Câu cuối nêu rõ thói quen hiện tại: 「今は毎日十個ずつ漢字を書く練習をしています」 (Hiện tại mỗi ngày đang luyện viết 10 chữ Hán).",
+            "points": 30,
+            "relatedEntryIds": ["vocab-kaku", "vocab-yasui"]
+          }
+        ]
+      },
+      {
+        "id": "n5-sec-listen",
+        "titleVi": "Phần 3: Nghe hiểu (Choukai Web Speech TTS)",
+        "skillCategory": "listening",
+        "durationMinutes": 15,
+        "maxScore": 60,
+        "minPassScore": 19,
+        "questions": [
+          {
+            "id": "n5-q7",
+            "number": 7,
+            "skillType": "choukai",
+            "transcriptRuby": "[女]{おんな}の[人]{ひと}と　[男]{おとこ}の[人]{ひと}が　レストランで　[話]{はな}しています。[男]{おとこ}の[人]{ひと}は　[何]{なに}を　[飲]{の}みますか。\n[女]{おんな}：わたしは　ホットコーヒーに　します。アンさんは　[冷]{つめ}たい　お[茶]{ちゃ}に　しますか。\n[男]{おとこ}：うーん、[今日]{きょう}は　ちょっと　[寒]{さむ}いから、[温]{あたた}かい　お[茶]{ちゃ}を　お[願]{ねが}いします。\n[女]{おんな}：わかりました。じゃあ、そうしましょう。",
+            "promptRuby": "[男]{おとこ}の[人]{ひと}は　[何]{なに}を　[飲]{の}みますか。",
+            "options": [
+              { "id": "A", "textRuby": "ホットコーヒー" },
+              { "id": "B", "textRuby": "[冷]{つめ}たい　お[茶]{ちゃ}" },
+              { "id": "C", "textRuby": "[温]{あたた}かい　お[茶]{ちゃ}" },
+              { "id": "D", "textRuby": "[冷]{つめ}たい　[水]{みず}" }
+            ],
+            "correctOptionId": "C",
+            "explanationVi": "Người nữ gợi ý trà lạnh (冷たいお茶), nhưng người nam trả lời vì hôm nay hơi lạnh nên chọn **trà ấm** (「温かいお茶をお願いします」).",
+            "points": 30,
+            "relatedEntryIds": ["vocab-nomu"]
+          },
+          {
+            "id": "n5-q8",
+            "number": 8,
+            "skillType": "choukai",
+            "transcriptRuby": "[先生]{せんせい}が　[教室]{きょうしつ}で　[学生]{がくせい}に　[話]{はな}しています。[学生]{がくせい}は　[明日]{あした}　[何]{なに}を　[持]{も}って[来]{き}ますか。\n[先生]{せんせい}：みなさん、[明日]{あした}の　テストでは　[辞書]{じしょ}は　[使]{つか}えませんから、かばんに　[入]{い}れないでください。[鉛筆]{えんぴつ}と　[消]{け}しゴムだけ　[机]{つくえ}の　[上]{うえ}に　[出]{だ}してくださいね。",
+            "promptRuby": "[学生]{がくせい}は　[明日]{あした}の　テストで　[何]{なに}を　[使]{つか}いますか。",
+            "options": [
+              { "id": "A", "textRuby": "[辞書]{じしょ}と　[鉛筆]{えんぴつ}" },
+              { "id": "B", "textRuby": "[鉛筆]{えんぴつ}と　[消]{け}しゴム" },
+              { "id": "C", "textRuby": "[教科書]{きょうかしょ}と　ノート" },
+              { "id": "D", "textRuby": "[辞書]{じしょ}だけ" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Giáo viên dặn không được dùng từ điển (辞書は使えません), chỉ để **bút chì và tẩy** (鉛筆と消しゴムだけ) lên bàn.",
+            "points": 30,
+            "relatedEntryIds": ["gram-dake"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jlpt-n4-mock-01",
+    "examType": "JLPT",
+    "level": "N4",
+    "titleVi": "Đề Thi Thử JLPT N4 Thực Chiến — Đề Số 01 (Đủ 3 Kỹ Năng CBT)",
+    "durationMinutes": 55,
+    "totalMaxScore": 180,
+    "passTotalScore": 90,
+    "sections": [
+      {
+        "id": "n4-sec-lang",
+        "titleVi": "Phần 1: Kiến thức Ngôn ngữ (Chữ Hán · Từ vựng · Ngữ pháp)",
+        "skillCategory": "language_knowledge",
+        "durationMinutes": 20,
+        "maxScore": 60,
+        "minPassScore": 19,
+        "questions": [
+          {
+            "id": "n4-q1",
+            "number": 1,
+            "skillType": "moji_goi",
+            "promptRuby": "なくした　かぎを　[一時間]{いちじかん}　[探]{さが}して、やっと　かばんの　[中]{なか}で　（　　）。",
+            "options": [
+              { "id": "A", "textRuby": "[見]{み}つかりました" },
+              { "id": "B", "textRuby": "[見]{み}せました" },
+              { "id": "C", "textRuby": "[開]{あ}けました" },
+              { "id": "D", "textRuby": "[集]{あつ}めました" }
+            ],
+            "correctOptionId": "A",
+            "explanationVi": "Chìa khóa đi với chủ ngữ ẩn / kết quả tự xuất hiện sau khi tìm kiếm (探して): dùng tự động từ **見つかりました** (đã được tìm thấy / tìm ra rồi).",
+            "points": 15,
+            "relatedEntryIds": ["vocab-mitsukaru", "vocab-sagasu"]
+          },
+          {
+            "id": "n4-q2",
+            "number": 2,
+            "skillType": "moji_goi",
+            "promptRuby": "「**晴天**」の　ただしい　よみかたは　どれですか。",
+            "options": [
+              { "id": "A", "textRuby": "せいてん" },
+              { "id": "B", "textRuby": "しょうてん" },
+              { "id": "C", "textRuby": "じょうてん" },
+              { "id": "D", "textRuby": "しんてん" }
+            ],
+            "correctOptionId": "A",
+            "explanationVi": "Chữ 「晴」 (TÌNH - nắng quang) thuộc họ Thanh phù 「青」 (THANH -> âm On セイ), ghép với 「天」 (THIÊN -> テン) đọc là **せいてん** (trời nắng đẹp quang đãng).",
+            "points": 15,
+            "relatedEntryIds": ["vocab-seiten"]
+          },
+          {
+            "id": "n4-q3",
+            "number": 3,
+            "skillType": "bunpou",
+            "promptRuby": "[日本語]{にほんご}の　ニュースが　[少]{すこ}しずつ　[聞]{き}き[取]{と}れる（　　）　なりました。",
+            "options": [
+              { "id": "A", "textRuby": "ことに" },
+              { "id": "B", "textRuby": "ように" },
+              { "id": "C", "textRuby": "ために" },
+              { "id": "D", "textRuby": "そうに" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "「聞き取れる」 là động từ thể khả năng (nghe hiểu được). Diễn tả sự biến đổi năng lực từ chưa làm được sang làm được bắt buộc dùng **V(khả năng) + ようになりました**.",
+            "points": 15,
+            "relatedEntryIds": ["gram-youni-naru"]
+          },
+          {
+            "id": "n4-q4",
+            "number": 4,
+            "skillType": "bunpou",
+            "promptRuby": "[電車]{でんしゃ}が　[止]{と}まってしまった（　　）、[会議]{かいぎ}に　[十五分]{じゅうごふん}　[遅]{おく}れてしまいました。",
+            "options": [
+              { "id": "A", "textRuby": "なら" },
+              { "id": "B", "textRuby": "ので" },
+              { "id": "C", "textRuby": "のに" },
+              { "id": "D", "textRuby": "ために" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Trình bày nguyên nhân khách quan dẫn đến việc đến muộn cuộc họp một cách lịch sự, tự nhiên: chọn **ので**.",
+            "points": 15,
+            "relatedEntryIds": ["gram-node"]
+          }
+        ]
+      },
+      {
+        "id": "n4-sec-read",
+        "titleVi": "Phần 2: Đọc hiểu (Dokkai Split-Pane)",
+        "skillCategory": "reading",
+        "durationMinutes": 20,
+        "maxScore": 60,
+        "minPassScore": 19,
+        "questions": [
+          {
+            "id": "n4-q5",
+            "number": 5,
+            "skillType": "dokkai",
+            "passageRuby": "【さくら[市民体育館]{しみんたいいくかん}を　[利用]{りよう}する　みなさまへ】\n[来週]{らいしゅう}の　[月曜日]{げつようび}から　[水曜日]{すいようび}まで、[体育館]{たいいくかん}の　[照明]{しょうめい}の　[工事]{こうじ}を　おこないます。そのため、この[三日間]{みっかかん}は　プールと　トレーニング[室]{しつ}を　[使]{つか}うことが　できません。\nなお、[一階]{いっかい}の　[受付]{うけつけ}で　[来月]{らいげつ}の　ヨガ[教室]{きょうしつ}の　[申]{もう}し[込]{こ}みを　することは　できます（[午前九時]{ごぜんくじ}から　[午後五時]{ごごごじ}まで）。[木曜日]{もくようび}からは　いつもどおり　すべての　[部屋]{へや}が　[開]{あ}きます。",
+            "promptRuby": "[来週]{らいしゅう}の　[火曜日]{かようび}に　この[体育館]{たいいくかん}で　できることは　どれですか。",
+            "options": [
+              { "id": "A", "textRuby": "プールで　[泳]{およ}ぐこと" },
+              { "id": "B", "textRuby": "トレーニング[室]{しつ}で　[運動]{うんどう}すること" },
+              { "id": "C", "textRuby": "[来月]{らいげつ}の　ヨガ[教室]{きょうしつ}に　[申]{もう}し[込]{こ}むこと" },
+              { "id": "D", "textRuby": "[夜]{よる}　[八時]{はちじ}に　[受付]{うけつけ}へ　[行]{い}くこと" }
+            ],
+            "correctOptionId": "C",
+            "explanationVi": "Thứ Ba tuần sau nằm trong 3 ngày sửa điện (Thứ Hai -> Thứ Tư): hồ bơi và phòng tập đóng cửa, NHƯNG quầy lễ tân tầng 1 vẫn nhận **đăng ký lớp Yoga tháng sau** từ 9h sáng đến 5h chiều!",
+            "points": 30,
+            "relatedEntryIds": ["vocab-aku", "gram-toori-ni"]
+          },
+          {
+            "id": "n4-q6",
+            "number": 6,
+            "skillType": "dokkai",
+            "passageRuby": "[私]{わたし}は　[以前]{いぜん}、[新]{あたら}しい　[単語]{たんご}を　[覚]{おぼ}えるとき、[目]{め}で　[見]{み}るだけで　[勉強]{べんきょう}していました。しかし、[一週間]{いっしゅうかん}も　すると　すぐ　[忘]{わす}れてしまいました。そこで、[先生]{せんせい}に　[相談]{そうだん}したら、「[声]{こえ}に　[出]{だ}して　[読]{よ}みながら、[短]{みじか}い　[例文]{れいぶん}を　[手]{て}で　[書]{か}くといいですよ」と　[教]{おし}えてくれました。それを　[続]{つづ}けたおかげで、[今]{いま}は　[言葉]{ことば}が　しっかり　[記憶]{きおく}に　[残]{のこ}るようになりました。",
+            "promptRuby": "[筆者]{ひっしゃ}が　[単語]{たんご}を　[忘]{わす}れなくなった　[理由]{りゆう}は　[何]{なん}ですか。",
+            "options": [
+              { "id": "A", "textRuby": "[目]{め}で　[見]{み}るだけの　[時間]{じかん}を　[長]{なが}くしたから" },
+              { "id": "B", "textRuby": "[声]{こえ}に　[出]{だ}して　[読]{よ}みながら　[例文]{れいぶん}を　[手]{て}で　[書]{か}き[続]{つづ}けたから" },
+              { "id": "C", "textRuby": "[一週間]{いっしゅうかん}に　[一回]{いっかい}だけ　まとめて　[勉強]{べんきょう}したから" },
+              { "id": "D", "textRuby": "[難]{むずか}しい　[漢字]{かんじ}の　[勉強]{べんきょう}を　やめたから" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Nhờ kiên trì làm theo lời khuyên của thầy giáo: **vừa đọc thành tiếng vừa tự tay viết câu ví dụ ngắn** (「声に出して読みながら、短い例文を手で書く」 -> 「それを続けたおかげで」).",
+            "points": 30,
+            "relatedEntryIds": ["vocab-soudan-suru", "gram-okagede"]
+          }
+        ]
+      },
+      {
+        "id": "n4-sec-listen",
+        "titleVi": "Phần 3: Nghe hiểu (Choukai Web Speech TTS)",
+        "skillCategory": "listening",
+        "durationMinutes": 15,
+        "maxScore": 60,
+        "minPassScore": 19,
+        "questions": [
+          {
+            "id": "n4-q7",
+            "number": 7,
+            "skillType": "choukai",
+            "transcriptRuby": "[会社]{かいしゃ}で　[男]{おとこ}の[人]{ひと}と　[女]{おんな}の[人]{ひと}が　[話]{はな}しています。[女]{おんな}の[人]{ひと}は　このあと　まず　[何]{なに}を　しますか。\n[男]{おとこ}：トゥアンさん、[午後]{ごご}の　[会議]{かいぎ}の　[資料]{しりょう}は　もう　コピーしましたか。\n[女]{おんな}：はい、[二十部]{にじゅうぶ}　[準備]{じゅんび}してあります。[今]{いま}から　[会議室]{かいぎしつ}の　いすを　[並]{なら}べようと　[思]{おも}っています。\n[男]{おとこ}：ありがとう。あ、その[前]{まえ}に、[田中部長]{たなかぶちょう}に　[時間変更]{じかんへんこう}の　メールを　[送]{おく}っておいてくれますか。\n[女]{おんな}：かしこまりました。すぐ　[送]{おく}ります。",
+            "promptRuby": "[女]{おんな}の[人]{ひと}は　このあと　**まず**　[何]{なに}を　しますか。",
+            "options": [
+              { "id": "A", "textRuby": "[資料]{しりょう}を　[二十部]{にじゅうぶ}　コピーする" },
+              { "id": "B", "textRuby": "[会議室]{かいぎしつ}の　いすを　[並]{なら}べる" },
+              { "id": "C", "textRuby": "[田中部長]{たなかぶちょう}に　メールを　[送]{おく}る" },
+              { "id": "D", "textRuby": "[資料]{しりょう}を　[買]{か}いに　[行]{い}く" }
+            ],
+            "correctOptionId": "C",
+            "explanationVi": "Bẫy kinh điển của Choukai N4 ('まず何をしますか' - làm việc gì TRƯỚC TIÊN ngay sau đây): tài liệu đã photo xong rồi (A loại); định đi xếp ghế (B) nhưng người nam nhờ 'その前に' (trước việc đó) hãy **gửi email báo đổi giờ cho Trưởng phòng Tanaka** (C)!",
+            "points": 30,
+            "relatedEntryIds": ["vocab-junbi-suru", "gram-tekureru"]
+          },
+          {
+            "id": "n4-q8",
+            "number": 8,
+            "skillType": "choukai",
+            "transcriptRuby": "[電話]{でんわ}で　[男]{おとこ}の[学生]{がくせい}が　アルバイト[先]{さき}の　[店長]{てんちょう}と　[話]{はな}しています。[学生]{がくせい}は　どうして　[連絡]{れんらく}しましたか。\n[男]{おとこ}：もしもし、グエンです。おはようございます。[今日]{きょう}は　[夕方]{ゆうがた}[五時]{ごじ}からの　シフトなんですが、[大学]{だいがく}の　ゼミが　[長引]{ながび}きそうで、[三十分]{さんじっぷん}ほど　[遅]{おく}れてしまいそうなんです。[申]{もう}し[訳]{わけ}ありません。\n[店長]{てんちょう}：そうか、わかったよ。[気]{き}をつけて　[来]{き}てね。ちゃんとに　[連絡]{れんらく}してくれて　ありがとう。",
+            "promptRuby": "[男]{おとこ}の[学生]{がくせい}は　どうして　[店長]{てんちょう}に　[電話]{でんわ}を　かけましたか。",
+            "options": [
+              { "id": "A", "textRuby": "[今日]{きょう}の　アルバイトを　[休]{やす}みたいから" },
+              { "id": "B", "textRuby": "アルバイトに　[三十分]{さんじっぷん}ぐらい　[遅]{おく}れそうだから" },
+              { "id": "C", "textRuby": "[五時]{ごじ}より　[早]{はや}く　[店]{みせ}に　[着]{つ}いたから" },
+              { "id": "D", "textRuby": "[来週]{らいしゅう}の　シフトを　[変]{か}えたいから" }
+            ],
+            "correctOptionId": "B",
+            "explanationVi": "Sinh viên gọi báo trước vì buổi seminar ở đại học có vẻ kéo dài nên **có khả năng đến chỗ làm thêm muộn khoảng 30 phút** (「三十分ほど遅れてしまいそうなんです」).",
+            "points": 30,
+            "relatedEntryIds": ["vocab-renraku-suru", "gram-souda-look"]
+          }
+        ]
+      }
+    ]
+  }
+]

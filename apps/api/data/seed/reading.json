@@ -1,0 +1,226 @@
+[
+  {
+    "id": "read-sakura-hanami-n5",
+    "slug": "mua-hoa-anh-dao-va-van-hoa-hanami",
+    "difficultyTier": "easy",
+    "jlptLevel": "N5",
+    "categoryVi": "Văn hóa Nhật Bản · Duro Easy News",
+    "titleRuby": "[春]{はる}の[桜]{さくら}と[花見]{はなみ}の[楽]{たの}しみ[方]{かた}",
+    "titleVi": "Hoa anh đào mùa xuân và nét đẹp thưởng hoa Hanami",
+    "summaryVi": "Bài đọc sơ cấp N5 giúp làm quen với từ vựng mùa xuân, thời gian, địa điểm và mẫu câu điều kiện tự nhiên 〜と.",
+    "estimatedMinutes": 3,
+    "publishedAt": "2026-03-28",
+    "keyVocabIds": ["vocab-nihongo", "vocab-iku", "vocab-taberu", "vocab-nomu", "vocab-tomodachi"],
+    "keyGrammarIds": ["gram-to-cond", "gram-kara-reason"],
+    "sentences": [
+      {
+        "index": 1,
+        "jpRuby": "[日本]{にほん}では、[三月]{さんがつ}の[終]{お}わりごろに[春]{はる}が[来]{き}ます。",
+        "viText": "Ở Nhật Bản, vào khoảng cuối tháng Ba thì mùa xuân tới.",
+        "audioStartMs": 0
+      },
+      {
+        "index": 2,
+        "jpRuby": "[暖]{あたた}かくなると、[公園]{こうえん}や[学校]{がっこう}の[桜]{さくら}がきれいに[咲]{さ}きます。",
+        "viText": "Hễ trời ấm lên là hoa anh đào ở công viên và trường học lại nở rộ tuyệt đẹp.",
+        "audioStartMs": 4500
+      },
+      {
+        "index": 3,
+        "jpRuby": "[休]{やす}みの[日]{ひ}に、[家族]{かぞく}や[友達]{ともだち}と[桜]{さくら}の[下]{した}へ[行]{い}きます。",
+        "viText": "Vào ngày nghỉ, mọi người cùng gia đình và bạn bè đi đến dưới những tán hoa anh đào.",
+        "audioStartMs": 9800
+      },
+      {
+        "index": 4,
+        "jpRuby": "みんなでお[弁当]{べんとう}を[食]{た}べたり、お[茶]{ちゃ}を[飲]{の}んだりして、たくさん[話]{はな}します。",
+        "viText": "Mọi người cùng nhau ăn cơm hộp Bento, uống trà và trò chuyện thật nhiều.",
+        "audioStartMs": 14600
+      },
+      {
+        "index": 5,
+        "jpRuby": "[桜]{さくら}の[季節]{きせつ}は[短]{みじか}いから、[日本]{にほん}の[人]{ひと}はこの[時間]{じかん}をとても[大切]{たいせつ}にしています。",
+        "viText": "Vì mùa hoa anh đào rất ngắn ngủi nên người Nhật vô cùng trân trọng khoảng thời gian này.",
+        "audioStartMs": 20200
+      }
+    ]
+  },
+  {
+    "id": "read-garbage-sorting-n4",
+    "slug": "meo-phan-loai-rac-sinh-hoat-tai-nhat",
+    "difficultyTier": "easy",
+    "jlptLevel": "N4",
+    "categoryVi": "Đời sống du học · Duro Easy News",
+    "titleRuby": "[日本]{にほん}で[暮]{く}らすためのごみの[分]{わ}け[方]{かた}ルール",
+    "titleVi": "Quy tắc phân loại rác sinh hoạt cần nhớ khi sống tại Nhật",
+    "summaryVi": "Bài đọc thực tế trình độ N4 hướng dẫn cách xem lịch đổ rác tại địa phương, phân biệt rác cháy được và chai nhựa tái chế.",
+    "estimatedMinutes": 4,
+    "publishedAt": "2026-04-05",
+    "keyVocabIds": ["vocab-shiraberu", "vocab-mamoru", "vocab-kakunin-suru", "vocab-wakaru"],
+    "keyGrammarIds": ["gram-nakereba", "gram-youni-purpose", "gram-tara"],
+    "sentences": [
+      {
+        "index": 1,
+        "jpRuby": "[日本]{にほん}に[来]{き}たばかりの[留学生]{りゅうがくせい}が[最初]{さいしょ}に[驚]{おどろ}くのは、ごみの[細]{こま}かいルールです。",
+        "viText": "Điều đầu tiên khiến du học sinh vừa mới sang Nhật bất ngờ chính là quy định phân loại rác rất chi tiết.",
+        "audioStartMs": 0
+      },
+      {
+        "index": 2,
+        "jpRuby": "[燃]{も}えるごみとペットボトルと[古]{ふる}い[紙]{かみ}は、[別々]{べつべつ}の[袋]{ふくろ}に[入]{い}れなければなりません。",
+        "viText": "Rác cháy được, chai nhựa PET và giấy cũ bắt buộc phải bỏ vào các túi riêng biệt.",
+        "audioStartMs": 5800
+      },
+      {
+        "index": 3,
+        "jpRuby": "[出]{だ}す[曜日]{ようび}も[決]{き}まっているので、[朝]{あさ}[八時]{はちじ}までに[指定]{してい}の[場所]{ばしょ}へ[持]{も}って[行]{い}きます。",
+        "viText": "Do ngày thu gom trong tuần cũng đã được ấn định nên bạn cần mang ra đúng điểm tập kết trước 8 giờ sáng.",
+        "audioStartMs": 11900
+      },
+      {
+        "index": 4,
+        "jpRuby": "[間]{ま}[違]{ちが}えないように、[市役所]{しやくしょ}でもらったカレンダーをよく[確認]{かくにん}しておきましょう。",
+        "viText": "Để không bị nhầm lẫn, hãy kiểm tra thật kỹ tờ lịch thu gom nhận được ở tòa thị chính nhé.",
+        "audioStartMs": 17800
+      },
+      {
+        "index": 5,
+        "jpRuby": "もし[分]{わ}け[方]{かた}がわからなかったら、[近所]{きんじょ}の[人]{ひと}や[先生]{せんせい}に[相談]{そうだん}すると[優]{やさ}しく[教]{おし}えてくれます。",
+        "viText": "Nếu chưa rõ cách phân loại, khi trao đổi với hàng xóm hoặc thầy cô thì mọi người sẽ chỉ dẫn rất tận tình.",
+        "audioStartMs": 23600
+      }
+    ]
+  },
+  {
+    "id": "read-digital-library-n4",
+    "slug": "thu-vien-so-mien-phi-cho-nguoi-hoc-tieng-nhat",
+    "difficultyTier": "easy",
+    "jlptLevel": "N4",
+    "categoryVi": "Giáo dục & Công nghệ · Duro Easy News",
+    "titleRuby": "[夜]{よる}でも[本]{ほん}が[読]{よ}めるデジタル[図書館]{としょかん}が[人気]{にんき}",
+    "titleVi": "Thư viện số đọc sách ban đêm thu hút đông đảo người học",
+    "summaryVi": "Khám phá cách các thư viện thành phố tại Nhật mở dịch vụ mượn sách điện tử miễn phí có gắn sẵn Furigana và giọng đọc.",
+    "estimatedMinutes": 4,
+    "publishedAt": "2026-04-12",
+    "keyVocabIds": ["vocab-yomu", "vocab-benri", "vocab-jouhou", "vocab-oboeru"],
+    "keyGrammarIds": ["gram-youni-naru", "gram-okagede"],
+    "sentences": [
+      {
+        "index": 1,
+        "jpRuby": "[最近]{さいきん}、スマートフォンやパソコンで[本]{ほん}を[借]{か}りられる[市立図書館]{しりつとしょかん}が[増]{ふ}えています。",
+        "viText": "Gần đây, ngày càng có nhiều thư viện thành phố cho phép mượn sách ngay trên điện thoại thông minh và máy tính.",
+        "audioStartMs": 0
+      },
+      {
+        "index": 2,
+        "jpRuby": "[仕事]{しごと}や[学校]{がっこう}で[忙]{いそが}しい[人]{ひと}でも、[夜遅]{よるおそ}く[家]{いえ}でゆっくり[読書]{どくしょ}ができるようになりました。",
+        "viText": "Ngay cả những người bận rộn vì công việc hay trường lớp nay cũng đã có thể thong thả đọc sách tại nhà vào đêm muộn.",
+        "audioStartMs": 6100
+      },
+      {
+        "index": 3,
+        "jpRuby": "[特]{とく}に、ふりがなや[音声]{おんせい}がついている[本]{ほん}は、[日本語]{にほんご}を[勉強]{べんきょう}する[外国人]{がいこくじん}にとても[便利]{べんり}です。",
+        "viText": "Đặc biệt, những cuốn sách có gắn sẵn Furigana và âm thanh vô cùng tiện lợi đối với người nước ngoài đang học tiếng Nhật.",
+        "audioStartMs": 12500
+      },
+      {
+        "index": 4,
+        "jpRuby": "このサービスのおかげで、[毎日]{まいにち}[新]{あたら}しい[言葉]{ことば}や[漢字]{かんじ}を[楽]{たの}しく[覚]{おぼ}える[人]{ひと}が[多]{おお}くなっています。",
+        "viText": "Nhờ có dịch vụ này mà ngày càng nhiều người ghi nhớ từ vựng và chữ Hán mới mỗi ngày một cách hứng thú.",
+        "audioStartMs": 18900
+      }
+    ]
+  },
+  {
+    "id": "read-ai-it-workplace-n3",
+    "slug": "ung-dung-ai-trong-doanh-nghiep-cong-nghe-nhat-ban",
+    "difficultyTier": "hard",
+    "jlptLevel": "N3",
+    "categoryVi": "Công nghệ & IT BrSE · Duro Hard News",
+    "titleRuby": "[日本]{にほん}のIT[企業]{きぎょう}で[広]{ひろ}がるAI[活用]{かつよう}と[情報確認]{じょうほうかくにん}の[重要性]{じゅうようせい}",
+    "titleVi": "Xu hướng ứng dụng AI tại doanh nghiệp IT Nhật và tầm quan trọng của kiểm chứng thông tin",
+    "summaryVi": "Bài đọc trung cấp N3 luyện từ vựng chuyên ngành công sở – IT, kỹ năng kiểm chứng dữ liệu và các mẫu câu 〜に関して, 〜べきだ.",
+    "estimatedMinutes": 6,
+    "publishedAt": "2026-04-18",
+    "keyVocabIds": ["vocab-jouhou", "vocab-kakunin-suru", "vocab-setsumei-suru", "vocab-nattoku-suru"],
+    "keyGrammarIds": ["gram-bekida", "gram-rashii", "gram-tameni"],
+    "sentences": [
+      {
+        "index": 1,
+        "jpRuby": "[日本]{にほん}の[多]{おお}くのIT[企業]{きぎょう}では、[会議]{かいぎ}の[記録]{きろく}やプログラムの[調査]{ちょうさ}にAIを[使]{つか}うチームが[急増]{きゅうぞう}しているらしい。",
+        "viText": "Nghe nói tại nhiều doanh nghiệp CNTT Nhật Bản, số lượng nhóm sử dụng AI để ghi biên bản họp và tra cứu lập trình đang tăng mạnh.",
+        "audioStartMs": 0
+      },
+      {
+        "index": 2,
+        "jpRuby": "[資料]{しりょう}を[準備]{じゅんび}する[時間]{じかん}が[半分以下]{はんぶんいか}になったおかげで、エンジニアは[設計]{せっけい}に[集中]{しゅうちゅう}できるようになった。",
+        "viText": "Nhờ thời gian chuẩn bị tài liệu giảm xuống dưới một nửa, các kỹ sư đã có thể tập trung sâu hơn vào việc thiết kế hệ thống.",
+        "audioStartMs": 6800
+      },
+      {
+        "index": 3,
+        "jpRuby": "しかし、AIが[作]{つく}った[文章]{ぶんしょう}の[中]{なか}には、[事実]{じじつ}と[違]{ちが}う[情報]{じょうほう}が[含]{ふく}まれていることもある。",
+        "viText": "Tuy nhiên, trong văn bản do AI tạo ra đôi khi vẫn lẫn những thông tin sai lệch so với thực tế.",
+        "audioStartMs": 13500
+      },
+      {
+        "index": 4,
+        "jpRuby": "そのため、[顧客]{こきゃく}に[提案]{ていあん}する[前]{まえ}に、[必]{かなら}ず[人間]{にんげん}の[目]{め}で[内容]{ないよう}を[正確]{せいかく}に[確認]{かくにん}するべきだ。",
+        "viText": "Chính vì vậy, trước khi đề xuất tới khách hàng, con người đương nhiên phải trực tiếp kiểm chứng lại nội dung cho thật chính xác.",
+        "audioStartMs": 19900
+      },
+      {
+        "index": 5,
+        "jpRuby": "[技術]{ぎじゅつ}がどれほど[進歩]{しんぽ}しても、[相手]{あいて}が[納得]{なっとく}できるように[丁寧]{ていねい}に[説明]{せつめい}する[力]{ちから}はこれからも[大切]{たいせつ}であり[続]{つづ}けるだろう。",
+        "viText": "Cho dù công nghệ tiến bộ đến đâu, năng lực giải thích tận tình để đối tác thấu hiểu và đồng thuận chắc chắn vẫn luôn giữ vai trò cốt lõi.",
+        "audioStartMs": 26500
+      }
+    ]
+  },
+  {
+    "id": "read-hourensou-business-n2",
+    "slug": "nghe-thuat-giao-tiep-hou-ren-sou-noi-cong-so-nhat",
+    "difficultyTier": "hard",
+    "jlptLevel": "N2",
+    "categoryVi": "Văn hóa Doanh nghiệp · Duro Hard News",
+    "titleRuby": "[信頼]{しんらい}を[築]{きず}く「[報連相]{ほうれんそう}」——[問題]{もんだい}が[起]{お}きたときこそ[早]{はや}めの[相談]{そうだん}を",
+    "titleVi": "Xây dựng chữ Tín qua quy tắc Hou-Ren-Sou: Càng gặp sự cố càng phải trao đổi sớm",
+    "summaryVi": "Bài đọc N2 phân tích sâu văn hóa Báo cáo – Liên lạc – Thảo luận (報・連・相) trong môi trường làm việc chuyên nghiệp tại Nhật Bản.",
+    "estimatedMinutes": 7,
+    "publishedAt": "2026-04-22",
+    "keyVocabIds": ["vocab-soudan-suru", "vocab-renraku-suru", "vocab-seishin", "vocab-seikyuu"],
+    "keyGrammarIds": ["gram-nikanshite", "gram-toori-ni", "gram-noni"],
+    "sentences": [
+      {
+        "index": 1,
+        "jpRuby": "[日本]{にほん}の[職場]{しょくば}において、「[報告]{ほうこく}・[連絡]{れんらく}・[相談]{そうだん}」はチーム[全体]{ぜんたい}の[仕事]{しごと}を[円滑]{えんかつ}に[進]{すす}めるための[基本]{きほん}とされている。",
+        "viText": "Tại môi trường công sở Nhật Bản, 'Báo cáo – Liên lạc – Thảo luận' được xem là nền tảng cốt lõi giúp công việc của cả tập thể vận hành trôi chảy.",
+        "audioStartMs": 0
+      },
+      {
+        "index": 2,
+        "jpRuby": "[計画]{けいかく}どおりに[進]{すす}んでいるときは[誰]{だれ}でも[報告]{ほうこく}しやすいが、[予定]{よてい}より[遅]{おく}れているときに[黙]{だま}ってしまう[人]{ひと}は[少]{すく}なくない。",
+        "viText": "Khi mọi việc tiến triển đúng kế hoạch thì ai cũng dễ báo cáo, nhưng không ít người lại im lặng chịu đựng khi tiến độ bị chậm hơn dự kiến.",
+        "audioStartMs": 7500
+      },
+      {
+        "index": 3,
+        "jpRuby": "[自分]{じぶん}だけで[解決]{かいけつ}しようとしたのに、かえって[問題]{もんだい}が[複雑]{ふくざつ}になってしまったケースも[多]{おお}い。",
+        "viText": "Có rất nhiều trường hợp mặc dù cá nhân cố tự mình giải quyết, thế mà ngược lại càng khiến sự cố trở nên phức tạp hơn.",
+        "audioStartMs": 15200
+      },
+      {
+        "index": 4,
+        "jpRuby": "トラブルに[関]{かん}しては、[原因]{げんいん}がすべてわかる[前]{まえ}であっても、まず[現状]{げんじょう}の[事実]{じじつ}を[正確]{せいかく}に[上司]{じょうし}へ[伝]{つた}えることが[求]{もと}められる。",
+        "viText": "Liên quan đến sự cố phát sinh, ngay cả khi chưa rõ toàn bộ nguyên nhân, điều được đòi hỏi trước tiên là truyền đạt chính xác hiện trạng thực tế cho cấp trên.",
+        "audioStartMs": 22100
+      },
+      {
+        "index": 5,
+        "jpRuby": "[早]{はや}めに[相談]{そうだん}する[習慣]{しゅうかん}を[身]{み}につければ、[精神的]{せいしんてき}な[負担]{ふたん}も[軽]{かる}くなり、[周囲]{しゅうい}からの[信頼]{しんらい}もいっそう[深]{ふか}まるに[違]{ちが}いない。",
+        "viText": "Chỉ cần rèn luyện thói quen trao đổi sớm, gánh nặng tinh thần sẽ nhẹ đi và sự tin cậy từ đồng nghiệp xung quanh chắc chắn càng thêm bền chặt.",
+        "audioStartMs": 29800
+      }
+    ]
+  }
+]

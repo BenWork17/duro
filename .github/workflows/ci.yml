@@ -1,0 +1,157 @@
+name: CI — Full-Stack Quality Gate
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+      - 'fix/**'
+      - 'docs/**'
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  go-api:
+    name: Go 1.24 API (Seed, Vet, Race Tests & Static Binary)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Compile Open-Data SQLite FTS5 Seed DB
+        working-directory: apps/api
+        run: |
+          mkdir -p data bin
+          CGO_ENABLED=0 go run ./cmd/seed-builder --input=./data/seed --output=./data/duro_dict.db
+
+      - name: Run go vet (Pure-Go CGO_ENABLED=0)
+        working-directory: apps/api
+        run: CGO_ENABLED=0 go vet ./...
+
+      - name: Run Go Unit & Integration Tests (Pure-Go + Race Detector)
+        working-directory: apps/api
+        run: |
+          CGO_ENABLED=0 go test -count=1 ./...
+          CGO_ENABLED=1 go test -race -count=1 ./...
+
+      - name: Build Stripped Static Binary (duro-api)
+        working-directory: apps/api
+        run: |
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/duro-api ./cmd/server
+          ls -lh bin/duro-api data/duro_dict.db
+
+      - name: Upload Prebuilt Go API & Dictionary DB for E2E
+        uses: actions/upload-artifact@v4
+        with:
+          name: duro-api-bundle
+          path: |
+            apps/api/bin/duro-api
+            apps/api/data/duro_dict.db
+          if-no-files-found: error
+          retention-days: 3
+
+  web-quality:
+    name: Svelte 5 Web (Typecheck, ESLint, Vitest & Production Builds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Svelte 5 Strict Typecheck (0 errors, 0 warnings)
+        run: pnpm --filter @duro/web run check
+
+      - name: ESLint Strict Check
+        run: pnpm --filter @duro/web run lint
+
+      - name: Vitest Unit Test Suite
+        run: pnpm --filter @duro/web run test:unit
+
+      - name: Production Build (Default Adapter-Auto)
+        run: pnpm --filter @duro/web run build
+
+      - name: Production Static SPA Build Check (GitHub Pages / Subpath)
+        env:
+          DURO_ADAPTER: static
+          BASE_PATH: /duro
+        run: |
+          pnpm --filter @duro/web run build
+          test -f apps/web/build/index.html
+          test -f apps/web/build/404.html
+          test -f apps/web/build/.nojekyll
+
+  e2e-wcag:
+    name: Playwright Full-Stack E2E & Axe WCAG 2.1 A/AA
+    needs: [go-api, web-quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download Prebuilt Go API & Dictionary DB
+        uses: actions/download-artifact@v4
+        with:
+          name: duro-api-bundle
+          path: apps/api
+
+      - name: Restore executable permission on duro-api
+        run: chmod +x apps/api/bin/duro-api
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @duro/web exec playwright install --with-deps chromium
+
+      - name: Run 16-Scenario Desktop & Mobile Full-Stack E2E + Axe WCAG Suite
+        env:
+          CI: '1'
+        run: pnpm --filter @duro/web run test:e2e
+
+      - name: Upload Playwright Failure Artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: |
+            apps/web/test-results/
+            apps/web/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

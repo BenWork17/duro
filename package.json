@@ -1,0 +1,17 @@
+{
+	"name": "duro-monorepo",
+	"version": "3.0.0",
+	"private": true,
+	"packageManager": "pnpm@12.21.0",
+	"engines": {
+		"node": ">=22.0.0"
+	},
+	"scripts": {
+		"dev:web": "pnpm --filter @duro/web run dev",
+		"build": "pnpm --filter @duro/web run build",
+		"check": "pnpm --filter @duro/web run check",
+		"lint": "pnpm --filter @duro/web run lint",
+		"test:unit": "pnpm --filter @duro/web run test:unit",
+		"test:e2e": "pnpm --filter @duro/web run test:e2e"
+	}
+}

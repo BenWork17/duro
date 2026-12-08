@@ -1,0 +1,902 @@
+[
+  {
+    "id": "ex-001",
+    "jpText": "毎日二時間日本語を勉強しています。",
+    "jpRuby": "[毎日]{まいにち}[二時間]{にじかん}[日本語]{にほんご}を[勉強]{べんきょう}しています。",
+    "viText": "Mỗi ngày tôi đều học tiếng Nhật hai tiếng.",
+    "romaji": "mainichi nijikan nihongo o benkyou shite imasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "勉強"
+  },
+  {
+    "id": "ex-002",
+    "jpText": "毎朝パンと卵を食べます。",
+    "jpRuby": "[毎朝]{まいあさ}パンと[卵]{たまご}を[食]{た}べます。",
+    "viText": "Mỗi sáng tôi ăn bánh mì và trứng.",
+    "romaji": "maiasa pan to tamago o tabemasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "食べる"
+  },
+  {
+    "id": "ex-003",
+    "jpText": "食後に温かいお茶を飲みます。",
+    "jpRuby": "[食後]{しょくご}に[温]{あたた}かいお[茶]{ちゃ}を[飲]{の}みます。",
+    "viText": "Sau bữa ăn tôi uống trà ấm.",
+    "romaji": "shokugo ni atatakai ocha o nomimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "飲む"
+  },
+  {
+    "id": "ex-004",
+    "jpText": "寝る前に日本語の本を読みます。",
+    "jpRuby": "[寝]{ね}る[前]{まえ}に[日本語]{にほんご}の[本]{ほん}を[読]{よ}みます。",
+    "viText": "Trước khi ngủ tôi đọc sách tiếng Nhật.",
+    "romaji": "neru mae ni nihongo no hon o yomimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "読む"
+  },
+  {
+    "id": "ex-005",
+    "jpText": "ノートに新しい漢字を丁寧に書きます。",
+    "jpRuby": "ノートに[新]{あたら}しい[漢字]{かんじ}を[丁寧]{ていねい}に[書]{か}きます。",
+    "viText": "Tôi viết cẩn thận những chữ Hán mới vào vở.",
+    "romaji": "nooto ni atarashii kanji o teinei ni kakimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "書く"
+  },
+  {
+    "id": "ex-006",
+    "jpText": "来月友達と京都へ行きます。",
+    "jpRuby": "[来月]{らいげつ}[友達]{ともだち}と[京都]{きょうと}へ[行]{い}きます。",
+    "viText": "Tháng sau tôi sẽ đi Kyoto cùng bạn bè.",
+    "romaji": "raigetsu tomodachi to kyouto e ikimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "行く"
+  },
+  {
+    "id": "ex-007",
+    "jpText": "先生はもう教室に来ました。",
+    "jpRuby": "[先生]{せんせい}はもう[教室]{きょうしつ}に[来]{き}ました。",
+    "viText": "Thầy giáo đã đến lớp học rồi.",
+    "romaji": "sensei wa mou kyoushitsu ni kimashita.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "来る"
+  },
+  {
+    "id": "ex-008",
+    "jpText": "私の学校は駅のすぐ前にあります。",
+    "jpRuby": "[私]{わたし}の[学校]{がっこう}は[駅]{えき}のすぐ[前]{まえ}にあります。",
+    "viText": "Trường học của tôi nằm ngay trước nhà ga.",
+    "romaji": "watashi no gakkou wa eki no sugu mae ni arimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "学校"
+  },
+  {
+    "id": "ex-009",
+    "jpText": "山田先生はとても優しい人です。",
+    "jpRuby": "[山田先生]{やまだせんせい}はとても[優]{やさ}しい[人]{ひと}です。",
+    "viText": "Thầy Yamada là một người rất hiền hậu.",
+    "romaji": "yamada sensei wa totemo yasashii hito desu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "先生"
+  },
+  {
+    "id": "ex-010",
+    "jpText": "日本語の発音はきれいだと思います。",
+    "jpRuby": "[日本語]{にほんご}の[発音]{はつおん}はきれいだと[思]{おも}います。",
+    "viText": "Tôi thấy phát âm tiếng Nhật rất hay.",
+    "romaji": "nihongo no hatsuon wa kirei da to omoimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "日本語"
+  },
+  {
+    "id": "ex-011",
+    "jpText": "電車の中でいつも音楽を聞いています。",
+    "jpRuby": "[電車]{でんしゃ}の[中]{なか}でいつも[音楽]{おんがく}を[聞]{き}いています。",
+    "viText": "Trên tàu điện lúc nào tôi cũng nghe nhạc.",
+    "romaji": "densha no naka de itsumo ongaku o kiite imasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "聞く"
+  },
+  {
+    "id": "ex-012",
+    "jpText": "日本の友達と日本語で話したいです。",
+    "jpRuby": "[日本]{にほん}の[友達]{ともだち}と[日本語]{にほんご}で[話]{はな}したいです。",
+    "viText": "Tôi muốn nói chuyện bằng tiếng Nhật với người bạn Nhật.",
+    "romaji": "nihon no tomodachi to nihongo de hanashitai desu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "話す"
+  },
+  {
+    "id": "ex-013",
+    "jpText": "週末に家族と映画を見ました。",
+    "jpRuby": "[週末]{しゅうまつ}に[家族]{かぞく}と[映画]{えいが}を[見]{み}ました。",
+    "viText": "Cuối tuần tôi đã xem phim cùng gia đình.",
+    "romaji": "shuumatsu ni kazoku to eiga o mimashita.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "見る"
+  },
+  {
+    "id": "ex-014",
+    "jpText": "駅前の店で新しいかばんを買いました。",
+    "jpRuby": "[駅前]{えきまえ}の[店]{みせ}で[新]{あたら}しいかばんを[買]{か}いました。",
+    "viText": "Tôi đã mua chiếc cặp mới ở cửa hàng trước ga.",
+    "romaji": "ekimae no mise de atarashii kaban o kaimashita.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "買う"
+  },
+  {
+    "id": "ex-015",
+    "jpText": "このパソコンは少し高いですが、とても便利です。",
+    "jpRuby": "このパソコンは[少]{すこ}し[高]{たか}いですが、とても[便利]{べんり}です。",
+    "viText": "Chiếc máy tính này hơi đắt một chút nhưng rất tiện lợi.",
+    "romaji": "kono pasokon wa sukoshi takai desu ga, totemo benri desu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "高い"
+  },
+  {
+    "id": "ex-016",
+    "jpText": "このスーパーは野菜と果物が安いです。",
+    "jpRuby": "このスーパーは[野菜]{やさい}と[果物]{くだもの}が[安]{やす}いです。",
+    "viText": "Siêu thị này rau củ và trái cây đều rẻ.",
+    "romaji": "kono suupaa wa yasai to kudamono ga yasui desu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "安い"
+  },
+  {
+    "id": "ex-017",
+    "jpText": "今日はとても天気がいいですね。",
+    "jpRuby": "[今日]{きょう}はとても[天気]{てんき}がいいですね。",
+    "viText": "Hôm nay thời tiết đẹp quá nhỉ.",
+    "romaji": "kyou wa totemo tenki ga ii desu ne.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "いい"
+  },
+  {
+    "id": "ex-018",
+    "jpText": "この図書館は広くて静かです。",
+    "jpRuby": "この[図書館]{としょかん}は[広]{ひろ}くて[静]{しず}かです。",
+    "viText": "Thư viện này vừa rộng rãi vừa yên tĩnh.",
+    "romaji": "kono toshokan wa hirokute shizuka desu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "静か"
+  },
+  {
+    "id": "ex-019",
+    "jpText": "夜の東京の景色はとてもきれいです。",
+    "jpRuby": "[夜]{よる}の[東京]{とうきょう}の[景色]{けしき}はとてもきれいです。",
+    "viText": "Khung cảnh Tokyo về đêm rất đẹp.",
+    "romaji": "yoru no toukyou no keshiki wa totemo kirei desu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "きれい"
+  },
+  {
+    "id": "ex-020",
+    "jpText": "今日は雲がなくて、空が青いです。",
+    "jpRuby": "[今日]{きょう}は[雲]{くも}がなくて、[空]{そら}が[青]{あお}いです。",
+    "viText": "Hôm nay không có mây, bầu trời xanh biếc.",
+    "romaji": "kyou wa kumo ga nakute, sora ga aoi desu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "青い"
+  },
+  {
+    "id": "ex-021",
+    "jpText": "昨日から新しい仕事が始まりました。",
+    "jpRuby": "[昨日]{きのう}から[新]{あたら}しい[仕事]{しごと}が[始]{はじ}まりました。",
+    "viText": "Công việc mới đã bắt đầu từ ngày hôm qua.",
+    "romaji": "kinou kara atarashii shigoto ga hajimarimashita.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "新しい"
+  },
+  {
+    "id": "ex-022",
+    "jpText": "京都には古いお寺がたくさんあります。",
+    "jpRuby": "[京都]{きょうと}には[古]{ふる}いお[寺]{てら}がたくさんあります。",
+    "viText": "Ở Kyoto có rất nhiều ngôi chùa cổ.",
+    "romaji": "kyouto ni wa furui otera ga takusan arimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "古い"
+  },
+  {
+    "id": "ex-023",
+    "jpText": "改札の前で十分ぐらい待ってください。",
+    "jpRuby": "[改札]{かいさつ}の[前]{まえ}で[十分]{じっぷん}ぐらい[待]{ま}ってください。",
+    "viText": "Xin hãy đợi khoảng 10 phút trước cửa soát vé nhé.",
+    "romaji": "kaisatsu no mae de jippun gurai matte kudasai.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "待つ"
+  },
+  {
+    "id": "ex-024",
+    "jpText": "荷物が重そうですね。半分持ちましょうか。",
+    "jpRuby": "[荷物]{にもつ}が[重]{おも}そうですね。[半分]{はんぶん}[持]{も}ちましょうか。",
+    "viText": "Hành lý trông nặng quá nhỉ. Để tôi xách giúp một nửa nhé?",
+    "romaji": "nimotsu ga omosou desu ne. hanbun mochimashou ka.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "持つ"
+  },
+  {
+    "id": "ex-025",
+    "jpText": "先生の説明がよくわかりました。",
+    "jpRuby": "[先生]{せんせい}の[説明]{せつめい}がよくわかりました。",
+    "viText": "Em đã hiểu rất rõ lời giải thích của thầy.",
+    "romaji": "sensei no setsumei ga yoku wakarimashita.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "わかる"
+  },
+  {
+    "id": "ex-026",
+    "jpText": "そのニュースはまだ知りませんでした。",
+    "jpRuby": "そのニュースはまだ[知]{し}りませんでした。",
+    "viText": "Tin tức đó tôi vẫn chưa hề biết.",
+    "romaji": "sono nyuusu wa mada shirimasendeshita.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "知る"
+  },
+  {
+    "id": "ex-027",
+    "jpText": "暑いですから、窓を開けてもいいですか。",
+    "jpRuby": "[暑]{あつ}いですから、[窓]{まど}を[開]{あ}けてもいいですか。",
+    "viText": "Vì trời nóng nên tôi mở cửa sổ có được không ạ?",
+    "romaji": "atsui desu kara, mado o akete mo ii desu ka.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "開ける"
+  },
+  {
+    "id": "ex-028",
+    "jpText": "部屋を出るときはドアを閉めてください。",
+    "jpRuby": "[部屋]{へや}を[出]{で}るときはドアを[閉]{し}めてください。",
+    "viText": "Khi ra khỏi phòng xin hãy đóng cửa lại.",
+    "romaji": "heya o deru toki wa doa o shimete kudasai.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "閉める"
+  },
+  {
+    "id": "ex-029",
+    "jpText": "今日は仕事が早く終わったので、六時に帰ります。",
+    "jpRuby": "[今日]{きょう}は[仕事]{しごと}が[早]{はや}く[終]{お}わったので、[六時]{ろくじ}に[帰]{かえ}ります。",
+    "viText": "Hôm nay xong việc sớm nên 6 giờ tôi về nhà.",
+    "romaji": "kyou wa shigoto ga hayaku owatta node, rokuji ni kaerimasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "帰る"
+  },
+  {
+    "id": "ex-030",
+    "jpText": "運動のあとで冷たい水を飲みました。",
+    "jpRuby": "[運動]{うんどう}のあとで[冷]{つめ}たい[水]{みず}を[飲]{の}みました。",
+    "viText": "Sau khi tập thể dục tôi đã uống nước mát.",
+    "romaji": "undou no ato de tsumetai mizu o nomimashita.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "水"
+  },
+  {
+    "id": "ex-031",
+    "jpText": "約束の時間に遅れないでください。",
+    "jpRuby": "[約束]{やくそく}の[時間]{じかん}に[遅]{おく}れないでください。",
+    "viText": "Xin đừng đến trễ giờ hẹn nhé.",
+    "romaji": "yakusoku no jikan ni okurenaide kudasai.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "時間"
+  },
+  {
+    "id": "ex-032",
+    "jpText": "毎朝電車で会社へ通っています。",
+    "jpRuby": "[毎朝]{まいあさ}[電車]{でんしゃ}で[会社]{かいしゃ}へ[通]{かよ}っています。",
+    "viText": "Mỗi sáng tôi đều đi làm bằng tàu điện.",
+    "romaji": "maiasa densha de kaisha e kayotte imasu.",
+    "jlptLevel": "N5",
+    "source": "duro_curated",
+    "highlightTerm": "電車"
+  },
+  {
+    "id": "ex-033",
+    "jpText": "このスーパーは朝九時に開きます。",
+    "jpRuby": "このスーパーは[朝]{あさ}[九時]{くじ}に[開]{あ}きます。",
+    "viText": "Siêu thị này mở cửa lúc 9 giờ sáng.",
+    "romaji": "kono suupaa wa asa kuji ni akimasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "開く"
+  },
+  {
+    "id": "ex-034",
+    "jpText": "今、駅の近くで新しいアパートを探しています。",
+    "jpRuby": "[今]{いま}、[駅]{えき}の[近]{ちか}くで[新]{あたら}しいアパートを[探]{さが}しています。",
+    "viText": "Hiện tôi đang tìm một căn hộ mới gần nhà ga.",
+    "romaji": "ima, eki no chikaku de atarashii apaato o sagashite imasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "探す"
+  },
+  {
+    "id": "ex-035",
+    "jpText": "なくした鍵が机の下で見つかりました。",
+    "jpRuby": "なくした[鍵]{かぎ}が[机]{つくえ}の[下]{した}で[見]{み}つかりました。",
+    "viText": "Chiếc chìa khóa bị mất đã được tìm thấy ở dưới gầm bàn.",
+    "romaji": "nakushita kagi ga tsukue no shita de mitsukarimashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "見つかる"
+  },
+  {
+    "id": "ex-036",
+    "jpText": "日本の料理の作り方を教えてください。",
+    "jpRuby": "[日本]{にほん}の[料理]{りょうり}の[作]{つく}り[方]{かた}を[教]{おし}えてください。",
+    "viText": "Xin hãy chỉ cho tôi cách nấu món ăn Nhật Bản.",
+    "romaji": "nihon no ryouri no tsukurikata o oshiete kudasai.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "教える"
+  },
+  {
+    "id": "ex-037",
+    "jpText": "毎日漢字を五つずつ覚えるようにしています。",
+    "jpRuby": "[毎日]{まいにち}[漢字]{かんじ}を[五]{いつ}つずつ[覚]{おぼ}えるようにしています。",
+    "viText": "Tôi đang cố gắng ghi nhớ mỗi ngày 5 chữ Hán.",
+    "romaji": "mainichi kanji o itsutsu zutsu oboeru you ni shite imasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "覚える"
+  },
+  {
+    "id": "ex-038",
+    "jpText": "将来の仕事についてよく考えています。",
+    "jpRuby": "[将来]{しょうらい}の[仕事]{しごと}についてよく[考]{かんが}えています。",
+    "viText": "Tôi đang suy nghĩ kỹ về công việc tương lai.",
+    "romaji": "shourai no shigoto ni tsuite yoku kangaete imasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "考える"
+  },
+  {
+    "id": "ex-039",
+    "jpText": "意味がわからない言葉はすぐ辞書で調べます。",
+    "jpRuby": "[意味]{いみ}がわからない[言葉]{ことば}はすぐ[辞書]{じしょ}で[調]{しら}べます。",
+    "viText": "Từ nào không hiểu nghĩa tôi đều tra từ điển ngay.",
+    "romaji": "imi ga wakaranai kotoba wa sugu jisho de shirabemasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "調べる"
+  },
+  {
+    "id": "ex-040",
+    "jpText": "卒業したあと、日本で就職することに決めました。",
+    "jpRuby": "[卒業]{そつぎょう}したあと、[日本]{にほん}で[就職]{しゅうしょく}することに[決]{き}めました。",
+    "viText": "Tôi đã quyết định sẽ đi làm tại Nhật sau khi tốt nghiệp.",
+    "romaji": "sotsugyou shita ato, nihon de shuushoku suru koto ni kimemashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "決める"
+  },
+  {
+    "id": "ex-041",
+    "jpText": "来月の出張の日程がようやく決まりました。",
+    "jpRuby": "[来月]{らいげつ}の[出張]{しゅっちょう}の[日程]{にってい}がようやく[決]{き}まりました。",
+    "viText": "Lịch trình chuyến công tác tháng sau cuối cùng đã được ấn định.",
+    "romaji": "raigetsu no shucchou no nittei ga youyaku kimarimashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "決まる"
+  },
+  {
+    "id": "ex-042",
+    "jpText": "研究のためにいろいろな資料を集めています。",
+    "jpRuby": "[研究]{けんきゅう}のためにいろいろな[資料]{しりょう}を[集]{あつ}めています。",
+    "viText": "Tôi đang thu thập nhiều tài liệu khác nhau phục vụ nghiên cứu.",
+    "romaji": "kenkyuu no tame ni iroiro na shiryou o atsumete imasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "集める"
+  },
+  {
+    "id": "ex-043",
+    "jpText": "朝八時までに体育館の前に集まってください。",
+    "jpRuby": "[朝]{あさ}[八時]{はちじ}までに[体育館]{たいいくかん}の[前]{まえ}に[集]{あつ}まってください。",
+    "viText": "Xin hãy tập trung trước nhà thi đấu trước 8 giờ sáng.",
+    "romaji": "asa hachiji made ni taiikukan no mae ni atsumatte kudasai.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "集まる"
+  },
+  {
+    "id": "ex-044",
+    "jpText": "拾った財布を交番に届けました。",
+    "jpRuby": "[拾]{ひろ}った[財布]{さいふ}を[交番]{こうばん}に[届]{とど}けました。",
+    "viText": "Tôi đã mang chiếc ví nhặt được nộp cho đồn cảnh sát.",
+    "romaji": "hirotta saifu o kouban ni todokemashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "届ける"
+  },
+  {
+    "id": "ex-045",
+    "jpText": "注文していた本が今朝届きました。",
+    "jpRuby": "[注文]{ちゅうもん}していた[本]{ほん}が[今朝]{けさ}[届]{とど}きました。",
+    "viText": "Cuốn sách tôi đặt mua đã được giao tới sáng nay.",
+    "romaji": "chuumon shite ita hon ga kesa todokimashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "届く"
+  },
+  {
+    "id": "ex-046",
+    "jpText": "毎日少しずつでも勉強を続けることが大切です。",
+    "jpRuby": "[毎日]{まいにち}[少]{すこ}しずつでも[勉強]{べんきょう}を[続]{つづ}けることが[大切]{たいせつ}です。",
+    "viText": "Dù mỗi ngày một ít nhưng việc kiên trì tiếp tục học rất quan trọng.",
+    "romaji": "mainichi sukoshi zutsu demo benkyou o tsuzukeru koto ga taisetsu desu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "続ける"
+  },
+  {
+    "id": "ex-047",
+    "jpText": "去年と比べると、今年の夏はずっと暑いです。",
+    "jpRuby": "[去年]{きょねん}と[比]{くら}べると、[今年]{ことし}の[夏]{なつ}はずっと[暑]{あつ}いです。",
+    "viText": "So với năm ngoái thì mùa hè năm nay nóng hơn hẳn.",
+    "romaji": "kyonen to kuraberu to, kotoshi no natsu wa zutto atsui desu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "比べる"
+  },
+  {
+    "id": "ex-048",
+    "jpText": "傘を電車の中に忘れてしまいました。",
+    "jpRuby": "[傘]{かさ}を[電車]{でんしゃ}の[中]{なか}に[忘]{わす}れてしまいました。",
+    "viText": "Tôi đã lỡ để quên ô trên tàu điện mất rồi.",
+    "romaji": "kasa o densha no naka ni wasurete shimaimashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "忘れる"
+  },
+  {
+    "id": "ex-049",
+    "jpText": "会議が始まる前に資料を準備しておきます。",
+    "jpRuby": "[会議]{かいぎ}が[始]{はじ}まる[前]{まえ}に[資料]{しりょう}を[準備]{じゅんび}しておきます。",
+    "viText": "Tôi chuẩn bị sẵn tài liệu trước khi cuộc họp bắt đầu.",
+    "romaji": "kaigi ga hajimaru mae ni shiryou o junbi shite okimasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "準備する"
+  },
+  {
+    "id": "ex-050",
+    "jpText": "予定が変わったら、すぐメールで連絡します。",
+    "jpRuby": "[予定]{よてい}が[変]{か}わったら、すぐメールで[連絡]{れんらく}します。",
+    "viText": "Nếu lịch trình thay đổi, tôi sẽ liên lạc ngay qua email.",
+    "romaji": "yotei ga kawattara, sugu meeru de renraku shimasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "連絡する"
+  },
+  {
+    "id": "ex-051",
+    "jpText": "図を使ってわかりやすく説明してくれました。",
+    "jpRuby": "[図]{ず}を[使]{つか}ってわかりやすく[説明]{せつめい}してくれました。",
+    "viText": "Anh ấy đã dùng sơ đồ giải thích rất dễ hiểu cho tôi.",
+    "romaji": "zu o tsukatte wakariyasuku setsumei shite kuremashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "説明する"
+  },
+  {
+    "id": "ex-052",
+    "jpText": "友達と日曜日に美術館へ行く約束をしました。",
+    "jpRuby": "[友達]{ともだち}と[日曜日]{にちようび}に[美術館]{びじゅつかん}へ[行]{い}く[約束]{やくそく}をしました。",
+    "viText": "Tôi đã hẹn với bạn Chủ nhật cùng đi bảo tàng mỹ thuật.",
+    "romaji": "tomodachi to nichiyoubi ni bijutsukan e iku yakusoku o shimashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "約束する"
+  },
+  {
+    "id": "ex-053",
+    "jpText": "誕生日のプレゼントにどんな本を選んだらいいでしょうか。",
+    "jpRuby": "[誕生]{たんじょう}[日]{び}のプレゼントにどんな[本]{ほん}を[選]{えら}んだらいいでしょうか。",
+    "viText": "Nên chọn cuốn sách nào làm quà sinh nhật thì hay nhỉ?",
+    "romaji": "tanjoubi no purezento ni donna hon o erandara ii deshou ka.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "選ぶ"
+  },
+  {
+    "id": "ex-054",
+    "jpText": "電車の時間だから、少し急ぎましょう。",
+    "jpRuby": "[電車]{でんしゃ}の[時間]{じかん}だから、[少]{すこ}し[急]{いそ}ぎましょう。",
+    "viText": "Sắp tới giờ tàu chạy rồi nên chúng ta khẩn trương lên chút nhé.",
+    "romaji": "densha no jikan dakara, sukoshi isogimashou.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "急ぐ"
+  },
+  {
+    "id": "ex-055",
+    "jpText": "忙しいときに手伝いを頼んですみません。",
+    "jpRuby": "[忙]{いそが}しいときに[手伝]{てつだ}いを[頼]{たの}んですみません。",
+    "viText": "Xin lỗi vì đã nhờ bạn giúp giữa lúc đang bận rộn.",
+    "romaji": "isogashii toki ni tetsudai o tanonde sumimasen.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "頼む"
+  },
+  {
+    "id": "ex-056",
+    "jpText": "来週のスピーチ大会、最後まで頑張ります。",
+    "jpRuby": "[来週]{らいしゅう}のスピーチ[大会]{たいかい}、[最後]{さいご}まで[頑張]{がんば}ります。",
+    "viText": "Cuộc thi hùng biện tuần tới, tôi sẽ nỗ lực hết mình tới cuối cùng.",
+    "romaji": "raishuu no supiichi taikai, saigo made ganbarimasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "頑張る"
+  },
+  {
+    "id": "ex-057",
+    "jpText": "引っ越しの荷物の片付けを手伝ってもらいました。",
+    "jpRuby": "[引]{ひ}っ[越]{こ}しの[荷物]{にもつ}の[片付]{かたづ}けを[手伝]{てつだ}ってもらいました。",
+    "viText": "Tôi đã nhờ giúp dọn dẹp đồ đạc chuyển nhà.",
+    "romaji": "hikkoshi no nimotsu no katazuke o tetsudatte moraimashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "手伝う"
+  },
+  {
+    "id": "ex-058",
+    "jpText": "受付の人がとても丁寧に案内してくれました。",
+    "jpRuby": "[受付]{うけつけ}の[人]{ひと}がとても[丁寧]{ていねい}に[案内]{あんない}してくれました。",
+    "viText": "Nhân viên lễ tân đã hướng dẫn cho tôi vô cùng lịch sự và chu đáo.",
+    "romaji": "uketsuke no hito ga totemo teinei ni annai shite kuremashita.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "丁寧"
+  },
+  {
+    "id": "ex-059",
+    "jpText": "家族と過ごす時間をいつも大切にしています。",
+    "jpRuby": "[家族]{かぞく}と[過]{す}ごす[時間]{じかん}をいつも[大切]{たいせつ}にしています。",
+    "viText": "Tôi luôn trân trọng khoảng thời gian bên gia đình.",
+    "romaji": "kazoku to sugosu jikan o itsumo taisetsu ni shite imasu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "大切"
+  },
+  {
+    "id": "ex-060",
+    "jpText": "朝の公園を散歩すると、とても気持ちがいいです。",
+    "jpRuby": "[朝]{あさ}の[公園]{こうえん}を[散歩]{さんぽ}すると、とても[気持]{きも}ちがいいです。",
+    "viText": "Đi dạo công viên buổi sáng cảm giác thật sảng khoái dễ chịu.",
+    "romaji": "asa no kouen o sanpo suru to, totemo kimochi ga ii desu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "気持ち"
+  },
+  {
+    "id": "ex-061",
+    "jpText": "明るい未来のために、今できることを頑張ろう。",
+    "jpRuby": "[明]{あか}るい[未来]{みらい}のために、[今]{いま}できることを[頑張]{がんば}ろう。",
+    "viText": "Vì một tương lai tươi sáng, hãy cố gắng làm tốt những gì có thể ngay lúc này.",
+    "romaji": "akarui mirai no tame ni, ima dekiru koto o ganbarou.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "未来"
+  },
+  {
+    "id": "ex-062",
+    "jpText": "今度の週末はどこか静かな場所へ出かけたいです。",
+    "jpRuby": "[今度]{こんど}の[週末]{しゅうまつ}はどこか[静]{しず}かな[場所]{ばしょ}へ[出]{で}かけたいです。",
+    "viText": "Cuối tuần này tôi muốn đi đâu đó thật yên bình.",
+    "romaji": "kondo no shuumatsu wa dokoka shizuka na basho e dekaketai desu.",
+    "jlptLevel": "N4",
+    "source": "duro_curated",
+    "highlightTerm": "週末"
+  },
+  {
+    "id": "ex-063",
+    "jpText": "進路に迷ったときは、経験のある先輩に相談したほうがいい。",
+    "jpRuby": "[進路]{しんろ}に[迷]{まよ}ったときは、[経験]{けいけん}のある[先輩]{せんぱい}に[相談]{そうだん}したほうがいい。",
+    "viText": "Khi phân vân về định hướng, bạn nên tham khảo ý kiến tiền bối giàu kinh nghiệm.",
+    "romaji": "shinro ni mayotta toki wa, keiken no aru senpai ni soudan shita hou ga ii.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "相談する"
+  },
+  {
+    "id": "ex-064",
+    "jpText": "彼は理由を聞いて、ようやく納得したようだった。",
+    "jpRuby": "[彼]{かれ}は[理由]{りゆう}を[聞]{き}いて、ようやく[納得]{なっとく}したようだった。",
+    "viText": "Sau khi nghe lý do, có vẻ cuối cùng anh ấy cũng đã thấu hiểu và đồng thuận.",
+    "romaji": "kare wa riyuu o kiite, youyaku nattoku shita you datta.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "納得する"
+  },
+  {
+    "id": "ex-065",
+    "jpText": "何度失敗しても、夢を諦めないで続けてほしい。",
+    "jpRuby": "[何度]{なんど}[失敗]{しっぱい}しても、[夢]{ゆめ}を[諦]{あきら}めないで[続]{つづ}けてほしい。",
+    "viText": "Dù thất bại bao nhiêu lần đi nữa, mong bạn đừng từ bỏ ước mơ mà hãy kiên trì bước tiếp.",
+    "romaji": "nando shippai shite mo, yume o akiramenaide tsuzukete hoshii.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "諦める"
+  },
+  {
+    "id": "ex-066",
+    "jpText": "試験の前に、ネイティブの発音を集中して聴きました。",
+    "jpRuby": "[試験]{しけん}の[前]{まえ}に、ネイティブの[発音]{はつおん}を[集中]{しゅうちゅう}して[聴]{き}きました。",
+    "viText": "Trước kỳ thi, tôi đã tập trung lắng nghe thật kỹ phát âm của người bản xứ.",
+    "romaji": "shiken no mae ni, neitibu no hatsuon o shuuchuu shite kikimashita.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "聴く"
+  },
+  {
+    "id": "ex-067",
+    "jpText": "インターネットの情報だけでなく、専門書も確認するべきだ。",
+    "jpRuby": "インターネットの[情報]{じょうほう}だけでなく、[専門書]{せんもんしょ}も[確認]{かくにん}するべきだ。",
+    "viText": "Không chỉ thông tin trên mạng, chúng ta cũng cần đối chiếu cả sách chuyên ngành.",
+    "romaji": "intaanetto no jouhou dake de naku, senmonsho mo kakunin suru beki da.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "情報"
+  },
+  {
+    "id": "ex-068",
+    "jpText": "スポーツは体だけでなく、精神も強くしてくれる。",
+    "jpRuby": "スポーツは[体]{からだ}だけでなく、[精神]{せいしん}も[強]{つよ}くしてくれる。",
+    "viText": "Thể thao không chỉ rèn luyện thể chất mà còn giúp tinh thần thêm vững vàng.",
+    "romaji": "supootsu wa karada dake de naku, seishin mo tsuyoku shite kureru.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "精神"
+  },
+  {
+    "id": "ex-069",
+    "jpText": "運動会の当日は気持ちのいい晴天に恵まれた。",
+    "jpRuby": "[運動会]{うんどうかい}の[当日]{とうじつ}は[気持]{きも}ちのいい[晴天]{せいてん}に[恵]{めぐ}まれた。",
+    "viText": "Đúng ngày hội thao, thời tiết may mắn nắng đẹp quang đãng vô cùng dễ chịu.",
+    "romaji": "undoukai no toujitsu wa kimochi no ii seiten ni megumareta.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "晴天"
+  },
+  {
+    "id": "ex-070",
+    "jpText": "来月の初めに工事費用の請求書をお送りします。",
+    "jpRuby": "[来月]{らいげつ}の[初]{はじ}めに[工事費用]{こうじひよう}の[請求書]{せいきゅうしょ}をお[送]{おく}りします。",
+    "viText": "Đầu tháng sau chúng tôi sẽ gửi hóa đơn thanh toán chi phí thi công.",
+    "romaji": "raigetsu no hajime ni kouji hiyou no seikyuusho o ookuri shimasu.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "請求"
+  },
+  {
+    "id": "ex-071",
+    "jpText": "病院やレストランでは、常に清潔な環境を保つことが求められる。",
+    "jpRuby": "[病院]{びょういん}やレストランでは、[常]{つね}に[清潔]{せいけつ}な[環境]{かんきょう}を[保]{たも}つことが[求]{もと}められる。",
+    "viText": "Tại bệnh viện và nhà hàng, việc luôn duy trì môi trường sạch sẽ vệ sinh là yêu cầu bắt buộc.",
+    "romaji": "byouin ya resutoran de wa, tsune ni seiketsu na kankyou o tamotsu koto ga motomerareru.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "清潔"
+  },
+  {
+    "id": "ex-072",
+    "jpText": "送信ボタンを押す前に、宛先をもう一度確認してください。",
+    "jpRuby": "[送信]{そうしん}ボタンを[押]{お}す[前]{まえ}に、[宛先]{あてさき}をもう[一度]{いちど}[確認]{かくにん}してください。",
+    "viText": "Trước khi bấm nút gửi, vui lòng kiểm tra lại địa chỉ người nhận thêm một lần nữa.",
+    "romaji": "soushin botan o osu mae ni, atesaki o mou ichido kakunin shite kudasai.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "確認する"
+  },
+  {
+    "id": "ex-073",
+    "jpText": "電話の内容をメモに書いて、正確に部長へ伝えました。",
+    "jpRuby": "[電話]{でんわ}の[内容]{ないよう}をメモに[書]{か}いて、[正確]{せいかく}に[部長]{ぶちょう}へ[伝]{つた}えました。",
+    "viText": "Tôi đã ghi chép nội dung cuộc gọi vào giấy nhớ và truyền đạt chính xác cho Trưởng phòng.",
+    "romaji": "denwa no naiyou o memo ni kaite, seikaku ni buchou e tsutaemashita.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "伝える"
+  },
+  {
+    "id": "ex-074",
+    "jpText": "留学中に様々な文化を経験したおかげで、視野が広がった。",
+    "jpRuby": "[留学中]{りゅうがくちゅう}に[様々]{さまざま}な[文化]{ぶんか}を[経験]{けいけん}したおかげで、[視野]{しや}が[広]{ひろ}がった。",
+    "viText": "Nhờ được trải nghiệm nhiều nền văn hóa trong thời gian du học mà tầm nhìn của tôi mở rộng hơn.",
+    "romaji": "ryuugakuchuu ni samazama na bunka o keiken shita okage de, shiya ga hirogatta.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "経験する"
+  },
+  {
+    "id": "ex-075",
+    "jpText": "新しいプロジェクトの成功に大きな期待が集まっている。",
+    "jpRuby": "[新]{あたら}しいプロジェクトの[成功]{せいこう}に[大]{おお}きな[期待]{きたい}が[集]{あつ}まっている。",
+    "viText": "Kỳ vọng lớn đang đổ dồn vào sự thành công của dự án mới.",
+    "romaji": "atarashii purojekuto no seikou ni ookina kitai ga atsumatte iru.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "期待"
+  },
+  {
+    "id": "ex-076",
+    "jpText": "このシステムの仕組みは複雑そうに見みえるが、基本はシンプルだ。",
+    "jpRuby": "このシステムの[仕組]{しく}みは[複雑]{ふくざつ}そうに見みえるが、[基本]{きほん}はシンプルだ。",
+    "viText": "Cơ chế hệ thống này nhìn có vẻ phức tạp nhưng nguyên lý cơ bản lại rất đơn giản.",
+    "romaji": "kono shisutemu no shikumi wa fukuzatsusou ni mieru ga, kihon wa shinpuru da.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "複雑"
+  },
+  {
+    "id": "ex-077",
+    "jpText": "早めに相談したおかげで、問題が大きくならずに済んだ。",
+    "jpRuby": "[早]{はや}めに[相談]{そうだん}したおかげで、[問題]{もんだい}が[大]{おお}きくならずに[済]{す}んだ。",
+    "viText": "Nhờ trao đổi sớm mà sự cố đã được giải quyết êm đẹp trước khi trở nên nghiêm trọng.",
+    "romaji": "hayame ni soudan shita okage de, mondai ga ookiku narazu ni sunda.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "おかげで"
+  },
+  {
+    "id": "ex-078",
+    "jpText": "台風のせいで、飛行機の出発が三時間も遅れてしまった。",
+    "jpRuby": "[台風]{たいふう}のせいで、[飛行機]{ひこうき}の[出発]{しゅっぱつ}が[三時間]{さんじかん}も[遅]{おく}れてしまった。",
+    "viText": "Tại cơn bão mà chuyến bay đã bị khởi hành muộn mất tận ba tiếng.",
+    "romaji": "taifuu no sei de, hikouki no shuppatsu ga sanjikan mo okurete shimatta.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "せいで"
+  },
+  {
+    "id": "ex-079",
+    "jpText": "ニュースによると、来週からガソリンの値段が下がるらしい。",
+    "jpRuby": "[ニュース]{にゅーす}によると、[来週]{らいしゅう}からガソリンの[値段]{ねだん}が[下]{さ}がるらしい。",
+    "viText": "Theo bản tin thì nghe nói từ tuần sau giá xăng sẽ giảm.",
+    "romaji": "nyuusu ni yoru to, raishuu kara gasorin no nedan ga sagaru rashii.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "らしい"
+  },
+  {
+    "id": "ex-080",
+    "jpText": "説明書に書いてあるとおりに組み立てたら、簡単にできました。",
+    "jpRuby": "[説明書]{せつめいしょ}に[書]{か}いてあるとおりに[組]{く}み[立]{た}てたら、[簡単]{かんたん}にできました。",
+    "viText": "Khi lắp ráp đúng theo như sách hướng dẫn viết thì tôi làm được rất dễ dàng.",
+    "romaji": "setsumeisho ni kaite aru toori ni kumitatetara, kantan ni dekimashita.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "とおりに"
+  },
+  {
+    "id": "ex-081",
+    "jpText": "約束の時間に遅れそうなときは、すぐ連絡するべきだ。",
+    "jpRuby": "[約束]{やくそく}の[時間]{じかん}に[遅]{おく}れそうなときは、すぐ[連絡]{れんらく}するべきだ。",
+    "viText": "Khi có nguy cơ trễ giờ hẹn thì đương nhiên phải liên lạc báo ngay.",
+    "romaji": "yakusoku no jikan ni okuresou na toki wa, sugu renraku suru beki da.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "べきだ"
+  },
+  {
+    "id": "ex-082",
+    "jpText": "昨日あんなに練習したのに、本番で緊張してしまった。",
+    "jpRuby": "[昨日]{きのう}あんなに[練習]{れんしゅう}したのに、[本番]{ほんばん}で[緊張]{きんちょう}してしまった。",
+    "viText": "Mặc dù hôm qua đã tập luyện kỹ đến thế mà vào lúc thi thật vẫn bị run.",
+    "romaji": "kinou anna ni renshuu shita noni, honban de kinchou shite shimatta.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "のに"
+  },
+  {
+    "id": "ex-083",
+    "jpText": "山の奥には冷たくて清い水が流れている。",
+    "jpRuby": "[山]{やま}の[奥]{おく}には[冷]{つめ}たくて[清]{きよ}い[水]{みず}が[流]{なが}れている。",
+    "viText": "Sâu trong núi có dòng nước mát lạnh và trong vắt chảy qua.",
+    "romaji": "yama no oku ni wa tsumetakute kiyoi mizu ga nagarete iru.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "清い"
+  },
+  {
+    "id": "ex-084",
+    "jpText": "長い梅雨が終わって、ようやく空がすっきり晴れた。",
+    "jpRuby": "[長]{なが}い[梅雨]{つゆ}が[終]{お}わって、ようやく[空]{そら}がすっきり[晴]{は}れた。",
+    "viText": "Mùa mưa dầm kéo dài kết thúc, cuối cùng bầu trời cũng nắng ráo quang đãng.",
+    "romaji": "nagai tsuyu ga owatte, youyaku sora ga sukkiri hareta.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "晴れる"
+  },
+  {
+    "id": "ex-085",
+    "jpText": "多くの企業が、自分で考えて行動できる人材を求めている。",
+    "jpRuby": "[多]{おお}くの[企業]{きぎょう}が、[自分]{じぶん}で[考]{かんが}えて[行動]{こうどう}できる[人材]{じんざい}を[求]{もと}めている。",
+    "viText": "Nhiều doanh nghiệp đang tìm kiếm nhân tài biết tự tư duy và chủ động hành động.",
+    "romaji": "ooku no kigyou ga, jibun de kangaete koudou dekiru jinzai o motomete iru.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "求める"
+  },
+  {
+    "id": "ex-086",
+    "jpText": "期限までに授業料を銀行で納めなければならない。",
+    "jpRuby": "[期限]{きげん}までに[授業料]{じゅぎょうりょう}を[銀行]{ぎんこう}で[納]{おさ}めなければならない。",
+    "viText": "Phải nộp học phí qua ngân hàng trước thời hạn quy định.",
+    "romaji": "kigen made ni jugyouryou o ginkou de osamenakereba naranai.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "納める"
+  },
+  {
+    "id": "ex-087",
+    "jpText": "この仕事を通して、貴重な知識と自信を得ることができた。",
+    "jpRuby": "この[仕事]{しごと}を[通]{とお}して、[貴重]{きちょう}な[知識]{ちしき}と[自信]{じしん}を[得]{え}ることができた。",
+    "viText": "Thông qua công việc này, tôi đã gặt hái được kiến thức quý báu và sự tự tin.",
+    "romaji": "kono shigoto o tooshite, kichou na chishiki to jishin o eru koto ga dekita.",
+    "jlptLevel": "N3",
+    "source": "duro_curated",
+    "highlightTerm": "得る"
+  },
+  {
+    "id": "ex-088",
+    "jpText": "新入社員研修のスケジュールに関して、人事部から案内があった。",
+    "jpRuby": "[新入社員]{しんにゅうしゃいん}[研修]{けんしゅう}のスケジュールに[関]{かん}して、[人事部]{じんじぶ}から[案内]{あんない}があった。",
+    "viText": "Liên quan đến lịch đào tạo nhân viên mới, phòng Nhân sự đã gửi thông báo hướng dẫn.",
+    "romaji": "shinnyuu shain kenshuu no sukejuuru ni kanshite, jinjibu kara annai ga atta.",
+    "jlptLevel": "N2",
+    "source": "duro_curated",
+    "highlightTerm": "に関して"
+  },
+  {
+    "id": "ex-089",
+    "jpText": "困難な状況でも冷静な精神を失わないことが重要である。",
+    "jpRuby": "[困難]{こんなん}な[状況]{じょうきょう}でも[冷静]{れいせい}な[精神]{せいしん}を[失]{うしな}わないことが[重要]{じゅうよう}である。",
+    "viText": "Ngay cả trong tình huống khó khăn, việc không đánh mất tinh thần điềm tĩnh là vô cùng quan trọng.",
+    "romaji": "konnan na joukyou demo reisei na seishin o ushinawanai koto ga juuyou de aru.",
+    "jlptLevel": "N2",
+    "source": "duro_curated",
+    "highlightTerm": "精神"
+  },
+  {
+    "id": "ex-090",
+    "jpText": "契約書に基づき、追加作業に対する費用を請求いたします。",
+    "jpRuby": "[契約書]{けいやくしょ}に[基]{もと}づき、[追加作業]{ついかさぎょう}に[対]{たい}する[費用]{ひよう}を[請求]{せいきゅう}いたします。",
+    "viText": "Căn cứ theo hợp đồng, chúng tôi xin phép yêu cầu thanh toán chi phí cho phần hạng mục phát sinh.",
+    "romaji": "keiyakusho ni motozuki, tsuika sagyou ni taisuru hiyou o seikyuu itashimasu.",
+    "jlptLevel": "N2",
+    "source": "duro_curated",
+    "highlightTerm": "請求"
+  }
+]

@@ -3,23 +3,32 @@ node_modules/
 .pnp
 .pnp.js
 
-# Next.js / Build outputs
+# SvelteKit / Vite / Build outputs
+.svelte-kit/
 .next/
 out/
 dist/
 build/
+
+# Go Backend binaries & SQLite databases
+apps/api/bin/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
 
 # Testing & coverage
 coverage/
 playwright-report/
 test-results/
 
-# Environment variables
+# Environment variables (strict protection across monorepo)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
 
 # Logs & caches
 npm-debug.log*
@@ -32,6 +41,7 @@ pnpm-debug.log*
 
 # Deployment
 .vercel/
+.wrangler/
 
 # OS & Editors
 .DS_Store

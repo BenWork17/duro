@@ -1,0 +1,237 @@
+/* apps/web/src/app.css — Tailwind CSS v4 CSS-First Design System (White & Warm Honey Yellow) */
+@import "tailwindcss";
+
+@theme {
+	/* 1. Bilingual Vietnamese & Japanese Typography */
+	--font-sans: "Be Vietnam Pro", "Inter", system-ui, -apple-system, sans-serif;
+	--font-jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+
+	/* 2. Surfaces (75% White / Warm Cream + 18% Warm Sand) */
+	--color-bg-canvas: #FFFDF7;
+	--color-bg-surface: #FFFFFF;
+	--color-bg-subtle: #FAF6EA;
+	--color-bg-yellow-tint: #FEF9C3;
+	--color-bg-yellow-soft: #FEF3C7;
+
+	/* 3. Primary Warm Honey Yellow (7% Directional Accent) */
+	--color-brand-yellow: #F5B800;
+	--color-brand-yellow-hover: #D99B00;
+	--color-brand-yellow-active: #C28800; /* Pressed (:active) yellow surface with #1C1917 text -> 6.70:1 WCAG AA+ */
+	--color-brand-yellow-text: #854D0E; /* Dark amber text/icon/Han-Viet accent on light surfaces -> 7.05:1 WCAG AAA */
+	--color-brand-yellow-bright: #FACC15;
+
+	/* 4. Typography & Strict WCAG AAA Dark-on-Yellow Rule */
+	--color-text-primary: #1C1917;
+	--color-text-secondary: #57534E;
+	--color-text-muted: #5F5953;
+	--color-text-on-yellow: #1C1917; /* NEVER #FFFFFF on yellow surfaces */
+
+	/* 5. Borders & Semantic Feedback */
+	--color-border-default: #EDE6D6;
+	--color-border-strong: #D6CCB8;
+	--color-border-focus: #F5B800;
+	--color-success-fg: #15803D;
+	--color-success-bg: #DCFCE7;
+	--color-warning-fg: #9A3412;
+	--color-warning-bg: #FFEDD5;
+	--color-error-fg: #B91C1C;
+	--color-error-bg: #FEE2E2;
+
+	/* 6. JLPT Level Badges (N5 -> N1) */
+	--color-jlpt-n5-fg: #166534;
+	--color-jlpt-n5-bg: #DCFCE7;
+	--color-jlpt-n4-fg: #075985;
+	--color-jlpt-n4-bg: #E0F2FE;
+	--color-jlpt-n3-fg: #854D0E;
+	--color-jlpt-n3-bg: #FEF9C3;
+	--color-jlpt-n2-fg: #9A3412;
+	--color-jlpt-n2-bg: #FFEDD5;
+	--color-jlpt-n1-fg: #991B1B;
+	--color-jlpt-n1-bg: #FEE2E2;
+
+	/* 7. 5 FSRS Mastery Visual States (0: unseen -> 4: mastered) */
+	--color-mastery-unseen-bg: #FAF6EA;
+	--color-mastery-unseen-border: #EDE6D6;
+	--color-mastery-unseen-fg: #5F5953;
+
+	--color-mastery-learning-bg: #E0F2FE;
+	--color-mastery-learning-border: #7DD3FC;
+	--color-mastery-learning-fg: #075985;
+
+	--color-mastery-memorizing-bg: #FEF3C7;
+	--color-mastery-memorizing-border: #F5B800;
+	--color-mastery-memorizing-fg: #1C1917;
+
+	--color-mastery-fading-bg: #FFEDD5;
+	--color-mastery-fading-border: #EA580C;
+	--color-mastery-fading-fg: #9A3412;
+
+	--color-mastery-mastered-bg: #DCFCE7;
+	--color-mastery-mastered-border: #15803D;
+	--color-mastery-mastered-fg: #166534;
+
+	/* 8. Warm Figma Learning Profile Shadows */
+	--shadow-card: 0 4px 20px rgba(28, 25, 23, 0.04);
+	--shadow-card-hover: 0 6px 24px rgba(28, 25, 23, 0.07);
+	--shadow-focus-yellow: 0 0 0 4px rgba(245, 184, 0, 0.22);
+}
+
+/* ============================================================================
+   Zero-CLS Furigana <ruby>, Han-Viet & Collapsed Left Rail Pre-Hydration Rules
+   ============================================================================ */
+
+ruby.duro-ruby {
+	ruby-align: center;
+	font-family: var(--font-jp);
+}
+
+ruby.duro-ruby > rt {
+	font-size: 0.58em;
+	font-weight: 400;
+	color: var(--color-text-secondary);
+	line-height: 1;
+	user-select: none;
+	transition: opacity 120ms ease;
+}
+
+/* Keep <rt> layout box intact so CLS = 0.000 when toggling Furigana globally */
+html[data-furigana="off"] ruby.duro-ruby > rt {
+	opacity: 0;
+	visibility: hidden;
+}
+
+html[data-hanviet="off"] [data-hanviet-badge] {
+	display: none;
+}
+
+/* Zero-CLS Left Navigation Rail: lock 72px width & hide expanded labels before JS hydrates */
+html[data-rail="collapsed"] aside[data-left-nav-rail],
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] {
+	width: 72px;
+}
+
+html[data-rail="collapsed"] [data-rail-expanded-only],
+html[data-rail="collapsed"] [data-rail-label],
+html[data-rail="collapsed"] .duro-rail-label,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] > div:first-child a > div,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] nav div > p,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] nav li a > span.flex-1 {
+	display: none;
+}
+
+html[data-rail="collapsed"] aside[data-left-nav-rail] nav li a,
+html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] nav li a {
+	justify-content: center;
+}
+
+.jp-prose-ruby {
+	font-family: var(--font-jp);
+	line-height: 2.05;
+}
+
+/* ============================================================================
+   5 FSRS Memory Mastery State Surfaces
+   ============================================================================ */
+
+.duro-mastery-unseen {
+	background-color: var(--color-mastery-unseen-bg);
+	border-color: var(--color-mastery-unseen-border);
+	color: var(--color-mastery-unseen-fg);
+}
+
+.duro-mastery-learning {
+	background-color: var(--color-mastery-learning-bg);
+	border-color: var(--color-mastery-learning-border);
+	color: var(--color-mastery-learning-fg);
+}
+
+.duro-mastery-memorizing {
+	background-color: var(--color-mastery-memorizing-bg);
+	border-color: var(--color-mastery-memorizing-border);
+	color: var(--color-mastery-memorizing-fg);
+}
+
+.duro-mastery-fading {
+	background-color: var(--color-mastery-fading-bg);
+	border-color: var(--color-mastery-fading-border);
+	color: var(--color-mastery-fading-fg);
+}
+
+.duro-mastery-mastered {
+	background-color: var(--color-mastery-mastered-bg);
+	border-color: var(--color-mastery-mastered-border);
+	color: var(--color-mastery-mastered-fg);
+}
+
+/* ============================================================================
+   A4 Vector Genkouyoushi Copybook Worksheet Print Engine (0 KB Font Bloat)
+   ============================================================================ */
+
+@page {
+	size: A4 portrait;
+	margin: 0;
+}
+
+@media print {
+	html,
+	body {
+		margin: 0 !important;
+		padding: 0 !important;
+		background: #FFFFFF !important;
+		color: #1C1917 !important;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	.no-print,
+	#svelte-announcer {
+		display: none !important;
+	}
+
+	/* Portaled directly under document.body: completely remove app shell & siblings from print flow */
+	body.duro-printing-a4 > *:not(#duro-printable-worksheet),
+	body:has(> #duro-printable-worksheet) > *:not(#duro-printable-worksheet) {
+		display: none !important;
+	}
+
+	/* Fallback if worksheet is rendered inline before portal attachment */
+	body:not(:has(> #duro-printable-worksheet)):has(#duro-printable-worksheet) * {
+		visibility: hidden;
+	}
+
+	body:not(:has(> #duro-printable-worksheet)):has(#duro-printable-worksheet) #duro-printable-worksheet,
+	body:not(:has(> #duro-printable-worksheet)):has(#duro-printable-worksheet) #duro-printable-worksheet * {
+		visibility: visible;
+	}
+
+	#duro-printable-worksheet {
+		display: block !important;
+		position: static !important;
+		width: 210mm !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	.duro-a4-print-page {
+		position: static;
+		width: 210mm;
+		height: 297mm;
+		overflow: hidden;
+		break-inside: avoid;
+		page-break-inside: avoid;
+		break-after: page;
+		page-break-after: always;
+	}
+
+	.duro-a4-print-page:last-child {
+		break-after: auto;
+		page-break-after: auto;
+	}
+
+	.kanji-row-block {
+		break-inside: avoid;
+		page-break-inside: avoid;
+	}
+}

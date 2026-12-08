@@ -1,0 +1,6760 @@
+[
+  {
+    "char": "青",
+    "unicodeHex": "09752",
+    "sinoVietnamese": "THANH",
+    "meaningVi": "Màu xanh, tuổi trẻ",
+    "onyomi": [
+      "セイ",
+      "ショウ"
+    ],
+    "kunyomi": [
+      "あお",
+      "あお.い"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 8,
+    "freqRank": 132,
+    "radical": "青",
+    "radicalNumber": 174,
+    "radicalNameVi": "Bộ Thanh",
+    "components": [
+      {
+        "part": "青",
+        "role": "radical",
+        "sinoVi": "THANH",
+        "meaningVi": "Màu xanh tươi trẻ"
+      }
+    ],
+    "mnemonicVi": "Trên là mầm cây sinh trưởng (生), dưới là giếng trăng (月) phản chiếu sắc xanh biếc (THANH).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "セイ",
+        "items": [
+          {
+            "word": "晴天",
+            "readingHira": "せいてん",
+            "rubyNotation": "[青年]{せいねん}",
+            "sinoVietnamese": "THANH NIÊN",
+            "meaningVi": "Thanh niên, tuổi trẻ",
+            "jlptLevel": "N4",
+            "clozePrompt": "[ ? ] 年",
+            "vocabId": "vocab-seiten"
+          }
+        ]
+      },
+      {
+        "readingType": "kunyomi",
+        "reading": "あお.い",
+        "items": [
+          {
+            "word": "青い",
+            "readingHira": "あおい",
+            "rubyNotation": "[青]{あお}い",
+            "sinoVietnamese": "THANH",
+            "meaningVi": "Xanh da trời",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] い",
+            "vocabId": "vocab-aoi"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "青",
+      "unicodeHex": "09752",
+      "viewBoxSize": 109,
+      "strokeCount": 8,
+      "strokes": [
+        {
+          "svgPath": "M29.0,24.6L80.0,24.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,13.5L54.5,48.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M32.4,36.5L76.6,36.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.5,48.5L88.5,48.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M35.8,56.8L35.8,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M35.8,56.8L74.9,56.8L74.9,93.6L65.5,86.2",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M36.6,70.6L74.0,70.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M36.6,83.4L74.0,83.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-sei-ao",
+      "phoneticRoot": "青",
+      "rootSinoVi": "THANH",
+      "primaryOnyomi": "セイ / ショウ",
+      "ruleSummaryVi": "Họ Thanh phù 青 (THANH/TÌNH/TINH/THỈNH): vần Hán Việt -ANH/-INH chuyển đều sang âm On セイ (trường âm えい)!",
+      "siblingChars": [
+        "青",
+        "清",
+        "晴",
+        "精",
+        "請",
+        "情"
+      ]
+    }
+  },
+  {
+    "char": "清",
+    "unicodeHex": "06e05",
+    "sinoVietnamese": "THANH",
+    "meaningVi": "Trong sạch, tinh khiết",
+    "onyomi": [
+      "セイ",
+      "ショウ"
+    ],
+    "kunyomi": [
+      "きよ.い",
+      "きよ.らか"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 11,
+    "freqRank": 418,
+    "radical": "水",
+    "radicalNumber": 85,
+    "radicalNameVi": "Bộ Thủy",
+    "components": [
+      {
+        "part": "氵",
+        "role": "radical",
+        "sinoVi": "THỦY",
+        "meaningVi": "Dòng nước"
+      },
+      {
+        "part": "青",
+        "role": "phonetic",
+        "sinoVi": "THANH",
+        "meaningVi": "Gợi âm セイ"
+      }
+    ],
+    "mnemonicVi": "Dòng nước (氵) xanh biếc (青) nhìn thấu tận đáy chính là nước trong sạch (THANH).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "セイ",
+        "items": [
+          {
+            "word": "清潔",
+            "readingHira": "せいけつ",
+            "rubyNotation": "[清潔]{せいけつ}",
+            "sinoVietnamese": "THANH KHIẾT",
+            "meaningVi": "Sạch sẽ, vệ sinh",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] 潔",
+            "vocabId": "vocab-seiketsu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "清",
+      "unicodeHex": "06e05",
+      "viewBoxSize": 109,
+      "strokeCount": 11,
+      "strokes": [
+        {
+          "svgPath": "M15.3,25.4C19.4,29.6 22.6,34.7 24.6,39.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.7,49.0C17.4,53.2 20.5,58.2 23.1,63.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M13.7,86.8C17.9,75.8 22.0,64.1 25.7,52.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M51.6,25.8L86.4,25.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,15.3L69.0,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M53.9,37.3L84.1,37.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M45.8,48.7L92.2,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.2,56.6L56.2,92.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.2,56.6L82.9,56.6L82.9,91.8L76.5,84.8",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M56.8,69.8L82.3,69.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.8,82.2L82.3,82.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-sei-ao",
+      "phoneticRoot": "青",
+      "rootSinoVi": "THANH",
+      "primaryOnyomi": "セイ / ショウ",
+      "ruleSummaryVi": "Họ Thanh phù 青 (THANH/TÌNH/TINH/THỈNH): vần Hán Việt -ANH/-INH chuyển đều sang âm On セイ (trường âm えい)!",
+      "siblingChars": [
+        "青",
+        "清",
+        "晴",
+        "精",
+        "請",
+        "情"
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "晴",
+        "twinSinoVi": "TÌNH",
+        "twinMeaningVi": "Trời nắng quang",
+        "distinctionTip": "清 có 3 chấm Thủy (氵 - nước trong), còn 晴 có bộ Nhật (日 - mặt trời nắng)."
+      }
+    ]
+  },
+  {
+    "char": "晴",
+    "unicodeHex": "06674",
+    "sinoVietnamese": "TÌNH",
+    "meaningVi": "Trời nắng, quang đãng",
+    "onyomi": [
+      "セイ"
+    ],
+    "kunyomi": [
+      "は.れる",
+      "は.らす"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 12,
+    "freqRank": 512,
+    "radical": "日",
+    "radicalNumber": 72,
+    "radicalNameVi": "Bộ Nhật",
+    "components": [
+      {
+        "part": "日",
+        "role": "radical",
+        "sinoVi": "NHẬT",
+        "meaningVi": "Mặt trời"
+      },
+      {
+        "part": "青",
+        "role": "phonetic",
+        "sinoVi": "THANH",
+        "meaningVi": "Gợi âm セイ"
+      }
+    ],
+    "mnemonicVi": "Mặt trời (日) tỏa sáng giữa bầu trời xanh trong (青) tạo nên ngày nắng đẹp (TÌNH).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "セイ",
+        "items": [
+          {
+            "word": "晴天",
+            "readingHira": "せいてん",
+            "rubyNotation": "[晴天]{せいてん}",
+            "sinoVietnamese": "TÌNH THIÊN",
+            "meaningVi": "Trời nắng quang đãng",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] 天",
+            "vocabId": "vocab-seiten"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "晴",
+      "unicodeHex": "06674",
+      "viewBoxSize": 109,
+      "strokeCount": 12,
+      "strokes": [
+        {
+          "svgPath": "M14.7,27.2L14.7,74.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.7,27.2L29.3,27.2L29.3,74.8",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            13
+          ]
+        },
+        {
+          "svgPath": "M15.0,50.3L29.0,50.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,74.1L29.0,74.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.6,25.8L87.4,25.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M70.0,15.3L70.0,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M54.9,37.3L85.1,37.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M46.8,48.7L93.2,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M57.2,56.6L57.2,92.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M57.2,56.6L83.9,56.6L83.9,91.8L77.5,84.8",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M57.8,69.8L83.3,69.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M57.8,82.2L83.3,82.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-sei-ao",
+      "phoneticRoot": "青",
+      "rootSinoVi": "THANH",
+      "primaryOnyomi": "セイ / ショウ",
+      "ruleSummaryVi": "Họ Thanh phù 青 (THANH/TÌNH/TINH/THỈNH): vần Hán Việt -ANH/-INH chuyển đều sang âm On セイ (trường âm えい)!",
+      "siblingChars": [
+        "青",
+        "清",
+        "晴",
+        "精",
+        "請",
+        "情"
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "清",
+        "twinSinoVi": "THANH",
+        "twinMeaningVi": "Trong sạch",
+        "distinctionTip": "晴 bên trái là mặt trời (日 - nắng đẹp), 清 bên trái là nước (氵 - trong sạch)."
+      }
+    ]
+  },
+  {
+    "char": "精",
+    "unicodeHex": "07cbe",
+    "sinoVietnamese": "TINH",
+    "meaningVi": "Tinh thần, tinh túy",
+    "onyomi": [
+      "セイ",
+      "ショウ"
+    ],
+    "kunyomi": [],
+    "jlptLevel": "N3",
+    "strokeCount": 14,
+    "freqRank": 475,
+    "radical": "米",
+    "radicalNumber": 119,
+    "radicalNameVi": "Bộ Mễ",
+    "components": [
+      {
+        "part": "米",
+        "role": "radical",
+        "sinoVi": "MỄ",
+        "meaningVi": "Hạt gạo"
+      },
+      {
+        "part": "青",
+        "role": "phonetic",
+        "sinoVi": "THANH",
+        "meaningVi": "Gợi âm セイ"
+      }
+    ],
+    "mnemonicVi": "Hạt gạo (米) được sàng lọc kỹ càng tới mức trắng xanh thuần khiết (青) là phần tinh túy nhất (TINH).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "セイ",
+        "items": [
+          {
+            "word": "精神",
+            "readingHira": "せいしん",
+            "rubyNotation": "[精神]{せいしん}",
+            "sinoVietnamese": "TINH THẦN",
+            "meaningVi": "Tinh thần, tâm trí",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] 神",
+            "vocabId": "vocab-seishin"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "精",
+      "unicodeHex": "07cbe",
+      "viewBoxSize": 109,
+      "strokeCount": 14,
+      "strokes": [
+        {
+          "svgPath": "M14.6,30.5C17.0,36.4 19.1,42.2 20.6,47.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M32.0,28.8C29.6,36.4 27.5,42.2 25.4,47.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M11.0,52.3L35.0,52.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M23.0,20.4L23.0,91.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.4,52.3C18.8,65.8 14.6,77.5 11.0,85.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M23.6,52.3C27.5,64.9 31.4,76.7 35.0,85.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M53.2,25.8L86.8,25.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M70.0,15.3L70.0,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M55.4,37.3L84.6,37.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M47.6,48.7L92.4,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M57.7,56.6L57.7,92.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M57.7,56.6L83.4,56.6L83.4,91.8L77.3,84.8",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M58.2,69.8L82.9,69.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M58.2,82.2L82.9,82.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-sei-ao",
+      "phoneticRoot": "青",
+      "rootSinoVi": "THANH",
+      "primaryOnyomi": "セイ / ショウ",
+      "ruleSummaryVi": "Họ Thanh phù 青 (THANH/TÌNH/TINH/THỈNH): vần Hán Việt -ANH/-INH chuyển đều sang âm On セイ (trường âm えい)!",
+      "siblingChars": [
+        "青",
+        "清",
+        "晴",
+        "精",
+        "請",
+        "情"
+      ]
+    }
+  },
+  {
+    "char": "請",
+    "unicodeHex": "08acb",
+    "sinoVietnamese": "THỈNH",
+    "meaningVi": "Thỉnh cầu, yêu cầu thanh toán",
+    "onyomi": [
+      "セイ",
+      "シン"
+    ],
+    "kunyomi": [
+      "こ.う",
+      "う.ける"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 15,
+    "freqRank": 580,
+    "radical": "言",
+    "radicalNumber": 149,
+    "radicalNameVi": "Bộ Ngôn",
+    "components": [
+      {
+        "part": "言",
+        "role": "radical",
+        "sinoVi": "NGÔN",
+        "meaningVi": "Lời nói"
+      },
+      {
+        "part": "青",
+        "role": "phonetic",
+        "sinoVi": "THANH",
+        "meaningVi": "Gợi âm セイ"
+      }
+    ],
+    "mnemonicVi": "Dùng lời nói (言) chân thành trong sáng (青) để thỉnh cầu, đề nghị (THỈNH).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "セイ",
+        "items": [
+          {
+            "word": "請求",
+            "readingHira": "せいきゅう",
+            "rubyNotation": "[請求]{せいきゅう}",
+            "sinoVietnamese": "THỈNH CẦU",
+            "meaningVi": "Yêu cầu thanh toán, đòi hỏi",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] 求",
+            "vocabId": "vocab-seikyuu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "請",
+      "unicodeHex": "08acb",
+      "viewBoxSize": 109,
+      "strokeCount": 15,
+      "strokes": [
+        {
+          "svgPath": "M19.1,20.4C22.9,24.6 25.8,29.6 27.9,34.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M11.9,38.9L35.1,38.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.4,50.6L31.6,50.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.4,61.6L31.6,61.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M16.0,72.5L16.0,90.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M16.0,72.5L31.0,72.5L31.0,89.3",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M16.2,88.4L30.8,88.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.2,25.8L87.8,25.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M71.0,15.3L71.0,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.4,37.3L85.6,37.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M48.6,48.7L93.4,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M58.7,56.6L58.7,92.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M58.7,56.6L84.4,56.6L84.4,91.8L78.3,84.8",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M59.2,69.8L83.9,69.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M59.2,82.2L83.9,82.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-sei-ao",
+      "phoneticRoot": "青",
+      "rootSinoVi": "THANH",
+      "primaryOnyomi": "セイ / ショウ",
+      "ruleSummaryVi": "Họ Thanh phù 青 (THANH/TÌNH/TINH/THỈNH): vần Hán Việt -ANH/-INH chuyển đều sang âm On セイ (trường âm えい)!",
+      "siblingChars": [
+        "青",
+        "清",
+        "晴",
+        "精",
+        "請",
+        "情"
+      ]
+    }
+  },
+  {
+    "char": "情",
+    "unicodeHex": "060c5",
+    "sinoVietnamese": "TÌNH",
+    "meaningVi": "Tình cảm, thông tin, tình hình",
+    "onyomi": [
+      "ジョウ",
+      "セイ"
+    ],
+    "kunyomi": [
+      "なさ.け"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 11,
+    "freqRank": 215,
+    "radical": "心",
+    "radicalNumber": 61,
+    "radicalNameVi": "Bộ Tâm",
+    "components": [
+      {
+        "part": "忄",
+        "role": "radical",
+        "sinoVi": "TÂM",
+        "meaningVi": "Trái tim"
+      },
+      {
+        "part": "青",
+        "role": "phonetic",
+        "sinoVi": "THANH",
+        "meaningVi": "Gợi âm セイ/ジョウ"
+      }
+    ],
+    "mnemonicVi": "Trái tim (忄) chân thật trong xanh (青) chính là tình cảm con người (TÌNH).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ジョウ",
+        "items": [
+          {
+            "word": "情報",
+            "readingHira": "じょうほう",
+            "rubyNotation": "[情報]{じょうほう}",
+            "sinoVietnamese": "TÌNH BÁO",
+            "meaningVi": "Thông tin, tin tức",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] 報",
+            "vocabId": "vocab-jouhou"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "情",
+      "unicodeHex": "060c5",
+      "viewBoxSize": 109,
+      "strokeCount": 11,
+      "strokes": [
+        {
+          "svgPath": "M14.3,40.6C13.6,52.3 12.6,62.4 11.4,70.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M26.8,37.2C28.7,43.9 30.4,51.5 31.3,58.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M21.0,20.4L21.0,91.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M51.0,25.8L87.0,25.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,15.3L69.0,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M53.4,37.3L84.6,37.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M45.0,48.7L93.0,48.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M55.8,56.6L55.8,92.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M55.8,56.6L83.4,56.6L83.4,91.8L76.8,84.8",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M56.4,69.8L82.8,69.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.4,82.2L82.8,82.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-sei-ao",
+      "phoneticRoot": "青",
+      "rootSinoVi": "THANH",
+      "primaryOnyomi": "セイ / ショウ",
+      "ruleSummaryVi": "Họ Thanh phù 青 (THANH/TÌNH/TINH/THỈNH): vần Hán Việt -ANH/-INH chuyển đều sang âm On セイ (trường âm えい)!",
+      "siblingChars": [
+        "青",
+        "清",
+        "晴",
+        "精",
+        "請",
+        "情"
+      ]
+    }
+  },
+  {
+    "char": "力",
+    "unicodeHex": "0529b",
+    "sinoVietnamese": "LỰC",
+    "meaningVi": "Sức mạnh, năng lực",
+    "onyomi": [
+      "リョク",
+      "リキ"
+    ],
+    "kunyomi": [
+      "ちから"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 2,
+    "freqRank": 62,
+    "radical": "力",
+    "radicalNumber": 19,
+    "radicalNameVi": "Bộ Lực",
+    "components": [
+      {
+        "part": "力",
+        "role": "radical",
+        "sinoVi": "LỰC",
+        "meaningVi": "Cánh tay gồng cơ bắp"
+      }
+    ],
+    "mnemonicVi": "Hình ảnh bắp tay và chiếc cày gồng lên tạo sức mạnh (LỰC).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "リョク",
+        "items": [
+          {
+            "word": "能力",
+            "readingHira": "のうりょく",
+            "rubyNotation": "[能力]{のうりょく}",
+            "sinoVietnamese": "NĂNG LỰC",
+            "meaningVi": "Năng lực, khả năng",
+            "jlptLevel": "N3",
+            "clozePrompt": "能 [ ? ]"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "力",
+      "unicodeHex": "0529b",
+      "viewBoxSize": 109,
+      "strokeCount": 2,
+      "strokes": [
+        {
+          "svgPath": "M24.1,40.8L83.9,38.2L75.1,87.4L61.0,78.6",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            14
+          ]
+        },
+        {
+          "svgPath": "M55.8,18.8C52.2,50.5 39.9,75.1 20.6,91.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "刀",
+        "twinSinoVi": "ĐAO",
+        "twinMeaningVi": "Con dao",
+        "distinctionTip": "力 có nét phẩy đâm xuyên lên trên nét ngang (gồng sức), còn 刀 nét phẩy dừng dưới nét ngang."
+      }
+    ]
+  },
+  {
+    "char": "免",
+    "unicodeHex": "0514d",
+    "sinoVietnamese": "MIỄN",
+    "meaningVi": "Miễn trừ, tránh khỏi",
+    "onyomi": [
+      "メン"
+    ],
+    "kunyomi": [
+      "まぬか.れる"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 8,
+    "freqRank": 680,
+    "radical": "儿",
+    "radicalNumber": 10,
+    "radicalNameVi": "Bộ Nhân đi",
+    "components": [
+      {
+        "part": "免",
+        "role": "phonetic",
+        "sinoVi": "MIỄN",
+        "meaningVi": "Miễn trừ, thoát khỏi"
+      }
+    ],
+    "mnemonicVi": "Người cúi đầu chạy nhanh bằng đôi chân (儿) để thoát khỏi rắc rối (MIỄN).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "メン",
+        "items": [
+          {
+            "word": "免許",
+            "readingHira": "めんきょ",
+            "rubyNotation": "[免許]{めんきょ}",
+            "sinoVietnamese": "MIỄN HỨA",
+            "meaningVi": "Giấy phép, bằng lái",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] 許"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "免",
+      "unicodeHex": "0514d",
+      "viewBoxSize": 109,
+      "strokeCount": 8,
+      "strokes": [
+        {
+          "svgPath": "M47.7,15.4C40.0,24.6 31.6,31.9 23.9,37.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M46.0,20.9L71.5,20.9L59.6,35.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M30.7,37.4L30.7,59.5",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M30.7,37.4L80.0,37.4L78.3,58.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            19
+          ]
+        },
+        {
+          "svgPath": "M54.5,38.4L54.5,57.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M31.6,58.6L77.5,58.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M46.0,60.4C42.6,76.1 34.1,88.0 22.2,95.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M61.3,60.4L61.3,85.3C61.3,91.7 65.5,93.6 78.3,93.6C87.7,93.6 90.2,90.8 91.0,81.6",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            14
+          ]
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-men",
+      "phoneticRoot": "免",
+      "rootSinoVi": "MIỄN",
+      "primaryOnyomi": "メン / ベン",
+      "ruleSummaryVi": "Họ Thanh phù 免 (MIỄN): vần Hán Việt -IÊN/-IỄN kết thúc bằng -N chuyển sang âm mũi ン (メン / ベン)!",
+      "siblingChars": [
+        "免",
+        "勉"
+      ]
+    }
+  },
+  {
+    "char": "勉",
+    "unicodeHex": "052c9",
+    "sinoVietnamese": "MIỄN",
+    "meaningVi": "Cố gắng, siêng năng học tập",
+    "onyomi": [
+      "ベン"
+    ],
+    "kunyomi": [
+      "つと.める"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 10,
+    "freqRank": 310,
+    "radical": "力",
+    "radicalNumber": 19,
+    "radicalNameVi": "Bộ Lực",
+    "components": [
+      {
+        "part": "免",
+        "role": "phonetic",
+        "sinoVi": "MIỄN",
+        "meaningVi": "Gợi âm ベン"
+      },
+      {
+        "part": "力",
+        "role": "radical",
+        "sinoVi": "LỰC",
+        "meaningVi": "Sức lực"
+      }
+    ],
+    "mnemonicVi": "Dồn hết sức lực (力) không ngừng nghỉ (免) để học tập chăm chỉ (MIỄN trong MIỄN CƯỜNG).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ベン",
+        "items": [
+          {
+            "word": "勉強",
+            "readingHira": "べんきょう",
+            "rubyNotation": "[勉強]{べんきょう}",
+            "sinoVietnamese": "MIỄN CƯỜNG",
+            "meaningVi": "Học tập, nghiên cứu",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 強",
+            "vocabId": "vocab-benkyou"
+          },
+          {
+            "word": "勤勉",
+            "readingHira": "きんべん",
+            "rubyNotation": "[勤勉]{きんべん}",
+            "sinoVietnamese": "CẦN MIỄN",
+            "meaningVi": "Cần cù, chăm chỉ",
+            "jlptLevel": "N2",
+            "clozePrompt": "勤 [ ? ]"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "勉",
+      "unicodeHex": "052c9",
+      "viewBoxSize": 109,
+      "strokeCount": 10,
+      "strokes": [
+        {
+          "svgPath": "M29.8,17.0C25.2,25.8 20.0,32.9 15.3,38.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M28.8,22.3L44.4,22.3L37.1,36.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M19.4,38.2L19.4,59.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M19.4,38.2L49.6,38.2L48.6,58.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            19
+          ]
+        },
+        {
+          "svgPath": "M34.0,39.0L34.0,57.5",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M20.0,58.4L48.0,58.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M28.8,60.2C26.7,75.1 21.5,86.6 14.2,93.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M38.2,60.2L38.2,83.9C38.2,90.1 40.8,91.8 48.6,91.8C54.3,91.8 55.8,89.2 56.4,80.4",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            14
+          ]
+        },
+        {
+          "svgPath": "M65.6,44.9L94.4,42.6L90.4,82.9L84.0,76.0",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            14
+          ]
+        },
+        {
+          "svgPath": "M80.0,25.1C78.4,52.5 72.8,73.8 64.0,85.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-men",
+      "phoneticRoot": "免",
+      "rootSinoVi": "MIỄN",
+      "primaryOnyomi": "メン / ベン",
+      "ruleSummaryVi": "Họ Thanh phù 免 (MIỄN): vần Hán Việt -IÊN/-IỄN kết thúc bằng -N chuyển sang âm mũi ン (メン / ベン)!",
+      "siblingChars": [
+        "免",
+        "勉"
+      ]
+    }
+  },
+  {
+    "char": "強",
+    "unicodeHex": "05f37",
+    "sinoVietnamese": "CƯỜNG",
+    "meaningVi": "Mạnh mẽ, kiên cường",
+    "onyomi": [
+      "キョウ",
+      "ゴウ"
+    ],
+    "kunyomi": [
+      "つよ.い",
+      "つよ.める",
+      "し.いる"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 11,
+    "freqRank": 114,
+    "radical": "弓",
+    "radicalNumber": 57,
+    "radicalNameVi": "Bộ Cung",
+    "components": [
+      {
+        "part": "弓",
+        "role": "radical",
+        "sinoVi": "CUNG",
+        "meaningVi": "Cây cung"
+      },
+      {
+        "part": "ム",
+        "role": "other",
+        "sinoVi": "KHƯ",
+        "meaningVi": "Khép sức"
+      },
+      {
+        "part": "虫",
+        "role": "other",
+        "sinoVi": "TRÙNG",
+        "meaningVi": "Sức bật dẻo dai"
+      }
+    ],
+    "mnemonicVi": "Cây cung (弓) kéo căng hết cỡ, bật mạnh như loài côn trùng giáp cứng (虫) -> mạnh mẽ (CƯỜNG).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "キョウ",
+        "items": [
+          {
+            "word": "勉強",
+            "readingHira": "べんきょう",
+            "rubyNotation": "[勉強]{べんきょう}",
+            "sinoVietnamese": "MIỄN CƯỜNG",
+            "meaningVi": "Học tập",
+            "jlptLevel": "N5",
+            "clozePrompt": "勉 [ ? ]",
+            "vocabId": "vocab-benkyou"
+          }
+        ]
+      },
+      {
+        "readingType": "kunyomi",
+        "reading": "つよ.い",
+        "items": [
+          {
+            "word": "強い",
+            "readingHira": "つよい",
+            "rubyNotation": "[強]{つよ}い",
+            "sinoVietnamese": "CƯỜNG",
+            "meaningVi": "Mạnh mẽ",
+            "jlptLevel": "N4",
+            "clozePrompt": "[ ? ] い"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "強",
+      "unicodeHex": "05f37",
+      "viewBoxSize": 109,
+      "strokeCount": 11,
+      "strokes": [
+        {
+          "svgPath": "M15.6,22.7L40.6,22.7L38.6,43.0",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M17.5,43.0L38.6,43.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M17.5,43.0L15.6,59.5L40.6,59.5L37.7,90.8L27.1,83.4",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            7,
+            15
+          ]
+        },
+        {
+          "svgPath": "M65.5,17.2L50.2,35.6L86.6,33.8",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M79.0,25.5C85.7,31.0 91.4,36.5 94.3,41.1",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M50.2,48.5L50.2,68.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M50.2,48.5L90.5,48.5L88.6,67.8",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            18
+          ]
+        },
+        {
+          "svgPath": "M51.1,67.8L88.6,67.8",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M69.4,38.4L69.4,87.1",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M47.3,89.9L90.5,84.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M84.7,77.0C89.5,82.5 93.4,88.0 96.2,92.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "寺",
+    "unicodeHex": "05bfa",
+    "sinoVietnamese": "TỰ",
+    "meaningVi": "Ngôi chùa",
+    "onyomi": [
+      "ジ"
+    ],
+    "kunyomi": [
+      "てら"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 6,
+    "freqRank": 615,
+    "radical": "寸",
+    "radicalNumber": 41,
+    "radicalNameVi": "Bộ Thốn",
+    "components": [
+      {
+        "part": "土",
+        "role": "semantic",
+        "sinoVi": "THỔ",
+        "meaningVi": "Mặt đất"
+      },
+      {
+        "part": "寸",
+        "role": "radical",
+        "sinoVi": "THỐN",
+        "meaningVi": "Phép tắc"
+      }
+    ],
+    "mnemonicVi": "Mảnh đất (土) nơi giữ gìn phép tắc thanh tịnh (寸) là ngôi chùa (TỰ).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "てら",
+        "items": [
+          {
+            "word": "お寺",
+            "readingHira": "おてら",
+            "rubyNotation": "お[寺]{てら}",
+            "sinoVietnamese": "TỰ",
+            "meaningVi": "Ngôi chùa",
+            "jlptLevel": "N4",
+            "clozePrompt": "お [ ? ]"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "寺",
+      "unicodeHex": "05bfa",
+      "viewBoxSize": 109,
+      "strokeCount": 6,
+      "strokes": [
+        {
+          "svgPath": "M30.7,30.1L78.3,30.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,15.4L54.5,47.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.5,47.6L90.2,47.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M23.9,65.0L86.8,65.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M68.1,50.3L68.1,93.6L56.2,85.3",
+          "hasHaneHook": true,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M35.8,74.2C42.6,78.8 48.5,84.4 52.8,89.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-ji-tera",
+      "phoneticRoot": "寺",
+      "rootSinoVi": "TỰ",
+      "primaryOnyomi": "ジ",
+      "ruleSummaryVi": "Họ Thanh phù 寺 (TỰ/THỜI/TRÌ/ĐÃI): chữ ghép mang phần 寺 bên phải thường đọc âm On ジ (hoặc タイ với 待)!",
+      "siblingChars": [
+        "寺",
+        "時",
+        "持",
+        "待"
+      ]
+    }
+  },
+  {
+    "char": "時",
+    "unicodeHex": "06642",
+    "sinoVietnamese": "THỜI",
+    "meaningVi": "Thời gian, giờ giấc",
+    "onyomi": [
+      "ジ"
+    ],
+    "kunyomi": [
+      "とき"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 10,
+    "freqRank": 16,
+    "radical": "日",
+    "radicalNumber": 72,
+    "radicalNameVi": "Bộ Nhật",
+    "components": [
+      {
+        "part": "日",
+        "role": "radical",
+        "sinoVi": "NHẬT",
+        "meaningVi": "Mặt trời"
+      },
+      {
+        "part": "寺",
+        "role": "phonetic",
+        "sinoVi": "TỰ",
+        "meaningVi": "Gợi âm ジ"
+      }
+    ],
+    "mnemonicVi": "Nhìn bóng mặt trời (日) chuyển dịch qua mái chùa (寺) để đo thời gian (THỜI).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ジ",
+        "items": [
+          {
+            "word": "時間",
+            "readingHira": "じかん",
+            "rubyNotation": "[時間]{じかん}",
+            "sinoVietnamese": "THỜI GIAN",
+            "meaningVi": "Thời gian, tiếng đồng hồ",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 間",
+            "vocabId": "vocab-jikan"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "時",
+      "unicodeHex": "06642",
+      "viewBoxSize": 109,
+      "strokeCount": 10,
+      "strokes": [
+        {
+          "svgPath": "M14.5,27.2L14.5,74.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.5,27.2L28.5,27.2L28.5,74.8",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            13
+          ]
+        },
+        {
+          "svgPath": "M14.8,50.3L28.2,50.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.8,74.1L28.2,74.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.2,31.1L85.8,31.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,17.0L69.0,47.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M45.0,47.8L94.2,47.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M47.4,64.6L91.8,64.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M78.6,50.5L78.6,91.8L70.2,83.9",
+          "hasHaneHook": true,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M55.8,73.4C60.6,77.8 64.8,83.0 67.8,87.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-ji-tera",
+      "phoneticRoot": "寺",
+      "rootSinoVi": "TỰ",
+      "primaryOnyomi": "ジ",
+      "ruleSummaryVi": "Họ Thanh phù 寺 (TỰ/THỜI/TRÌ/ĐÃI): chữ ghép mang phần 寺 bên phải thường đọc âm On ジ (hoặc タイ với 待)!",
+      "siblingChars": [
+        "寺",
+        "時",
+        "持",
+        "待"
+      ]
+    }
+  },
+  {
+    "char": "待",
+    "unicodeHex": "05f85",
+    "sinoVietnamese": "ĐÃI",
+    "meaningVi": "Chờ đợi, kỳ vọng",
+    "onyomi": [
+      "タイ"
+    ],
+    "kunyomi": [
+      "ま.つ"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 9,
+    "freqRank": 280,
+    "radical": "彳",
+    "radicalNumber": 60,
+    "radicalNameVi": "Bộ Xích",
+    "components": [
+      {
+        "part": "彳",
+        "role": "radical",
+        "sinoVi": "XÍCH",
+        "meaningVi": "Bước chân trên đường"
+      },
+      {
+        "part": "寺",
+        "role": "phonetic",
+        "sinoVi": "TỰ",
+        "meaningVi": "Ngôi chùa"
+      }
+    ],
+    "mnemonicVi": "Dừng bước chân (彳) đứng trước cổng chùa (寺) kiên nhẫn chờ đợi (ĐÃI).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "タイ",
+        "items": [
+          {
+            "word": "期待",
+            "readingHira": "きたい",
+            "rubyNotation": "[期待]{きたい}",
+            "sinoVietnamese": "KỲ ĐÃI",
+            "meaningVi": "Kỳ vọng, mong đợi",
+            "jlptLevel": "N3",
+            "clozePrompt": "期 [ ? ]",
+            "vocabId": "vocab-kitai"
+          }
+        ]
+      },
+      {
+        "readingType": "kunyomi",
+        "reading": "ま.つ",
+        "items": [
+          {
+            "word": "待つ",
+            "readingHira": "まつ",
+            "rubyNotation": "[待]{ま}つ",
+            "sinoVietnamese": "ĐÃI",
+            "meaningVi": "Chờ đợi",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] つ",
+            "vocabId": "vocab-matsu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "待",
+      "unicodeHex": "05f85",
+      "viewBoxSize": 109,
+      "strokeCount": 9,
+      "strokes": [
+        {
+          "svgPath": "M27.2,22.1C23.1,33.0 17.9,43.9 12.2,51.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M28.3,42.2C23.6,54.8 17.9,66.6 11.1,75.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.0,57.4L22.0,91.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.2,31.1L85.8,31.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,17.0L69.0,47.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M45.0,47.8L94.2,47.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M47.4,64.6L91.8,64.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M78.6,50.5L78.6,91.8L70.2,83.9",
+          "hasHaneHook": true,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M55.8,73.4C60.6,77.8 64.8,83.0 67.8,87.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-ji-tera",
+      "phoneticRoot": "寺",
+      "rootSinoVi": "TỰ",
+      "primaryOnyomi": "ジ",
+      "ruleSummaryVi": "Họ Thanh phù 寺 (TỰ/THỜI/TRÌ/ĐÃI): chữ ghép mang phần 寺 bên phải thường đọc âm On ジ (hoặc タイ với 待)!",
+      "siblingChars": [
+        "寺",
+        "時",
+        "持",
+        "待"
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "持",
+        "twinSinoVi": "TRÌ",
+        "twinMeaningVi": "Cầm, nắm, mang",
+        "distinctionTip": "待 có bộ Xích (彳 - bước chân dừng lại ĐỢI), còn 持 có bộ Thủ (扌 - bàn tay CẦM NẮM)."
+      }
+    ]
+  },
+  {
+    "char": "持",
+    "unicodeHex": "06301",
+    "sinoVietnamese": "TRÌ",
+    "meaningVi": "Cầm, mang, sở hữu",
+    "onyomi": [
+      "ジ"
+    ],
+    "kunyomi": [
+      "も.つ"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 9,
+    "freqRank": 118,
+    "radical": "手",
+    "radicalNumber": 64,
+    "radicalNameVi": "Bộ Thủ",
+    "components": [
+      {
+        "part": "扌",
+        "role": "radical",
+        "sinoVi": "THỦ",
+        "meaningVi": "Bàn tay"
+      },
+      {
+        "part": "寺",
+        "role": "phonetic",
+        "sinoVi": "TỰ",
+        "meaningVi": "Gợi âm ジ"
+      }
+    ],
+    "mnemonicVi": "Dùng bàn tay (扌) nâng niu giữ gìn vật quý ở chùa (寺) -> cầm nắm, duy trì (TRÌ).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "も.つ",
+        "items": [
+          {
+            "word": "持つ",
+            "readingHira": "もつ",
+            "rubyNotation": "[持]{も}つ",
+            "sinoVietnamese": "TRÌ",
+            "meaningVi": "Cầm, mang, có",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] つ",
+            "vocabId": "vocab-motsu"
+          },
+          {
+            "word": "気持ち",
+            "readingHira": "きもち",
+            "rubyNotation": "[気持]{きも}ち",
+            "sinoVietnamese": "KHÍ TRÌ",
+            "meaningVi": "Cảm giác, tâm trạng",
+            "jlptLevel": "N4",
+            "clozePrompt": "気 [ ? ] ち",
+            "vocabId": "vocab-kimochi"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "持",
+      "unicodeHex": "06301",
+      "viewBoxSize": 109,
+      "strokeCount": 9,
+      "strokes": [
+        {
+          "svgPath": "M11.6,40.6L30.4,40.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.0,20.4L22.0,88.4L17.9,80.9",
+          "hasHaneHook": true,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M11.1,70.0L30.4,54.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.2,31.1L85.8,31.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,17.0L69.0,47.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M45.0,47.8L94.2,47.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M47.4,64.6L91.8,64.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M78.6,50.5L78.6,91.8L70.2,83.9",
+          "hasHaneHook": true,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M55.8,73.4C60.6,77.8 64.8,83.0 67.8,87.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-ji-tera",
+      "phoneticRoot": "寺",
+      "rootSinoVi": "TỰ",
+      "primaryOnyomi": "ジ",
+      "ruleSummaryVi": "Họ Thanh phù 寺 (TỰ/THỜI/TRÌ/ĐÃI): chữ ghép mang phần 寺 bên phải thường đọc âm On ジ (hoặc タイ với 待)!",
+      "siblingChars": [
+        "寺",
+        "時",
+        "持",
+        "待"
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "待",
+        "twinSinoVi": "ĐÃI",
+        "twinMeaningVi": "Chờ đợi",
+        "distinctionTip": "持 bên trái là cái tay 扌 (nét ngang + sổ móc + hất -> CẦM), 待 bên trái là 2 nét phẩy bước chân 彳 (ĐỢI)."
+      }
+    ]
+  },
+  {
+    "char": "未",
+    "unicodeHex": "0672a",
+    "sinoVietnamese": "VỊ",
+    "meaningVi": "Chưa, tương lai chưa tới",
+    "onyomi": [
+      "ミ",
+      "ビ"
+    ],
+    "kunyomi": [
+      "いま.だ"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 5,
+    "freqRank": 390,
+    "radical": "木",
+    "radicalNumber": 75,
+    "radicalNameVi": "Bộ Mộc",
+    "components": [
+      {
+        "part": "一",
+        "role": "other",
+        "sinoVi": "NHẤT",
+        "meaningVi": "Ngọn cây còn ngắn"
+      },
+      {
+        "part": "木",
+        "role": "radical",
+        "sinoVi": "MỘC",
+        "meaningVi": "Cây cối"
+      }
+    ],
+    "mnemonicVi": "Ngọn cây phía trên còn NGẮN hơn tán dưới -> cây CHƯA lớn hết (VỊ trong VỊ LAI).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ミ",
+        "items": [
+          {
+            "word": "未来",
+            "readingHira": "みらい",
+            "rubyNotation": "[未来]{みらい}",
+            "sinoVietnamese": "VỊ LAI",
+            "meaningVi": "Tương lai",
+            "jlptLevel": "N4",
+            "clozePrompt": "[ ? ] 来",
+            "vocabId": "vocab-mirai"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "未",
+      "unicodeHex": "0672a",
+      "viewBoxSize": 109,
+      "strokeCount": 5,
+      "strokes": [
+        {
+          "svgPath": "M33.1,31.0L75.9,31.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M18.9,49.4L90.1,49.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,15.4L54.5,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.7,49.4C41.1,66.9 28.7,80.7 17.1,89.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M56.3,49.4C68.7,66.9 81.2,80.7 91.9,89.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "末",
+        "twinSinoVi": "MẠT",
+        "twinMeaningVi": "Cuối cùng, ngọn",
+        "distinctionTip": "未 (VỊ - chưa): nét ngang trên NGẮN hơn nét ngang thứ hai. 末 (MẠT - cuối): nét ngang trên DÀI hơn nét ngang thứ hai!"
+      }
+    ]
+  },
+  {
+    "char": "末",
+    "unicodeHex": "0672b",
+    "sinoVietnamese": "MẠT",
+    "meaningVi": "Cuối cùng, điểm cuối",
+    "onyomi": [
+      "マツ",
+      "バツ"
+    ],
+    "kunyomi": [
+      "すえ"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 5,
+    "freqRank": 440,
+    "radical": "木",
+    "radicalNumber": 75,
+    "radicalNameVi": "Bộ Mộc",
+    "components": [
+      {
+        "part": "一",
+        "role": "other",
+        "sinoVi": "NHẤT",
+        "meaningVi": "Ngọn cây vươn dài tối đa"
+      },
+      {
+        "part": "木",
+        "role": "radical",
+        "sinoVi": "MỘC",
+        "meaningVi": "Cây cối"
+      }
+    ],
+    "mnemonicVi": "Cành trên cùng đã vươn DÀI hết mức -> đã tới điểm CUỐI CÙNG (MẠT trong CHU MẠT - cuối tuần).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "マツ",
+        "items": [
+          {
+            "word": "週末",
+            "readingHira": "しゅうまつ",
+            "rubyNotation": "[週末]{しゅうまつ}",
+            "sinoVietnamese": "CHU MẠT",
+            "meaningVi": "Cuối tuần",
+            "jlptLevel": "N4",
+            "clozePrompt": "週 [ ? ]",
+            "vocabId": "vocab-shuumatsu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "末",
+      "unicodeHex": "0672b",
+      "viewBoxSize": 109,
+      "strokeCount": 5,
+      "strokes": [
+        {
+          "svgPath": "M18.9,31.0L90.1,31.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.1,49.4L75.9,49.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,15.4L54.5,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.7,49.4C41.1,66.9 28.7,80.7 17.1,89.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M56.3,49.4C68.7,66.9 81.2,80.7 91.9,89.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "未",
+        "twinSinoVi": "VỊ",
+        "twinMeaningVi": "Chưa tới",
+        "distinctionTip": "末 (MẠT - cuối): nét ngang đầu DÀI rộng. 未 (VỊ - chưa): nét ngang đầu NGẮN."
+      }
+    ]
+  },
+  {
+    "char": "土",
+    "unicodeHex": "0571f",
+    "sinoVietnamese": "THỔ",
+    "meaningVi": "Đất đai, Thứ Bảy",
+    "onyomi": [
+      "ド",
+      "ト"
+    ],
+    "kunyomi": [
+      "つち"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 3,
+    "freqRank": 170,
+    "radical": "土",
+    "radicalNumber": 32,
+    "radicalNameVi": "Bộ Thổ",
+    "components": [
+      {
+        "part": "土",
+        "role": "radical",
+        "sinoVi": "THỔ",
+        "meaningVi": "Mầm cây mọc trên mặt đất rộng"
+      }
+    ],
+    "mnemonicVi": "Mầm chữ thập nhô lên trên nền mặt đất (nét đáy DÀI vững chãi) -> đất đai (THỔ).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ド",
+        "items": [
+          {
+            "word": "土曜日",
+            "readingHira": "どようび",
+            "rubyNotation": "[土曜日]{どようび}",
+            "sinoVietnamese": "THỔ DIỆU NHẬT",
+            "meaningVi": "Thứ Bảy",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 曜日"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "土",
+      "unicodeHex": "0571f",
+      "viewBoxSize": 109,
+      "strokeCount": 3,
+      "strokes": [
+        {
+          "svgPath": "M31.4,48.7L77.6,48.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,22.3L54.5,85.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M18.9,86.6L90.1,86.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "士",
+        "twinSinoVi": "SĨ",
+        "twinMeaningVi": "Kẻ sĩ, chuyên gia",
+        "distinctionTip": "土 (THỔ - đất): nền đất ở dưới nên nét ngang ĐÁY dài hơn. 士 (SĨ - võ sĩ): bờ vai rộng nên nét ngang TRÊN dài hơn!"
+      }
+    ]
+  },
+  {
+    "char": "士",
+    "unicodeHex": "058eb",
+    "sinoVietnamese": "SĨ",
+    "meaningVi": "Kẻ sĩ, chiến sĩ, chuyên viên",
+    "onyomi": [
+      "シ"
+    ],
+    "kunyomi": [],
+    "jlptLevel": "N3",
+    "strokeCount": 3,
+    "freqRank": 525,
+    "radical": "士",
+    "radicalNumber": 33,
+    "radicalNameVi": "Bộ Sĩ",
+    "components": [
+      {
+        "part": "士",
+        "role": "radical",
+        "sinoVi": "SĨ",
+        "meaningVi": "Người học thức, bờ vai rộng"
+      }
+    ],
+    "mnemonicVi": "Người kẻ sĩ (SĨ) vai rộng hiên ngang (nét ngang trên DÀI, nét chân dưới gọn).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "シ",
+        "items": [
+          {
+            "word": "弁護士",
+            "readingHira": "べんごし",
+            "rubyNotation": "[弁護士]{べんごし}",
+            "sinoVietnamese": "BIỆN HỘ SĨ",
+            "meaningVi": "Luật sư",
+            "jlptLevel": "N3",
+            "clozePrompt": "弁護 [ ? ]"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "士",
+      "unicodeHex": "058eb",
+      "viewBoxSize": 109,
+      "strokeCount": 3,
+      "strokes": [
+        {
+          "svgPath": "M18.9,47.0L90.1,47.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,22.3L54.5,84.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M31.4,85.7L77.6,85.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "土",
+        "twinSinoVi": "THỔ",
+        "twinMeaningVi": "Đất đai",
+        "distinctionTip": "士 (SĨ): nét ngang trên DÀI hơn nét đáy. 土 (THỔ): nét đáy DÀI hơn nét trên."
+      }
+    ]
+  },
+  {
+    "char": "日",
+    "unicodeHex": "065e5",
+    "sinoVietnamese": "NHẬT",
+    "meaningVi": "Mặt trời, ngày, Nhật Bản",
+    "onyomi": [
+      "ニチ",
+      "ジツ"
+    ],
+    "kunyomi": [
+      "ひ",
+      "-び",
+      "-か"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 4,
+    "freqRank": 1,
+    "radical": "日",
+    "radicalNumber": 72,
+    "radicalNameVi": "Bộ Nhật",
+    "components": [
+      {
+        "part": "日",
+        "role": "radical",
+        "sinoVi": "NHẬT",
+        "meaningVi": "Mặt trời tỏa sáng"
+      }
+    ],
+    "mnemonicVi": "Hình mặt trời vuông vức với vệt sáng ở chính giữa (NHẬT).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ニチ",
+        "items": [
+          {
+            "word": "日本語",
+            "readingHira": "にほんご",
+            "rubyNotation": "[日本語]{にほんご}",
+            "sinoVietnamese": "NHẬT BẢN NGỮ",
+            "meaningVi": "Tiếng Nhật",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 本語",
+            "vocabId": "vocab-nihongo"
+          }
+        ]
+      },
+      {
+        "readingType": "kunyomi",
+        "reading": "ひ",
+        "items": [
+          {
+            "word": "休日",
+            "readingHira": "きゅうじつ",
+            "rubyNotation": "[休]{やす}みの[日]{ひ}",
+            "sinoVietnamese": "NHẬT",
+            "meaningVi": "Ngày nghỉ",
+            "jlptLevel": "N5",
+            "clozePrompt": "休みの [ ? ]"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "日",
+      "unicodeHex": "065e5",
+      "viewBoxSize": 109,
+      "strokeCount": 4,
+      "strokes": [
+        {
+          "svgPath": "M32.9,22.3L32.9,85.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M32.9,22.3L76.1,22.3L76.1,85.7",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            13
+          ]
+        },
+        {
+          "svgPath": "M33.7,53.1L75.3,53.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.7,84.8L75.3,84.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "本",
+    "unicodeHex": "0672c",
+    "sinoVietnamese": "BẢN",
+    "meaningVi": "Sách, gốc rễ, Nhật Bản",
+    "onyomi": [
+      "ホン"
+    ],
+    "kunyomi": [
+      "もと"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 5,
+    "freqRank": 10,
+    "radical": "木",
+    "radicalNumber": 75,
+    "radicalNameVi": "Bộ Mộc",
+    "components": [
+      {
+        "part": "木",
+        "role": "radical",
+        "sinoVi": "MỘC",
+        "meaningVi": "Cây gỗ"
+      },
+      {
+        "part": "一",
+        "role": "semantic",
+        "sinoVi": "NHẤT",
+        "meaningVi": "Đánh dấu phần gốc rễ"
+      }
+    ],
+    "mnemonicVi": "Thêm một nét gạch ngang dưới chân cái cây (木) để chỉ ngay phần gốc rễ, căn bản (BẢN).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ホン",
+        "items": [
+          {
+            "word": "日本語",
+            "readingHira": "にほんご",
+            "rubyNotation": "[日本語]{にほんご}",
+            "sinoVietnamese": "NHẬT BẢN NGỮ",
+            "meaningVi": "Tiếng Nhật",
+            "jlptLevel": "N5",
+            "clozePrompt": "日 [ ? ] 語",
+            "vocabId": "vocab-nihongo"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "本",
+      "unicodeHex": "0672c",
+      "viewBoxSize": 109,
+      "strokeCount": 5,
+      "strokes": [
+        {
+          "svgPath": "M20.7,39.3L88.3,39.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,15.4L54.5,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.7,39.3C41.1,58.6 28.7,74.2 17.1,85.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M56.3,39.3C68.7,57.7 81.2,73.3 91.9,84.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M34.9,76.1L74.1,76.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "語",
+    "unicodeHex": "08a9e",
+    "sinoVietnamese": "NGỮ",
+    "meaningVi": "Ngôn ngữ, tiếng, kể chuyện",
+    "onyomi": [
+      "ゴ"
+    ],
+    "kunyomi": [
+      "かた.る",
+      "かた.らう"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 14,
+    "freqRank": 290,
+    "radical": "言",
+    "radicalNumber": 149,
+    "radicalNameVi": "Bộ Ngôn",
+    "components": [
+      {
+        "part": "言",
+        "role": "radical",
+        "sinoVi": "NGÔN",
+        "meaningVi": "Lời nói"
+      },
+      {
+        "part": "五",
+        "role": "phonetic",
+        "sinoVi": "NGŨ",
+        "meaningVi": "Số năm (ゴ)"
+      },
+      {
+        "part": "口",
+        "role": "semantic",
+        "sinoVi": "KHẨU",
+        "meaningVi": "Cái miệng"
+      }
+    ],
+    "mnemonicVi": "Lời nói (言) trao đổi qua năm (五) cái miệng (口) tạo thành ngôn ngữ giao tiếp (NGỮ).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ゴ",
+        "items": [
+          {
+            "word": "日本語",
+            "readingHira": "にほんご",
+            "rubyNotation": "[日本語]{にほんご}",
+            "sinoVietnamese": "NHẬT BẢN NGỮ",
+            "meaningVi": "Tiếng Nhật",
+            "jlptLevel": "N5",
+            "clozePrompt": "日本 [ ? ]",
+            "vocabId": "vocab-nihongo"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "語",
+      "unicodeHex": "08a9e",
+      "viewBoxSize": 109,
+      "strokeCount": 14,
+      "strokes": [
+        {
+          "svgPath": "M18.1,20.4C21.9,24.6 24.8,29.6 26.9,34.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M10.9,38.9L34.1,38.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.4,50.6L30.6,50.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.4,61.6L30.6,61.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,72.5L15.0,90.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,72.5L30.0,72.5L30.0,89.3",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M15.2,88.4L29.8,88.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.1,16.2L89.0,16.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M68.9,16.8L63.3,37.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M53.2,26.6L85.7,26.6L83.4,37.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            18
+          ]
+        },
+        {
+          "svgPath": "M47.6,37.6L93.5,37.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.8,70.0L56.8,88.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M56.8,70.0L83.2,70.0L83.2,88.6",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M57.2,88.3L82.8,88.3",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-go",
+      "phoneticRoot": "吾",
+      "rootSinoVi": "NGÔ / NGỮ",
+      "primaryOnyomi": "ゴ",
+      "ruleSummaryVi": "Họ Thanh phù 吾 (NGÔ/NGỮ): phụ âm đầu NG- trong Hán Việt chuyển sang hàng ガ (ゴ) trong tiếng Nhật!",
+      "siblingChars": [
+        "語"
+      ]
+    }
+  },
+  {
+    "char": "学",
+    "unicodeHex": "05b66",
+    "sinoVietnamese": "HỌC",
+    "meaningVi": "Học tập, khoa học",
+    "onyomi": [
+      "ガク"
+    ],
+    "kunyomi": [
+      "まな.ぶ"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 8,
+    "freqRank": 64,
+    "radical": "子",
+    "radicalNumber": 39,
+    "radicalNameVi": "Bộ Tử",
+    "components": [
+      {
+        "part": "冖",
+        "role": "other",
+        "sinoVi": "MỊCH",
+        "meaningVi": "Mái trường"
+      },
+      {
+        "part": "子",
+        "role": "radical",
+        "sinoVi": "TỬ",
+        "meaningVi": "Đứa trẻ"
+      }
+    ],
+    "mnemonicVi": "Đứa trẻ (子) ngồi dưới mái trường (冖) có ba ngọn đèn tri thức tỏa sáng trên đầu -> HỌC.",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ガク",
+        "items": [
+          {
+            "word": "学校",
+            "readingHira": "がっこう",
+            "rubyNotation": "[学校]{がっこう}",
+            "sinoVietnamese": "HỌC HIỆU",
+            "meaningVi": "Trường học",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 校",
+            "vocabId": "vocab-gakkou"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "学",
+      "unicodeHex": "05b66",
+      "viewBoxSize": 109,
+      "strokeCount": 8,
+      "strokes": [
+        {
+          "svgPath": "M31.4,17.2C35.8,23.6 39.4,29.2 42.0,33.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.7,15.4C56.3,21.8 59.0,27.3 60.7,32.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M79.4,16.3C74.1,23.6 68.7,29.2 64.3,33.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.5,36.5L22.5,50.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.5,36.5L86.5,36.5L79.4,48.5",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M36.7,50.3L70.5,50.3L54.5,63.2",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            17
+          ]
+        },
+        {
+          "svgPath": "M54.5,63.2C59.0,74.2 59.0,85.3 54.5,93.6L43.8,86.2",
+          "hasHaneHook": true,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.7,70.6L88.3,70.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "校",
+    "unicodeHex": "06821",
+    "sinoVietnamese": "HIỆU",
+    "meaningVi": "Trường học, hiệu đính",
+    "onyomi": [
+      "コウ"
+    ],
+    "kunyomi": [],
+    "jlptLevel": "N5",
+    "strokeCount": 10,
+    "freqRank": 294,
+    "radical": "木",
+    "radicalNumber": 75,
+    "radicalNameVi": "Bộ Mộc",
+    "components": [
+      {
+        "part": "木",
+        "role": "radical",
+        "sinoVi": "MỘC",
+        "meaningVi": "Cây gỗ"
+      },
+      {
+        "part": "交",
+        "role": "phonetic",
+        "sinoVi": "GIAO",
+        "meaningVi": "Giao lưu (コウ)"
+      }
+    ],
+    "mnemonicVi": "Ngôi trường rợp bóng cây xanh (木) nơi bạn bè giao lưu học hỏi (交) -> trường học (HIỆU).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "コウ",
+        "items": [
+          {
+            "word": "学校",
+            "readingHira": "がっこう",
+            "rubyNotation": "[学校]{がっこう}",
+            "sinoVietnamese": "HỌC HIỆU",
+            "meaningVi": "Trường học",
+            "jlptLevel": "N5",
+            "clozePrompt": "学 [ ? ]",
+            "vocabId": "vocab-gakkou"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "校",
+      "unicodeHex": "06821",
+      "viewBoxSize": 109,
+      "strokeCount": 10,
+      "strokes": [
+        {
+          "svgPath": "M11.4,40.6L32.6,40.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.0,18.7L22.0,91.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M21.4,40.6C17.8,58.2 13.9,72.5 10.2,82.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.6,40.6C26.5,57.4 30.4,71.6 33.8,81.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M69.0,17.0L69.0,30.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M47.0,31.1L91.0,31.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M59.7,38.2C55.7,47.0 51.0,54.0 46.4,59.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M78.3,38.2C82.9,45.2 87.6,52.2 91.0,58.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M79.4,48.7C72.5,68.1 60.9,83.0 47.0,92.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M57.4,52.2C67.8,69.8 79.4,83.9 92.2,91.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    }
+  },
+  {
+    "char": "食",
+    "unicodeHex": "098df",
+    "sinoVietnamese": "THỰC",
+    "meaningVi": "Ăn, bữa ăn, thực phẩm",
+    "onyomi": [
+      "ショク",
+      "ジキ"
+    ],
+    "kunyomi": [
+      "た.べる",
+      "く.う"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 9,
+    "freqRank": 328,
+    "radical": "食",
+    "radicalNumber": 184,
+    "radicalNameVi": "Bộ Thực",
+    "components": [
+      {
+        "part": "食",
+        "role": "radical",
+        "sinoVi": "THỰC",
+        "meaningVi": "Mái nhà và bát cơm tốt lành"
+      }
+    ],
+    "mnemonicVi": "Dưới mái nhà nhân (人) có bát cơm ngon lành (良) -> ăn uống (THỰC).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "た.べる",
+        "items": [
+          {
+            "word": "食べる",
+            "readingHira": "たべる",
+            "rubyNotation": "[食]{た}べる",
+            "sinoVietnamese": "THỰC",
+            "meaningVi": "Ăn",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] べる",
+            "vocabId": "vocab-taberu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "食",
+      "unicodeHex": "098df",
+      "viewBoxSize": 109,
+      "strokeCount": 9,
+      "strokes": [
+        {
+          "svgPath": "M54.5,15.4C42.0,30.1 28.7,42.0 17.1,50.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,15.4C67.0,29.2 80.3,41.1 91.9,49.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,30.1L54.5,41.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M38.5,42.0L70.5,42.0L70.5,66.9",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M39.4,54.0L69.6,54.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M39.4,66.9L69.6,66.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M38.5,42.0L38.5,91.7L56.3,83.4",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            21
+          ]
+        },
+        {
+          "svgPath": "M77.6,70.6L61.6,80.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M50.9,72.4C63.4,80.7 76.8,89.0 88.3,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "飲",
+    "unicodeHex": "098f2",
+    "sinoVietnamese": "ẨM",
+    "meaningVi": "Uống, đồ uống",
+    "onyomi": [
+      "イン"
+    ],
+    "kunyomi": [
+      "の.む"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 12,
+    "freqRank": 640,
+    "radical": "食",
+    "radicalNumber": 184,
+    "radicalNameVi": "Bộ Thực",
+    "components": [
+      {
+        "part": "飠",
+        "role": "radical",
+        "sinoVi": "THỰC",
+        "meaningVi": "Ăn uống"
+      },
+      {
+        "part": "欠",
+        "role": "semantic",
+        "sinoVi": "KHIẾM",
+        "meaningVi": "Há miệng uống"
+      }
+    ],
+    "mnemonicVi": "Liên quan đến ăn uống (飠) mà phải ngửa cổ há miệng (欠) chính là uống nước (ẨM).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "の.む",
+        "items": [
+          {
+            "word": "飲む",
+            "readingHira": "のむ",
+            "rubyNotation": "[飲]{の}む",
+            "sinoVietnamese": "ẨM",
+            "meaningVi": "Uống",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] む",
+            "vocabId": "vocab-nomu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "飲",
+      "unicodeHex": "098f2",
+      "viewBoxSize": 109,
+      "strokeCount": 12,
+      "strokes": [
+        {
+          "svgPath": "M26.8,16.9C21.2,30.6 14.8,42.7 10.0,51.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M27.6,22.0C32.4,28.1 36.4,34.1 39.6,40.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M25.2,33.2L25.2,41.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M17.2,42.7L35.6,42.7L35.6,65.0",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M17.6,53.9L35.2,53.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M17.6,65.0L35.2,65.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M17.2,42.7L17.2,89.1L30.8,78.8",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M30.0,71.1C33.2,77.1 36.0,83.1 38.0,88.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M67.8,18.6C64.1,32.4 58.9,43.5 53.2,52.1",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M64.6,34.1L92.7,34.1L85.4,49.6",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M73.0,44.4C71.9,65.0 64.6,80.5 53.2,90.8",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M73.0,58.2C80.2,71.9 87.5,83.1 94.8,90.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "見",
+    "unicodeHex": "0898b",
+    "sinoVietnamese": "KIẾN",
+    "meaningVi": "Nhìn, xem, tìm thấy",
+    "onyomi": [
+      "ケン"
+    ],
+    "kunyomi": [
+      "み.る",
+      "み.える",
+      "み.せる"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 7,
+    "freqRank": 22,
+    "radical": "見",
+    "radicalNumber": 147,
+    "radicalNameVi": "Bộ Kiến",
+    "components": [
+      {
+        "part": "目",
+        "role": "semantic",
+        "sinoVi": "MỤC",
+        "meaningVi": "Con mắt"
+      },
+      {
+        "part": "儿",
+        "role": "radical",
+        "sinoVi": "NHÂN",
+        "meaningVi": "Đôi chân đi quan sát"
+      }
+    ],
+    "mnemonicVi": "Con mắt (目) gắn trên đôi chân (儿) chủ động bước đi quan sát thế giới (KIẾN).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "み.る",
+        "items": [
+          {
+            "word": "見る",
+            "readingHira": "みる",
+            "rubyNotation": "[見]{み}る",
+            "sinoVietnamese": "KIẾN",
+            "meaningVi": "Nhìn, xem",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] る",
+            "vocabId": "vocab-miru"
+          },
+          {
+            "word": "見つかる",
+            "readingHira": "みつかる",
+            "rubyNotation": "[見]{み}つかる",
+            "sinoVietnamese": "KIẾN",
+            "meaningVi": "Được tìm thấy",
+            "jlptLevel": "N4",
+            "clozePrompt": "[ ? ] つかる",
+            "vocabId": "vocab-mitsukaru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "見",
+      "unicodeHex": "0898b",
+      "viewBoxSize": 109,
+      "strokeCount": 7,
+      "strokes": [
+        {
+          "svgPath": "M33.1,17.2L33.1,61.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.1,17.2L75.9,17.2L75.9,61.4",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M34.0,31.9L75.0,31.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M34.0,46.6L75.0,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M34.0,60.4L75.0,60.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M45.6,63.2C42.0,77.9 32.2,89.0 18.9,95.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M61.6,63.2L61.6,86.2C61.6,92.6 67.0,94.5 79.4,94.5C89.2,94.5 91.9,91.7 92.8,82.5",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            14
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "char": "聞",
+    "unicodeHex": "0805e",
+    "sinoVietnamese": "VĂN",
+    "meaningVi": "Nghe, hỏi, tin tức báo chí",
+    "onyomi": [
+      "ブン",
+      "モン"
+    ],
+    "kunyomi": [
+      "き.く",
+      "き.こえる"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 14,
+    "freqRank": 319,
+    "radical": "耳",
+    "radicalNumber": 128,
+    "radicalNameVi": "Bộ Nhĩ",
+    "components": [
+      {
+        "part": "門",
+        "role": "phonetic",
+        "sinoVi": "MÔN",
+        "meaningVi": "Cánh cổng (モン)"
+      },
+      {
+        "part": "耳",
+        "role": "radical",
+        "sinoVi": "NHĨ",
+        "meaningVi": "Cái tai"
+      }
+    ],
+    "mnemonicVi": "Ghé cái tai (耳) ngay giữa khe cổng (門) để nghe ngóng tin tức (VĂN).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "き.く",
+        "items": [
+          {
+            "word": "聞く",
+            "readingHira": "きく",
+            "rubyNotation": "[聞]{き}く",
+            "sinoVietnamese": "VĂN",
+            "meaningVi": "Nghe, hỏi",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] く",
+            "vocabId": "vocab-kiku"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "聞",
+      "unicodeHex": "0805e",
+      "viewBoxSize": 109,
+      "strokeCount": 14,
+      "strokes": [
+        {
+          "svgPath": "M19.6,19.0L19.6,94.5",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M19.6,19.0L46.7,19.0L46.7,46.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M20.5,32.8L45.8,32.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M20.5,46.6L45.8,46.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M62.3,19.0L62.3,46.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M62.3,19.0L89.4,19.0L89.4,92.6L78.8,84.4",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            8
+          ]
+        },
+        {
+          "svgPath": "M63.2,32.8L88.5,32.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M63.2,46.6L88.5,46.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M39.6,55.0L68.4,55.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M46.0,55.5L46.0,82.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M46.4,63.8L62.0,63.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M46.4,72.2L62.0,72.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M38.8,83.2L69.2,78.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M62.0,55.5L62.0,89.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "問",
+        "twinSinoVi": "VẤN",
+        "twinMeaningVi": "Hỏi, vấn đề",
+        "distinctionTip": "聞 ở giữa cổng có cái TAI (耳) để NGHE; 問 ở giữa cổng có cái MIỆNG (口) để HỎI."
+      }
+    ]
+  },
+  {
+    "char": "聴",
+    "unicodeHex": "08074",
+    "sinoVietnamese": "THÍNH",
+    "meaningVi": "Lắng nghe chăm chú, thính giác",
+    "onyomi": [
+      "チョウ"
+    ],
+    "kunyomi": [
+      "き.く"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 17,
+    "freqRank": 710,
+    "radical": "耳",
+    "radicalNumber": 128,
+    "radicalNameVi": "Bộ Nhĩ",
+    "components": [
+      {
+        "part": "耳",
+        "role": "radical",
+        "sinoVi": "NHĨ",
+        "meaningVi": "Đôi tai"
+      },
+      {
+        "part": "十",
+        "role": "other",
+        "sinoVi": "THẬP",
+        "meaningVi": "Mười phần"
+      },
+      {
+        "part": "目",
+        "role": "other",
+        "sinoVi": "MỤC",
+        "meaningVi": "Ánh mắt"
+      },
+      {
+        "part": "心",
+        "role": "semantic",
+        "sinoVi": "TÂM",
+        "meaningVi": "Trái tim"
+      }
+    ],
+    "mnemonicVi": "Dùng đôi tai (耳), mười phần (十) ánh mắt (目) và trọn vẹn một trái tim (一心) để lắng nghe sâu sắc (THÍNH).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "き.く",
+        "items": [
+          {
+            "word": "聴く",
+            "readingHira": "きく",
+            "rubyNotation": "[聴]{き}く",
+            "sinoVietnamese": "THÍNH",
+            "meaningVi": "Lắng nghe chăm chú (nhạc, bài giảng)",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] く",
+            "vocabId": "vocab-kiku-listen"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "聴",
+      "unicodeHex": "08074",
+      "viewBoxSize": 109,
+      "strokeCount": 17,
+      "strokes": [
+        {
+          "svgPath": "M10.2,25.1L31.8,25.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,25.9L15.0,76.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.3,41.5L27.0,41.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.3,57.1L27.0,57.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M9.6,77.6L32.4,69.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M27.0,25.9L27.0,89.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.4,28.9L91.9,28.9",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M72.2,16.9L72.2,40.1",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M51.3,41.0L51.3,58.2",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M51.3,41.0L93.0,41.0L91.9,58.2",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M64.6,41.8L64.6,57.3",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M78.5,41.8L78.5,57.3",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M51.9,58.2L91.9,58.2",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M52.4,73.6C50.1,80.5 47.8,85.7 45.5,90.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M60.6,68.5L62.9,84.8C64.0,90.0 68.7,91.7 80.3,91.7C88.4,91.7 90.7,89.1 91.3,82.2",
+          "hasHaneHook": true,
+          "partGroup": "other",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M73.3,67.6C76.2,72.8 78.5,77.9 80.3,81.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M88.4,66.8C92.5,71.9 95.9,77.1 97.7,82.2",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "書",
+    "unicodeHex": "066f8",
+    "sinoVietnamese": "THƯ",
+    "meaningVi": "Viết, sách vở, tài liệu",
+    "onyomi": [
+      "ショ"
+    ],
+    "kunyomi": [
+      "か.く"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 10,
+    "freqRank": 163,
+    "radical": "曰",
+    "radicalNumber": 73,
+    "radicalNameVi": "Bộ Viết",
+    "components": [
+      {
+        "part": "聿",
+        "role": "radical",
+        "sinoVi": "DUẬT",
+        "meaningVi": "Cây bút"
+      },
+      {
+        "part": "日",
+        "role": "semantic",
+        "sinoVi": "VIẾT",
+        "meaningVi": "Trang giấy ghi lời nói"
+      }
+    ],
+    "mnemonicVi": "Cầm cây bút (聿) ghi chép từng dòng lên trang giấy sáng (曰) -> viết chữ, sách vở (THƯ).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "か.く",
+        "items": [
+          {
+            "word": "書く",
+            "readingHira": "かく",
+            "rubyNotation": "[書]{か}く",
+            "sinoVietnamese": "THƯ",
+            "meaningVi": "Viết, vẽ",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] く",
+            "vocabId": "vocab-kaku"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "書",
+      "unicodeHex": "066f8",
+      "viewBoxSize": 109,
+      "strokeCount": 10,
+      "strokes": [
+        {
+          "svgPath": "M31.4,22.9L77.6,22.9L75.9,41.7",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            18
+          ]
+        },
+        {
+          "svgPath": "M18.9,32.3L90.1,32.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M31.4,41.7L75.9,41.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M29.6,52.1L79.4,52.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.5,62.4L86.5,62.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,11.6L54.5,62.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M38.5,69.2L38.5,90.8",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M38.5,69.2L70.5,69.2L70.5,90.8",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            13
+          ]
+        },
+        {
+          "svgPath": "M39.1,79.7L69.9,79.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M39.1,90.5L69.9,90.5",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "読",
+    "unicodeHex": "08aad",
+    "sinoVietnamese": "ĐỘC",
+    "meaningVi": "Đọc sách, cách đọc",
+    "onyomi": [
+      "ドク",
+      "トク",
+      "トウ"
+    ],
+    "kunyomi": [
+      "よ.む"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 14,
+    "freqRank": 336,
+    "radical": "言",
+    "radicalNumber": 149,
+    "radicalNameVi": "Bộ Ngôn",
+    "components": [
+      {
+        "part": "言",
+        "role": "radical",
+        "sinoVi": "NGÔN",
+        "meaningVi": "Lời nói"
+      },
+      {
+        "part": "売",
+        "role": "phonetic",
+        "sinoVi": "MẠI",
+        "meaningVi": "Lưu truyền"
+      }
+    ],
+    "mnemonicVi": "Nhìn chữ viết và cất thành lời nói (言) lưu truyền tri thức (売) -> đọc sách (ĐỘC).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "よ.む",
+        "items": [
+          {
+            "word": "読む",
+            "readingHira": "よむ",
+            "rubyNotation": "[読]{よ}む",
+            "sinoVietnamese": "ĐỘC",
+            "meaningVi": "Đọc",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] む",
+            "vocabId": "vocab-yomu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "読",
+      "unicodeHex": "08aad",
+      "viewBoxSize": 109,
+      "strokeCount": 14,
+      "strokes": [
+        {
+          "svgPath": "M18.1,20.4C21.9,24.6 24.8,29.6 26.9,34.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M10.9,38.9L34.1,38.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.4,50.6L30.6,50.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.4,61.6L30.6,61.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,72.5L15.0,90.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,72.5L30.0,72.5L30.0,89.3",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M15.2,88.4L29.8,88.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M53.2,27.2L87.9,27.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M70.6,16.9L70.6,41.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.6,41.0L84.6,41.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M48.7,51.3L48.7,63.3",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M48.7,51.3L92.4,51.3L87.9,62.5",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M63.3,59.9C61.0,73.6 55.4,84.8 47.6,91.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M75.6,59.9L75.6,83.1C75.6,89.1 78.4,90.8 86.2,90.8C92.4,90.8 94.1,88.3 94.6,80.5",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            14
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "char": "話",
+    "unicodeHex": "08a71",
+    "sinoVietnamese": "THOẠI",
+    "meaningVi": "Nói chuyện, câu chuyện, hội thoại",
+    "onyomi": [
+      "ワ"
+    ],
+    "kunyomi": [
+      "はな.す",
+      "はなし"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 13,
+    "freqRank": 136,
+    "radical": "言",
+    "radicalNumber": 149,
+    "radicalNameVi": "Bộ Ngôn",
+    "components": [
+      {
+        "part": "言",
+        "role": "radical",
+        "sinoVi": "NGÔN",
+        "meaningVi": "Lời nói"
+      },
+      {
+        "part": "舌",
+        "role": "semantic",
+        "sinoVi": "THIỆT",
+        "meaningVi": "Cái lưỡi"
+      }
+    ],
+    "mnemonicVi": "Cái lưỡi (舌) linh hoạt phát ra lời nói (言) tạo thành cuộc trò chuyện (THOẠI).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "はな.す",
+        "items": [
+          {
+            "word": "話す",
+            "readingHira": "はなす",
+            "rubyNotation": "[話]{はな}す",
+            "sinoVietnamese": "THOẠI",
+            "meaningVi": "Nói chuyện",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] す",
+            "vocabId": "vocab-hanasu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "話",
+      "unicodeHex": "08a71",
+      "viewBoxSize": 109,
+      "strokeCount": 13,
+      "strokes": [
+        {
+          "svgPath": "M18.1,20.4C21.9,24.6 24.8,29.6 26.9,34.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M10.9,38.9L34.1,38.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.4,50.6L30.6,50.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M14.4,61.6L30.6,61.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,72.5L15.0,90.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.0,72.5L30.0,72.5L30.0,89.3",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M15.2,88.4L29.8,88.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M85.7,20.3C75.6,25.5 63.3,29.8 52.1,32.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M47.6,47.8L92.4,47.8",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M70.0,28.9L70.0,65.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M54.3,65.0L54.3,89.1",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M54.3,65.0L85.7,65.0L85.7,89.1",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            17
+          ]
+        },
+        {
+          "svgPath": "M54.9,88.3L85.1,88.3",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "心",
+    "unicodeHex": "05fc3",
+    "sinoVietnamese": "TÂM",
+    "meaningVi": "Trái tim, tấm lòng, tâm trí",
+    "onyomi": [
+      "シン"
+    ],
+    "kunyomi": [
+      "こころ"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 4,
+    "freqRank": 155,
+    "radical": "心",
+    "radicalNumber": 61,
+    "radicalNameVi": "Bộ Tâm",
+    "components": [
+      {
+        "part": "心",
+        "role": "radical",
+        "sinoVi": "TÂM",
+        "meaningVi": "Hình trái tim đang đập"
+      }
+    ],
+    "mnemonicVi": "Hình vẽ cách điệu trái tim với ba ngăn tâm thất và mạch máu nhịp đập (TÂM).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "シン",
+        "items": [
+          {
+            "word": "安心",
+            "readingHira": "あんしん",
+            "rubyNotation": "[安心]{あんしん}",
+            "sinoVietnamese": "AN TÂM",
+            "meaningVi": "Yên tâm",
+            "jlptLevel": "N4",
+            "clozePrompt": "安 [ ? ]",
+            "vocabId": "vocab-anshin"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "心",
+      "unicodeHex": "05fc3",
+      "viewBoxSize": 109,
+      "strokeCount": 4,
+      "strokes": [
+        {
+          "svgPath": "M22.7,48.7C20.0,61.0 16.3,71.6 12.6,78.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M35.6,41.7L40.2,76.9C43.0,86.6 54.0,89.2 76.1,89.2C89.0,89.2 92.6,85.7 94.5,73.4",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M57.7,34.6C63.2,41.7 67.8,48.7 70.6,54.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M83.4,36.4C89.9,43.4 95.4,51.4 98.2,58.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "言",
+    "unicodeHex": "08a00",
+    "sinoVietnamese": "NGÔN",
+    "meaningVi": "Nói, lời nói, ngôn từ",
+    "onyomi": [
+      "ゲン",
+      "ゴン"
+    ],
+    "kunyomi": [
+      "い.う",
+      "こと"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 7,
+    "freqRank": 83,
+    "radical": "言",
+    "radicalNumber": 149,
+    "radicalNameVi": "Bộ Ngôn",
+    "components": [
+      {
+        "part": "言",
+        "role": "radical",
+        "sinoVi": "NGÔN",
+        "meaningVi": "Sóng âm phát ra từ miệng"
+      }
+    ],
+    "mnemonicVi": "Những làn sóng âm (4 nét ngang/chấm) vang lên từ cái miệng (口) -> lời nói (NGÔN).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "こと",
+        "items": [
+          {
+            "word": "言葉",
+            "readingHira": "ことば",
+            "rubyNotation": "[言葉]{ことば}",
+            "sinoVietnamese": "NGÔN DIỆP",
+            "meaningVi": "Từ ngữ, lời nói",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 葉",
+            "vocabId": "vocab-kotoba"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "言",
+      "unicodeHex": "08a00",
+      "viewBoxSize": 109,
+      "strokeCount": 7,
+      "strokes": [
+        {
+          "svgPath": "M42.3,17.2C52.9,21.8 61.0,27.3 66.7,32.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.1,37.4L86.9,37.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M31.8,50.3L77.2,50.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M31.8,62.3L77.2,62.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.4,74.2L33.4,93.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.4,74.2L75.6,74.2L75.6,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M34.2,91.7L74.8,91.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "水",
+    "unicodeHex": "06c34",
+    "sinoVietnamese": "THỦY",
+    "meaningVi": "Nước, Thứ Tư",
+    "onyomi": [
+      "スイ"
+    ],
+    "kunyomi": [
+      "みず"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 4,
+    "freqRank": 220,
+    "radical": "水",
+    "radicalNumber": 85,
+    "radicalNameVi": "Bộ Thủy",
+    "components": [
+      {
+        "part": "水",
+        "role": "radical",
+        "sinoVi": "THỦY",
+        "meaningVi": "Dòng chảy chính và bọt nước hai bên"
+      }
+    ],
+    "mnemonicVi": "Dòng suối chảy dọc ở giữa với tia nước bắn sang hai bên bờ -> nước (THỦY).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "みず",
+        "items": [
+          {
+            "word": "水",
+            "readingHira": "みず",
+            "rubyNotation": "[水]{みず}",
+            "sinoVietnamese": "THỦY",
+            "meaningVi": "Nước",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] を飲む",
+            "vocabId": "vocab-mizu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "水",
+      "unicodeHex": "06c34",
+      "viewBoxSize": 109,
+      "strokeCount": 4,
+      "strokes": [
+        {
+          "svgPath": "M56.3,17.2L56.3,92.6L43.8,83.4",
+          "hasHaneHook": true,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.5,46.6L43.8,46.6C40.3,65.0 29.6,78.8 18.9,88.0",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            10
+          ]
+        },
+        {
+          "svgPath": "M86.5,33.8C77.6,42.0 68.7,48.5 59.8,54.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M58.1,52.2C69.6,66.9 81.2,79.8 91.9,88.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "人",
+    "unicodeHex": "04eba",
+    "sinoVietnamese": "NHÂN",
+    "meaningVi": "Con người, người",
+    "onyomi": [
+      "ジン",
+      "ニン"
+    ],
+    "kunyomi": [
+      "ひと"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 2,
+    "freqRank": 5,
+    "radical": "人",
+    "radicalNumber": 9,
+    "radicalNameVi": "Bộ Nhân",
+    "components": [
+      {
+        "part": "人",
+        "role": "radical",
+        "sinoVi": "NHÂN",
+        "meaningVi": "Dáng người sải bước"
+      }
+    ],
+    "mnemonicVi": "Hai nét tựa lưng nâng đỡ nhau như con người trong xã hội (NHÂN).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ジン",
+        "items": [
+          {
+            "word": "日本人",
+            "readingHira": "にほんじん",
+            "rubyNotation": "[日本人]{にほんじん}",
+            "sinoVietnamese": "NHẬT BẢN NHÂN",
+            "meaningVi": "Người Nhật",
+            "jlptLevel": "N5",
+            "clozePrompt": "日本 [ ? ]"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "人",
+      "unicodeHex": "04eba",
+      "viewBoxSize": 109,
+      "strokeCount": 2,
+      "strokes": [
+        {
+          "svgPath": "M56.3,19.0C50.9,50.3 36.7,76.1 18.9,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.7,44.8C65.2,63.2 77.6,79.8 91.9,91.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "入",
+        "twinSinoVi": "NHẬP",
+        "twinMeaningVi": "Đi vào",
+        "distinctionTip": "人 (NHÂN): nét phẩy trái cao hơn và nét mác phải tựa vào giữa. 入 (NHẬP): nét mác phải vươn cao đè lên nét phẩy trái!"
+      }
+    ]
+  },
+  {
+    "char": "行",
+    "unicodeHex": "0884c",
+    "sinoVietnamese": "HÀNH",
+    "meaningVi": "Đi, tiến hành, ngân hàng",
+    "onyomi": [
+      "コウ",
+      "ギョウ",
+      "アン"
+    ],
+    "kunyomi": [
+      "い.く",
+      "ゆ.く",
+      "おこな.う"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 6,
+    "freqRank": 20,
+    "radical": "行",
+    "radicalNumber": 144,
+    "radicalNameVi": "Bộ Hành",
+    "components": [
+      {
+        "part": "彳",
+        "role": "radical",
+        "sinoVi": "XÍCH",
+        "meaningVi": "Bước chân trái"
+      },
+      {
+        "part": "亍",
+        "role": "other",
+        "sinoVi": "XÚC",
+        "meaningVi": "Bước chân phải"
+      }
+    ],
+    "mnemonicVi": "Giao lộ ngã tư nơi bước chân trái và bước chân phải cùng sải bước đi tới (HÀNH).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "い.く",
+        "items": [
+          {
+            "word": "行く",
+            "readingHira": "いく",
+            "rubyNotation": "[行]{い}く",
+            "sinoVietnamese": "HÀNH",
+            "meaningVi": "Đi",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] く",
+            "vocabId": "vocab-iku"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "行",
+      "unicodeHex": "0884c",
+      "viewBoxSize": 109,
+      "strokeCount": 6,
+      "strokes": [
+        {
+          "svgPath": "M31.7,20.6C26.6,32.0 20.2,43.4 13.1,51.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.0,41.7C27.2,54.9 20.2,67.2 11.8,76.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M25.3,57.5L25.3,93.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M53.7,27.6L90.4,27.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M49.4,48.7L93.7,48.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M75.3,49.6L75.3,91.0L66.7,82.2",
+          "hasHaneHook": true,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "来",
+    "unicodeHex": "06765",
+    "sinoVietnamese": "LAI",
+    "meaningVi": "Đến, tương lai, sắp tới",
+    "onyomi": [
+      "ライ"
+    ],
+    "kunyomi": [
+      "く.る",
+      "きた.る"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 7,
+    "freqRank": 102,
+    "radical": "木",
+    "radicalNumber": 75,
+    "radicalNameVi": "Bộ Mộc",
+    "components": [
+      {
+        "part": "木",
+        "role": "radical",
+        "sinoVi": "MỘC",
+        "meaningVi": "Cây lúa mì trĩu hạt"
+      }
+    ],
+    "mnemonicVi": "Cây lúa mì trĩu bông đem mùa màng ấm no tìm đến (LAI trong TƯƠNG LAI, VỊ LAI).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ライ",
+        "items": [
+          {
+            "word": "未来",
+            "readingHira": "みらい",
+            "rubyNotation": "[未来]{みらい}",
+            "sinoVietnamese": "VỊ LAI",
+            "meaningVi": "Tương lai",
+            "jlptLevel": "N4",
+            "clozePrompt": "未 [ ? ]",
+            "vocabId": "vocab-mirai"
+          }
+        ]
+      },
+      {
+        "readingType": "kunyomi",
+        "reading": "く.る",
+        "items": [
+          {
+            "word": "来る",
+            "readingHira": "くる",
+            "rubyNotation": "[来]{く}る",
+            "sinoVietnamese": "LAI",
+            "meaningVi": "Đến",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] る",
+            "vocabId": "vocab-kuru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "来",
+      "unicodeHex": "06765",
+      "viewBoxSize": 109,
+      "strokeCount": 7,
+      "strokes": [
+        {
+          "svgPath": "M26.0,28.2L83.0,28.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.1,35.6C37.6,42.0 41.1,47.6 43.8,52.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M77.6,33.8C72.3,41.1 67.0,47.6 62.5,52.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M18.9,55.8L90.1,55.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,15.4L54.5,95.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.7,55.8C41.1,71.5 28.7,83.4 17.1,91.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M56.3,55.8C68.7,71.5 81.2,83.4 91.9,91.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "高",
+    "unicodeHex": "09ad8",
+    "sinoVietnamese": "CAO",
+    "meaningVi": "Cao, đắt giá",
+    "onyomi": [
+      "コウ"
+    ],
+    "kunyomi": [
+      "たか.い",
+      "たか.まる"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 10,
+    "freqRank": 65,
+    "radical": "高",
+    "radicalNumber": 189,
+    "radicalNameVi": "Bộ Cao",
+    "components": [
+      {
+        "part": "亠",
+        "role": "other",
+        "sinoVi": "ĐẦU",
+        "meaningVi": "Mái tháp"
+      },
+      {
+        "part": "口",
+        "role": "other",
+        "sinoVi": "KHẨU",
+        "meaningVi": "Ô cửa lầu cao"
+      }
+    ],
+    "mnemonicVi": "Tòa tháp cổ hai tầng mái vươn cao vút có cổng vòm bên dưới -> cao lớn (CAO).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "たか.い",
+        "items": [
+          {
+            "word": "高い",
+            "readingHira": "たかい",
+            "rubyNotation": "[高]{たか}い",
+            "sinoVietnamese": "CAO",
+            "meaningVi": "Cao, đắt",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] い",
+            "vocabId": "vocab-takai"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "高",
+      "unicodeHex": "09ad8",
+      "viewBoxSize": 109,
+      "strokeCount": 10,
+      "strokes": [
+        {
+          "svgPath": "M54.5,13.5L54.5,24.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.5,25.5L86.5,25.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M38.5,34.7L38.5,49.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M38.5,34.7L70.5,34.7L70.5,49.4",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M39.4,48.5L69.6,48.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M24.2,59.5L24.2,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M24.2,59.5L84.8,59.5L84.8,92.6L74.1,84.4",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M42.0,70.6L42.0,85.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M42.0,70.6L67.0,70.6L67.0,85.3",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M42.9,84.4L66.1,84.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "安",
+    "unicodeHex": "05b89",
+    "sinoVietnamese": "AN",
+    "meaningVi": "An toàn, yên tâm, rẻ",
+    "onyomi": [
+      "アン"
+    ],
+    "kunyomi": [
+      "やす.い"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 6,
+    "freqRank": 145,
+    "radical": "宀",
+    "radicalNumber": 40,
+    "radicalNameVi": "Bộ Miên",
+    "components": [
+      {
+        "part": "宀",
+        "role": "radical",
+        "sinoVi": "MIÊN",
+        "meaningVi": "Mái nhà"
+      },
+      {
+        "part": "女",
+        "role": "semantic",
+        "sinoVi": "NỮ",
+        "meaningVi": "Người phụ nữ"
+      }
+    ],
+    "mnemonicVi": "Người phụ nữ (女) ở dưới mái nhà vững chãi (宀) là biểu tượng của sự bình yên (AN).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "やす.い",
+        "items": [
+          {
+            "word": "安い",
+            "readingHira": "やすい",
+            "rubyNotation": "[安]{やす}い",
+            "sinoVietnamese": "AN",
+            "meaningVi": "Rẻ",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] い",
+            "vocabId": "vocab-yasui"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "安",
+      "unicodeHex": "05b89",
+      "viewBoxSize": 109,
+      "strokeCount": 6,
+      "strokes": [
+        {
+          "svgPath": "M54.5,15.4L54.5,28.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M24.2,28.2L24.2,43.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M24.2,28.2L84.8,28.2L77.6,41.1",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M50.9,39.3L34.9,68.7C52.7,74.2 68.7,81.6 83.0,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            12
+          ]
+        },
+        {
+          "svgPath": "M72.3,50.3C65.2,70.6 47.4,85.3 24.2,93.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M18.9,57.7L90.1,57.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "新",
+    "unicodeHex": "065b0",
+    "sinoVietnamese": "TÂN",
+    "meaningVi": "Mới, tươi mới",
+    "onyomi": [
+      "シン"
+    ],
+    "kunyomi": [
+      "あたら.しい",
+      "あら.た"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 13,
+    "freqRank": 52,
+    "radical": "斤",
+    "radicalNumber": 69,
+    "radicalNameVi": "Bộ Cân",
+    "components": [
+      {
+        "part": "立",
+        "role": "other",
+        "sinoVi": "LẬP",
+        "meaningVi": "Đứng thẳng"
+      },
+      {
+        "part": "木",
+        "role": "other",
+        "sinoVi": "MỘC",
+        "meaningVi": "Thân cây"
+      },
+      {
+        "part": "斤",
+        "role": "radical",
+        "sinoVi": "CÂN",
+        "meaningVi": "Chiếc rìu"
+      }
+    ],
+    "mnemonicVi": "Dùng chiếc rìu (斤) đẽo thân cây gỗ (立+木) thơm phức vừa mới hạ xuống -> mới mẻ (TÂN).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "あたら.しい",
+        "items": [
+          {
+            "word": "新しい",
+            "readingHira": "あたらしい",
+            "rubyNotation": "[新]{あたら}しい",
+            "sinoVietnamese": "TÂN",
+            "meaningVi": "Mới",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] しい",
+            "vocabId": "vocab-atarashii"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "新",
+      "unicodeHex": "065b0",
+      "viewBoxSize": 109,
+      "strokeCount": 13,
+      "strokes": [
+        {
+          "svgPath": "M35.6,15.4L35.6,26.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M17.2,27.3L54.0,27.3",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M24.6,30.1C27.3,36.5 29.2,41.1 31.0,45.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M46.6,29.2C43.9,35.6 41.1,41.1 38.4,45.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M15.4,47.6L55.8,47.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M17.2,61.4L54.0,61.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M35.6,48.5L35.6,93.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M33.8,62.3C27.3,73.3 20.9,82.5 14.4,89.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M38.4,65.0C44.8,70.6 50.3,76.1 54.0,80.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M85.3,19.0C76.1,24.6 66.0,29.2 57.7,31.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M59.5,31.9L59.5,59.5C59.5,75.2 54.0,86.2 46.6,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M60.4,50.3L94.5,50.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M77.9,51.2L77.9,95.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "古",
+    "unicodeHex": "053e4",
+    "sinoVietnamese": "CỔ",
+    "meaningVi": "Cũ, cổ xưa",
+    "onyomi": [
+      "コ"
+    ],
+    "kunyomi": [
+      "ふる.い"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 5,
+    "freqRank": 435,
+    "radical": "口",
+    "radicalNumber": 30,
+    "radicalNameVi": "Bộ Khẩu",
+    "components": [
+      {
+        "part": "十",
+        "role": "semantic",
+        "sinoVi": "THẬP",
+        "meaningVi": "Mười thế hệ"
+      },
+      {
+        "part": "口",
+        "role": "radical",
+        "sinoVi": "KHẨU",
+        "meaningVi": "Truyền miệng"
+      }
+    ],
+    "mnemonicVi": "Câu chuyện truyền qua mười (十) đời miệng kể (口) đã trở thành chuyện xưa cũ (CỔ).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "ふる.い",
+        "items": [
+          {
+            "word": "古い",
+            "readingHira": "ふるい",
+            "rubyNotation": "[古]{ふる}い",
+            "sinoVietnamese": "CỔ",
+            "meaningVi": "Cũ, cổ",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] い",
+            "vocabId": "vocab-furui"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "古",
+      "unicodeHex": "053e4",
+      "viewBoxSize": 109,
+      "strokeCount": 5,
+      "strokes": [
+        {
+          "svgPath": "M20.7,39.3L88.3,39.3",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M54.5,17.2L54.5,61.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M36.2,65.2L36.2,87.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M36.2,65.2L72.8,65.2L72.8,87.5",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M36.8,87.2L72.2,87.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "大",
+    "unicodeHex": "05927",
+    "sinoVietnamese": "ĐẠI",
+    "meaningVi": "To lớn, vĩ đại, đại học",
+    "onyomi": [
+      "ダイ",
+      "タイ"
+    ],
+    "kunyomi": [
+      "おお.きい"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 3,
+    "freqRank": 7,
+    "radical": "大",
+    "radicalNumber": 37,
+    "radicalNameVi": "Bộ Đại",
+    "components": [
+      {
+        "part": "大",
+        "role": "radical",
+        "sinoVi": "ĐẠI",
+        "meaningVi": "Người dang rộng hai tay hai chân"
+      }
+    ],
+    "mnemonicVi": "Con người (人) dang rộng cả đôi tay sang hai bên hết tầm vóc -> to lớn (ĐẠI).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "タイ",
+        "items": [
+          {
+            "word": "大切",
+            "readingHira": "たいせつ",
+            "rubyNotation": "[大切]{たいせつ}",
+            "sinoVietnamese": "ĐẠI THIẾT",
+            "meaningVi": "Quan trọng, trân quý",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 切",
+            "vocabId": "vocab-taisetsu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "大",
+      "unicodeHex": "05927",
+      "viewBoxSize": 109,
+      "strokeCount": 3,
+      "strokes": [
+        {
+          "svgPath": "M20.7,43.0L88.3,43.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,17.2C52.7,54.0 38.5,78.8 18.9,93.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,46.6C67.0,66.0 79.4,81.6 91.9,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "小",
+    "unicodeHex": "05c0f",
+    "sinoVietnamese": "TIỂU",
+    "meaningVi": "Nhỏ bé, tiểu học",
+    "onyomi": [
+      "ショウ"
+    ],
+    "kunyomi": [
+      "ちい.さい",
+      "こ-",
+      "お-"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 3,
+    "freqRank": 112,
+    "radical": "小",
+    "radicalNumber": 42,
+    "radicalNameVi": "Bộ Tiểu",
+    "components": [
+      {
+        "part": "小",
+        "role": "radical",
+        "sinoVi": "TIỂU",
+        "meaningVi": "Tách hạt cát nhỏ sang hai bên"
+      }
+    ],
+    "mnemonicVi": "Một nét sổ móc ở giữa tách đôi thành hai mảnh li ti hai bên -> nhỏ bé (TIỂU).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "ちい.さい",
+        "items": [
+          {
+            "word": "小さい",
+            "readingHira": "ちいさい",
+            "rubyNotation": "[小]{ちい}さい",
+            "sinoVietnamese": "TIỂU",
+            "meaningVi": "Nhỏ bé",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] さい"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "小",
+      "unicodeHex": "05c0f",
+      "viewBoxSize": 109,
+      "strokeCount": 3,
+      "strokes": [
+        {
+          "svgPath": "M54.5,19.0L54.5,89.9L42.0,80.7",
+          "hasHaneHook": true,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.1,48.5C27.8,59.5 22.5,69.6 17.1,77.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M75.9,48.5C82.1,58.6 87.4,68.7 91.9,76.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "中",
+    "unicodeHex": "04e2d",
+    "sinoVietnamese": "TRUNG",
+    "meaningVi": "Ở giữa, bên trong, đang diễn ra",
+    "onyomi": [
+      "チュウ"
+    ],
+    "kunyomi": [
+      "なか"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 4,
+    "freqRank": 11,
+    "radical": "丨",
+    "radicalNumber": 2,
+    "radicalNameVi": "Bộ Cổn",
+    "components": [
+      {
+        "part": "口",
+        "role": "other",
+        "sinoVi": "KHẨU",
+        "meaningVi": "Khung vuông"
+      },
+      {
+        "part": "丨",
+        "role": "radical",
+        "sinoVi": "CỔN",
+        "meaningVi": "Trục xuyên tâm"
+      }
+    ],
+    "mnemonicVi": "Một nét sổ thẳng tắp xuyên đúng chính tâm chiếc khung hình chữ nhật -> ở giữa (TRUNG).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "なか",
+        "items": [
+          {
+            "word": "電車の中",
+            "readingHira": "でんしゃのなか",
+            "rubyNotation": "[電車]{でんしゃ}の[中]{なか}",
+            "sinoVietnamese": "TRUNG",
+            "meaningVi": "Bên trong tàu điện",
+            "jlptLevel": "N5",
+            "clozePrompt": "電車の [ ? ]"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "中",
+      "unicodeHex": "04e2d",
+      "viewBoxSize": 109,
+      "strokeCount": 4,
+      "strokes": [
+        {
+          "svgPath": "M26.0,35.6L26.0,65.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M26.0,35.6L83.0,35.6L81.2,64.1",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            18
+          ]
+        },
+        {
+          "svgPath": "M26.9,64.1L81.2,64.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,15.4L54.5,95.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "国",
+    "unicodeHex": "056fd",
+    "sinoVietnamese": "QUỐC",
+    "meaningVi": "Đất nước, quốc gia",
+    "onyomi": [
+      "コク"
+    ],
+    "kunyomi": [
+      "くに"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 8,
+    "freqRank": 3,
+    "radical": "囗",
+    "radicalNumber": 31,
+    "radicalNameVi": "Bộ Vi",
+    "components": [
+      {
+        "part": "囗",
+        "role": "radical",
+        "sinoVi": "VI",
+        "meaningVi": "Biên giới bao quanh"
+      },
+      {
+        "part": "玉",
+        "role": "semantic",
+        "sinoVi": "NGỌC",
+        "meaningVi": "Ngọc ấn quốc bảo"
+      }
+    ],
+    "mnemonicVi": "Đường biên giới (囗) bảo vệ viên ngọc báu chủ quyền (玉) ở bên trong -> quốc gia (QUỐC). Lưu ý viết 玉 xong mới đóng nét đáy cuối cùng!",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "コク",
+        "items": [
+          {
+            "word": "外国人",
+            "readingHira": "がいこくじん",
+            "rubyNotation": "[外国人]{がいこくじん}",
+            "sinoVietnamese": "NGOẠI QUỐC NHÂN",
+            "meaningVi": "Người nước ngoài",
+            "jlptLevel": "N5",
+            "clozePrompt": "外 [ ? ] 人"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "国",
+      "unicodeHex": "056fd",
+      "viewBoxSize": 109,
+      "strokeCount": 8,
+      "strokes": [
+        {
+          "svgPath": "M22.5,19.0L22.5,93.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.5,19.0L86.5,19.0L86.5,93.6",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M36.7,35.6L72.3,35.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,36.5L54.5,74.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M38.5,54.0L70.5,54.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.1,75.2L75.9,75.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M67.0,60.4C71.4,64.1 75.0,67.8 77.6,71.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M23.4,92.6L85.6,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "生",
+    "unicodeHex": "0751f",
+    "sinoVietnamese": "SINH",
+    "meaningVi": "Sống, sinh ra, học sinh",
+    "onyomi": [
+      "セイ",
+      "ショウ"
+    ],
+    "kunyomi": [
+      "い.きる",
+      "う.まれる",
+      "なま"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 5,
+    "freqRank": 29,
+    "radical": "生",
+    "radicalNumber": 100,
+    "radicalNameVi": "Bộ Sinh",
+    "components": [
+      {
+        "part": "生",
+        "role": "radical",
+        "sinoVi": "SINH",
+        "meaningVi": "Chồi non vươn lên khỏi mặt đất"
+      }
+    ],
+    "mnemonicVi": "Chồi cây non đâm chồi nảy lộc vươn thẳng lên từ mặt đất (土) -> sự sống (SINH).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "セイ",
+        "items": [
+          {
+            "word": "先生",
+            "readingHira": "せんせい",
+            "rubyNotation": "[先生]{せんせい}",
+            "sinoVietnamese": "TIÊN SINH",
+            "meaningVi": "Thầy cô giáo",
+            "jlptLevel": "N5",
+            "clozePrompt": "先 [ ? ]",
+            "vocabId": "vocab-sensei"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "生",
+      "unicodeHex": "0751f",
+      "viewBoxSize": 109,
+      "strokeCount": 5,
+      "strokes": [
+        {
+          "svgPath": "M36.7,24.6C32.2,36.5 26.0,46.6 20.7,54.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M32.2,41.1L81.2,41.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M56.3,17.2L56.3,89.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M31.4,65.0L79.4,65.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M18.9,89.9L90.1,89.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "先",
+    "unicodeHex": "05148",
+    "sinoVietnamese": "TIÊN",
+    "meaningVi": "Trước, tiên sinh, tương lai phía trước",
+    "onyomi": [
+      "セン"
+    ],
+    "kunyomi": [
+      "さき"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 6,
+    "freqRank": 173,
+    "radical": "儿",
+    "radicalNumber": 10,
+    "radicalNameVi": "Bộ Nhân đi",
+    "components": [
+      {
+        "part": "土",
+        "role": "other",
+        "sinoVi": "THỔ",
+        "meaningVi": "Bước trên đất"
+      },
+      {
+        "part": "儿",
+        "role": "radical",
+        "sinoVi": "NHÂN",
+        "meaningVi": "Đôi chân đi trước"
+      }
+    ],
+    "mnemonicVi": "Đôi chân (儿) bước dẫn đường đi trước mọi người -> trước tiên, thầy giáo (TIÊN).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "セン",
+        "items": [
+          {
+            "word": "先生",
+            "readingHira": "せんせい",
+            "rubyNotation": "[先生]{せんせい}",
+            "sinoVietnamese": "TIÊN SINH",
+            "meaningVi": "Thầy cô giáo",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] 生",
+            "vocabId": "vocab-sensei"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "先",
+      "unicodeHex": "05148",
+      "viewBoxSize": 109,
+      "strokeCount": 6,
+      "strokes": [
+        {
+          "svgPath": "M36.7,22.7C32.2,33.8 26.9,43.0 21.6,49.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.1,36.5L79.4,36.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M56.3,17.2L56.3,56.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.7,57.7L88.3,57.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M45.6,59.5C42.0,76.1 32.2,88.0 18.9,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M61.6,59.5L61.6,85.3C61.6,91.7 67.0,93.6 79.4,93.6C89.2,93.6 91.9,90.8 92.8,81.6",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            14
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "char": "開",
+    "unicodeHex": "0958b",
+    "sinoVietnamese": "KHAI",
+    "meaningVi": "Mở ra, khai mạc",
+    "onyomi": [
+      "カイ"
+    ],
+    "kunyomi": [
+      "あ.ける",
+      "あ.く",
+      "ひら.く"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 12,
+    "freqRank": 203,
+    "radical": "門",
+    "radicalNumber": 169,
+    "radicalNameVi": "Bộ Môn",
+    "components": [
+      {
+        "part": "門",
+        "role": "radical",
+        "sinoVi": "MÔN",
+        "meaningVi": "Cánh cổng"
+      },
+      {
+        "part": "开",
+        "role": "semantic",
+        "sinoVi": "KHAI",
+        "meaningVi": "Hai tay tháo thanh chắn cổng"
+      }
+    ],
+    "mnemonicVi": "Hai bàn tay tháo thanh chốt ngang để đẩy mở toang cánh cổng (門) -> mở ra (KHAI).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "あ.ける / あ.く",
+        "items": [
+          {
+            "word": "開ける",
+            "readingHira": "あける",
+            "rubyNotation": "[開]{あ}ける",
+            "sinoVietnamese": "KHAI",
+            "meaningVi": "Mở (tha động từ)",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] ける",
+            "vocabId": "vocab-akeru"
+          },
+          {
+            "word": "開く",
+            "readingHira": "あく",
+            "rubyNotation": "[開]{あ}く",
+            "sinoVietnamese": "KHAI",
+            "meaningVi": "Được mở ra (tự động từ)",
+            "jlptLevel": "N4",
+            "clozePrompt": "[ ? ] く",
+            "vocabId": "vocab-aku"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "開",
+      "unicodeHex": "0958b",
+      "viewBoxSize": 109,
+      "strokeCount": 12,
+      "strokes": [
+        {
+          "svgPath": "M19.6,19.0L19.6,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M19.6,19.0L46.7,19.0L46.7,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M20.5,32.8L45.8,32.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.5,46.6L45.8,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M62.3,19.0L62.3,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M62.3,19.0L89.4,19.0L89.4,92.6L78.8,84.4",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            8
+          ]
+        },
+        {
+          "svgPath": "M63.2,32.8L88.5,32.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M63.2,46.6L88.5,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M37.0,57.7L72.0,57.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M31.2,72.4L77.8,72.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M46.7,58.6C45.8,74.2 40.9,85.3 33.2,92.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M62.3,58.6L62.3,93.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "閉",
+        "twinSinoVi": "BẾ",
+        "twinMeaningVi": "Đóng lại",
+        "distinctionTip": "開 bên trong cổng là 2 nét ngang song song tháo chốt (MỞ); 閉 bên trong cổng là chữ 才 thanh gỗ chèn chéo (ĐÓNG)."
+      }
+    ]
+  },
+  {
+    "char": "閉",
+    "unicodeHex": "09589",
+    "sinoVietnamese": "BẾ",
+    "meaningVi": "Đóng lại, khép cửa, bế mạc",
+    "onyomi": [
+      "ヘイ"
+    ],
+    "kunyomi": [
+      "し.める",
+      "し.まる",
+      "と.じる"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 11,
+    "freqRank": 672,
+    "radical": "門",
+    "radicalNumber": 169,
+    "radicalNameVi": "Bộ Môn",
+    "components": [
+      {
+        "part": "門",
+        "role": "radical",
+        "sinoVi": "MÔN",
+        "meaningVi": "Cánh cổng"
+      },
+      {
+        "part": "才",
+        "role": "semantic",
+        "sinoVi": "TÀI",
+        "meaningVi": "Thanh gỗ cài then"
+      }
+    ],
+    "mnemonicVi": "Dùng thanh gỗ (才) cài chặt then bên trong cánh cổng (門) -> đóng kín (BẾ).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "し.める",
+        "items": [
+          {
+            "word": "閉める",
+            "readingHira": "しめる",
+            "rubyNotation": "[閉]{し}める",
+            "sinoVietnamese": "BẾ",
+            "meaningVi": "Đóng cửa",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] める",
+            "vocabId": "vocab-shimeru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "閉",
+      "unicodeHex": "09589",
+      "viewBoxSize": 109,
+      "strokeCount": 11,
+      "strokes": [
+        {
+          "svgPath": "M19.6,19.0L19.6,94.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M19.6,19.0L46.7,19.0L46.7,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M20.5,32.8L45.8,32.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.5,46.6L45.8,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M62.3,19.0L62.3,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M62.3,19.0L89.4,19.0L89.4,92.6L78.8,84.4",
+          "hasHaneHook": true,
+          "partGroup": "radical",
+          "cornerIndices": [
+            8
+          ]
+        },
+        {
+          "svgPath": "M63.2,32.8L88.5,32.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M63.2,46.6L88.5,46.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M33.2,61.4L75.8,61.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M60.3,51.2L60.3,91.7L49.6,84.4",
+          "hasHaneHook": true,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M58.4,63.2C48.7,74.2 39.0,82.5 29.3,89.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    },
+    "confusableTwins": [
+      {
+        "twinChar": "開",
+        "twinSinoVi": "KHAI",
+        "twinMeaningVi": "Mở ra",
+        "distinctionTip": "閉 có thanh chèn chéo 才 bên trong cổng (ĐÓNG); 開 có hai tay tháo chốt 开 (MỞ)."
+      }
+    ]
+  },
+  {
+    "char": "知",
+    "unicodeHex": "077e5",
+    "sinoVietnamese": "TRI",
+    "meaningVi": "Biết, tri thức, trí tuệ",
+    "onyomi": [
+      "チ"
+    ],
+    "kunyomi": [
+      "し.る"
+    ],
+    "jlptLevel": "N4",
+    "strokeCount": 8,
+    "freqRank": 205,
+    "radical": "矢",
+    "radicalNumber": 111,
+    "radicalNameVi": "Bộ Thỉ",
+    "components": [
+      {
+        "part": "矢",
+        "role": "radical",
+        "sinoVi": "THỈ",
+        "meaningVi": "Mũi tên"
+      },
+      {
+        "part": "口",
+        "role": "semantic",
+        "sinoVi": "KHẨU",
+        "meaningVi": "Lời nói chuẩn xác"
+      }
+    ],
+    "mnemonicVi": "Hiểu rõ tới mức lời nói ra (口) nhanh và trúng đích như mũi tên bay (矢) -> hiểu biết (TRI).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "し.る",
+        "items": [
+          {
+            "word": "知る",
+            "readingHira": "しる",
+            "rubyNotation": "[知]{し}る",
+            "sinoVietnamese": "TRI",
+            "meaningVi": "Biết",
+            "jlptLevel": "N5",
+            "clozePrompt": "[ ? ] る",
+            "vocabId": "vocab-shiru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "知",
+      "unicodeHex": "077e5",
+      "viewBoxSize": 109,
+      "strokeCount": 8,
+      "strokes": [
+        {
+          "svgPath": "M31.9,19.0C27.3,31.0 21.8,41.1 16.3,48.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M28.2,33.8L55.8,33.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M17.2,55.8L57.7,55.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M39.3,35.6C38.4,61.4 29.2,79.8 16.3,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M40.2,63.2C46.6,69.6 52.2,77.0 55.8,83.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M65.2,39.6L65.2,69.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M65.2,39.6L86.8,39.6L86.8,69.4",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M65.6,68.9L86.4,68.9",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "探",
+    "unicodeHex": "063a2",
+    "sinoVietnamese": "THÁM",
+    "meaningVi": "Tìm kiếm, thăm dò",
+    "onyomi": [
+      "タン"
+    ],
+    "kunyomi": [
+      "さが.す",
+      "さぐ.る"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 11,
+    "freqRank": 612,
+    "radical": "手",
+    "radicalNumber": 64,
+    "radicalNameVi": "Bộ Thủ",
+    "components": [
+      {
+        "part": "扌",
+        "role": "radical",
+        "sinoVi": "THỦ",
+        "meaningVi": "Bàn tay"
+      },
+      {
+        "part": "冖",
+        "role": "other",
+        "sinoVi": "MỊCH",
+        "meaningVi": "Hang sâu"
+      },
+      {
+        "part": "木",
+        "role": "other",
+        "sinoVi": "MỘC",
+        "meaningVi": "Rừng cây"
+      }
+    ],
+    "mnemonicVi": "Đưa bàn tay (扌) mò tìm sâu vào trong hang rừng cây rậm (罙) -> tìm kiếm, thám hiểm (THÁM).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "さが.す",
+        "items": [
+          {
+            "word": "探す",
+            "readingHira": "さがす",
+            "rubyNotation": "[探]{さが}す",
+            "sinoVietnamese": "THÁM",
+            "meaningVi": "Tìm kiếm",
+            "jlptLevel": "N4",
+            "clozePrompt": "[ ? ] す",
+            "vocabId": "vocab-sagasu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "探",
+      "unicodeHex": "063a2",
+      "viewBoxSize": 109,
+      "strokeCount": 11,
+      "strokes": [
+        {
+          "svgPath": "M9.6,40.6L28.4,40.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.0,20.4L20.0,88.4L15.9,80.9",
+          "hasHaneHook": true,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M9.1,70.0L28.4,54.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M46.4,20.3L46.4,34.4",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M46.4,20.3L90.8,20.3L86.0,32.6",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M59.6,29.1C56.0,37.0 51.2,43.2 46.4,47.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M76.4,27.4L76.4,40.6C76.4,44.1 78.8,45.0 86.0,45.0",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            14
+          ]
+        },
+        {
+          "svgPath": "M45.2,63.0L90.8,63.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M68.0,50.0L68.0,93.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M66.8,63.0C59.0,73.5 50.6,82.0 42.8,88.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M69.2,63.0C77.6,73.0 86.0,81.5 93.2,87.5",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "諦",
+    "unicodeHex": "08ae6",
+    "sinoVietnamese": "ĐẾ",
+    "meaningVi": "Từ bỏ, buông bỏ (nhìn rõ sự thật)",
+    "onyomi": [
+      "テイ"
+    ],
+    "kunyomi": [
+      "あきら.める"
+    ],
+    "jlptLevel": "N2",
+    "strokeCount": 16,
+    "freqRank": 1180,
+    "radical": "言",
+    "radicalNumber": 149,
+    "radicalNameVi": "Bộ Ngôn",
+    "components": [
+      {
+        "part": "言",
+        "role": "radical",
+        "sinoVi": "NGÔN",
+        "meaningVi": "Lời nói"
+      },
+      {
+        "part": "帝",
+        "role": "phonetic",
+        "sinoVi": "ĐẾ",
+        "meaningVi": "Chân lý rõ ràng (テイ)"
+      }
+    ],
+    "mnemonicVi": "Thấu tỏ chân lý rõ ràng (言 + 帝) nên chấp nhận buông bỏ điều không thể -> từ bỏ (あきらめる).",
+    "compoundsByReading": [
+      {
+        "readingType": "kunyomi",
+        "reading": "あきら.める",
+        "items": [
+          {
+            "word": "諦める",
+            "readingHira": "あきらめる",
+            "rubyNotation": "[諦]{あきら}める",
+            "sinoVietnamese": "ĐẾ",
+            "meaningVi": "Từ bỏ, bỏ cuộc",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] める",
+            "vocabId": "vocab-akirameru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "諦",
+      "unicodeHex": "08ae6",
+      "viewBoxSize": 109,
+      "strokeCount": 16,
+      "strokes": [
+        {
+          "svgPath": "M15.8,20.4C19.4,24.6 22.2,29.6 24.2,34.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M8.8,38.9L31.2,38.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.2,50.6L27.8,50.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.2,61.6L27.8,61.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.7,72.5L12.7,90.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.7,72.5L27.3,72.5L27.3,89.3",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M13.0,88.4L27.0,88.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M69.0,13.4L69.0,24.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M47.9,25.1L91.3,25.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M56.6,27.8C59.1,34.1 60.9,39.5 62.2,44.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M81.4,26.9C78.9,33.2 76.4,39.5 74.6,44.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M45.4,45.8L45.4,58.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M45.4,45.8L93.8,45.8L88.8,57.5",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            20
+          ]
+        },
+        {
+          "svgPath": "M52.9,62.0L52.9,85.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M52.9,62.0L86.4,62.0L86.4,83.6L80.2,77.3",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M69.0,47.6L69.0,94.4",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    }
+  },
+  {
+    "char": "相",
+    "unicodeHex": "076f8",
+    "sinoVietnamese": "TƯƠNG",
+    "meaningVi": "Lẫn nhau, tướng mạo, tham vấn",
+    "onyomi": [
+      "ソウ",
+      "ショウ"
+    ],
+    "kunyomi": [
+      "あい-"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 9,
+    "freqRank": 124,
+    "radical": "目",
+    "radicalNumber": 109,
+    "radicalNameVi": "Bộ Mục",
+    "components": [
+      {
+        "part": "木",
+        "role": "semantic",
+        "sinoVi": "MỘC",
+        "meaningVi": "Cái cây"
+      },
+      {
+        "part": "目",
+        "role": "radical",
+        "sinoVi": "MỤC",
+        "meaningVi": "Con mắt quan sát"
+      }
+    ],
+    "mnemonicVi": "Dùng con mắt (目) ngắm nhìn đối diện cái cây (木) -> quan sát đối chiếu lẫn nhau (TƯƠNG).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ソウ",
+        "items": [
+          {
+            "word": "相談",
+            "readingHira": "そうだん",
+            "rubyNotation": "[相談]{そうだん}",
+            "sinoVietnamese": "TƯƠNG ĐÀM",
+            "meaningVi": "Thảo luận, xin lời khuyên",
+            "jlptLevel": "N4",
+            "clozePrompt": "[ ? ] 談",
+            "vocabId": "vocab-soudan-suru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "相",
+      "unicodeHex": "076f8",
+      "viewBoxSize": 109,
+      "strokeCount": 9,
+      "strokes": [
+        {
+          "svgPath": "M12.3,40.6L39.7,40.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M26.0,18.7L26.0,91.0",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M25.3,40.6C20.6,58.2 15.6,72.5 10.9,82.6",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M26.7,40.6C31.8,57.4 36.8,71.6 41.1,81.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M57.6,22.1L57.6,87.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M57.6,22.1L86.4,22.1L86.4,87.6",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            13
+          ]
+        },
+        {
+          "svgPath": "M58.1,43.9L85.9,43.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M58.1,64.9L85.9,64.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M58.1,86.8L85.9,86.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "談",
+    "unicodeHex": "08ac7",
+    "sinoVietnamese": "ĐÀM",
+    "meaningVi": "Trò chuyện, đàm luận",
+    "onyomi": [
+      "ダン"
+    ],
+    "kunyomi": [],
+    "jlptLevel": "N3",
+    "strokeCount": 15,
+    "freqRank": 408,
+    "radical": "言",
+    "radicalNumber": 149,
+    "radicalNameVi": "Bộ Ngôn",
+    "components": [
+      {
+        "part": "言",
+        "role": "radical",
+        "sinoVi": "NGÔN",
+        "meaningVi": "Lời nói"
+      },
+      {
+        "part": "炎",
+        "role": "phonetic",
+        "sinoVi": "VIÊM",
+        "meaningVi": "Hai ngọn lửa ấm áp"
+      }
+    ],
+    "mnemonicVi": "Bên hai ngọn lửa ấm áp (炎), mọi người sôi nổi trao đổi lời nói (言) -> đàm đạo, thảo luận (ĐÀM).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ダン",
+        "items": [
+          {
+            "word": "相談",
+            "readingHira": "そうだん",
+            "rubyNotation": "[相談]{そうだん}",
+            "sinoVietnamese": "TƯƠNG ĐÀM",
+            "meaningVi": "Bàn bạc, tư vấn",
+            "jlptLevel": "N4",
+            "clozePrompt": "相 [ ? ]",
+            "vocabId": "vocab-soudan-suru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "談",
+      "unicodeHex": "08ac7",
+      "viewBoxSize": 109,
+      "strokeCount": 15,
+      "strokes": [
+        {
+          "svgPath": "M16.1,20.4C19.9,24.6 22.8,29.6 24.9,34.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M8.9,38.9L32.1,38.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.4,50.6L28.6,50.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.4,61.6L28.6,61.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M13.0,72.5L13.0,90.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M13.0,72.5L28.0,72.5L28.0,89.3",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M13.2,88.4L27.8,88.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.8,18.9C56.2,22.7 59.1,26.1 60.9,29.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M87.6,18.1C82.9,22.3 78.3,25.6 73.6,28.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,12.2C69.0,28.2 62.0,39.9 48.1,47.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,29.8C77.1,37.0 85.2,42.9 92.2,46.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M52.8,63.4C56.2,67.4 59.1,70.9 60.9,74.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M87.6,62.6C82.9,67.0 78.3,70.5 73.6,73.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,56.4C69.0,73.1 62.0,85.4 48.1,92.9",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M69.0,74.9C77.1,82.4 85.2,88.5 92.2,92.5",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    }
+  },
+  {
+    "char": "納",
+    "unicodeHex": "07d0d",
+    "sinoVietnamese": "NẠP",
+    "meaningVi": "Nộp, tiếp nhận, thuyết phục",
+    "onyomi": [
+      "ノウ",
+      "ナッ",
+      "ナ"
+    ],
+    "kunyomi": [
+      "おさ.める",
+      "おさ.まる"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 10,
+    "freqRank": 602,
+    "radical": "糸",
+    "radicalNumber": 120,
+    "radicalNameVi": "Bộ Mịch",
+    "components": [
+      {
+        "part": "糸",
+        "role": "radical",
+        "sinoVi": "MỊCH",
+        "meaningVi": "Cuộn tơ"
+      },
+      {
+        "part": "内",
+        "role": "phonetic",
+        "sinoVi": "NỘI",
+        "meaningVi": "Thu vào bên trong"
+      }
+    ],
+    "mnemonicVi": "Cuộn sợi tơ (糸) cất gọn vào kho bên trong (内) -> thu nhận, nộp vào, thấu hiểu (NẠP).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ナッ",
+        "items": [
+          {
+            "word": "納得",
+            "readingHira": "なっとく",
+            "rubyNotation": "[納得]{なっとく}",
+            "sinoVietnamese": "NẠP ĐẮC",
+            "meaningVi": "Thấu hiểu, đồng thuận",
+            "jlptLevel": "N3",
+            "clozePrompt": "[ ? ] 得",
+            "vocabId": "vocab-nattoku-suru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "納",
+      "unicodeHex": "07d0d",
+      "viewBoxSize": 109,
+      "strokeCount": 10,
+      "strokes": [
+        {
+          "svgPath": "M21.4,18.6L13.0,39.2L23.9,39.2",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            17
+          ]
+        },
+        {
+          "svgPath": "M29.0,27.2L13.7,56.4L30.3,53.9",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            18
+          ]
+        },
+        {
+          "svgPath": "M27.8,46.1C30.3,52.1 32.2,58.2 33.5,63.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.0,57.3L22.0,90.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M15.6,68.5C13.7,76.2 11.4,83.1 9.5,88.3",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M28.4,68.5C30.6,75.4 32.6,82.2 34.2,87.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.4,30.6L52.4,89.1",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M52.4,30.6L90.7,30.6L90.7,87.4L83.8,79.7",
+          "hasHaneHook": true,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            14
+          ]
+        },
+        {
+          "svgPath": "M71.0,16.9C69.8,42.7 62.9,61.6 54.8,73.6",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M71.0,47.8C77.4,57.3 83.2,65.9 87.2,72.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    }
+  },
+  {
+    "char": "得",
+    "unicodeHex": "05f97",
+    "sinoVietnamese": "ĐẮC",
+    "meaningVi": "Đạt được, thu được, có lợi",
+    "onyomi": [
+      "トク"
+    ],
+    "kunyomi": [
+      "え.る",
+      "う.る"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 11,
+    "freqRank": 232,
+    "radical": "彳",
+    "radicalNumber": 60,
+    "radicalNameVi": "Bộ Xích",
+    "components": [
+      {
+        "part": "彳",
+        "role": "radical",
+        "sinoVi": "XÍCH",
+        "meaningVi": "Bước đi"
+      },
+      {
+        "part": "日",
+        "role": "other",
+        "sinoVi": "NHẬT",
+        "meaningVi": "Mỗi ngày"
+      },
+      {
+        "part": "寸",
+        "role": "other",
+        "sinoVi": "THỐN",
+        "meaningVi": "Bàn tay nắm giữ"
+      }
+    ],
+    "mnemonicVi": "Mỗi ngày (日) bước đi (彳) kiên trì từng tấc (寸) cuối cùng sẽ gặt hái thành quả (ĐẮC).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "トク",
+        "items": [
+          {
+            "word": "納得",
+            "readingHira": "なっとく",
+            "rubyNotation": "[納得]{なっとく}",
+            "sinoVietnamese": "NẠP ĐẮC",
+            "meaningVi": "Hiểu và tán thành",
+            "jlptLevel": "N3",
+            "clozePrompt": "納 [ ? ]",
+            "vocabId": "vocab-nattoku-suru"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "得",
+      "unicodeHex": "05f97",
+      "viewBoxSize": 109,
+      "strokeCount": 11,
+      "strokes": [
+        {
+          "svgPath": "M25.2,22.1C21.1,33.0 15.9,43.9 10.2,51.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M26.3,42.2C21.6,54.8 15.9,66.6 9.1,75.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.0,57.4L20.0,91.8",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.6,14.5L52.6,37.5",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M52.6,14.5L79.4,14.5L79.4,37.5",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            13
+          ]
+        },
+        {
+          "svgPath": "M53.0,25.7L79.0,25.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M53.0,37.2L79.0,37.2",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M42.4,53.8L94.9,53.8",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M45.0,67.8L93.6,67.8",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M79.5,55.5L79.5,90.7L70.6,82.8",
+          "hasHaneHook": true,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M55.2,75.8C59.7,80.2 63.5,84.6 66.7,88.1",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "報",
+    "unicodeHex": "05831",
+    "sinoVietnamese": "BÁO",
+    "meaningVi": "Báo cáo, thông tin, đền đáp",
+    "onyomi": [
+      "ホウ"
+    ],
+    "kunyomi": [
+      "むく.いる"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 12,
+    "freqRank": 198,
+    "radical": "土",
+    "radicalNumber": 32,
+    "radicalNameVi": "Bộ Thổ",
+    "components": [
+      {
+        "part": "幸",
+        "role": "other",
+        "sinoVi": "HẠNH",
+        "meaningVi": "May mắn"
+      },
+      {
+        "part": "又",
+        "role": "other",
+        "sinoVi": "HỰU",
+        "meaningVi": "Bàn tay trao truyền"
+      }
+    ],
+    "mnemonicVi": "Tin tức tốt lành (幸) được bàn tay truyền đi nhanh chóng (又) -> thông báo, tin tức (BÁO).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "ホウ",
+        "items": [
+          {
+            "word": "情報",
+            "readingHira": "じょうほう",
+            "rubyNotation": "[情報]{じょうほう}",
+            "sinoVietnamese": "TÌNH BÁO",
+            "meaningVi": "Thông tin",
+            "jlptLevel": "N3",
+            "clozePrompt": "情 [ ? ]",
+            "vocabId": "vocab-jouhou"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "報",
+      "unicodeHex": "05831",
+      "viewBoxSize": 109,
+      "strokeCount": 12,
+      "strokes": [
+        {
+          "svgPath": "M13.9,26.0L40.3,26.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M27.1,15.2L27.1,38.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M10.4,39.5L43.8,39.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M17.4,42.2C19.2,47.6 20.5,52.1 21.4,55.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M36.8,41.3C35.0,46.7 33.3,52.1 32.0,55.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M12.2,57.5L42.1,57.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M13.9,71.9L40.3,71.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M27.1,58.4L27.1,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M59.7,22.3L89.4,22.3L86.6,43.4L79.8,37.3",
+          "hasHaneHook": true,
+          "partGroup": "other",
+          "cornerIndices": [
+            18
+          ]
+        },
+        {
+          "svgPath": "M59.7,22.3L59.7,92.7",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        },
+        {
+          "svgPath": "M61.6,55.8L89.4,55.8C84.6,73.4 76.0,84.8 65.4,91.8",
+          "hasHaneHook": false,
+          "partGroup": "other",
+          "cornerIndices": [
+            14
+          ]
+        },
+        {
+          "svgPath": "M66.4,62.8C75.0,74.2 84.6,84.8 94.2,91.8",
+          "hasHaneHook": false,
+          "partGroup": "other"
+        }
+      ]
+    }
+  },
+  {
+    "char": "神",
+    "unicodeHex": "0795e",
+    "sinoVietnamese": "THẦN",
+    "meaningVi": "Thần linh, tinh thần",
+    "onyomi": [
+      "シン",
+      "ジン"
+    ],
+    "kunyomi": [
+      "かみ"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 9,
+    "freqRank": 382,
+    "radical": "示",
+    "radicalNumber": 113,
+    "radicalNameVi": "Bộ Thị",
+    "components": [
+      {
+        "part": "礻",
+        "role": "radical",
+        "sinoVi": "THỊ",
+        "meaningVi": "Thần linh, tế lễ"
+      },
+      {
+        "part": "申",
+        "role": "phonetic",
+        "sinoVi": "THÂN",
+        "meaningVi": "Gợi âm シン"
+      }
+    ],
+    "mnemonicVi": "Bàn thờ lễ nghi (礻) hướng về tia chớp thiêng trên trời (申) -> thần linh, tinh thần (THẦN).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "シン",
+        "items": [
+          {
+            "word": "精神",
+            "readingHira": "せいしん",
+            "rubyNotation": "[精神]{せいしん}",
+            "sinoVietnamese": "TINH THẦN",
+            "meaningVi": "Tinh thần",
+            "jlptLevel": "N3",
+            "clozePrompt": "精 [ ? ]",
+            "vocabId": "vocab-seishin"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "神",
+      "unicodeHex": "0795e",
+      "viewBoxSize": 109,
+      "strokeCount": 9,
+      "strokes": [
+        {
+          "svgPath": "M19.4,18.6C22.6,22.9 25.2,28.1 27.1,33.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M10.5,41.0L31.0,41.0L15.6,71.9",
+          "hasHaneHook": false,
+          "partGroup": "radical",
+          "cornerIndices": [
+            15
+          ]
+        },
+        {
+          "svgPath": "M22.6,57.3L22.6,91.7",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M23.9,59.9C27.8,65.0 31.0,71.1 32.9,77.1",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M52.1,30.6L52.1,65.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M52.1,30.6L87.9,30.6L87.9,65.0",
+          "hasHaneHook": false,
+          "partGroup": "phonetic",
+          "cornerIndices": [
+            16
+          ]
+        },
+        {
+          "svgPath": "M52.6,47.8L87.4,47.8",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M52.6,64.2L87.4,64.2",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        },
+        {
+          "svgPath": "M70.0,16.9L70.0,91.7",
+          "hasHaneHook": false,
+          "partGroup": "phonetic"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-shin",
+      "phoneticRoot": "申",
+      "rootSinoVi": "THÂN / THẦN",
+      "primaryOnyomi": "シン",
+      "ruleSummaryVi": "Họ Thanh phù 申 (THÂN/THẦN): phụ âm TH- + vần -ÂN chuyển chuẩn xác sang シン!",
+      "siblingChars": [
+        "神"
+      ]
+    }
+  },
+  {
+    "char": "天",
+    "unicodeHex": "05929",
+    "sinoVietnamese": "THIÊN",
+    "meaningVi": "Bầu trời, thiên nhiên, thời tiết",
+    "onyomi": [
+      "テン"
+    ],
+    "kunyomi": [
+      "あめ",
+      "あま-"
+    ],
+    "jlptLevel": "N5",
+    "strokeCount": 4,
+    "freqRank": 225,
+    "radical": "大",
+    "radicalNumber": 37,
+    "radicalNameVi": "Bộ Đại",
+    "components": [
+      {
+        "part": "一",
+        "role": "semantic",
+        "sinoVi": "NHẤT",
+        "meaningVi": "Vòm trời trên đỉnh đầu"
+      },
+      {
+        "part": "大",
+        "role": "radical",
+        "sinoVi": "ĐẠI",
+        "meaningVi": "Con người to lớn"
+      }
+    ],
+    "mnemonicVi": "Khoảng không bao la nằm cao hơn cả con người to lớn (大) chính là bầu trời (THIÊN).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "テン",
+        "items": [
+          {
+            "word": "晴天",
+            "readingHira": "せいてん",
+            "rubyNotation": "[晴天]{せいてん}",
+            "sinoVietnamese": "TÌNH THIÊN",
+            "meaningVi": "Trời nắng đẹp",
+            "jlptLevel": "N3",
+            "clozePrompt": "晴 [ ? ]",
+            "vocabId": "vocab-seiten"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "天",
+      "unicodeHex": "05929",
+      "viewBoxSize": 109,
+      "strokeCount": 4,
+      "strokes": [
+        {
+          "svgPath": "M26.0,26.4L83.0,26.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M20.7,48.5L88.3,48.5",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,27.3C52.7,58.6 38.5,80.7 18.9,93.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,50.3C67.0,67.8 79.4,82.5 91.9,92.6",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    }
+  },
+  {
+    "char": "求",
+    "unicodeHex": "06c42",
+    "sinoVietnamese": "CẦU",
+    "meaningVi": "Yêu cầu, tìm cầu, mong muốn",
+    "onyomi": [
+      "キュウ"
+    ],
+    "kunyomi": [
+      "もと.める"
+    ],
+    "jlptLevel": "N3",
+    "strokeCount": 7,
+    "freqRank": 308,
+    "radical": "水",
+    "radicalNumber": 85,
+    "radicalNameVi": "Bộ Thủy",
+    "components": [
+      {
+        "part": "水",
+        "role": "radical",
+        "sinoVi": "THỦY",
+        "meaningVi": "Tia nước tụ hội"
+      }
+    ],
+    "mnemonicVi": "Bàn tay gom tụ mọi nguồn lực về một trục chính để tìm kiếm điều cần thiết -> yêu cầu, mưu cầu (CẦU).",
+    "compoundsByReading": [
+      {
+        "readingType": "onyomi",
+        "reading": "キュウ",
+        "items": [
+          {
+            "word": "請求",
+            "readingHira": "せいきゅう",
+            "rubyNotation": "[請求]{せいきゅう}",
+            "sinoVietnamese": "THỈNH CẦU",
+            "meaningVi": "Yêu cầu thanh toán",
+            "jlptLevel": "N3",
+            "clozePrompt": "請 [ ? ]",
+            "vocabId": "vocab-seikyuu"
+          }
+        ]
+      }
+    ],
+    "kanjiVg": {
+      "char": "求",
+      "unicodeHex": "06c42",
+      "viewBoxSize": 109,
+      "strokeCount": 7,
+      "strokes": [
+        {
+          "svgPath": "M22.5,37.4L86.5,37.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M54.5,17.2L54.5,92.6L42.0,83.4",
+          "hasHaneHook": true,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M27.8,50.3C34.0,55.8 39.4,60.4 42.9,65.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M22.5,83.4C32.2,76.1 41.1,68.7 48.3,61.4",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M83.0,46.6C75.9,53.1 67.8,58.6 60.7,63.2",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M59.0,61.4C70.5,72.4 81.2,81.6 91.0,89.0",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        },
+        {
+          "svgPath": "M70.5,20.9C75.9,24.6 80.3,28.2 83.9,31.9",
+          "hasHaneHook": false,
+          "partGroup": "radical"
+        }
+      ]
+    },
+    "phoneticFamily": {
+      "clusterId": "cluster-kyuu",
+      "phoneticRoot": "求",
+      "rootSinoVi": "CẦU",
+      "primaryOnyomi": "キュウ",
+      "ruleSummaryVi": "Họ Thanh phù 求 (CẦU): phụ âm C- + vần -ÂU chuyển đều sang âm On キュウ!",
+      "siblingChars": [
+        "求"
+      ]
+    }
+  }
+]

@@ -1,0 +1,520 @@
+<script lang="ts">
+	import {
+		ArrowRight,
+		BookOpen,
+		BrainCircuit,
+		ChevronLeft,
+		ChevronRight,
+		Lightbulb,
+		Newspaper,
+		PenTool,
+		Play,
+		Search,
+		Sparkles
+	} from '@lucide/svelte';
+	import { resolve } from '$app/paths';
+	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
+	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
+	import { aiDrawer } from '$runes/ai-drawer.svelte';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
+
+	const statsResource = useDashboardLearningStats();
+	const stats = $derived(statsResource.current);
+
+	const targetJlpt = $derived(uiPrefs.targetJlpt || stats.targetJlpt || 'N3');
+	const totalDueToday = $derived(
+		(stats.dueCount ?? 0) + (stats.ghostCount ?? 0) + (stats.blindKanjiDueCount ?? 0)
+	);
+
+	const vocabPct = $derived(
+		Math.min(
+			100,
+			Math.round(((stats.vocabMasteredCount || 1) / Math.max(stats.vocabTotalTarget || 100, 1)) * 100)
+		)
+	);
+
+	const kanjiPct = $derived(
+		Math.min(
+			100,
+			Math.round(((stats.kanjiPracticedCount || 1) / Math.max(stats.kanjiTotalTarget || 80, 1)) * 100)
+		)
+	);
+
+	interface MistakeTip {
+		id: string;
+		badge: string;
+		title: string;
+		wrongRuby: string;
+		rightRuby: string;
+		explanationVi: string;
+		aiTargetText: string;
+	}
+
+	const DAILY_TIPS: MistakeTip[] = [
+		{
+			id: 'tip-benkyou-narau',
+			badge: 'Từ vựng dễ nhầm N5–N4',
+			title: 'Phân biệt 勉強する (Tự học bài) và 習う (Thọ giáo kỹ năng từ thầy cô)',
+			wrongRuby: '× [先生]{せんせい}にピアノを[勉強]{べんきょう}しました。',
+			rightRuby: '○ [先生]{せんせい}にピアノを[習]{なら}いました。',
+			explanationVi:
+				'Khi học một kỹ năng thực hành (nhạc cụ, bơi lội, trà đạo) có người hướng dẫn trực tiếp, tiếng Nhật dùng 習う (TẬP). 勉強する (MIỄN CƯỜNG) dùng cho tự ôn bài hoặc nghiên cứu kiến thức.',
+			aiTargetText: '勉強する と 習う と 学ぶ の違い'
+		},
+		{
+			id: 'tip-matsu-motsu',
+			badge: 'Cặp Kanji sinh đôi N4',
+			title: 'Đừng nhầm bộ Xích 彳 của 待 (ĐÃI - Chờ đợi) với bộ Thủ 扌 của 持 (TRÌ - Cầm nắm)',
+			wrongRuby: '× バス[停]{てい}で[友達]{ともだち}を[持]{ま}っています。',
+			rightRuby: '○ バス[停]{てい}で[友達]{ともだち}を[待]{ま}っています。',
+			explanationVi:
+				'待 có bộ Xích (彳 - bước chân dừng lại trên đường để CHỜ ĐỢI). 持 có bộ Thủ (扌 - bàn tay CẦM NẮM đồ vật). Cả hai đều ghép với thanh phù 寺 (TỰ).',
+			aiTargetText: '待 と 持 の見分け方'
+		},
+		{
+			id: 'tip-okagede-seide',
+			badge: 'Ngữ pháp N3',
+			title: '〜おかげで (Nhờ có...) chỉ đi với kết quả tích cực; kết quả xấu phải dùng 〜せいで',
+			wrongRuby: '× [風邪]{かぜ}のおかげで、[試験]{しけん}に[落]{お}ちてしまった。',
+			rightRuby: '○ [風邪]{かぜ}のせいで、[試験]{しけん}に[落]{お}ちてしまった。',
+			explanationVi:
+				'Dùng 〜おかげで cho chuyện buồn/thất bại sẽ mang sắc thái mỉa mai châm biếm trong tiếng Nhật. Khi nêu nguyên nhân dẫn tới hậu quả không mong muốn, hãy dùng 〜せいで.',
+			aiTargetText: '〜おかげで と 〜せいで の使い分け'
+		}
+	];
+
+	let tipIdx = $state(0);
+	const currentTip = $derived(DAILY_TIPS[tipIdx % DAILY_TIPS.length]);
+
+	function nextTip() {
+		tipIdx = (tipIdx + 1) % DAILY_TIPS.length;
+	}
+
+	function prevTip() {
+		tipIdx = (tipIdx - 1 + DAILY_TIPS.length) % DAILY_TIPS.length;
+	}
+</script>
+
+<svelte:head>
+	<title>Duro — Bảng Học Tập & Từ Điển Tiếng Nhật Chống Quên Thông Minh</title>
+</svelte:head>
+
+<div class="space-y-6">
+	<!-- 1. Figma Warm Honey-Yellow Hero Banner (Strict #1C1917 Dark Text on Yellow!) -->
+	<section
+		style="background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 62%, #FACC15 100%);"
+		class="relative overflow-hidden rounded-[20px] border border-brand-yellow/45 p-5 text-text-on-yellow shadow-[var(--shadow-card)] sm:p-6"
+	>
+		<div class="relative z-10 max-w-2xl">
+			<div class="inline-flex items-center gap-2 rounded-full border border-text-primary/15 bg-bg-surface/80 px-3 py-1 text-xs font-extrabold text-text-on-yellow">
+				<span>LỘ TRÌNH CHỐNG QUÊN HÔM NAY</span>
+				<span>·</span>
+				<span>MỤC TIÊU JLPT {targetJlpt}</span>
+			</div>
+
+			<h1 class="mt-3 text-xl font-extrabold tracking-tight text-text-on-yellow sm:text-2xl">
+				15 Phút Chống Quên Hôm Nay — Đừng để kiến thức rơi rụng!
+			</h1>
+
+			<p class="mt-1.5 text-sm font-medium text-text-on-yellow/90 leading-relaxed">
+				{#if totalDueToday > 0}
+					Bạn có <strong>{totalDueToday} mục</strong> đang tiến gần ngưỡng quên (70% Ôn FSRS · 20%
+					Sửa lỗi Ghost · 10% Chép mù Kanji Genkouyoushi).
+				{:else}
+					Tuyệt vời! Bạn đã hoàn thành sạch hàng đợi ôn tập hôm nay. Hãy khám phá từ mới hoặc luyện viết Kanji nhé!
+				{/if}
+			</p>
+
+			<div class="mt-4 flex flex-wrap items-center gap-3">
+				<a
+					href={resolve('/study')}
+					class="inline-flex items-center gap-2 rounded-full bg-text-primary px-5 py-2.5 text-sm font-extrabold text-bg-canvas shadow-sm transition-transform hover:-translate-y-0.5"
+				>
+					<Play class="h-4 w-4 fill-current" />
+					Bắt đầu 15 phút chống quên
+				</a>
+
+				<a
+					href={resolve('/search')}
+					class="inline-flex items-center gap-1.5 rounded-full border border-text-primary/25 bg-bg-surface/85 px-4 py-2.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-bg-surface"
+				>
+					<Search class="h-3.5 w-3.5" />
+					Không gian Tra cứu 5 Tab
+				</a>
+			</div>
+		</div>
+
+		<!-- Subtle decorative Kanji watermark in dark ink at 7% opacity -->
+		<span
+			aria-hidden="true"
+			class="pointer-events-none absolute -right-3 -bottom-6 select-none font-jp text-[128px] font-extrabold text-text-primary/[0.07]"
+		>
+			強
+		</span>
+	</section>
+
+	<!-- 2. Strip of 3 Stat Cards -->
+	<section aria-label="Chỉ số học tập cốt lõi" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+		<!-- Stat Card 1: JLPT Vocab & Grammar -->
+		<a
+			href={resolve('/study/notebooks')}
+			class="group rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
+		>
+			<div class="flex items-center justify-between">
+				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow">
+					<BookOpen class="h-4 w-4" />
+				</span>
+				<span class="rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-bold text-text-primary">
+					JLPT {targetJlpt}
+				</span>
+			</div>
+			<p class="mt-3 text-xs font-semibold text-text-secondary">Từ & Ngữ pháp JLPT</p>
+			<div class="mt-0.5 flex items-baseline justify-between">
+				<span class="text-lg font-extrabold text-text-primary">
+					{stats.vocabMasteredCount} / {stats.vocabTotalTarget}
+				</span>
+				<span class="text-xs font-bold text-brand-yellow-text">{vocabPct}%</span>
+			</div>
+			<div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
+				<div
+					style="width: {vocabPct}%"
+					class="h-full rounded-full bg-brand-yellow transition-all duration-500"
+				></div>
+			</div>
+		</a>
+
+		<!-- Stat Card 2: Kanji Genkouyoushi Copybook -->
+		<a
+			href={resolve('/kanji-studio')}
+			class="group rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
+		>
+			<div class="flex items-center justify-between">
+				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow">
+					<PenTool class="h-4 w-4" />
+				</span>
+				<span class="rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-bold text-text-primary">
+					Genkouyoushi
+				</span>
+			</div>
+			<p class="mt-3 text-xs font-semibold text-text-secondary">Vở tập chép Kanji</p>
+			<div class="mt-0.5 flex items-baseline justify-between">
+				<span class="text-lg font-extrabold text-text-primary">
+					{stats.kanjiPracticedCount} / {stats.kanjiTotalTarget} chữ
+				</span>
+				<span class="text-xs font-bold text-brand-yellow-text">{kanjiPct}%</span>
+			</div>
+			<div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
+				<div
+					style="width: {kanjiPct}%"
+					class="h-full rounded-full bg-brand-yellow transition-all duration-500"
+				></div>
+			</div>
+		</a>
+
+		<!-- Stat Card 3: FSRS Memory Retention -->
+		<a
+			href={resolve('/study')}
+			class="group rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
+		>
+			<div class="flex items-center justify-between">
+				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-success-bg text-success-fg">
+					<BrainCircuit class="h-4 w-4" />
+				</span>
+				<span class="rounded-full bg-success-bg px-2.5 py-0.5 text-xs font-bold text-success-fg">
+					FSRS v5
+				</span>
+			</div>
+			<p class="mt-3 text-xs font-semibold text-text-secondary">Độ bền trí nhớ FSRS</p>
+			<div class="mt-0.5 flex items-baseline justify-between">
+				<span class="text-lg font-extrabold text-text-primary">{stats.retentionPct}%</span>
+				<span class="text-xs font-semibold text-text-secondary">
+					Mục tiêu {Math.round(uiPrefs.fsrsRetention * 100)}%
+				</span>
+			</div>
+			<div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
+				<div
+					style="width: {Math.min(100, stats.retentionPct)}%"
+					class="h-full rounded-full bg-success-fg transition-all duration-500"
+				></div>
+			</div>
+		</a>
+	</section>
+
+	<!-- 3. Figma "Continue Watching" -> "Tiếp tục lộ trình đang học" (3 Cards with 6px Slim Progress Bar) -->
+	<section>
+		<div class="flex items-center justify-between">
+			<h2 class="text-base font-extrabold text-text-primary">Tiếp tục lộ trình đang học</h2>
+			<a
+				href={resolve('/study/knowledge-graph')}
+				class="inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-text hover:underline"
+			>
+				Bản đồ tổng thể
+				<ArrowRight class="h-3.5 w-3.5" />
+			</a>
+		</div>
+
+		<div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
+			<!-- Active Path Card 1 -->
+			<a
+				href={resolve('/study/knowledge-graph')}
+				class="flex flex-col justify-between rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-brand-yellow"
+			>
+				<div>
+					<span
+						class="inline-block rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow"
+					>
+						{targetJlpt} · MA TRẬN NGỮ PHÁP
+					</span>
+					<h3 class="mt-2.5 font-jp text-sm font-bold text-text-primary leading-snug">
+						Phân biệt 4 mẫu điều kiện: 〜たら, 〜ば, 〜と, 〜なら
+					</h3>
+					<p class="mt-1 text-xs text-text-secondary">
+						Soi rõ khi nào được dùng mệnh lệnh & rủ rê ở vế sau.
+					</p>
+				</div>
+
+				<div class="mt-4">
+					<div class="flex items-center justify-between text-[11px] font-semibold text-text-secondary">
+						<span>6 / 8 mẫu hoàn tất</span>
+						<span class="font-bold text-text-primary">75%</span>
+					</div>
+					<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
+						<div class="h-full w-3/4 rounded-full bg-brand-yellow"></div>
+					</div>
+				</div>
+			</a>
+
+			<!-- Active Path Card 2 -->
+			<a
+				href={resolve('/kanji-studio?kanji=%E9%9D%92,%E6%B8%85,%E6%99%B4,%E7%B2%BE')}
+				class="flex flex-col justify-between rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-brand-yellow"
+			>
+				<div>
+					<span
+						class="inline-block rounded-full border border-border-strong bg-bg-subtle px-2.5 py-0.5 text-[11px] font-extrabold text-text-primary"
+					>
+						VỞ CHÉP GENKOUYOUSHI
+					</span>
+					<h3 class="mt-2.5 text-sm font-bold text-text-primary leading-snug">
+						Họ Thanh phù [青] THANH → Âm On セイ (青 · 清 · 晴 · 精)
+					</h3>
+					<p class="mt-1 text-xs text-text-secondary">
+						Đang ở Giai đoạn 2–3: Rèn chép mù từ ghép khuyết chữ.
+					</p>
+				</div>
+
+				<div class="mt-4">
+					<div class="flex items-center justify-between text-[11px] font-semibold text-text-secondary">
+						<span>6 / 10 ô chuẩn nét</span>
+						<span class="font-bold text-text-primary">60%</span>
+					</div>
+					<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
+						<div class="h-full w-3/5 rounded-full bg-brand-yellow"></div>
+					</div>
+				</div>
+			</a>
+
+			<!-- Active Path Card 3 -->
+			<a
+				href={resolve('/reading')}
+				class="flex flex-col justify-between rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-brand-yellow"
+			>
+				<div>
+					<span
+						class="inline-flex items-center gap-1 rounded-full bg-[var(--color-jlpt-n4-bg)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--color-jlpt-n4-fg)]"
+					>
+						<Newspaper class="h-3 w-3" />
+						ĐỌC BÁO DỄ N5–N4
+					</span>
+					<h3 class="mt-2.5 text-sm font-bold text-text-primary leading-snug">
+						Duro Easy News: Luyện đọc Furigana & Shadowing từng câu
+					</h3>
+					<p class="mt-1 text-xs text-text-secondary">
+						Nghe giọng Nhật 0.75x–1.25x & chạm từ lưu thẳng vào SRS.
+					</p>
+				</div>
+
+				<div class="mt-4">
+					<div class="flex items-center justify-between text-[11px] font-semibold text-text-secondary">
+						<span>Đang đọc bài 2</span>
+						<span class="font-bold text-text-primary">45%</span>
+					</div>
+					<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
+						<div class="h-full w-[45%] rounded-full bg-brand-yellow"></div>
+					</div>
+				</div>
+			</a>
+		</div>
+	</section>
+
+	<!-- 4. Daily Mistake-Prevention Tip Block -->
+	<section
+		class="rounded-2xl border border-brand-yellow/45 bg-bg-yellow-tint/45 p-5 shadow-[var(--shadow-card)]"
+	>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<div class="flex items-center gap-2">
+				<span
+					class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand-yellow text-text-on-yellow"
+				>
+					<Lightbulb class="h-4 w-4" />
+				</span>
+				<div>
+					<span class="text-[11px] font-extrabold tracking-wide text-text-secondary uppercase">
+						Mẹo tránh lỗi sai tiếng Nhật mỗi ngày · {currentTip.badge}
+					</span>
+					<h2 class="text-sm font-extrabold text-text-primary">{currentTip.title}</h2>
+				</div>
+			</div>
+
+			<div class="flex items-center gap-1.5">
+				<button
+					type="button"
+					onclick={prevTip}
+					class="rounded-lg border border-border-strong bg-bg-surface p-1.5 text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
+					aria-label="Mẹo trước"
+				>
+					<ChevronLeft class="h-4 w-4" />
+				</button>
+				<button
+					type="button"
+					onclick={nextTip}
+					class="rounded-lg border border-border-strong bg-bg-surface p-1.5 text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
+					aria-label="Mẹo tiếp theo"
+				>
+					<ChevronRight class="h-4 w-4" />
+				</button>
+			</div>
+		</div>
+
+		<div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+			<div class="rounded-xl border border-error-fg/20 bg-error-bg/55 px-3.5 py-2.5">
+				<p class="jp-prose-ruby text-sm font-semibold text-error-fg leading-[2.0]">
+					<StreamingRubyText text={currentTip.wrongRuby} />
+				</p>
+			</div>
+			<div class="rounded-xl border border-success-fg/25 bg-success-bg/65 px-3.5 py-2.5">
+				<p class="jp-prose-ruby text-sm font-semibold text-success-fg leading-[2.0]">
+					<StreamingRubyText text={currentTip.rightRuby} />
+				</p>
+			</div>
+		</div>
+
+		<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+			<p class="flex-1 text-xs font-medium text-text-primary leading-relaxed">
+				{currentTip.explanationVi}
+			</p>
+			<button
+				type="button"
+				onclick={() =>
+					aiDrawer.openExplain({
+						mode: 'micro_tutor',
+						targetType: 'grammar',
+						targetText: currentTip.aiTargetText,
+						userJlptLevel: targetJlpt
+					})}
+				class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-yellow bg-brand-yellow px-3.5 py-1.5 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
+			>
+				<Sparkles class="h-3.5 w-3.5" />
+				Hỏi Duro AI thêm ví dụ
+			</button>
+		</div>
+	</section>
+
+	<!-- 5. Figma Clean Structured Table: "Vừa tra cứu & Ghi nhớ gần đây" -->
+	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
+		<div class="flex items-center justify-between">
+			<h2 class="text-base font-extrabold text-text-primary">Vừa tra cứu & Ghi nhớ gần đây</h2>
+			<a href={resolve('/study/notebooks')} class="text-xs font-bold text-brand-yellow-text hover:underline">
+				Mở Sổ tay →
+			</a>
+		</div>
+
+		<div class="mt-3 overflow-x-auto">
+			<table class="w-full text-left text-sm">
+				<thead>
+					<tr class="border-b border-border-default text-[11px] font-bold tracking-wide text-text-muted uppercase">
+						<th class="pb-2.5 pr-4">Mục từ / Cách đọc</th>
+						<th class="pb-2.5 pr-4">Phân loại</th>
+						<th class="pb-2.5 pr-4">Âm Hán Việt & Nghĩa</th>
+						<th class="pb-2.5 text-right">Thao tác nhanh</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-border-default">
+					{#each stats.recentItems.slice(0, 6) as item (`${item.targetType}:${item.targetId}`)}
+						{@const recentTab =
+							item.targetType === 'kanji'
+								? 'kanji'
+								: item.targetType === 'grammar'
+									? 'grammar'
+									: 'vocab'}
+						{@const recentKanjiCsv = Array.from(item.headword)
+							.filter((c) => /[\u4e00-\u9fff]/.test(c))
+							.join(',')}
+						<tr class="transition-colors hover:bg-bg-canvas">
+							<td class="py-3 pr-4">
+								<a
+									href={resolve(`/search?q=${encodeURIComponent(item.headword)}&tab=${recentTab}`)}
+									class="font-jp font-bold text-text-primary hover:text-brand-yellow-text"
+								>
+									{item.headword}
+								</a>
+								{#if item.reading && item.reading !== item.headword}
+									<span class="ml-1.5 font-jp text-xs text-text-secondary">({item.reading})</span>
+								{/if}
+							</td>
+
+							<td class="py-3 pr-4">
+								<span
+									class="inline-flex items-center rounded-full border border-border-default bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-primary"
+								>
+									{item.jlptLevel ? `${item.jlptLevel} · ` : ''}{item.targetType === 'kanji'
+										? 'Hán tự'
+										: item.targetType === 'grammar'
+											? 'Ngữ pháp'
+											: 'Từ vựng'}
+								</span>
+							</td>
+
+							<td class="py-3 pr-4 text-xs text-text-secondary">
+								{#if item.sinoVi}
+									<strong data-hanviet-badge class="mr-1 text-text-primary uppercase">
+										{item.sinoVi} ·
+									</strong>
+								{/if}
+								{item.meaningVi}
+							</td>
+
+							<td class="py-3 text-right">
+								<div class="inline-flex items-center justify-end gap-1.5">
+									{#if recentKanjiCsv}
+										<a
+											href={resolve(`/kanji-studio?kanji=${encodeURIComponent(recentKanjiCsv)}`)}
+											class="rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
+											title="Tập chép chữ Hán"
+										>
+											✍️ Chép
+										</a>
+									{/if}
+									<button
+										type="button"
+										onclick={() =>
+											aiDrawer.openExplain({
+												mode: 'micro_tutor',
+												targetType: item.targetType,
+												targetId: item.targetId,
+												targetText: item.headword,
+												userJlptLevel: targetJlpt
+											})}
+										class="rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-1 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
+									>
+										✨ AI
+									</button>
+								</div>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</section>
+</div>
