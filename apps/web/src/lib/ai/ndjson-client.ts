@@ -139,10 +139,11 @@ async function postNdjsonWithRetry(
 
 			// Gateway / proxy down (502/503/504/404 when Go server is offline in standalone UI run)
 			if (res.status === 502 || res.status === 503 || res.status === 504 || res.status === 404) {
+				await res.body?.cancel().catch(() => {});
 				continue;
 			}
 
-			// Structured RFC 9457 Problem Details (e.g. 429 quota exceeded, 413 payload too large, 400 validation)
+			// Structured RFC 9457 Problem Details from Duro Go API (e.g. 429 quota, 413 payload too large, 400 validation)
 			const contentType = res.headers.get('content-type') ?? '';
 			if (contentType.includes('json')) {
 				const problem = (await res.json()) as Partial<ProblemDetail>;
@@ -157,7 +158,14 @@ async function postNdjsonWithRetry(
 				return 'ok';
 			}
 
+			// Non-JSON 403/405 indicates a static host / forward proxy without the Go API attached -> fall back to client tutor
+			if (res.status === 403 || res.status === 405) {
+				await res.body?.cancel().catch(() => {});
+				continue;
+			}
+
 			if (res.status >= 400 && res.status < 500) {
+				await res.body?.cancel().catch(() => {});
 				onEvent({
 					type: 'error',
 					errorCode: `HTTP_${res.status}`,
