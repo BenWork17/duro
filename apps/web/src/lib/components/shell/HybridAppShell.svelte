@@ -1,11 +1,36 @@
+<script module lang="ts">
+	/**
+	 * Strips SvelteKit's configured `base` prefix (e.g. `/duro` on GitHub Pages)
+	 * and trailing slashes so route matching works identically across `/` and `/duro`.
+	 */
+	export function stripBasePath(pathname: string, basePath: string): string {
+		const cleanBase =
+			basePath && basePath.startsWith('/') && basePath !== '/'
+				? basePath.replace(/\/+$/, '')
+				: '';
+		let rest = pathname || '/';
+		if (cleanBase && (rest === cleanBase || rest.startsWith(`${cleanBase}/`))) {
+			rest = rest.slice(cleanBase.length) || '/';
+		}
+		if (rest.length > 1 && rest.endsWith('/')) {
+			rest = rest.replace(/\/+$/, '');
+		}
+		return rest || '/';
+	}
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { browser } from '$app/environment';
+	import { base } from '$app/paths';
+	import { page } from '$app/state';
 	import AiSenseiDrawer from '$components/ai/AiSenseiDrawer.svelte';
 	import QuickLookupPopover from '$components/dictionary/QuickLookupPopover.svelte';
 	import AdaptiveRightRail from '$components/shell/AdaptiveRightRail.svelte';
 	import LeftNavRail from '$components/shell/LeftNavRail.svelte';
 	import MobileBottomNav from '$components/shell/MobileBottomNav.svelte';
 	import StickyOmniSearch from '$components/shell/StickyOmniSearch.svelte';
+	import { authStore } from '$runes/auth-sync.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 
@@ -14,6 +39,17 @@
 	}
 
 	let { children }: Props = $props();
+
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
+	const isWideAdminStage = $derived(
+		currentPath === '/admin' || currentPath.startsWith('/admin/')
+	);
+
+	$effect(() => {
+		if (browser) {
+			void authStore.init();
+		}
+	});
 
 	function handleShellKeydown(e: KeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -52,7 +88,11 @@
 	<div class="flex min-w-0 flex-1 flex-col pb-20 md:pb-6">
 		<StickyOmniSearch />
 
-		<main class="mx-auto w-full max-w-5xl flex-1 px-3 py-5 sm:px-6">
+		<main
+			class="mx-auto w-full flex-1 px-3 py-5 sm:px-6 {isWideAdminStage
+				? 'max-w-6xl'
+				: 'max-w-5xl'}"
+		>
 			{@render children()}
 		</main>
 	</div>

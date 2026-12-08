@@ -7,7 +7,8 @@
 		Sparkles
 	} from '@lucide/svelte';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
+	import { base, resolve } from '$app/paths';
+	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import type { Component } from 'svelte';
 
@@ -23,6 +24,7 @@
 
 	const stats = useDashboardLearningStats();
 	const dueBadge = $derived((stats.current?.dueCount ?? 0) + (stats.current?.ghostCount ?? 0));
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
 
 	const ITEMS: BottomItem[] = [
 		{ href: '/', label: 'Tổng quan', icon: LayoutDashboard, exact: true },
@@ -44,7 +46,7 @@
 >
 	<ul class="grid h-16 grid-cols-5 items-center px-1">
 		{#each ITEMS as item (item.href)}
-			{@const active = isActive(item, page.url.pathname)}
+			{@const active = isActive(item, currentPath)}
 			{@const Icon = item.icon}
 			<li class="flex justify-center">
 				<a

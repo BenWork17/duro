@@ -2,6 +2,8 @@
 // between apps/api (Go 1.24) and apps/web (Svelte 5 src/lib/types/contracts.ts).
 package contracts
 
+import "encoding/json"
+
 // =============================================================================
 // 1. Ruby & Furigana Primitives
 // =============================================================================
@@ -529,11 +531,12 @@ type JlptExam struct {
 // =============================================================================
 
 type HealthStatusResponse struct {
-	Status        string `json:"status"`
-	Version       string `json:"version"`
-	AIBackendMode string `json:"aiBackendMode"`
-	DictReady     bool   `json:"dictReady"`
-	TokenizerReady bool  `json:"tokenizerReady"`
+	Status         string `json:"status"`
+	Version        string `json:"version"`
+	AIBackendMode  string `json:"aiBackendMode"`
+	DictReady      bool   `json:"dictReady"`
+	TokenizerReady bool   `json:"tokenizerReady"`
+	AuthReady      bool   `json:"authReady"`
 }
 
 type ProblemDetail struct {
@@ -545,3 +548,342 @@ type ProblemDetail struct {
 	RetryAfterSeconds int    `json:"retryAfterSeconds,omitempty"`
 	RequestID         string `json:"requestId,omitempty"`
 }
+
+// =============================================================================
+// 10. Auth & Google OAuth 2.0 PKCE Contracts
+// =============================================================================
+
+type AuthUser struct {
+	ID              string   `json:"id"`
+	Email           string   `json:"email"`
+	DisplayName     string   `json:"displayName"`
+	AvatarURL       string   `json:"avatarUrl,omitempty"`
+	Role            string   `json:"role"`            // "user" | "admin"
+	Status          string   `json:"status"`          // "active" | "suspended"
+	TargetJlptLevel string   `json:"targetJlptLevel"` // "N5".."N1"
+	AuthProviders   []string `json:"authProviders"`   // ["password"] | ["google"] | ["demo"]
+	EmailVerified   bool     `json:"emailVerified"`
+	LastLoginAt     string   `json:"lastLoginAt,omitempty"`
+	LastSyncAt      string   `json:"lastSyncAt,omitempty"`
+	SyncSeq         int64    `json:"syncSeq"`
+	CreatedAt       string   `json:"createdAt"`
+	UpdatedAt       string   `json:"updatedAt"`
+}
+
+type GoogleOAuthStatusResponse struct {
+	Enabled    bool   `json:"enabled"`
+	Configured bool   `json:"configured"`
+	Provider   string `json:"provider"` // "google"
+	ReasonVi   string `json:"reasonVi,omitempty"`
+}
+
+type AuthPublicConfigResponse struct {
+	AuthMode          string                    `json:"authMode"` // "cloud_api"
+	PasswordMinLength int                       `json:"passwordMinLength"`
+	GoogleOAuth       GoogleOAuthStatusResponse `json:"googleOAuth"`
+	DemoAdminEnabled  bool                      `json:"demoAdminEnabled"`
+	DemoAdminEmail    string                    `json:"demoAdminEmail,omitempty"`
+}
+
+// AuthSessionStatusResponse is returned with 200 OK by GET /api/v1/auth/session
+// for both authenticated users and anonymous Guests (user: null) so App Shell boot
+// never triggers HTTP 401 errors in browser consoles or E2E runtime monitors.
+type AuthSessionStatusResponse struct {
+	Authenticated      bool                      `json:"authenticated"`
+	User               *AuthUser                 `json:"user"`
+	SessionExpiresAt   string                    `json:"sessionExpiresAt,omitempty"`
+	AuthMode           string                    `json:"authMode"` // "cloud_api"
+	PasswordMinLength  int                       `json:"passwordMinLength"`
+	GoogleOAuth        GoogleOAuthStatusResponse `json:"googleOAuth"`
+	GoogleOAuthEnabled bool                      `json:"googleOAuthEnabled"`
+	DemoAdminAvailable bool                      `json:"demoAdminAvailable"`
+	DemoAdminEnabled   bool                      `json:"demoAdminEnabled"`
+	DemoAdminEmail     string                    `json:"demoAdminEmail,omitempty"`
+}
+
+type AuthRegisterRequest struct {
+	Email           string `json:"email"`
+	Password        string `json:"password"`
+	DisplayName     string `json:"displayName"`
+	TargetJlptLevel string `json:"targetJlptLevel,omitempty"`
+}
+
+type AuthLoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type AuthUpdateProfileRequest struct {
+	DisplayName     *string `json:"displayName,omitempty"`
+	TargetJlptLevel *string `json:"targetJlptLevel,omitempty"`
+	AvatarURL       *string `json:"avatarUrl,omitempty"`
+}
+
+type AuthChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword"`
+	NewPassword     string `json:"newPassword"`
+}
+
+type AuthOAuthExchangeRequest struct {
+	Ticket string `json:"ticket"`
+}
+
+type AuthSessionResponse struct {
+	User         AuthUser `json:"user"`
+	SessionToken string   `json:"sessionToken"`
+	ExpiresAt    string   `json:"expiresAt"`
+}
+
+type AuthMeResponse struct {
+	User             AuthUser `json:"user"`
+	SessionExpiresAt string   `json:"sessionExpiresAt"`
+}
+
+// =============================================================================
+// 11. 2-Way Cloud Sync & Guest Merge Contracts
+// =============================================================================
+
+type MasteryVisualCounts struct {
+	Unseen     int `json:"unseen"`
+	Learning   int `json:"learning"`
+	Memorizing int `json:"memorizing"`
+	FadingDue  int `json:"fading_due"`
+	Mastered   int `json:"mastered"`
+}
+
+type UserStudySummary struct {
+	TotalCards         int                 `json:"totalCards"`
+	NewCards           int                 `json:"newCards"`
+	LearningCards      int                 `json:"learningCards"`
+	YoungCards         int                 `json:"youngCards"`
+	MatureCards        int                 `json:"matureCards"`
+	MasteredCards      int                 `json:"masteredCards"`
+	DueCards           int                 `json:"dueCards"`
+	LeechCards         int                 `json:"leechCards"`
+	RetentionPct       int                 `json:"retentionPct"`
+	MasteryCounts      MasteryVisualCounts `json:"masteryCounts"`
+	NotebooksCount     int                 `json:"notebooksCount"`
+	NotebookItemsCount int                 `json:"notebookItemsCount"`
+	KanjiSessionsCount int                 `json:"kanjiSessionsCount"`
+	KanjiAvgAccuracy   float64             `json:"kanjiAvgAccuracy"`
+	JlptAttemptsCount  int                 `json:"jlptAttemptsCount"`
+	JlptBestScore      int                 `json:"jlptBestScore"`
+	StreakDays         int                 `json:"streakDays"`
+	LastStudyDateLocal string              `json:"lastStudyDateLocal,omitempty"`
+	TotalStudySeconds  int                 `json:"totalStudySeconds"`
+	UpdatedAt          string              `json:"updatedAt"`
+}
+
+type SyncPayload struct {
+	SrsCards        []json.RawMessage `json:"srsCards,omitempty"`
+	Notebooks       []json.RawMessage `json:"notebooks,omitempty"`
+	NotebookItems   []json.RawMessage `json:"notebookItems,omitempty"`
+	KanjiCopyLogs   []json.RawMessage `json:"kanjiCopyLogs,omitempty"`
+	ExamAttempts    []json.RawMessage `json:"examAttempts,omitempty"`
+	DailyStats      []json.RawMessage `json:"dailyStats,omitempty"`
+	UIPrefs         *json.RawMessage  `json:"uiPrefs,omitempty"`
+	SrsReviewLogs   []json.RawMessage `json:"srsReviewLogs,omitempty"`
+	GhostReviews    []json.RawMessage `json:"ghostReviews,omitempty"`
+	ErrorBank       []json.RawMessage `json:"errorBank,omitempty"`
+	ReadingProgress []json.RawMessage `json:"readingProgress,omitempty"`
+}
+
+type SyncRequest struct {
+	SinceSeq     int64       `json:"sinceSeq"`
+	IsGuestMerge bool        `json:"isGuestMerge,omitempty"`
+	DeviceID     string      `json:"deviceId,omitempty"`
+	Changes      SyncPayload `json:"changes"`
+}
+
+type SyncResponse struct {
+	ServerSeq      int64            `json:"serverSeq"`
+	SyncedAt       string           `json:"syncedAt"`
+	AcceptedCounts map[string]int   `json:"acceptedCounts"`
+	ConflictCount  int              `json:"conflictCount"`
+	RemoteChanges  SyncPayload      `json:"remoteChanges"`
+	Summary        UserStudySummary `json:"summary"`
+}
+
+type SyncPullResponse struct {
+	ServerSeq int64            `json:"serverSeq"`
+	HasMore   bool             `json:"hasMore"`
+	SyncedAt  string           `json:"syncedAt"`
+	Payload   SyncPayload      `json:"payload"`
+	Summary   UserStudySummary `json:"summary"`
+}
+
+// =============================================================================
+// 12. Admin User Management, Progress Inspection & Audit Contracts
+// =============================================================================
+
+type AdminFsrsDistribution struct {
+	NewCards      int `json:"newCards"`
+	LearningCards int `json:"learningCards"`
+	YoungCards    int `json:"youngCards"`
+	MatureCards   int `json:"matureCards"`
+	MasteredCards int `json:"masteredCards"`
+	LeechCards    int `json:"leechCards"`
+}
+
+type AdminRoleStatusBreakdown struct {
+	ActiveUsers    int `json:"activeUsers"`
+	SuspendedUsers int `json:"suspendedUsers"`
+	AdminUsers     int `json:"adminUsers"`
+	LearnerUsers   int `json:"learnerUsers"`
+}
+
+type AdminOverview struct {
+	Mode                   string                    `json:"mode"` // "cloud_api"
+	TotalUsers             int                       `json:"totalUsers"`
+	ActiveUsers7d          int                       `json:"activeUsers7d"`
+	NewRegistrations7d     int                       `json:"newRegistrations7d"`
+	ActiveAccountsCount    int                       `json:"activeAccountsCount"`
+	SuspendedUsersCount    int                       `json:"suspendedUsersCount"`
+	AdminUsersCount        int                       `json:"adminUsersCount"`
+	LearnerUsersCount      int                       `json:"learnerUsersCount"`
+	TotalSyncedSrsCards    int                       `json:"totalSyncedSrsCards"`
+	TotalSyncedNotebooks   int                       `json:"totalSyncedNotebooks"`
+	TotalKanjiCopySessions int                       `json:"totalKanjiCopySessions"`
+	TotalJlptAttempts      int                       `json:"totalJlptAttempts"`
+	MasteryDistribution    MasteryVisualCounts       `json:"masteryDistribution"`
+	FsrsDistribution       AdminFsrsDistribution     `json:"fsrsDistribution"`
+	JlptDistribution       map[string]int            `json:"jlptDistribution"` // N5..N1 -> count
+	RoleStatusBreakdown    *AdminRoleStatusBreakdown `json:"roleStatusBreakdown,omitempty"`
+	GeneratedAt            string                    `json:"generatedAt"`
+}
+
+type AdminUserListItem struct {
+	AuthUser
+	SuspendedReason string           `json:"suspendedReason,omitempty"`
+	LastActiveAt    string           `json:"lastActiveAt,omitempty"`
+	StudySummary    UserStudySummary `json:"studySummary"`
+}
+
+type AdminUserListResponse struct {
+	Items      []AdminUserListItem `json:"items"`
+	Total      int                 `json:"total"`
+	Page       int                 `json:"page"`
+	PageSize   int                 `json:"pageSize"`
+	TotalPages int                 `json:"totalPages"`
+}
+
+type AdminNotebookSummary struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	ColorTag  string `json:"colorTag"`
+	CardCount int    `json:"cardCount"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+type AdminKanjiLogSummary struct {
+	ID                string  `json:"id"`
+	Kanji             string  `json:"kanji"`
+	Status            string  `json:"status"`
+	CompletedCells    int     `json:"completedCells"`
+	TotalCells        int     `json:"totalCells"`
+	Stage3AvgAccuracy float64 `json:"stage3AvgAccuracy"`
+	UpdatedAt         string  `json:"updatedAt"`
+}
+
+type AdminExamAttemptSummary struct {
+	ID          string `json:"id"`
+	ExamID      string `json:"examId"`
+	ExamTitleVi string `json:"examTitleVi,omitempty"`
+	JlptLevel   string `json:"jlptLevel"`
+	Status      string `json:"status"`
+	TotalScore  int    `json:"totalScore"`
+	MaxScore    int    `json:"maxScore"`
+	Passed      bool   `json:"passed"`
+	SubmittedAt string `json:"submittedAt,omitempty"`
+	UpdatedAt   string `json:"updatedAt"`
+}
+
+type AdminDailyStatPoint struct {
+	StudyDateLocal  string `json:"studyDateLocal"`
+	CompletedCount  int    `json:"completedCount"`
+	CorrectCount    int    `json:"correctCount"`
+	TargetCount     int    `json:"targetCount"`
+	DurationSeconds int    `json:"durationSeconds"`
+}
+
+type AdminSrsCardPreview struct {
+	ID         string  `json:"id"`
+	TargetType string  `json:"targetType"`
+	Headword   string  `json:"headword"`
+	Reading    string  `json:"reading"`
+	MeaningVi  string  `json:"meaningVi"`
+	JlptLevel  string  `json:"jlptLevel,omitempty"`
+	State      int     `json:"state"`
+	Stability  float64 `json:"stability"`
+	Reps       int     `json:"reps"`
+	Lapses     int     `json:"lapses"`
+	IsLeech    bool    `json:"isLeech"`
+	DueAt      string  `json:"dueAt"`
+}
+
+type AdminAuditLogEntry struct {
+	ID           string `json:"id"`
+	ActorUserID  string `json:"actorUserId,omitempty"`
+	ActorName    string `json:"actorName"`
+	ActorEmail   string `json:"actorEmail"`
+	Action       string `json:"action"`
+	TargetUserID string `json:"targetUserId,omitempty"`
+	TargetName   string `json:"targetName"`
+	TargetEmail  string `json:"targetEmail"`
+	SummaryVi    string `json:"summaryVi"`
+	ReasonVi     string `json:"reasonVi,omitempty"`
+	MetadataJSON string `json:"metadataJson,omitempty"`
+	ClientIP     string `json:"clientIp,omitempty"`
+	CreatedAt    string `json:"createdAt"`
+}
+
+type AdminUserDetail struct {
+	User                AdminUserListItem         `json:"user"`
+	ActiveSessionsCount int                       `json:"activeSessionsCount"`
+	MasteryCounts       MasteryVisualCounts       `json:"masteryCounts"`
+	ActiveGhostCount    int                       `json:"activeGhostCount"`
+	ActiveLeechCount    int                       `json:"activeLeechCount"`
+	Notebooks           []AdminNotebookSummary    `json:"notebooks"`
+	RecentCards         []AdminSrsCardPreview     `json:"recentCards"`
+	KanjiCopyLogs       []AdminKanjiLogSummary    `json:"kanjiCopyLogs"`
+	ExamAttempts        []AdminExamAttemptSummary `json:"examAttempts"`
+	DailyStats14d       []AdminDailyStatPoint     `json:"dailyStats14d"`
+	RecentAuditLogs     []AdminAuditLogEntry      `json:"recentAuditLogs"`
+}
+
+type AdminCreateUserRequest struct {
+	Email           string `json:"email"`
+	DisplayName     string `json:"displayName"`
+	Password        string `json:"password"`
+	Role            string `json:"role"` // "user" | "admin"
+	TargetJlptLevel string `json:"targetJlptLevel,omitempty"`
+}
+
+type AdminUpdateUserRequest struct {
+	DisplayName     *string `json:"displayName,omitempty"`
+	TargetJlptLevel *string `json:"targetJlptLevel,omitempty"`
+}
+
+type AdminUpdateRoleRequest struct {
+	Role     string `json:"role"` // "user" | "admin"
+	ReasonVi string `json:"reasonVi,omitempty"`
+}
+
+type AdminUpdateStatusRequest struct {
+	Status   string `json:"status"` // "active" | "suspended"
+	ReasonVi string `json:"reasonVi,omitempty"`
+}
+
+type AdminResetPasswordRequest struct {
+	NewPassword string `json:"newPassword"`
+	ReasonVi    string `json:"reasonVi,omitempty"`
+}
+
+type AdminAuditLogListResponse struct {
+	Items      []AdminAuditLogEntry `json:"items"`
+	Total      int                  `json:"total"`
+	Page       int                  `json:"page"`
+	PageSize   int                  `json:"pageSize"`
+	TotalPages int                  `json:"totalPages"`
+}
+

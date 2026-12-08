@@ -1,9 +1,13 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/BenWork17/duro/apps/api/internal/platform/httpx"
 )
 
 func TestParseDotEnvLineAndFirstFilePrecedence(t *testing.T) {
@@ -63,3 +67,45 @@ func TestParseDotEnvLineAndFirstFilePrecedence(t *testing.T) {
 		t.Fatalf("expected loadDotEnvCandidates to break after first existing env file, but second file was loaded")
 	}
 }
+
+func TestCORSOriginNormalizationAndGitHubPagesPreflight(t *testing.T) {
+	if got := httpx.NormalizeOrigin("https://BenWork17.github.io/duro/"); got != "https://benwork17.github.io" {
+		t.Fatalf("NormalizeOrigin subpath = %q, want https://benwork17.github.io", got)
+	}
+
+	router := httpx.NewRouter(
+		httpx.RouterConfig{
+			AllowedOrigins:    []string{"https://benwork17.github.io/duro/"},
+			AllowLocalOrigins: false,
+			Version:           duroAPIVersion,
+		},
+		nil,
+		httpx.Handlers{
+			Auth: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusOK)
+			}),
+		},
+	)
+
+	preflight := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/session", nil)
+	preflight.Header.Set("Origin", "https://benwork17.github.io")
+	preflight.Header.Set("Access-Control-Request-Method", "POST")
+	preflight.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type, X-Duro-Device-ID")
+	preRec := httptest.NewRecorder()
+	router.ServeHTTP(preRec, preflight)
+
+	if got := preRec.Header().Get("Access-Control-Allow-Origin"); got != "https://benwork17.github.io" {
+		t.Fatalf("Access-Control-Allow-Origin = %q, want https://benwork17.github.io", got)
+	}
+	if got := preRec.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
+		t.Fatalf("Access-Control-Allow-Credentials = %q, want true", got)
+	}
+
+	getReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/session", nil)
+	getRec := httptest.NewRecorder()
+	router.ServeHTTP(getRec, getReq)
+	if cc := getRec.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("Cache-Control on /api/v1/auth/* = %q, want no-store", cc)
+	}
+}
+

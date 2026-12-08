@@ -1,6 +1,24 @@
-import type { JlptLevel, MasteryVisualState } from '$types/contracts';
+import type {
+	AccountStatus,
+	AdminAuditAction,
+	AuthRuntimeMode,
+	JlptLevel,
+	MasteryVisualCounts,
+	MasteryVisualState,
+	UserRole,
+	UserStudySummary
+} from '$types/contracts';
 
-export type { JlptLevel, MasteryVisualState };
+export type {
+	AccountStatus,
+	AdminAuditAction,
+	AuthRuntimeMode,
+	JlptLevel,
+	MasteryVisualCounts,
+	MasteryVisualState,
+	UserRole,
+	UserStudySummary
+};
 
 export type KnowledgeItemType = 'vocab' | 'kanji' | 'grammar';
 
@@ -475,3 +493,117 @@ export interface DashboardLearningStats {
 	weeklyBars: DashboardWeeklyBar[];
 	recentItems: DashboardRecentItem[];
 }
+
+// =============================================================================
+// 14–17. Dexie v3 Local Auth Vault, Isolated Per-User Snapshots & Cloud Sync
+// =============================================================================
+
+export interface SyncedUIPrefsRecord extends UserUnifiedSettings {
+	furigana?: boolean;
+	hanViet?: boolean;
+	pitchAccent?: boolean;
+	quickLookup?: boolean;
+	sidebarCollapsed?: boolean;
+	ttsRate?: number;
+	ttsVoiceURI?: string | null;
+	gradingProfile?: 'lenient' | 'strict';
+}
+
+export interface StudyDatasetSnapshot {
+	srsCards: SrsCard[];
+	notebooks: StudyFolder[];
+	notebookItems: ItemPersonalNote[];
+	kanjiCopyLogs: KanjiCopybookSession[];
+	examAttempts: JlptExamAttempt[];
+	dailyStats: DailyStudySession[];
+	uiPrefs: SyncedUIPrefsRecord | null;
+	srsReviewLogs: SrsReviewLog[];
+	ghostReviews: GhostReviewItem[];
+	errorBank: ErrorBankEntry[];
+	readingProgress: ReadingArticleProgress[];
+	aiConversations: AiConversationThread[];
+	searchHistory: SearchHistoryItem[];
+}
+
+export interface GuestWorkspacePreview {
+	hasGuestData: boolean;
+	srsCardCount: number;
+	notebookCount: number;
+	customNotebookCount: number;
+	kanjiSessionCount: number;
+	examAttemptCount: number;
+	streakDays: number;
+}
+
+export interface LocalVaultAccount {
+	id: string;
+	email: string;
+	/** W3C IndexedDB unique key: lower(trim(email)) */
+	emailNormalized: string;
+	displayName: string;
+	avatarUrl?: string;
+	role: UserRole;
+	status: AccountStatus;
+	suspendedReason?: string;
+	targetJlptLevel: JlptLevel;
+	passwordAlgo: 'PBKDF2-SHA256';
+	passwordIterations: number;
+	passwordSaltB64: string;
+	passwordHashB64: string;
+	authProviders: string[];
+	emailVerified: boolean;
+	/** W3C IndexedDB numeric key: 1 = demo seeded account, 0 = user-created */
+	isDemoAccountNum: 0 | 1;
+	/** W3C IndexedDB numeric key: 1 = active, 0 = suspended */
+	activeStatusNum: 0 | 1;
+	lastLoginAt: string | null;
+	lastActiveAt: string | null;
+	lastSyncAt: string | null;
+	syncSeq: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface LocalVaultSessionRecord {
+	/** SHA-256 hex digest of raw opaque session token (never stores plaintext token) */
+	id: string;
+	accountId: string;
+	/** W3C IndexedDB numeric key: 0 = active, 1 = revoked */
+	revokedNum: 0 | 1;
+	revokedAt: string | null;
+	expiresAt: string;
+	lastSeenAt: string;
+	createdAt: string;
+}
+
+export interface LocalAccountSnapshotRecord {
+	accountId: string;
+	backendMode: AuthRuntimeMode;
+	/** W3C IndexedDB numeric key: 1 = pending cloud sync, 0 = clean */
+	dirtySyncNum: 0 | 1;
+	serverSeq: number;
+	dataset: StudyDatasetSnapshot;
+	summary: UserStudySummary;
+	savedAt: string;
+	updatedAt: string;
+}
+
+export interface LocalAdminAuditLogRecord {
+	id: string;
+	actorUserId: string | null;
+	/** W3C IndexedDB string key: '' for system bootstrap, actorUserId otherwise */
+	actorUserIdKey: string;
+	actorName: string;
+	actorEmail: string;
+	action: AdminAuditAction | string;
+	targetUserId: string | null;
+	/** W3C IndexedDB string key: '' when none, targetUserId otherwise */
+	targetUserIdKey: string;
+	targetName: string;
+	targetEmail: string;
+	summaryVi: string;
+	reasonVi?: string;
+	metadataJson?: string;
+	createdAt: string;
+}
+
