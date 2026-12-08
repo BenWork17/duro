@@ -71,15 +71,15 @@
 	function jlptBadgeClass(level?: string): string {
 		switch (level) {
 			case 'N5':
-				return 'bg-[var(--color-jlpt-n5-bg)] text-[var(--color-jlpt-n5-fg)]';
+				return 'border border-border-strong bg-bg-subtle text-text-primary';
 			case 'N4':
-				return 'bg-[var(--color-jlpt-n4-bg)] text-[var(--color-jlpt-n4-fg)]';
+				return 'border border-border-strong bg-bg-canvas text-text-primary';
 			case 'N2':
-				return 'bg-[var(--color-jlpt-n2-bg)] text-[var(--color-jlpt-n2-fg)]';
+				return 'border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow';
 			case 'N1':
-				return 'bg-[var(--color-jlpt-n1-bg)] text-[var(--color-jlpt-n1-fg)]';
+				return 'border border-brand-yellow bg-brand-yellow text-text-on-yellow';
 			default:
-				return 'bg-bg-yellow-tint text-text-on-yellow';
+				return 'border border-brand-yellow/60 bg-bg-yellow-tint text-text-on-yellow';
 		}
 	}
 </script>
@@ -183,7 +183,7 @@
 
 									{#if row.status === 'active'}
 										<span
-											class="rounded-full bg-success-bg px-2.5 py-0.5 text-[11px] font-extrabold text-success-fg"
+											class="rounded-full border border-brand-yellow/60 bg-bg-yellow-tint px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow"
 										>
 											Hoạt động
 										</span>
@@ -220,7 +220,7 @@
 									</div>
 									<div class="flex flex-wrap items-center gap-2 text-[11px] text-text-secondary">
 										<span class="inline-flex items-center gap-0.5 font-semibold text-brand-yellow-text">
-											<Flame class="h-3 w-3" aria-hidden="true" />
+											<Flame class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 											{summary?.streakDays ?? 0} ngày
 										</span>
 										<span>· {summary?.notebooksCount ?? 0} sổ tay</span>
@@ -246,7 +246,7 @@
 										onclick={() => onInspectUser(row)}
 										class="inline-flex items-center gap-1 rounded-lg border border-brand-yellow bg-bg-yellow-soft px-2.5 py-1.5 text-[11px] font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 									>
-										<Eye class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+										<Eye class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 										<span>Chi tiết</span>
 										<span class="sr-only"> tiến độ của {row.displayName}</span>
 									</button>
@@ -263,7 +263,7 @@
 												: undefined}
 										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2.5 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
 									>
-										<Shield class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+										<Shield class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 										<span>{row.role === 'admin' ? 'Hạ quyền' : 'Nâng Admin'}</span>
 										<span class="sr-only"> cho {row.displayName}</span>
 									</button>
@@ -281,10 +281,10 @@
 										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2.5 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
 									>
 										{#if row.status === 'active'}
-											<Lock class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+											<Lock class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 											<span>Khóa</span>
 										{:else}
-											<Unlock class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+											<Unlock class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 											<span>Mở khóa</span>
 										{/if}
 										<span class="sr-only"> tài khoản {row.displayName}</span>
@@ -296,7 +296,7 @@
 										onclick={() => onRequestResetPassword(row)}
 										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2.5 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
 									>
-										<KeyRound class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+										<KeyRound class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 										<span>Đặt MK</span>
 										<span class="sr-only"> cho {row.displayName}</span>
 									</button>
@@ -313,7 +313,7 @@
 												: undefined}
 										class="inline-flex items-center gap-1 rounded-lg border border-error-fg/30 bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error-fg transition-colors hover:bg-error-fg hover:text-bg-surface disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
 									>
-										<Trash2 class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+										<Trash2 class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 										<span>Xóa</span>
 										<span class="sr-only"> tài khoản {row.displayName}</span>
 									</button>
@@ -388,7 +388,7 @@
 						{/if}
 
 						{#if row.status === 'active'}
-							<span class="rounded-full bg-success-bg px-2.5 py-0.5 font-extrabold text-success-fg">
+							<span class="rounded-full border border-brand-yellow/60 bg-bg-yellow-tint px-2.5 py-0.5 font-extrabold text-text-on-yellow">
 								Hoạt động
 							</span>
 						{:else}

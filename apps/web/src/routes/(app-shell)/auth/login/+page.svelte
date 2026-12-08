@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, LogIn, Mail, ShieldCheck } from '@lucide/svelte';
+	import { ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Mail, ShieldCheck } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { base, resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import DemoAdminQuickCard from '$components/auth/DemoAdminQuickCard.svelte';
 	import GoogleOAuthButton from '$components/auth/GoogleOAuthButton.svelte';
 	import GuestMergeNoticeCard from '$components/auth/GuestMergeNoticeCard.svelte';
+	import DuroPenguinLogo from '$components/brand/DuroPenguinLogo.svelte';
 	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
 
@@ -98,10 +99,10 @@
 	{#if authStore.status === 'authenticated' && authStore.user}
 		<div
 			data-testid="login-active-session-banner"
-			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-success-fg/25 bg-success-bg p-4 text-xs text-success-fg"
+			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-yellow bg-bg-yellow-soft p-4 text-xs text-text-on-yellow"
 		>
 			<div class="flex items-center gap-2.5">
-				<CheckCircle2 class="h-4 w-4 shrink-0" aria-hidden="true" />
+				<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				<div>
 					<p class="font-extrabold">
 						Đang đăng nhập: {authStore.user.displayName} ({authStore.user.email})
@@ -118,13 +119,13 @@
 						href={resolve('/admin')}
 						class="inline-flex items-center gap-1 rounded-xl bg-brand-yellow px-3 py-1.5 font-extrabold text-text-on-yellow"
 					>
-						<ShieldCheck class="h-3.5 w-3.5" aria-hidden="true" />
+						<ShieldCheck class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span>Vào /admin</span>
 					</a>
 				{/if}
 				<a
 					href={resolve('/')}
-					class="inline-flex items-center gap-1 rounded-xl border border-success-fg/30 bg-bg-surface px-3 py-1.5 font-bold text-text-primary"
+					class="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-3 py-1.5 font-bold text-text-primary"
 				>
 					<span>Bảng học tập</span>
 				</a>
@@ -135,12 +136,7 @@
 	<!-- Main Login Card -->
 	<section class="space-y-5 rounded-2xl border border-border-default bg-bg-surface p-6 shadow-[var(--shadow-card)]">
 		<div class="flex items-start gap-3.5">
-			<span
-				class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-yellow text-lg font-extrabold text-text-on-yellow shadow-xs"
-				aria-hidden="true"
-			>
-				<LogIn class="h-5 w-5" />
-			</span>
+			<DuroPenguinLogo size={48} class="shrink-0 shadow-xs rounded-2xl" />
 			<div>
 				<h1 class="text-xl font-extrabold text-text-primary">Đăng nhập tài khoản Duro</h1>
 				<p class="mt-1 text-xs leading-relaxed text-text-secondary">

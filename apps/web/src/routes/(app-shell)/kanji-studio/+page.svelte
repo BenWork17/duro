@@ -184,7 +184,7 @@
 					<span
 						class="inline-flex items-center gap-1.5 rounded-full bg-brand-yellow px-3 py-1 text-xs font-extrabold text-text-on-yellow"
 					>
-						<PenTool class="h-3.5 w-3.5" />
+						<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} />
 						VỞ TẬP CHÉP GENKOUYOUSHI 3 GIAI ĐOẠN
 					</span>
 					<span
@@ -206,7 +206,7 @@
 					href={resolve('/kanji-studio/kana')}
 					class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary shadow-xs transition-colors hover:border-brand-yellow hover:bg-bg-canvas"
 				>
-					<BookOpen class="h-4 w-4 text-brand-yellow-text" />
+					<BookOpen class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} />
 					Bảng chữ cái Kana (あ/ア)
 				</a>
 
@@ -215,7 +215,7 @@
 					onclick={handleSaveCurrentKanjiToNotebook}
 					class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary shadow-xs transition-colors hover:border-brand-yellow"
 				>
-					<BookMarked class="h-4 w-4 text-brand-yellow-text" />
+					<BookMarked class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} />
 					Lưu chữ 「{currentProfile.char}」 vào Sổ tay
 				</button>
 
@@ -224,14 +224,14 @@
 					onclick={() => (printModalOpen = true)}
 					class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-text-primary px-4 py-2 text-xs font-bold text-bg-canvas shadow-xs transition-opacity hover:opacity-90"
 				>
-					<Printer class="h-4 w-4 text-brand-yellow" />
+					<Printer class="h-4 w-4 text-brand-yellow" strokeWidth={1.8} />
 					Xuất PDF A4 ({activeChars.length} chữ)
 				</button>
 			</div>
 		</div>
 
 		{#if savedToast}
-			<p class="mt-3 rounded-xl bg-success-bg px-3.5 py-2 text-xs font-bold text-success-fg">
+			<p class="mt-3 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow">
 				{savedToast}
 			</p>
 		{/if}
@@ -242,7 +242,7 @@
 		<div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="flex items-center gap-1 text-xs font-bold text-text-secondary">
-					<Layers class="h-3.5 w-3.5 text-brand-yellow-text" />
+					<Layers class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 					Chọn bộ chữ:
 				</span>
 
@@ -284,7 +284,7 @@
 							? 'bg-brand-yellow text-text-on-yellow'
 							: 'border border-border-default bg-bg-subtle text-text-secondary hover:border-border-strong hover:text-text-primary'}"
 					>
-						<Sparkles class="h-3.5 w-3.5" />
+						<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} />
 						Chữ trong Sổ tay ({notebookKanjiChars.length})
 					</button>
 				{/if}
@@ -303,7 +303,7 @@
 					type="submit"
 					class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-brand-yellow px-3 py-1.5 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
 				>
-					<Plus class="h-3.5 w-3.5" />
+					<Plus class="h-3.5 w-3.5" strokeWidth={1.8} />
 					Nạp vào vở
 				</button>
 			</form>
@@ -321,7 +321,7 @@
 					class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-left transition-all {isSelected
 						? 'border-2 border-brand-yellow bg-bg-yellow-soft text-text-on-yellow shadow-xs'
 						: doneScore !== undefined
-							? 'border-success-fg/40 bg-success-bg/45 text-text-primary'
+							? 'border-brand-yellow/60 bg-bg-yellow-tint text-text-primary'
 							: 'border-border-default bg-bg-canvas text-text-primary hover:border-border-strong'}"
 				>
 					<span class="font-jp text-lg font-bold">{ch}</span>
@@ -338,7 +338,7 @@
 						</span>
 					</div>
 					{#if doneScore !== undefined}
-						<CheckCircle2 class="h-3.5 w-3.5 text-success-fg" />
+						<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 					{/if}
 				</button>
 			{/each}

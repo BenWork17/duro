@@ -56,9 +56,12 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 	initialParams
 ) => {
 	let params = initialParams;
-	const ctx = canvas.getContext('2d', { desynchronized: true });
+	// Standard alpha-composited 2D context (alpha: true default, no desynchronized scanout swapchain)
+	// prevents Chromium/GPU drivers from turning clearRect() into an opaque #000000 black overlay above SVG grids.
+	const ctx = canvas.getContext('2d');
 
-	// Enforce strict touch-action & selection rules at DOM level
+	// Enforce transparent surface + strict touch-action & selection rules at DOM level
+	canvas.style.backgroundColor = 'transparent';
 	canvas.style.touchAction = 'none';
 	canvas.style.userSelect = 'none';
 	canvas.style.setProperty('-webkit-user-select', 'none');
@@ -74,7 +77,10 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 
 	function clearCanvas() {
 		if (!ctx) return;
-		ctx.clearRect(0, 0, cssWidth + 2, cssHeight + 2);
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		ctx.restore();
 	}
 
 	function drawSegment(seg: CalligraphicSegment, pxScaleX: number, pxScaleY: number, avgScale: number) {
@@ -108,6 +114,18 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 		ctx.lineCap = 'round';
 		ctx.lineJoin = 'round';
 
+		if (rawPoints.length === 1) {
+			const p0 = rawPoints[0]!;
+			const x = p0.x * pxScaleX;
+			const y = p0.y * pxScaleY;
+			ctx.lineWidth = 3.6 * avgScale;
+			ctx.beginPath();
+			ctx.moveTo(x, y);
+			ctx.lineTo(x + 0.01, y + 0.01);
+			ctx.stroke();
+			return;
+		}
+
 		for (const seg of committedSegments) {
 			drawSegment(seg, pxScaleX, pxScaleY, avgScale);
 		}
@@ -135,6 +153,7 @@ export const kanjiPointerCanvas: Action<HTMLCanvasElement, KanjiPointerCanvasPar
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.lineCap = 'round';
 			ctx.lineJoin = 'round';
+			clearCanvas();
 			if (activePointerId !== null && rawPoints.length > 0) {
 				renderWetInk();
 			}

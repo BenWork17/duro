@@ -10,6 +10,7 @@
 	--color-bg-canvas: #FFFDF7;
 	--color-bg-surface: #FFFFFF;
 	--color-bg-subtle: #FAF6EA;
+	--color-bg-muted: #FAF6EA;
 	--color-bg-yellow-tint: #FEF9C3;
 	--color-bg-yellow-soft: #FEF3C7;
 
@@ -28,6 +29,7 @@
 
 	/* 5. Borders & Semantic Feedback */
 	--color-border-default: #EDE6D6;
+	--color-border-subtle: #EDE6D6;
 	--color-border-strong: #D6CCB8;
 	--color-border-focus: #F5B800;
 	--color-success-fg: #15803D;
@@ -49,26 +51,27 @@
 	--color-jlpt-n1-fg: #991B1B;
 	--color-jlpt-n1-bg: #FEE2E2;
 
-	/* 7. 5 FSRS Mastery Visual States (0: unseen -> 4: mastered) */
-	--color-mastery-unseen-bg: #FAF6EA;
-	--color-mastery-unseen-border: #EDE6D6;
-	--color-mastery-unseen-fg: #5F5953;
+	/* 7. 5 FSRS Mastery Visual States (0: unseen -> 4: mastered — Warm Monochromatic Scale) */
+	--color-mastery-unseen-bg: #FFFFFF;
+	--color-mastery-unseen-border: #E7E0D0;
+	--color-mastery-unseen-fg: #57534E;
 
-	--color-mastery-learning-bg: #E0F2FE;
-	--color-mastery-learning-border: #7DD3FC;
-	--color-mastery-learning-fg: #075985;
+	--color-mastery-learning-bg: #FFFDF7;
+	--color-mastery-learning-border: #E5D3A3;
+	--color-mastery-learning-fg: #1C1917;
 
-	--color-mastery-memorizing-bg: #FEF3C7;
-	--color-mastery-memorizing-border: #F5B800;
+	--color-mastery-memorizing-bg: #FEF9E7;
+	--color-mastery-memorizing-border: #F2CF6B;
 	--color-mastery-memorizing-fg: #1C1917;
 
-	--color-mastery-fading-bg: #FFEDD5;
-	--color-mastery-fading-border: #EA580C;
-	--color-mastery-fading-fg: #9A3412;
+	--color-mastery-fading-bg: #FEF3C7;
+	--color-mastery-fading-border: #E5A93B;
+	--color-mastery-fading-accent: #D97706;
+	--color-mastery-fading-fg: #854D0E;
 
-	--color-mastery-mastered-bg: #DCFCE7;
-	--color-mastery-mastered-border: #15803D;
-	--color-mastery-mastered-fg: #166534;
+	--color-mastery-mastered-bg: #FDE68A;
+	--color-mastery-mastered-border: #F5B800;
+	--color-mastery-mastered-fg: #1C1917;
 
 	/* 8. Warm Figma Learning Profile Shadows */
 	--shadow-card: 0 4px 20px rgba(28, 25, 23, 0.04);
@@ -154,6 +157,7 @@ html[data-rail="collapsed"] aside[aria-label="Thanh điều hướng chính"] na
 .duro-mastery-fading {
 	background-color: var(--color-mastery-fading-bg);
 	border-color: var(--color-mastery-fading-border);
+	border-left: 3px solid var(--color-mastery-fading-accent);
 	color: var(--color-mastery-fading-fg);
 }
 

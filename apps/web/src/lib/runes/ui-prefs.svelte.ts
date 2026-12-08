@@ -19,6 +19,7 @@ interface StoredUIPrefs {
 	hanViet: boolean;
 	pitchAccent: boolean;
 	quickLookup: boolean;
+	sakuraEnabled: boolean;
 	sidebarCollapsed: boolean;
 	targetJlpt: JlptLevel;
 	ttsRate: number;
@@ -47,6 +48,7 @@ class UIPrefsState {
 	hanViet = $state(true);
 	pitchAccent = $state(true);
 	quickLookup = $state(true);
+	sakuraEnabled = $state<boolean>(true);
 	sidebarCollapsed = $state(false);
 	targetJlpt = $state<JlptLevel>('N3');
 	ttsRate = $state(1.0);
@@ -80,6 +82,9 @@ class UIPrefsState {
 			if (typeof parsed.hanViet === 'boolean') this.hanViet = parsed.hanViet;
 			if (typeof parsed.pitchAccent === 'boolean') this.pitchAccent = parsed.pitchAccent;
 			if (typeof parsed.quickLookup === 'boolean') this.quickLookup = parsed.quickLookup;
+			if (typeof parsed.sakuraEnabled === 'boolean') {
+				this.sakuraEnabled = parsed.sakuraEnabled;
+			}
 			if (typeof parsed.sidebarCollapsed === 'boolean') {
 				this.sidebarCollapsed = parsed.sidebarCollapsed;
 			}
@@ -213,6 +218,7 @@ class UIPrefsState {
 		const root = document.documentElement;
 		root.dataset.furigana = this.furigana ? 'on' : 'off';
 		root.dataset.hanviet = this.hanViet ? 'on' : 'off';
+		root.dataset.sakura = this.sakuraEnabled ? 'on' : 'off';
 		root.dataset.rail = this.sidebarCollapsed ? 'collapsed' : 'expanded';
 	}
 
@@ -225,6 +231,7 @@ class UIPrefsState {
 				hanViet: this.hanViet,
 				pitchAccent: this.pitchAccent,
 				quickLookup: this.quickLookup,
+				sakuraEnabled: this.sakuraEnabled,
 				sidebarCollapsed: this.sidebarCollapsed,
 				targetJlpt: this.targetJlpt,
 				ttsRate: this.ttsRate,
@@ -276,6 +283,16 @@ class UIPrefsState {
 
 	setQuickLookup = (enabled: boolean) => {
 		this.quickLookup = enabled;
+		this.#persist();
+	};
+
+	setSakuraEnabled = (enabled: boolean): void => {
+		this.sakuraEnabled = enabled;
+		this.#persist();
+	};
+
+	toggleSakura = (): void => {
+		this.sakuraEnabled = !this.sakuraEnabled;
 		this.#persist();
 	};
 

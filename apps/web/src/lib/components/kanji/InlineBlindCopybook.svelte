@@ -427,7 +427,7 @@
 			title="Nghe phát âm gợi ý"
 			aria-label="Nghe phát âm gợi ý"
 		>
-			<Volume2 class="h-4 w-4" />
+			<Volume2 class="h-4 w-4" strokeWidth={1.8} />
 		</button>
 	</div>
 
@@ -463,8 +463,8 @@
 					</span>
 				{:else if isCurtained}
 					<div class="flex flex-col items-center justify-center text-success-fg" title="Rèm che trí nhớ chống chép vẹt">
-						<Lock class="h-3.5 w-3.5" />
-						<span class="text-[9px] font-bold">Ô {cell.index + 1} ✓</span>
+						<Lock class="h-3.5 w-3.5" strokeWidth={1.8} />
+						<span class="text-[9px] font-bold">Ô {cell.index + 1}</span>
 					</div>
 				{:else if isCurrent}
 					<svg viewBox="0 0 109 109" class="h-full w-full p-1">
@@ -497,7 +497,7 @@
 				class="mt-3 flex flex-col justify-between gap-3 rounded-xl border border-brand-yellow/60 bg-bg-yellow-tint p-3.5 text-xs text-text-on-yellow sm:flex-row sm:items-center"
 			>
 				<div class="flex items-start gap-2.5">
-					<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" />
+					<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
 					<div>
 						<p class="font-bold text-text-primary">
 							Chữ Hán này chưa có dữ liệu vector nét viết ngoại tuyến trong kho hiện tại.
@@ -605,7 +605,7 @@
 							disabled: sessionFinished || strokes.length === 0 || currentStrokeIdx >= strokes.length,
 							onStrokeGraded: handleStrokeGraded
 						}}
-						class="absolute inset-0 h-full w-full cursor-crosshair touch-none select-none"
+						class="absolute inset-0 h-full w-full cursor-crosshair bg-transparent touch-none select-none"
 						aria-label="Khung viết mù chữ Hán truy xuất trí nhớ"
 					></canvas>
 				</div>
@@ -634,7 +634,7 @@
 							disabled={strokes.length === 0}
 							class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
 						>
-							<Eraser class="h-3.5 w-3.5" />
+							<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Xóa ô
 						</button>
 						<button
@@ -643,7 +643,7 @@
 							disabled={peekActive || strokes.length === 0}
 							class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow disabled:cursor-not-allowed disabled:opacity-60"
 						>
-							<Eye class="h-3.5 w-3.5" />
+							<Eye class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Xem thoáng mẫu 1.5s (+1 ô bù)
 						</button>
 					</div>
@@ -651,11 +651,11 @@
 					{#if feedbackBanner}
 						<div
 							role="status"
-							class="rounded-xl px-3 py-2 text-xs font-medium {feedbackBanner.kind === 'error'
-								? 'bg-error-bg text-error-fg'
+							class="rounded-xl border px-3 py-2 text-xs font-medium {feedbackBanner.kind === 'error'
+								? 'border-error-fg/30 bg-error-bg text-error-fg'
 								: feedbackBanner.kind === 'ok'
-									? 'bg-success-bg text-success-fg'
-									: 'bg-bg-yellow-tint text-text-on-yellow'}"
+									? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+									: 'border-brand-yellow/60 bg-bg-yellow-tint text-text-on-yellow'}"
 						>
 							{feedbackBanner.text}
 						</div>
@@ -664,9 +664,9 @@
 			</div>
 		{/if}
 	{:else}
-		<div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-success-bg/70 px-3.5 py-2.5">
-			<div class="flex items-center gap-2 text-xs font-semibold text-success-fg">
-				<CheckCircle2 class="h-4 w-4 shrink-0" />
+		<div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2.5">
+			<div class="flex items-center gap-2 text-xs font-semibold text-text-on-yellow">
+				<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
 				<span>{feedbackBanner?.text ?? 'Đã mở Rèm che Trí nhớ — hoàn thành chép mù xuất sắc!'}</span>
 			</div>
 			{#if strokes.length > 0}
@@ -675,7 +675,7 @@
 					onclick={() => initSessionForChar(initialChar, cellCount, false)}
 					class="flex cursor-pointer items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-2.5 py-1.5 text-xs font-semibold text-text-primary hover:border-brand-yellow"
 				>
-					<RotateCcw class="h-3.5 w-3.5" />
+					<RotateCcw class="h-3.5 w-3.5" strokeWidth={1.8} />
 					Viết lại
 				</button>
 			{/if}

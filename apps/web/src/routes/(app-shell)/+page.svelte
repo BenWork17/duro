@@ -130,7 +130,7 @@
 					href={resolve('/study')}
 					class="inline-flex items-center gap-2 rounded-full bg-text-primary px-5 py-2.5 text-sm font-extrabold text-bg-canvas shadow-sm transition-transform hover:-translate-y-0.5"
 				>
-					<Play class="h-4 w-4 fill-current" />
+					<Play class="h-4 w-4 fill-current" strokeWidth={1.8} aria-hidden="true" />
 					Bắt đầu 15 phút chống quên
 				</a>
 
@@ -138,7 +138,7 @@
 					href={resolve('/search')}
 					class="inline-flex items-center gap-1.5 rounded-full border border-text-primary/25 bg-bg-surface/85 px-4 py-2.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-bg-surface"
 				>
-					<Search class="h-3.5 w-3.5" />
+					<Search class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Không gian Tra cứu 5 Tab
 				</a>
 			</div>
@@ -162,7 +162,7 @@
 		>
 			<div class="flex items-center justify-between">
 				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow">
-					<BookOpen class="h-4 w-4" />
+					<BookOpen class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</span>
 				<span class="rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-bold text-text-primary">
 					JLPT {targetJlpt}
@@ -190,7 +190,7 @@
 		>
 			<div class="flex items-center justify-between">
 				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow">
-					<PenTool class="h-4 w-4" />
+					<PenTool class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</span>
 				<span class="rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-bold text-text-primary">
 					Genkouyoushi
@@ -211,30 +211,30 @@
 			</div>
 		</a>
 
-		<!-- Stat Card 3: FSRS Memory Retention -->
+		<!-- Stat Card 3: FSRS Memory Retention (Unified Warm Honey-Yellow Accent) -->
 		<a
 			href={resolve('/study')}
 			class="group rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]"
 		>
 			<div class="flex items-center justify-between">
-				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-success-bg text-success-fg">
-					<BrainCircuit class="h-4 w-4" />
+				<span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow">
+					<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</span>
-				<span class="rounded-full bg-success-bg px-2.5 py-0.5 text-xs font-bold text-success-fg">
+				<span class="rounded-full border border-brand-yellow/60 bg-bg-yellow-tint px-2.5 py-0.5 text-xs font-bold text-text-on-yellow">
 					FSRS v5
 				</span>
 			</div>
 			<p class="mt-3 text-xs font-semibold text-text-secondary">Độ bền trí nhớ FSRS</p>
 			<div class="mt-0.5 flex items-baseline justify-between">
 				<span class="text-lg font-extrabold text-text-primary">{stats.retentionPct}%</span>
-				<span class="text-xs font-semibold text-text-secondary">
+				<span class="text-xs font-semibold text-brand-yellow-text">
 					Mục tiêu {Math.round(uiPrefs.fsrsRetention * 100)}%
 				</span>
 			</div>
 			<div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
 				<div
 					style="width: {Math.min(100, stats.retentionPct)}%"
-					class="h-full rounded-full bg-success-fg transition-all duration-500"
+					class="h-full rounded-full bg-brand-yellow transition-all duration-500"
 				></div>
 			</div>
 		</a>
@@ -249,7 +249,7 @@
 				class="inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-text hover:underline"
 			>
 				Bản đồ tổng thể
-				<ArrowRight class="h-3.5 w-3.5" />
+				<ArrowRight class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			</a>
 		</div>
 
@@ -321,9 +321,9 @@
 			>
 				<div>
 					<span
-						class="inline-flex items-center gap-1 rounded-full bg-[var(--color-jlpt-n4-bg)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--color-jlpt-n4-fg)]"
+						class="inline-flex items-center gap-1 rounded-full border border-brand-yellow/60 bg-bg-yellow-tint px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow"
 					>
-						<Newspaper class="h-3 w-3" />
+						<Newspaper class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 						ĐỌC BÁO DỄ N5–N4
 					</span>
 					<h3 class="mt-2.5 text-sm font-bold text-text-primary leading-snug">
@@ -356,7 +356,7 @@
 				<span
 					class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand-yellow text-text-on-yellow"
 				>
-					<Lightbulb class="h-4 w-4" />
+					<Lightbulb class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</span>
 				<div>
 					<span class="text-[11px] font-extrabold tracking-wide text-text-secondary uppercase">
@@ -373,7 +373,7 @@
 					class="rounded-lg border border-border-strong bg-bg-surface p-1.5 text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
 					aria-label="Mẹo trước"
 				>
-					<ChevronLeft class="h-4 w-4" />
+					<ChevronLeft class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 				<button
 					type="button"
@@ -381,7 +381,7 @@
 					class="rounded-lg border border-border-strong bg-bg-surface p-1.5 text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
 					aria-label="Mẹo tiếp theo"
 				>
-					<ChevronRight class="h-4 w-4" />
+					<ChevronRight class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			</div>
 		</div>
@@ -392,8 +392,8 @@
 					<StreamingRubyText text={currentTip.wrongRuby} />
 				</p>
 			</div>
-			<div class="rounded-xl border border-success-fg/25 bg-success-bg/65 px-3.5 py-2.5">
-				<p class="jp-prose-ruby text-sm font-semibold text-success-fg leading-[2.0]">
+			<div class="rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2.5">
+				<p class="jp-prose-ruby text-sm font-semibold text-text-on-yellow leading-[2.0]">
 					<StreamingRubyText text={currentTip.rightRuby} />
 				</p>
 			</div>
@@ -414,7 +414,7 @@
 					})}
 				class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-yellow bg-brand-yellow px-3.5 py-1.5 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
 			>
-				<Sparkles class="h-3.5 w-3.5" />
+				<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Hỏi Duro AI thêm ví dụ
 			</button>
 		</div>
@@ -489,10 +489,11 @@
 									{#if recentKanjiCsv}
 										<a
 											href={resolve(`/kanji-studio?kanji=${encodeURIComponent(recentKanjiCsv)}`)}
-											class="rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
+											class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
 											title="Tập chép chữ Hán"
 										>
-											✍️ Chép
+											<PenTool class="h-3 w-3 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+											<span>Chép</span>
 										</a>
 									{/if}
 									<button
@@ -505,9 +506,10 @@
 												targetText: item.headword,
 												userJlptLevel: targetJlpt
 											})}
-										class="rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-1 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
+										class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-1 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
 									>
-										✨ AI
+										<Sparkles class="h-3 w-3 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+										<span>AI</span>
 									</button>
 								</div>
 							</td>

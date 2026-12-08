@@ -478,6 +478,10 @@ type ReadingArticle struct {
 	TitleRuby        string            `json:"titleRuby"`
 	TitleVi          string            `json:"titleVi"`
 	SummaryVi        string            `json:"summaryVi"`
+	ImageURL         string            `json:"imageUrl,omitempty"`
+	ImageAltVi       string            `json:"imageAltVi,omitempty"`
+	ImageCaptionJp   string            `json:"imageCaptionJp,omitempty"`
+	ImageCaptionVi   string            `json:"imageCaptionVi,omitempty"`
 	EstimatedMinutes int               `json:"estimatedMinutes"`
 	PublishedAt      string            `json:"publishedAt"`
 	Sentences        []ReadingSentence `json:"sentences"`

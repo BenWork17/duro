@@ -195,9 +195,9 @@
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex items-center gap-2.5">
 			<div
-				class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-yellow text-[#1C1917]"
+				class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-yellow text-text-on-yellow"
 			>
-				<Headphones class="h-5 w-5 text-[#1C1917]" />
+				<Headphones class="h-5 w-5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 			</div>
 			<div>
 				<p class="text-sm font-bold text-text-primary">
@@ -206,7 +206,7 @@
 				<p class="text-xs text-text-secondary">
 					{#if isSpeaking}
 						<span class="inline-flex items-center gap-1 font-semibold text-brand-yellow-text">
-							<Volume2 class="h-3.5 w-3.5" />
+							<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Đang phát đoạn hội thoại tiếng Nhật...
 						</span>
 					{:else}
@@ -224,7 +224,7 @@
 					onclick={() => handleChangeRate(0.85)}
 					aria-pressed={rate === 0.85}
 					class="rounded-md px-2.5 py-1 text-xs font-bold cursor-pointer {rate === 0.85
-						? 'bg-brand-yellow text-[#1C1917]'
+						? 'bg-brand-yellow text-text-on-yellow'
 						: 'text-text-secondary hover:text-text-primary'}"
 				>
 					0.85x
@@ -234,7 +234,7 @@
 					onclick={() => handleChangeRate(1.0)}
 					aria-pressed={rate === 1.0}
 					class="rounded-md px-2.5 py-1 text-xs font-bold cursor-pointer {rate === 1.0
-						? 'bg-brand-yellow text-[#1C1917]'
+						? 'bg-brand-yellow text-text-on-yellow'
 						: 'text-text-secondary hover:text-text-primary'}"
 				>
 					1.0x
@@ -244,13 +244,13 @@
 			<button
 				type="button"
 				onclick={startPlayback}
-				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover transition-colors cursor-pointer"
+				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover transition-colors cursor-pointer"
 			>
 				{#if isSpeaking}
-					<Square class="h-3.5 w-3.5 fill-[#1C1917] text-[#1C1917]" />
+					<Square class="h-3.5 w-3.5 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					<span>Dừng Audio</span>
 				{:else}
-					<Play class="h-3.5 w-3.5 fill-[#1C1917] text-[#1C1917]" />
+					<Play class="h-3.5 w-3.5 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					<span>{playCount > 0 ? 'Nghe lại hội thoại' : 'Phát Audio Choukai'}</span>
 				{/if}
 			</button>
@@ -260,9 +260,9 @@
 	{#if !ttsAvailable || audioNoticeVi}
 		<div
 			role="alert"
-			class="flex items-start gap-2.5 rounded-xl border border-warning-fg/40 bg-warning-bg px-3.5 py-2.5 text-xs font-medium text-warning-fg"
+			class="flex items-start gap-2.5 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-3.5 py-2.5 text-xs font-medium text-text-on-yellow"
 		>
-			<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+			<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<span>
 				{audioNoticeVi ??
 					'Trình duyệt hoặc thiết bị hiện tại chưa hỗ trợ giọng đọc tiếng Nhật (Web Speech TTS). Hãy mở bằng Chrome, Edge hoặc Safari để nghe hội thoại Choukai.'}
@@ -275,15 +275,15 @@
 		<div
 			class="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-surface px-3.5 py-2.5 text-xs text-text-secondary"
 		>
-			<Lock class="h-4 w-4 shrink-0 text-brand-yellow-text" />
+			<Lock class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<span>
 				<strong>Chế độ thi nghiêm túc:</strong> Nội dung Transcript hội thoại đang được khóa và sẽ tự động mở khóa kèm Furigana ngay sau khi bạn <strong>Nộp bài</strong>.
 			</span>
 		</div>
 	{:else if transcriptLines.length > 0}
 		<div class="rounded-xl border border-border-default bg-bg-surface p-4 space-y-2.5">
-			<div class="inline-flex items-center gap-1.5 text-xs font-bold text-success-fg">
-				<Unlock class="h-3.5 w-3.5" />
+			<div class="inline-flex items-center gap-1.5 text-xs font-bold text-brand-yellow-text">
+				<Unlock class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				<span>Transcript hội thoại Nghe hiểu (Đã mở khóa sau khi nộp bài)</span>
 			</div>
 			<div class="space-y-2">

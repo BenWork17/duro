@@ -99,7 +99,7 @@
 					<span
 						class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-bg-yellow-soft text-text-on-yellow"
 					>
-						<Sparkles class="h-4 w-4" />
+						<Sparkles class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</span>
 					<div>
 						<h2 class="text-sm font-bold text-text-primary">
@@ -121,13 +121,13 @@
 					>
 						<div class="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-text-primary">
 							{#if item.req.targetType === 'kanji'}
-								<PenTool class="h-3.5 w-3.5 shrink-0" />
+								<PenTool class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 							{:else if item.req.targetType === 'sentence'}
-								<Languages class="h-3.5 w-3.5 shrink-0" />
+								<Languages class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 							{:else if item.req.targetType === 'jlpt_question'}
-								<FileQuestion class="h-3.5 w-3.5 shrink-0" />
+								<FileQuestion class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 							{:else}
-								<BookOpen class="h-3.5 w-3.5 shrink-0" />
+								<BookOpen class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 							{/if}
 							<span>{item.labelVi}</span>
 						</div>

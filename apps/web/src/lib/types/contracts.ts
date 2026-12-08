@@ -499,6 +499,10 @@ export interface ReadingArticle {
 	titleRuby: string;
 	titleVi: string;
 	summaryVi: string;
+	imageUrl?: string;
+	imageAltVi?: string;
+	imageCaptionJp?: string;
+	imageCaptionVi?: string;
 	estimatedMinutes: number;
 	publishedAt: string;
 	sentences: ReadingSentence[];

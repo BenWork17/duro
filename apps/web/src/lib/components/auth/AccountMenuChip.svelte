@@ -38,7 +38,7 @@
 			case 'synced_cloud':
 				return {
 					labelVi: 'Đã đồng bộ Cloud',
-					pillClass: 'border-success-fg/25 bg-success-bg text-success-fg'
+					pillClass: 'border-brand-yellow/60 bg-bg-yellow-tint text-text-on-yellow'
 				};
 			case 'local_account':
 				return {

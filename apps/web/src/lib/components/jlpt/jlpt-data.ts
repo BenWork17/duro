@@ -1,12 +1,28 @@
 import type { JlptExam, JlptQuestion, JlptSection } from '$types/contracts';
 import {
 	extractHiraganaReading,
-	getJlptBadgeStyle,
 	parseArticleRubySegments,
 	stripRubyNotation
 } from '$components/reading/reading-data';
 
-export { extractHiraganaReading, getJlptBadgeStyle, parseArticleRubySegments, stripRubyNotation };
+export { extractHiraganaReading, parseArticleRubySegments, stripRubyNotation };
+
+export function getJlptBadgeStyle(level: string): string {
+	switch (level.toUpperCase()) {
+		case 'N5':
+			return 'bg-bg-subtle text-text-primary border-border-strong';
+		case 'N4':
+			return 'bg-bg-yellow-tint text-text-on-yellow border-brand-yellow/60';
+		case 'N3':
+			return 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow';
+		case 'N2':
+			return 'bg-brand-yellow text-text-on-yellow border-brand-yellow-hover';
+		case 'N1':
+			return 'bg-text-primary text-bg-canvas border-text-primary';
+		default:
+			return 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow';
+	}
+}
 
 export interface EvaluatedSectionResult {
 	sectionId: string;

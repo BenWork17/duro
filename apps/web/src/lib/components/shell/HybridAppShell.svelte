@@ -29,6 +29,7 @@
 	import AdaptiveRightRail from '$components/shell/AdaptiveRightRail.svelte';
 	import LeftNavRail from '$components/shell/LeftNavRail.svelte';
 	import MobileBottomNav from '$components/shell/MobileBottomNav.svelte';
+	import SakuraFallingBackground from '$components/shell/SakuraFallingBackground.svelte';
 	import StickyOmniSearch from '$components/shell/StickyOmniSearch.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
@@ -79,13 +80,16 @@
 			omniSearch.closeDropdown();
 		}
 	}}
-	class="flex min-h-dvh w-full bg-bg-canvas text-text-primary"
+	class="relative flex min-h-dvh w-full bg-bg-canvas text-text-primary"
 >
+	<!-- Gentle Falling Sakura Petals Layer (z-0 over #FFFDF7 canvas, beneath z-10 cards & UI) -->
+	<SakuraFallingBackground />
+
 	<!-- Zone 1: Collapsible Left Navigation Rail (232px ⇄ 72px) -->
 	<LeftNavRail />
 
 	<!-- Zone 2: Center Workspace (Sticky Omni-Search + Main Stage) -->
-	<div class="flex min-w-0 flex-1 flex-col pb-20 md:pb-6">
+	<div class="relative z-10 flex min-w-0 flex-1 flex-col pb-20 md:pb-6">
 		<StickyOmniSearch />
 
 		<main

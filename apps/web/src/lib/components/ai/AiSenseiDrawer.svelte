@@ -96,14 +96,14 @@
 	const backendBadge = $derived.by(() => {
 		if (aiDrawer.cacheHit) {
 			return {
-				label: 'Cached ⚡',
-				classes: 'bg-success-bg text-success-fg border-success-fg/25'
+				label: 'Cached',
+				classes: 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow'
 			};
 		}
 		if (aiDrawer.backendMode === 'gemini_developer_api') {
 			return {
 				label: 'Gemini Live',
-				classes: 'bg-success-bg text-success-fg border-success-fg/25'
+				classes: 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow'
 			};
 		}
 		if (aiDrawer.backendMode === 'vertex_ai_express') {
@@ -161,7 +161,7 @@
 					<span
 						class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-yellow text-text-on-yellow shadow-xs"
 					>
-						<Sparkles class="h-4 w-4" />
+						<Sparkles class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</span>
 					<div class="min-w-0">
 						<div class="flex flex-wrap items-center gap-1.5">
@@ -170,9 +170,9 @@
 								class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold {backendBadge.classes}"
 							>
 								{#if aiDrawer.cacheHit}
-									<Zap class="h-3 w-3" />
+									<Zap class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 								{:else}
-									<Cpu class="h-3 w-3" />
+									<Cpu class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 								{/if}
 								{backendBadge.label}
 							</span>
@@ -191,7 +191,7 @@
 						title="Mở Phòng Kaiwa & Nhập vai toàn màn hình"
 					>
 						<span>Studio</span>
-						<ArrowUpRight class="h-3.5 w-3.5" />
+						<ArrowUpRight class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					</a>
 
 					<button
@@ -204,9 +204,9 @@
 						title={aiDrawer.isPinned ? 'Đang ghim cố định' : 'Ghim cố định bên phải'}
 					>
 						{#if aiDrawer.isPinned}
-							<PinOff class="h-4 w-4" />
+							<PinOff class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 						{:else}
-							<Pin class="h-4 w-4" />
+							<Pin class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 						{/if}
 					</button>
 
@@ -216,7 +216,7 @@
 						class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-surface text-text-secondary transition-colors hover:bg-bg-subtle hover:text-text-primary"
 						aria-label="Đóng Duro AI Sensei"
 					>
-						<X class="h-4 w-4" />
+						<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</button>
 				</div>
 			</div>
@@ -276,7 +276,7 @@
 						aria-label="Nghe đọc tiếng Nhật mục tiêu"
 						title="Đọc câu/từ tiếng Nhật mục tiêu (ja-JP)"
 					>
-						<Volume2 class="h-3.5 w-3.5" />
+						<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					</button>
 				</div>
 			</div>
@@ -290,7 +290,7 @@
 					<div class="flex items-start justify-between gap-2">
 						<div class="min-w-0 flex-1">
 							<span class="inline-flex items-center gap-1 text-[11px] font-bold tracking-wide text-text-secondary uppercase">
-								<BookOpen class="h-3.5 w-3.5" />
+								<BookOpen class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								Ngữ cảnh đang phân tích
 							</span>
 							<p class="mt-1 break-words font-jp text-lg font-bold text-text-primary">
@@ -304,7 +304,7 @@
 							class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-default bg-bg-subtle text-text-primary transition-colors hover:bg-bg-yellow-tint"
 							aria-label="Nghe phát âm mục đang tra"
 						>
-							<Volume2 class="h-4 w-4" />
+							<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 						</button>
 					</div>
 
@@ -319,8 +319,8 @@
 								}}
 								class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 							>
-								<PenTool class="h-3.5 w-3.5" />
-								<span>✍️ Mở Vở Tập Chép chữ này</span>
+								<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+								<span>Mở Vở Tập Chép chữ này</span>
 							</a>
 						{/if}
 
@@ -331,7 +331,7 @@
 									aiDrawer.openRegisterCheck(aiDrawer.activeRequest?.targetText ?? '')}
 								class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-bg-yellow-tint"
 							>
-								<Scale class="h-3.5 w-3.5" />
+								<Scale class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								<span>Chấm 3 thanh ghi Keigo</span>
 							</button>
 						{:else}
@@ -345,7 +345,7 @@
 									})}
 								class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-bg-yellow-tint"
 							>
-								<Sparkles class="h-3.5 w-3.5" />
+								<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								<span>Mổ xẻ cấu trúc SOV</span>
 							</button>
 						{/if}
@@ -418,7 +418,7 @@
 								aria-label="Dừng phản hồi AI"
 								class="inline-flex items-center gap-1 rounded-lg bg-bg-subtle px-2 py-0.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 							>
-								<Square class="h-3 w-3" />
+								<Square class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 								<span>Dừng</span>
 							</button>
 						{/if}
@@ -454,9 +454,10 @@
 							<button
 								type="button"
 								onclick={() => aiDrawer.askFollowUp(fChip)}
-								class="rounded-xl border border-border-default bg-bg-surface px-3 py-2 text-left text-xs font-medium text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-tint"
+								class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3 py-2 text-left text-xs font-medium text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-tint"
 							>
-								→ {fChip}
+								<Sparkles class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>{fChip}</span>
 							</button>
 						{/each}
 					</div>
@@ -487,7 +488,7 @@
 					class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-yellow font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-50"
 					aria-label="Gửi câu hỏi tới Duro AI Sensei"
 				>
-					<Send class="h-4 w-4" />
+					<Send class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			</div>
 		</form>

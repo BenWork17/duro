@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { ArrowRight, Eye, EyeOff, KeyRound, Mail, Target, User, UserPlus } from '@lucide/svelte';
+	import { ArrowRight, Eye, EyeOff, KeyRound, Mail, Target, User } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { base, resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import GoogleOAuthButton from '$components/auth/GoogleOAuthButton.svelte';
 	import GuestMergeNoticeCard from '$components/auth/GuestMergeNoticeCard.svelte';
 	import PasswordStrengthMeter from '$components/auth/PasswordStrengthMeter.svelte';
+	import DuroPenguinLogo from '$components/brand/DuroPenguinLogo.svelte';
 	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
@@ -111,12 +112,7 @@
 <div class="mx-auto max-w-lg space-y-5 py-2">
 	<section class="space-y-5 rounded-2xl border border-border-default bg-bg-surface p-6 shadow-[var(--shadow-card)]">
 		<div class="flex items-start gap-3.5">
-			<span
-				class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-yellow text-lg font-extrabold text-text-on-yellow shadow-xs"
-				aria-hidden="true"
-			>
-				<UserPlus class="h-5 w-5" />
-			</span>
+			<DuroPenguinLogo size={48} class="shrink-0 rounded-2xl shadow-xs" />
 			<div>
 				<h1 class="text-xl font-extrabold text-text-primary">Tạo tài khoản học viên Duro</h1>
 				<p class="mt-1 text-xs leading-relaxed text-text-secondary">

@@ -7,7 +7,18 @@
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import { stripRubyForSpeech, uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { GrammarContrastCluster } from '$types/contracts';
-	import { BookmarkPlus, Check, Scale, Sparkles, Volume2 } from '@lucide/svelte';
+	import {
+		BookmarkPlus,
+		Check,
+		CheckCircle2,
+		Database,
+		Lightbulb,
+		Scale,
+		Sparkles,
+		Volume2,
+		XCircle,
+		Zap
+	} from '@lucide/svelte';
 	import StudyRubyText from './StudyRubyText.svelte';
 
 	let clusters = $state.raw<readonly GrammarContrastCluster[]>(FALLBACK_GRAMMAR_CLUSTERS);
@@ -84,7 +95,7 @@
 			role="status"
 			class="flex items-center gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-4 py-2.5 text-xs font-bold text-text-on-yellow"
 		>
-			<Check class="h-4 w-4 shrink-0" />
+			<Check class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<span>{savedNoticeVi}</span>
 		</div>
 	{/if}
@@ -96,7 +107,7 @@
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 				>
-					<Scale class="h-3.5 w-3.5" />
+					<Scale class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					12 Trục Chức năng Giao tiếp · Chống Chập Mạch Ngữ Pháp N5–N1
 				</span>
 				<h2 class="mt-1.5 text-lg font-bold text-text-primary sm:text-xl">
@@ -104,8 +115,14 @@
 				</h2>
 			</div>
 
-			<span class="rounded-full bg-bg-subtle px-3 py-1 text-xs font-semibold text-text-secondary">
-				{apiSourceLabel === 'go_api' ? '⚡ Đồng bộ Go Dictionary API' : '📦 Kho Đối chiếu Cục bộ'}
+			<span class="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-bg-subtle px-3 py-1 text-xs font-semibold text-text-secondary">
+				{#if apiSourceLabel === 'go_api'}
+					<Zap class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					<span>Đồng bộ Go Dictionary API</span>
+				{:else}
+					<Database class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					<span>Kho Đối chiếu Cục bộ</span>
+				{/if}
 			</span>
 		</div>
 
@@ -169,8 +186,9 @@
 						<h3 class="text-base font-bold text-text-primary sm:text-lg">
 							{cluster.axisTitleVi}
 						</h3>
-						<p class="mt-1 text-xs text-text-secondary sm:text-sm">
-							💡 <strong>Quy tắc phân biệt 1 giây:</strong> {cluster.summaryVi}
+						<p class="mt-1 flex items-start gap-1.5 text-xs text-text-secondary sm:text-sm">
+							<Lightbulb class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span><strong>Quy tắc phân biệt 1 giây:</strong> {cluster.summaryVi}</span>
 						</p>
 					</div>
 
@@ -185,8 +203,8 @@
 							})}
 						class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
 					>
-						<Sparkles class="h-3.5 w-3.5" />
-						✨ Hỏi Duro AI đặt câu bẫy JLPT
+						<Sparkles class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						Hỏi Duro AI đặt câu bẫy JLPT
 					</button>
 				</div>
 
@@ -218,12 +236,14 @@
 										{@const cellVal = item.dimensionValues[dim] ?? item.coreNuanceVi}
 										<td class="px-3 py-3 text-xs text-text-primary">
 											{#if cellVal.includes('✗') || cellVal.toUpperCase().includes('CẤM')}
-												<span class="rounded-md bg-error-bg px-2 py-0.5 font-bold text-error-fg">
-													{cellVal}
+												<span class="inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-subtle px-2 py-0.5 font-bold text-text-primary">
+													<XCircle class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+													<span>{cellVal.replace(/^[✗✓]\s*/, '')}</span>
 												</span>
 											{:else if cellVal.includes('✓')}
-												<span class="rounded-md bg-success-bg px-2 py-0.5 font-bold text-success-fg">
-													{cellVal}
+												<span class="inline-flex items-center gap-1 rounded-md border border-brand-yellow/60 bg-bg-yellow-soft px-2 py-0.5 font-bold text-text-on-yellow">
+													<CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+													<span>{cellVal.replace(/^[✗✓]\s*/, '')}</span>
 												</span>
 											{:else}
 												{cellVal}
@@ -247,14 +267,14 @@
 												class="rounded-lg border border-border-default bg-bg-surface p-1.5 text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 												title="Nghe câu mẫu"
 											>
-												<Volume2 class="h-3.5 w-3.5" />
+												<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 											</button>
 											<button
 												type="button"
 												onclick={() => handleSavePattern(cluster, item)}
 												class="inline-flex items-center gap-1 rounded-lg bg-bg-yellow-soft px-2.5 py-1.5 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
 											>
-												<BookmarkPlus class="h-3.5 w-3.5" />
+												<BookmarkPlus class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 												Lưu
 											</button>
 										</div>

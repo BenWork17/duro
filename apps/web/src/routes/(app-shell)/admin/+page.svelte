@@ -429,9 +429,9 @@
 				role="status"
 				aria-live="polite"
 				data-testid="admin-toast-notice"
-				class="flex items-center gap-2 rounded-2xl border border-success-fg/25 bg-success-bg px-4 py-3 text-xs font-bold text-success-fg"
+				class="flex items-center gap-2 rounded-2xl border border-brand-yellow bg-bg-yellow-soft px-4 py-3 text-xs font-bold text-text-on-yellow"
 			>
-				<CheckCircle2 class="h-4 w-4 shrink-0" aria-hidden="true" />
+				<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				<span>{toastNoticeVi}</span>
 			</div>
 		{/if}

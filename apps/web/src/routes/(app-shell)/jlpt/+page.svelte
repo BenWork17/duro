@@ -112,30 +112,30 @@
 <div class="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 space-y-6">
 	<!-- Hero Header: Phòng Thi Thử JLPT CBT & JFT-Basic A2 -->
 	<header
-		class="rounded-2xl border border-brand-yellow bg-gradient-to-br from-[#FEF9C3] via-[#FEF3C7] to-[#FFFDF7] p-5 sm:p-6 text-[#1C1917] shadow-[var(--shadow-card)] space-y-4"
+		class="rounded-2xl border border-brand-yellow bg-gradient-to-br from-bg-yellow-tint via-bg-yellow-soft to-bg-canvas p-5 sm:p-6 text-text-on-yellow shadow-[var(--shadow-card)] space-y-4"
 	>
 		<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
 			<div class="space-y-2">
 				<div class="inline-flex flex-wrap items-center gap-2">
 					<span
-						class="inline-flex items-center gap-1.5 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-[#1C1917]"
+						class="inline-flex items-center gap-1.5 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-text-on-yellow"
 					>
-						<GraduationCap class="h-3.5 w-3.5 text-[#1C1917]" />
+						<GraduationCap class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 						Phòng Thi Thử CBT Bấm Giờ
 					</span>
 					<span
-						class="inline-flex items-center gap-1 rounded-full bg-[#FFFDF7] px-2.5 py-1 text-xs font-semibold text-[#1C1917] border border-border-strong"
+						class="inline-flex items-center gap-1 rounded-full bg-bg-canvas px-2.5 py-1 text-xs font-semibold text-text-primary border border-border-strong"
 					>
-						<ShieldCheck class="h-3.5 w-3.5 text-[#1C1917]" />
+						<ShieldCheck class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						Auto-save IndexedDB · Không mất bài khi F5
 					</span>
 				</div>
 
-				<h1 class="text-2xl sm:text-3xl font-bold text-[#1C1917]">
+				<h1 class="text-2xl sm:text-3xl font-bold text-text-on-yellow">
 					Luyện Đề Thi Thử JLPT (N5 → N1) & JFT-Basic A2
 				</h1>
 
-				<p class="text-sm sm:text-[15px] text-[#1C1917]/90 max-w-2xl leading-relaxed">
+				<p class="text-sm sm:text-[15px] text-text-on-yellow/90 max-w-2xl leading-relaxed">
 					Mô phỏng chuẩn giao diện máy tính CBT đủ 4 kỹ năng: <strong>Từ vựng · Ngữ pháp</strong>,
 					<strong>Đọc hiểu Split-pane 2 cột</strong>, <strong>Nghe hiểu Choukai</strong>, tự động xét điểm liệt từng phần và đẩy câu sai vào <strong>Ghost Reviews FSRS</strong>.
 				</p>
@@ -144,9 +144,9 @@
 			<div class="flex shrink-0 flex-wrap items-center gap-2.5">
 				<a
 					href={resolve('/reading')}
-					class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-[#FFFFFF] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-[#FAF6EA] transition-colors"
+					class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-bg-surface px-4 py-2.5 text-xs sm:text-sm font-bold text-text-primary hover:bg-bg-subtle transition-colors"
 				>
-					<BookOpen class="h-4 w-4 text-[#1C1917]" />
+					<BookOpen class="h-4 w-4 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					<span>Sang Đọc báo Phân cấp →</span>
 				</a>
 			</div>
@@ -154,27 +154,27 @@
 
 		<!-- Dải Thống kê Hồ sơ Thi thử từ duroDb.jlptExamAttempts -->
 		<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
-			<div class="rounded-xl bg-[#FFFFFF]/90 border border-border-default p-3">
+			<div class="rounded-xl bg-bg-surface/95 border border-border-default p-3">
 				<p class="text-xs text-text-secondary">Tổng số đề CBT</p>
-				<p class="mt-0.5 text-lg font-extrabold text-[#1C1917]">{exams.length} đề gốc</p>
+				<p class="mt-0.5 text-lg font-extrabold text-text-primary">{exams.length} đề gốc</p>
 			</div>
-			<div class="rounded-xl bg-[#FFFFFF]/90 border border-border-default p-3">
+			<div class="rounded-xl bg-bg-surface/95 border border-border-default p-3">
 				<p class="text-xs text-text-secondary">Đang làm dở (Auto-save)</p>
-				<p class="mt-0.5 text-lg font-extrabold text-[#1C1917] inline-flex items-center gap-1.5">
-					<Clock class="h-4 w-4 text-brand-yellow-text" />
+				<p class="mt-0.5 text-lg font-extrabold text-text-primary inline-flex items-center gap-1.5">
+					<Clock class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					{overallStats.inProgress} đề
 				</p>
 			</div>
-			<div class="rounded-xl bg-[#FFFFFF]/90 border border-border-default p-3">
+			<div class="rounded-xl bg-bg-surface/95 border border-border-default p-3">
 				<p class="text-xs text-text-secondary">Đề đã nộp & Đạt</p>
-				<p class="mt-0.5 text-lg font-extrabold text-success-fg inline-flex items-center gap-1.5">
-					<Trophy class="h-4 w-4 text-success-fg" />
+				<p class="mt-0.5 text-lg font-extrabold text-text-primary inline-flex items-center gap-1.5">
+					<Trophy class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					{overallStats.passed} đề
 				</p>
 			</div>
-			<div class="rounded-xl bg-[#FFFFFF]/90 border border-border-default p-3">
+			<div class="rounded-xl bg-bg-surface/95 border border-border-default p-3">
 				<p class="text-xs text-text-secondary">Tổng lượt đã chấm</p>
-				<p class="mt-0.5 text-lg font-extrabold text-[#1C1917]">{overallStats.totalAttempts} lượt</p>
+				<p class="mt-0.5 text-lg font-extrabold text-text-primary">{overallStats.totalAttempts} lượt</p>
 			</div>
 		</div>
 	</header>
@@ -186,7 +186,7 @@
 	>
 		<div class="rounded-2xl border border-border-default bg-bg-surface p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-1.5">
 			<div class="inline-flex items-center gap-2 text-xs font-bold text-brand-yellow-text">
-				<ShieldCheck class="h-4 w-4" />
+				<ShieldCheck class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				<span>CHUẨN CHẤM ĐIỂM JLPT N5 – N1</span>
 			</div>
 			<h2 class="text-base font-bold text-text-primary">
@@ -198,8 +198,8 @@
 		</div>
 
 		<div class="rounded-2xl border border-brand-yellow bg-bg-subtle/70 p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-1.5">
-			<div class="inline-flex items-center gap-2 text-xs font-bold text-[#1C1917]">
-				<Award class="h-4 w-4 text-brand-yellow-text" />
+			<div class="inline-flex items-center gap-2 text-xs font-bold text-text-primary">
+				<Award class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				<span>GIỚI THIỆU KỲ THI JFT-BASIC A2 (TOKUTEI GINOU)</span>
 			</div>
 			<h2 class="text-base font-bold text-text-primary">
@@ -226,7 +226,7 @@
 					aria-selected={isActive}
 					onclick={() => (activeLevel = tab.id)}
 					class="rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer {isActive
-						? 'bg-brand-yellow text-[#1C1917] border border-brand-yellow shadow-xs'
+						? 'bg-brand-yellow text-text-on-yellow border border-brand-yellow shadow-xs'
 						: 'bg-bg-subtle text-text-primary border border-border-default hover:bg-bg-yellow-tint'}"
 				>
 					{tab.label}
@@ -237,7 +237,7 @@
 		<!-- Hàng 2: Trạng thái -->
 		<div class="flex flex-wrap items-center gap-1.5 pt-3 border-t border-border-default">
 			<span class="inline-flex items-center gap-1 text-xs font-semibold text-text-secondary mr-1">
-				<Filter class="h-3.5 w-3.5" />
+				<Filter class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Trạng thái:
 			</span>
 			{#each statusTabs as st (st.id)}
@@ -246,7 +246,7 @@
 					type="button"
 					onclick={() => (activeStatus = st.id)}
 					class="rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer {isStActive
-						? 'bg-bg-yellow-soft border border-brand-yellow text-[#1C1917]'
+						? 'bg-bg-yellow-soft border border-brand-yellow text-text-on-yellow'
 						: 'bg-bg-canvas border border-border-default text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
 				>
 					{st.label}
@@ -267,9 +267,9 @@
 			class="rounded-2xl border border-border-default bg-bg-surface p-8 text-center shadow-[var(--shadow-card)] space-y-3"
 		>
 			<div
-				class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-bg-yellow-soft text-[#1C1917] border border-brand-yellow"
+				class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-bg-yellow-soft text-text-on-yellow border border-brand-yellow"
 			>
-				<Sparkles class="h-6 w-6 text-[#1C1917]" />
+				<Sparkles class="h-6 w-6 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 			</div>
 			<h2 class="text-lg font-bold text-text-primary">
 				Chưa có đề thi nào khớp với bộ lọc đã chọn
@@ -281,7 +281,7 @@
 				<button
 					type="button"
 					onclick={resetFilters}
-					class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2 text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+					class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2 text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover cursor-pointer"
 				>
 					Hiện tất cả đề thi ({exams.length})
 				</button>

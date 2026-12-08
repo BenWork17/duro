@@ -110,7 +110,7 @@
 			role="status"
 			class="flex items-center gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-4 py-2.5 text-xs font-bold text-text-on-yellow"
 		>
-			<Check class="h-4 w-4 shrink-0" />
+			<Check class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<span>{savedToastVi}</span>
 		</div>
 	{/if}
@@ -122,7 +122,7 @@
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 				>
-					<Network class="h-3.5 w-3.5" />
+					<Network class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					Vũ khí Độc quyền Người Việt · Chữ Hình thanh (85% Jōyō Kanji)
 				</span>
 				<h2 class="mt-1.5 text-lg font-bold text-text-primary sm:text-xl">
@@ -137,14 +137,14 @@
 					onclick={handleSaveWholeCluster}
 					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-50"
 				>
-					<BookmarkPlus class="h-4 w-4" />
+					<BookmarkPlus class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					Lưu cả cụm 「{activeCluster.phoneticRoot}」
 				</button>
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a href="/kanji-studio?kanji={encodeURIComponent(activeCluster.members.map((m) => m.kanji).join(','))}"
 					class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-subtle px-3.5 py-2 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 				>
-					<PenTool class="h-3.5 w-3.5" />
+					<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Tập chép cả cụm
 				</a>
 			</div>
@@ -253,14 +253,14 @@
 								onclick={() => uiPrefs.speakJapanese(m.coreWords[0]?.word ?? m.kanji, 1.0)}
 								class="inline-flex items-center gap-1 font-semibold text-text-secondary hover:text-text-primary"
 							>
-								<Volume2 class="h-3.5 w-3.5" />
+								<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								Nghe
 							</button>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 							<a href="/kanji-studio?kanji={encodeURIComponent(m.kanji)}"
 								class="inline-flex items-center gap-1 font-semibold text-text-secondary hover:text-text-primary"
 							>
-								<PenTool class="h-3.5 w-3.5" />
+								<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								Viết
 							</a>
 						</div>
@@ -270,7 +270,7 @@
 							onclick={() => handleSaveMemberKanji(m)}
 							class="inline-flex items-center gap-1 rounded-lg bg-bg-yellow-soft px-2.5 py-1 font-bold text-text-on-yellow hover:bg-brand-yellow"
 						>
-							<BookmarkPlus class="h-3.5 w-3.5" />
+							<BookmarkPlus class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Lưu SRS
 						</button>
 					</div>
@@ -292,7 +292,7 @@
 			</div>
 
 			<div class="flex items-center gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-tint p-2">
-				<Sparkles class="h-4 w-4 text-text-on-yellow" />
+				<Sparkles class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				<input
 					type="text"
 					bind:value={predictorInput}
@@ -318,7 +318,9 @@
 						<span class="rounded-lg bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-bold text-text-on-yellow">
 							{rule.sinoPatternVi}
 						</span>
-						<span class="text-xs font-bold text-success-fg">Khớp ~{rule.confidencePct}%</span>
+						<span class="rounded-md bg-bg-yellow-tint px-2 py-0.5 text-xs font-bold text-brand-yellow-text">
+							Khớp ~{rule.confidencePct}%
+						</span>
 					</div>
 					<div class="mt-2 font-jp text-sm font-bold text-text-primary">
 						{rule.shortFormula}
@@ -343,7 +345,7 @@
 	<!-- 3. SEMANTIC RADICAL CLUSTERS (TRỤC Ý NGHĨA BỘ THỦ) -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 		<div class="flex items-center gap-2">
-			<Compass class="h-5 w-5 text-text-primary" />
+			<Compass class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<h3 class="text-lg font-bold text-text-primary">
 				Trục Ý nghĩa — Gom nhóm Họ chữ theo Bộ thủ (Ý phù)
 			</h3>
@@ -378,7 +380,7 @@
 						st
 					].cssClass}"
 				>
-					<span class="font-jp text-2xl font-bold">{k.kanji}</span>
+					<span class="font-jp text-2xl font-bold text-text-primary">{k.kanji}</span>
 					<span class="mt-1 text-xs font-bold">{k.sinoVi} · {k.jlptLevel}</span>
 					<span class="mt-0.5 line-clamp-1 text-[11px] font-medium">{k.meaningVi}</span>
 				</a>

@@ -26,6 +26,7 @@
 	} from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { base, resolve } from '$app/paths';
+	import DuroPenguinLogo from '$components/brand/DuroPenguinLogo.svelte';
 	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
@@ -53,7 +54,7 @@
 	interface NavItem {
 		href: NavRoute;
 		label: string;
-		icon: Component<{ class?: string }>;
+		icon: Component<{ class?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 		exact?: boolean;
 		showDueBadge?: boolean;
 	}
@@ -153,22 +154,22 @@
 <aside
 	data-left-nav-rail
 	aria-label="Thanh điều hướng chính"
-	class="no-print sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border-default bg-bg-surface transition-[width] duration-200 ease-out md:flex {uiPrefs.sidebarCollapsed
+	class="no-print sticky top-0 z-10 hidden h-dvh shrink-0 flex-col border-r border-border-default bg-bg-surface transition-[width] duration-200 ease-out md:flex {uiPrefs.sidebarCollapsed
 		? 'w-[72px]'
 		: 'w-[232px]'}"
 >
 	<!-- Brand Header -->
-	<div class="flex h-16 shrink-0 items-center justify-between border-b border-border-default px-3.5">
+	<div
+		class="flex h-16 shrink-0 items-center border-b border-border-default px-3.5 {uiPrefs.sidebarCollapsed
+			? 'justify-center'
+			: 'justify-between'}"
+	>
 		<a
 			href={resolve('/')}
 			class="flex items-center gap-2.5 overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-brand-yellow"
 			title="Duro — Từ điển Tốc độ cao & Chống quên Thông minh"
 		>
-			<span
-				class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-yellow text-lg font-extrabold text-text-on-yellow shadow-xs"
-			>
-				D
-			</span>
+			<DuroPenguinLogo size={40} class="shrink-0 rounded-xl shadow-xs" />
 			{#if !uiPrefs.sidebarCollapsed}
 				<div data-rail-expanded-only class="min-w-0">
 					<span class="block text-base font-extrabold tracking-tight text-text-primary">DURO</span>
@@ -176,6 +177,8 @@
 						Từ điển &amp; Chống quên
 					</span>
 				</div>
+			{:else}
+				<span class="sr-only">DURO — Từ điển &amp; Chống quên</span>
 			{/if}
 		</a>
 	</div>
@@ -216,6 +219,8 @@
 								{/if}
 
 								<Icon
+									strokeWidth={1.8}
+									aria-hidden="true"
 									class="h-[18px] w-[18px] shrink-0 {active
 										? 'text-text-on-yellow'
 										: 'text-text-secondary group-hover:text-text-primary'}"
@@ -265,13 +270,13 @@
 					: ''}"
 			>
 				{#if authStore.visualSyncState === 'syncing'}
-					<RefreshCw class="h-4 w-4 shrink-0 animate-spin text-brand-yellow-text" aria-hidden="true" />
+					<RefreshCw class="h-4 w-4 shrink-0 animate-spin text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				{:else if authStore.visualSyncState === 'synced_cloud'}
-					<CheckCircle2 class="h-4 w-4 shrink-0 text-success-fg" aria-hidden="true" />
+					<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				{:else if authStore.visualSyncState === 'local_account'}
-					<HardDrive class="h-4 w-4 shrink-0 text-brand-yellow-text" aria-hidden="true" />
+					<HardDrive class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				{:else}
-					<Cloud class="h-4 w-4 shrink-0 text-brand-yellow-text" aria-hidden="true" />
+					<Cloud class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				{/if}
 
 				{#if !uiPrefs.sidebarCollapsed}
@@ -296,7 +301,7 @@
 					? 'justify-center'
 					: ''}"
 			>
-				<LogIn class="h-4 w-4 shrink-0" aria-hidden="true" />
+				<LogIn class="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 				{#if !uiPrefs.sidebarCollapsed}
 					<span data-rail-expanded-only class="truncate text-[11px]">
 						Đăng nhập &amp; Đồng bộ
@@ -319,12 +324,12 @@
 			title="Phím tắt: ["
 		>
 			{#if uiPrefs.sidebarCollapsed}
-				<ChevronRight class="h-4 w-4" />
+				<ChevronRight class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 			{:else}
 				<span data-rail-expanded-only>Thu gọn khung</span>
 				<span data-rail-expanded-only class="inline-flex items-center gap-1 text-[11px] text-text-muted">
 					<kbd class="rounded border border-border-strong bg-bg-surface px-1 py-0.5 text-[10px]">[</kbd>
-					<ChevronLeft class="h-3.5 w-3.5" />
+					<ChevronLeft class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				</span>
 			{/if}
 		</button>

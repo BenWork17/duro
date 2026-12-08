@@ -4,6 +4,7 @@
 		Check,
 		FileEdit,
 		GitCompareArrows,
+		Lightbulb,
 		Sparkles,
 		Star,
 		Volume2
@@ -153,10 +154,10 @@
 					: 'border-border-strong bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 			>
 				{#if savedInSrs}
-					<Check class="h-3.5 w-3.5" />
+					<Check class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Đã lưu Sổ tay
 				{:else}
-					<Star class="h-3.5 w-3.5" />
+					<Star class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Lưu mẫu này
 				{/if}
 			</button>
@@ -166,7 +167,7 @@
 				onclick={handleAskAi}
 				class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 			>
-				<Sparkles class="h-3.5 w-3.5" />
+				<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Hỏi Duro AI phân biệt
 			</button>
 
@@ -175,7 +176,7 @@
 				onclick={() => (noteOpen = !noteOpen)}
 				class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-canvas px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary"
 			>
-				<FileEdit class="h-3.5 w-3.5" />
+				<FileEdit class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Ghi chú
 			</button>
 		</div>
@@ -199,10 +200,10 @@
 	<p class="mt-3.5 text-sm text-text-primary leading-relaxed">{entry.explanationVi}</p>
 
 	{#if entry.commonMistakeVi}
-		<div class="mt-3 flex items-start gap-2.5 rounded-xl border border-warning-fg/25 bg-warning-bg/60 p-3">
-			<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-warning-fg" />
-			<p class="text-xs font-medium text-warning-fg leading-relaxed">
-				<strong>Bẫy lỗi sai người Việt hay gặp:</strong>
+		<div class="mt-3 flex items-start gap-2.5 rounded-xl border border-brand-yellow/60 bg-bg-yellow-tint/75 p-3">
+			<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+			<p class="text-xs font-medium text-text-on-yellow leading-relaxed">
+				<strong class="text-brand-yellow-text">Bẫy lỗi sai người Việt hay gặp:</strong>
 				{entry.commonMistakeVi}
 			</p>
 		</div>
@@ -224,12 +225,15 @@
 							class="shrink-0 rounded-lg p-1.5 text-text-secondary hover:bg-bg-yellow-soft hover:text-text-primary"
 							aria-label="Nghe câu ví dụ ngữ pháp"
 						>
-							<Volume2 class="h-4 w-4" />
+							<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 						</button>
 					</div>
 					<p class="mt-1 text-xs font-medium text-text-secondary">{ex.viText}</p>
 					{#if ex.noteVi}
-						<p class="mt-1 text-[11px] text-text-muted italic">💡 {ex.noteVi}</p>
+						<p class="mt-1 flex items-start gap-1.5 text-[11px] text-text-muted italic">
+							<Lightbulb class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>{ex.noteVi}</span>
+						</p>
 					{/if}
 				</div>
 			{/each}
@@ -241,7 +245,7 @@
 		<div class="mt-4 border-t border-border-default pt-3.5">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<span class="inline-flex items-center gap-1.5 text-xs font-bold text-text-secondary">
-					<GitCompareArrows class="h-4 w-4" />
+					<GitCompareArrows class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					Đối chiếu mẫu ngữ pháp cùng nhóm dễ nhầm
 				</span>
 				<a
@@ -284,7 +288,7 @@
 			></textarea>
 			<div class="mt-2 flex items-center justify-end gap-2">
 				{#if noteSaved}
-					<span class="text-xs font-semibold text-success-fg">Đã lưu!</span>
+					<span class="text-xs font-semibold text-brand-yellow-text">Đã lưu!</span>
 				{/if}
 				<button
 					type="button"

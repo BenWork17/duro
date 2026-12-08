@@ -249,7 +249,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-default bg-bg-subtle px-5 py-3.5">
 				<div class="flex items-center gap-2.5">
 					<span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-yellow text-text-on-yellow">
-						<FileText class="h-4 w-4" />
+						<FileText class="h-4 w-4" strokeWidth={1.8} />
 					</span>
 					<div>
 						<h2 id="duro-pdf-modal-title" class="text-sm font-extrabold text-text-primary">
@@ -267,7 +267,7 @@
 						onclick={triggerPrintPdf}
 						class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow shadow-xs transition-colors hover:bg-brand-yellow-hover"
 					>
-						<Printer class="h-4 w-4" />
+						<Printer class="h-4 w-4" strokeWidth={1.8} />
 						In ngay / Lưu File PDF A4
 					</button>
 					<button
@@ -276,7 +276,7 @@
 						class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-secondary hover:bg-bg-surface hover:text-text-primary"
 						aria-label="Đóng hộp thoại xuất PDF"
 					>
-						<X class="h-4 w-4" />
+						<X class="h-4 w-4" strokeWidth={1.8} />
 					</button>
 				</div>
 			</div>
@@ -328,7 +328,7 @@
 								<span class="flex items-center justify-between text-xs font-bold">
 									{tmpl.title}
 									{#if templateMode === tmpl.id}
-										<Check class="h-3.5 w-3.5" />
+										<Check class="h-3.5 w-3.5" strokeWidth={1.8} />
 									{/if}
 								</span>
 								<span class="mt-1 text-[11px]">{tmpl.desc}</span>
@@ -342,7 +342,7 @@
 							{#each [
 								{ id: 'ta' as const, label: '田 Điền' },
 								{ id: 'kome' as const, label: '米 Mễ' },
-								{ id: 'blank' as const, label: '□ Trơn' }
+								{ id: 'blank' as const, label: 'Ô trơn' }
 							] as g (g.id)}
 								<button
 									type="button"
@@ -442,7 +442,7 @@
 								onclick={triggerPrintPdf}
 								class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-4 py-2 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 							>
-								<Printer class="h-3.5 w-3.5" />
+								<Printer class="h-3.5 w-3.5" strokeWidth={1.8} />
 								In / Lưu toàn bộ {templateMode === 'dictation_test' && includeAnswerKey
 									? paginatedProfiles.length * 2
 									: paginatedProfiles.length} trang A4

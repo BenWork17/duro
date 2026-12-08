@@ -180,7 +180,7 @@
 							>
 								{on}
 								{#if on !== '—'}
-									<Volume2 class="h-3 w-3" />
+									<Volume2 class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 								{/if}
 							</button>
 						{/each}
@@ -198,7 +198,7 @@
 							>
 								{kun}
 								{#if kun !== '—'}
-									<Volume2 class="h-3 w-3" />
+									<Volume2 class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 								{/if}
 							</button>
 						{/each}
@@ -241,7 +241,7 @@
 			href={resolve(`/kanji-studio?kanji=${encodeURIComponent(entry.char)}`)}
 			class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
 		>
-			<PenTool class="h-3.5 w-3.5" />
+			<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			Tập chép 10 ô chữ {entry.char}
 		</a>
 
@@ -253,10 +253,10 @@
 				: 'border-border-strong bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 		>
 			{#if savedInSrs}
-				<Check class="h-3.5 w-3.5" />
+				<Check class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Đã lưu Sổ tay
 			{:else}
-				<Star class="h-3.5 w-3.5" />
+				<Star class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Lưu vào Sổ tay
 			{/if}
 		</button>
@@ -266,7 +266,7 @@
 			onclick={handleAskAi}
 			class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 		>
-			<Sparkles class="h-3.5 w-3.5" />
+			<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			Hỏi Duro AI triết tự
 		</button>
 
@@ -275,7 +275,7 @@
 			onclick={() => (noteOpen = !noteOpen)}
 			class="ml-auto inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-canvas px-3 py-2 text-xs font-medium text-text-secondary hover:text-text-primary"
 		>
-			<FileEdit class="h-3.5 w-3.5" />
+			<FileEdit class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			Ghi chú
 		</button>
 	</div>
@@ -286,7 +286,7 @@
 			{#if entry.mnemonicVi}
 				<div class="rounded-xl border border-brand-yellow/40 bg-bg-yellow-tint/60 p-3.5">
 					<div class="flex items-center gap-1.5 text-xs font-bold text-text-on-yellow">
-						<Lightbulb class="h-4 w-4" />
+						<Lightbulb class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 						Mẹo nhớ hình tượng & Hán Việt
 					</div>
 					<p class="mt-1 text-xs font-medium text-text-primary leading-relaxed">
@@ -299,7 +299,7 @@
 				<div class="rounded-xl border border-border-default bg-bg-subtle p-3.5">
 					<div class="flex items-center justify-between gap-2">
 						<div class="flex items-center gap-1.5 text-xs font-bold text-text-primary">
-							<Network class="h-4 w-4" />
+							<Network class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 							Họ Thanh phù [{entry.phoneticFamily.phoneticRoot}] → {entry.phoneticFamily.primaryOnyomi}
 						</div>
 						<a
@@ -367,9 +367,9 @@
 
 	<!-- Confusable Kanji Twins Warning -->
 	{#if entry.confusableTwins && entry.confusableTwins.length > 0}
-		<div class="mt-4 rounded-xl border border-warning-fg/25 bg-warning-bg/50 p-3.5">
-			<div class="flex items-center gap-1.5 text-xs font-bold text-warning-fg">
-				<AlertTriangle class="h-4 w-4" />
+		<div class="mt-4 rounded-xl border border-brand-yellow/55 bg-bg-yellow-tint/65 p-3.5">
+			<div class="flex items-center gap-1.5 text-xs font-bold text-brand-yellow-text">
+				<AlertTriangle class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				Cặp Hán tự sinh đôi dễ nhầm lẫn với {entry.char}
 			</div>
 			<div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -414,7 +414,7 @@
 			></textarea>
 			<div class="mt-2 flex items-center justify-end gap-2">
 				{#if noteSaved}
-					<span class="text-xs font-semibold text-success-fg">Đã lưu!</span>
+					<span class="text-xs font-semibold text-brand-yellow-text">Đã lưu!</span>
 				{/if}
 				<button
 					type="button"

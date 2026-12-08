@@ -404,7 +404,7 @@
 					href={resolve('/jlpt')}
 					class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3.5 py-2 text-xs sm:text-sm font-semibold text-text-primary hover:bg-bg-yellow-tint"
 				>
-					<ChevronLeft class="h-4 w-4" />
+					<ChevronLeft class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					<span>Danh sách đề thi JLPT & JFT-Basic</span>
 				</a>
 			</div>
@@ -439,10 +439,10 @@
 			{#if restoredBanner}
 				<div
 					role="status"
-					class="flex items-center justify-between gap-3 rounded-xl border border-brand-yellow bg-[#FEF9C3] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#1C1917]"
+					class="flex items-center justify-between gap-3 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-4 py-2.5 text-xs sm:text-sm font-semibold text-text-on-yellow"
 				>
 					<span class="inline-flex items-center gap-2">
-						<Zap class="h-4 w-4 shrink-0 text-[#1C1917]" />
+						<Zap class="h-4 w-4 shrink-0 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 						<span>
 							Đã khôi phục bài thi đang làm dở từ Auto-save: tiếp tục ngay tại <strong>Câu {currentQuestionEntry.question.number}</strong> với nguyên vẹn đáp án & số giây còn lại!
 						</span>
@@ -451,9 +451,9 @@
 						type="button"
 						onclick={() => (restoredBanner = false)}
 						aria-label="Đóng thông báo khôi phục"
-						class="rounded-lg p-1 text-[#1C1917] hover:bg-brand-yellow/30 cursor-pointer"
+						class="rounded-lg p-1 text-text-on-yellow hover:bg-brand-yellow/30 cursor-pointer"
 					>
-						<X class="h-4 w-4" />
+						<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</button>
 				</div>
 			{/if}
@@ -481,9 +481,9 @@
 					class="rounded-2xl border border-brand-yellow bg-bg-surface p-10 text-center shadow-[var(--shadow-card)] space-y-4"
 				>
 					<div
-						class="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-bg-yellow-soft border border-brand-yellow text-[#1C1917]"
+						class="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-bg-yellow-soft border border-brand-yellow text-text-on-yellow"
 					>
-						<Play class="h-7 w-7 fill-[#1C1917] text-[#1C1917]" />
+						<Play class="h-7 w-7 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					</div>
 					<h2 class="text-xl font-bold text-text-primary">
 						Phòng thi CBT đang Tạm dừng
@@ -495,9 +495,9 @@
 						<button
 							type="button"
 							onclick={() => void handleTogglePause()}
-							class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-5 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+							class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-5 py-2.5 text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover cursor-pointer"
 						>
-							<Play class="h-4 w-4 fill-[#1C1917] text-[#1C1917]" />
+							<Play class="h-4 w-4 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 							<span>Tiếp tục làm bài ngay</span>
 						</button>
 					</div>
@@ -531,7 +531,7 @@
 							>
 								<div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border-default">
 									<div class="flex flex-wrap items-center gap-2.5">
-										<span class="rounded-xl bg-brand-yellow px-3.5 py-1 text-xs sm:text-sm font-bold text-[#1C1917]">
+										<span class="rounded-xl bg-brand-yellow px-3.5 py-1 text-xs sm:text-sm font-bold text-text-on-yellow">
 											Câu {q.number} / {allFlattened.length}
 										</span>
 										<span class="rounded-full bg-bg-subtle px-3 py-1 text-xs font-semibold text-text-secondary border border-border-default">
@@ -544,10 +544,10 @@
 										onclick={() => void handleToggleFlag()}
 										aria-pressed={isCurrentFlagged}
 										class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer {isCurrentFlagged
-											? 'bg-warning-bg border-warning-fg text-warning-fg'
+											? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow'
 											: 'bg-bg-canvas border-border-default text-text-secondary hover:text-text-primary'}"
 									>
-										<Flag class="h-3.5 w-3.5" />
+										<Flag class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 										<span>{isCurrentFlagged ? 'Đã cắm cờ Xem lại' : 'Cắm cờ Xem lại'}</span>
 									</button>
 								</div>
@@ -563,7 +563,7 @@
 								{/if}
 
 								<!-- Đề bài tiếng Nhật (line-height: 2.05) -->
-								<div class="rounded-2xl bg-[#FFFDF7] border border-border-default p-4 sm:p-5">
+								<div class="rounded-2xl bg-bg-canvas border border-border-default p-4 sm:p-5">
 									<p class="jp-prose-ruby font-jp text-lg sm:text-xl font-bold text-text-primary leading-[2.05]">
 										<StreamingRubyText text={q.promptRuby} class="jp-prose-ruby leading-[2.05]" />
 									</p>
@@ -579,17 +579,17 @@
 											aria-checked={isPicked}
 											onclick={() => void handleSelectOption(q.id, opt.id)}
 											class="flex items-start gap-3 rounded-xl border p-4 text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-yellow {isPicked
-												? 'bg-bg-yellow-soft border-brand-yellow text-[#1C1917] shadow-xs'
+												? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow shadow-xs'
 												: 'bg-bg-canvas border-border-default text-text-primary hover:border-border-strong hover:bg-bg-subtle'}"
 										>
 											<span
 												class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold {isPicked
-													? 'bg-brand-yellow border-brand-yellow text-[#1C1917]'
+													? 'bg-brand-yellow border-brand-yellow text-text-on-yellow'
 													: 'bg-bg-surface border-border-default text-text-secondary'}"
 											>
 												{opt.id}
 											</span>
-											<span class="jp-prose-ruby font-jp text-base leading-[2.05] text-[#1C1917]">
+											<span class="jp-prose-ruby font-jp text-base leading-[2.05] text-text-primary">
 												<StreamingRubyText text={opt.textRuby} class="jp-prose-ruby leading-[2.05]" />
 											</span>
 										</button>
@@ -604,7 +604,7 @@
 										disabled={currentQuestionEntry.flatIndex <= 0}
 										class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-4 py-2.5 text-xs sm:text-sm font-semibold text-text-primary hover:bg-bg-subtle disabled:opacity-40 cursor-pointer"
 									>
-										<ChevronLeft class="h-4 w-4" />
+										<ChevronLeft class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 										<span>Câu trước</span>
 									</button>
 
@@ -616,19 +616,19 @@
 										<button
 											type="button"
 											onclick={handleNextQuestion}
-											class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+											class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover cursor-pointer"
 										>
 											<span>Câu tiếp theo</span>
-											<ChevronRight class="h-4 w-4 text-[#1C1917]" />
+											<ChevronRight class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 										</button>
 									{:else}
 										<button
 											type="button"
 											onclick={() => (showSubmitConfirmModal = true)}
 											disabled={isSubmitting}
-											class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover disabled:opacity-60 cursor-pointer"
+											class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-60 cursor-pointer"
 										>
-											<CheckCircle2 class="h-4 w-4 text-[#1C1917]" />
+											<CheckCircle2 class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 											<span>Kiểm tra & Nộp bài</span>
 										</button>
 									{/if}
@@ -659,7 +659,7 @@
 		>
 			<div class="h-12 w-full rounded-xl bg-bg-subtle"></div>
 			<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-				<div class="lg:col-span-8 h-72 rounded-2xl bg-[#FEF9C3]/50"></div>
+				<div class="lg:col-span-8 h-72 rounded-2xl bg-bg-yellow-tint/50"></div>
 				<div class="lg:col-span-4 h-72 rounded-2xl bg-bg-subtle"></div>
 			</div>
 		</div>
@@ -674,7 +674,7 @@
 			<div class="pt-2">
 				<a
 					href={resolve('/jlpt')}
-					class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover"
+					class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 				>
 					Quay lại danh sách Đề thi thử JLPT CBT
 				</a>
@@ -689,7 +689,7 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="submit-exam-modal-title"
-		class="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/45 p-4 backdrop-blur-xs"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/45 p-4 backdrop-blur-xs"
 	>
 		<div
 			class="w-full max-w-md rounded-2xl border border-border-strong bg-bg-surface p-6 shadow-xl space-y-4"
@@ -704,7 +704,7 @@
 					aria-label="Đóng hộp thoại"
 					class="rounded-lg p-1 text-text-secondary hover:bg-bg-subtle cursor-pointer"
 				>
-					<X class="h-4 w-4" />
+					<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			</div>
 
@@ -713,8 +713,8 @@
 					• Đã chọn đáp án: <strong>{answeredCount} / {allFlattened.length} câu</strong>
 				</p>
 				{#if unansweredCount > 0}
-					<p class="text-warning-fg font-semibold inline-flex items-center gap-1.5">
-						<AlertTriangle class="h-4 w-4 shrink-0" />
+					<p class="text-brand-yellow-text font-semibold inline-flex items-center gap-1.5">
+						<AlertTriangle class="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 						<span>Còn {unansweredCount} câu chưa chọn đáp án!</span>
 					</p>
 				{/if}
@@ -742,7 +742,7 @@
 					type="button"
 					onclick={() => void handleFinalSubmit()}
 					disabled={isSubmitting}
-					class="rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover disabled:opacity-60 cursor-pointer"
+					class="rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-60 cursor-pointer"
 				>
 					{isSubmitting ? 'Đang chấm điểm...' : 'Nộp bài & Chấm điểm ngay'}
 				</button>

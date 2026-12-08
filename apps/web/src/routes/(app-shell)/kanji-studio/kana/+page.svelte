@@ -247,7 +247,7 @@
 					href={resolve('/kanji-studio')}
 					class="inline-flex items-center gap-1.5 text-xs font-bold text-text-on-yellow/80 hover:text-text-on-yellow"
 				>
-					<ArrowLeft class="h-3.5 w-3.5" />
+					<ArrowLeft class="h-3.5 w-3.5" strokeWidth={1.8} />
 					Quay lại Vở Tập Chép Kanji Genkouyoushi
 				</a>
 				<h1 class="mt-1 text-xl font-extrabold text-text-on-yellow sm:text-2xl">
@@ -266,7 +266,7 @@
 						? 'bg-text-primary text-bg-canvas'
 						: 'bg-brand-yellow text-text-on-yellow hover:bg-brand-yellow-hover'}"
 				>
-					<Zap class="h-4 w-4" />
+					<Zap class="h-4 w-4" strokeWidth={1.8} />
 					{quizOpen ? 'Đóng Phản xạ Kana' : 'Phản xạ nhận mặt chữ'}
 				</button>
 			</div>
@@ -278,8 +278,9 @@
 		<section class="rounded-2xl border-2 border-brand-yellow bg-bg-surface p-4 shadow-card">
 			<div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 				<div>
-					<span class="rounded-full bg-bg-yellow-soft px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow">
-						⚡ Phản xạ nhanh · Chuỗi đúng: {quizStreak}
+					<span class="inline-flex items-center gap-1 rounded-full bg-bg-yellow-soft px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow">
+						<Zap class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} />
+						Phản xạ nhanh · Chuỗi đúng: {quizStreak}
 					</span>
 					<p class="mt-2 text-sm font-bold text-text-primary">
 						Âm Romaji <span class="rounded-lg bg-brand-yellow px-2.5 py-0.5 text-base font-extrabold text-text-on-yellow">{quizPromptEntry.romaji.toUpperCase()}</span> ứng với chữ Kana nào?
@@ -407,7 +408,7 @@
 						>
 							<span class="font-jp text-xs font-bold text-text-primary">{row.rowLabelJp}</span>
 							<span class="mt-0.5 flex items-center gap-0.5 text-[10px] font-semibold text-text-muted">
-								<Volume2 class="h-2.5 w-2.5 text-brand-yellow-text" />
+								<Volume2 class="h-2.5 w-2.5 text-brand-yellow-text" strokeWidth={1.8} />
 								{row.rowLabelRomaji}
 							</span>
 						</button>
@@ -483,7 +484,7 @@
 					aria-label="Phát âm chữ {activePracticeGlyph}"
 					title="Phát âm TTS ja-JP"
 				>
-					<Volume2 class="h-4 w-4 text-brand-yellow-text" />
+					<Volume2 class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} />
 				</button>
 			</div>
 
@@ -506,7 +507,7 @@
 					onclick={() => speakJapaneseText(selectedEntry.exampleReading)}
 					class="flex cursor-pointer items-center gap-1 rounded-xl bg-bg-surface px-2.5 py-1.5 text-xs font-bold text-text-primary shadow-2xs transition-colors hover:bg-bg-yellow-soft"
 				>
-					<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
+					<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 					Nghe từ
 				</button>
 			</div>
@@ -549,7 +550,7 @@
 						? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 						: 'border-border-default bg-bg-subtle text-text-secondary'}"
 				>
-					<Eye class="h-3.5 w-3.5" />
+					<Eye class="h-3.5 w-3.5" strokeWidth={1.8} />
 					{ghostGuideOn ? 'Bóng mẫu: Bật' : 'Chép mù: 0%'}
 				</button>
 			</div>
@@ -658,18 +659,18 @@
 							disabled: isPadCompleted,
 							onStrokeGraded: handleKanaStrokeGraded
 						}}
-						class="absolute inset-0 h-full w-full cursor-crosshair touch-none select-none"
+						class="absolute inset-0 h-full w-full cursor-crosshair bg-transparent touch-none select-none"
 						aria-label="Khung tập viết nét Kana {activePracticeGlyph}"
 					></canvas>
 				</div>
 
 				<div class="mt-3 flex w-full max-w-[264px] items-center justify-between text-xs text-text-secondary">
 					<span class="flex items-center gap-1 font-semibold text-text-primary">
-						<PenTool class="h-3.5 w-3.5 text-brand-yellow-text" />
+						<PenTool class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 						Nét {Math.min(currentStrokeIdx + 1, activeVgData.strokes.length)} / {activeVgData.strokes.length}
 					</span>
 					{#if avgPadAccuracy > 0}
-						<span class="font-bold text-success-fg">Độ chuẩn: {avgPadAccuracy}%</span>
+						<span class="font-bold text-brand-yellow-text">Độ chuẩn: {avgPadAccuracy}%</span>
 					{/if}
 				</div>
 
@@ -680,7 +681,7 @@
 						disabled={currentStrokeIdx === 0 || isPadCompleted}
 						class="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-border-default bg-bg-subtle py-2 text-xs font-semibold text-text-primary hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
 					>
-						<Undo2 class="h-3.5 w-3.5" />
+						<Undo2 class="h-3.5 w-3.5" strokeWidth={1.8} />
 						Hoàn tác
 					</button>
 					{#if !ghostGuideOn && !isPadCompleted}
@@ -690,7 +691,7 @@
 							class="flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-bg-yellow-soft px-2.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
 							title="Nháy gợi ý nét đang viết trong 1.1 giây"
 						>
-							<Lightbulb class="h-3.5 w-3.5" />
+							<Lightbulb class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Gợi ý
 						</button>
 					{/if}
@@ -700,10 +701,10 @@
 						class="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl bg-brand-yellow py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 					>
 						{#if isPadCompleted}
-							<RotateCcw class="h-3.5 w-3.5" />
+							<RotateCcw class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Viết lại
 						{:else}
-							<Eraser class="h-3.5 w-3.5" />
+							<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Xóa ô
 						{/if}
 					</button>
@@ -712,15 +713,15 @@
 				{#if padFeedback}
 					<div
 						role="status"
-						class="mt-3 flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold {padFeedback.kind ===
+						class="mt-3 flex w-full items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold {padFeedback.kind ===
 						'ok'
-							? 'bg-success-bg text-success-fg'
-							: 'bg-error-bg text-error-fg'}"
+							? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+							: 'border-error-fg/30 bg-error-bg text-error-fg'}"
 					>
 						{#if padFeedback.kind === 'ok'}
-							<CheckCircle2 class="h-4 w-4 shrink-0" />
+							<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
 						{:else}
-							<Sparkles class="h-4 w-4 shrink-0" />
+							<Sparkles class="h-4 w-4 shrink-0" strokeWidth={1.8} />
 						{/if}
 						<span>{padFeedback.text}</span>
 					</div>

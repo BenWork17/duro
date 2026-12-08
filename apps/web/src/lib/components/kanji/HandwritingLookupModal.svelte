@@ -2,7 +2,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Eraser, PenTool, Search, Sparkles, Undo2, X } from '@lucide/svelte';
+	import { Eraser, Lightbulb, PenTool, Search, Sparkles, Undo2, X, Zap } from '@lucide/svelte';
 	import { kanjiPointerCanvas, type FreeformStrokePayload } from '$actions/kanjiPointerCanvas';
 	import type { Point2D } from '$types/contracts';
 	import {
@@ -195,7 +195,7 @@
 			<div class="flex items-center justify-between border-b border-border-default bg-bg-subtle px-5 py-3.5">
 				<div class="flex items-center gap-2.5">
 					<span class="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-yellow text-text-on-yellow">
-						<PenTool class="h-4 w-4" />
+						<PenTool class="h-4 w-4" strokeWidth={1.8} />
 					</span>
 					<div>
 						<h2 id="duro-handwriting-lookup-title" class="text-sm font-bold text-text-primary">
@@ -213,7 +213,7 @@
 					class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-bg-surface hover:text-text-primary"
 					aria-label="Đóng bảng vẽ tay"
 				>
-					<X class="h-4 w-4" />
+					<X class="h-4 w-4" strokeWidth={1.8} />
 				</button>
 			</div>
 
@@ -280,7 +280,7 @@
 								mode: 'freeform',
 								onFreeformStroke: handleFreeformStroke
 							}}
-							class="absolute inset-0 h-full w-full cursor-crosshair touch-none select-none"
+							class="absolute inset-0 h-full w-full cursor-crosshair bg-transparent touch-none select-none"
 							aria-label="Bảng vẽ tay tra cứu chữ Hán"
 						></canvas>
 					</div>
@@ -293,7 +293,7 @@
 							disabled={drawnStrokes.length === 0}
 							class="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
 						>
-							<Undo2 class="h-3.5 w-3.5" />
+							<Undo2 class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Hoàn tác
 						</button>
 						<button
@@ -302,18 +302,22 @@
 							disabled={drawnStrokes.length === 0}
 							class="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
 						>
-							<Eraser class="h-3.5 w-3.5" />
+							<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Xóa ô
 						</button>
 					</div>
 
-					<p class="mt-2 text-[11px] text-text-muted">
-						Đã vẽ: <strong class="text-text-primary">{drawnStrokes.length}</strong> nét
+					<p class="mt-2 flex flex-wrap items-center justify-center gap-1 text-[11px] text-text-muted">
+						<span>Đã vẽ: <strong class="text-text-primary">{drawnStrokes.length}</strong> nét</span>
 						{#if tookMs > 0}
-							· <span class="text-success-fg">⚡ {tookMs}ms</span>
+							<span>·</span>
+							<span class="inline-flex items-center gap-0.5 text-success-fg">
+								<Zap class="h-3 w-3" strokeWidth={1.8} />
+								{tookMs}ms
+							</span>
 						{/if}
 						{#if indexedCount > 0}
-							· {indexedCount} mẫu
+							<span>· {indexedCount} mẫu</span>
 						{/if}
 					</p>
 				</div>
@@ -367,8 +371,9 @@
 					<div class="mt-4 rounded-xl border border-border-default bg-bg-subtle p-3">
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							<div class="min-w-0 flex-1">
-								<span class="block text-[11px] font-medium text-text-muted">
-									💡 Có thể vẽ nối tiếp nhiều chữ để ghép từ cần tra:
+								<span class="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted">
+									<Lightbulb class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
+									Có thể vẽ nối tiếp nhiều chữ để ghép từ cần tra:
 								</span>
 								{#if composedBuffer}
 									<div class="mt-1 flex items-center gap-2">
@@ -400,7 +405,7 @@
 										}}
 										class="flex cursor-pointer items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow"
 									>
-										<Sparkles class="h-3.5 w-3.5 text-brand-yellow-text" />
+										<Sparkles class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 										Tập chép
 									</button>
 								{/if}
@@ -409,7 +414,7 @@
 									onclick={handleSearchComposed}
 									class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
 								>
-									<Search class="h-3.5 w-3.5" />
+									<Search class="h-3.5 w-3.5" strokeWidth={1.8} />
 									{composedBuffer ? 'Hoàn tất & Tra cứu' : 'Đóng'}
 								</button>
 							</div>

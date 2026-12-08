@@ -11,7 +11,16 @@
 	} from '$db/fsrs-scheduler';
 	import { useStudyWorkspaceLive } from '$runes/dexie-live.svelte';
 	import type { MasteryVisualState } from '$types/contracts';
-	import { Grid3x3, Network, Scale, Star } from '@lucide/svelte';
+	import {
+		Award,
+		BookOpen,
+		Flame,
+		Grid3x3,
+		Network,
+		Scale,
+		Sparkles,
+		Sprout
+	} from '@lucide/svelte';
 
 	const workspace = useStudyWorkspaceLive();
 	const snap = $derived(workspace.current);
@@ -73,10 +82,18 @@
 		'fading_due',
 		'mastered'
 	];
+
+	const stateIconMap: Record<MasteryVisualState, typeof Flame> = {
+		unseen: BookOpen,
+		learning: Sprout,
+		memorizing: Sparkles,
+		fading_due: Flame,
+		mastered: Award
+	};
 </script>
 
 <svelte:head>
-	<title>Bản đồ Độ phủ 5 Màu, Đồ thị Thanh phù & Ma trận 12 Trục Ngữ pháp — Duro</title>
+	<title>Bản đồ Độ phủ 5 Cấp độ, Đồ thị Thanh phù & Ma trận 12 Trục Ngữ pháp — Duro</title>
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-5 pb-10">
@@ -88,15 +105,15 @@
 		isFrozen={snap.settings.vacationFreeze.isActive}
 	/>
 
-	<!-- 1. 5-COLOR MASTERY COVERAGE MAP -->
+	<!-- 1. 5-LEVEL WARM MONOCHROMATIC MASTERY COVERAGE MAP -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div>
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 				>
-					<Grid3x3 class="h-3.5 w-3.5" />
-					Bản đồ Độ phủ Trí nhớ 5 Trạng thái Màu (FSRS Real-Time DSR)
+					<Grid3x3 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					Bản đồ Độ phủ Trí nhớ 5 Cấp độ Ấm (FSRS Real-Time DSR)
 				</span>
 				<h2 class="mt-1.5 text-lg font-bold text-text-primary sm:text-xl">
 					Toàn cảnh Sức khỏe Trí nhớ Cá nhân ({snap.cards.length} mục đã gom)
@@ -118,28 +135,30 @@
 			</div>
 		</div>
 
-		<!-- 5-State Interactive Color Legend -->
+		<!-- 5-State Interactive Warm Honey Scale Legend -->
 		<div class="mt-4 flex flex-wrap gap-2">
 			<button
 				type="button"
 				onclick={() => (stateFilter = 'ALL')}
 				class="rounded-xl border px-3 py-1.5 text-xs font-bold {stateFilter === 'ALL'
 					? 'border-brand-yellow bg-brand-yellow text-text-on-yellow'
-					: 'border-border-default bg-bg-canvas text-text-secondary'}"
+					: 'border-border-default bg-bg-canvas text-text-secondary hover:text-text-primary'}"
 			>
 				Tất cả ({snap.cards.length})
 			</button>
 			{#each stateLegendKeys as stKey (stKey)}
 				{@const meta = MASTERY_STATE_META[stKey]}
+				{@const LegendIcon = stateIconMap[stKey]}
 				<button
 					type="button"
 					onclick={() => (stateFilter = stateFilter === stKey ? 'ALL' : stKey)}
-					class="rounded-xl border px-3 py-1.5 text-xs font-bold transition {meta.cssClass} {stateFilter ===
+					class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition {meta.cssClass} {stateFilter ===
 					stKey
 						? 'ring-2 ring-brand-yellow'
 						: ''}"
 				>
-					{meta.labelVi}: {snap.masteryCounts[stKey]}
+					<LegendIcon class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+					<span>{meta.labelVi}: {snap.masteryCounts[stKey]}</span>
 				</button>
 			{/each}
 		</div>
@@ -154,9 +173,11 @@
 					title="{item.card.headword} ({item.card.reading}) — {item.card.meaningVi} | S={item.card.stability.toFixed(1)}d, R={item.retrievabilityPct}%"
 				>
 					<div class="flex items-start justify-between gap-1">
-						<span class="font-jp text-base font-bold leading-snug">{item.card.headword}</span>
-						{#if item.burned}
-							<Star class="h-3.5 w-3.5 shrink-0 fill-current" />
+						<span class="font-jp text-base font-bold leading-snug text-text-primary">{item.card.headword}</span>
+						{#if item.burned || item.visualState === 'mastered'}
+							<Award class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						{:else if item.visualState === 'fading_due'}
+							<Flame class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						{/if}
 					</div>
 					<div class="mt-1 flex items-center justify-between text-[10px] font-bold">
@@ -178,7 +199,7 @@
 				? 'bg-brand-yellow text-text-on-yellow shadow-xs'
 				: 'border border-border-default bg-bg-surface text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary'}"
 		>
-			<Network class="h-4 w-4" />
+			<Network class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 			Đồ thị Bộ thủ & Thanh phù (Hán Việt ⇄ Âm On)
 		</button>
 
@@ -190,7 +211,7 @@
 				? 'bg-brand-yellow text-text-on-yellow shadow-xs'
 				: 'border border-border-default bg-bg-surface text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary'}"
 		>
-			<Scale class="h-4 w-4" />
+			<Scale class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 			Ma trận Đối chiếu 12 Trục Ngữ pháp
 		</button>
 	</div>

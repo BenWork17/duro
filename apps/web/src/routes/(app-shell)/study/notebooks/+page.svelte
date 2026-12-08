@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import ByodImportExportModal from '$components/study/ByodImportExportModal.svelte';
+	import NotebookOnboardingGuide from '$components/study/NotebookOnboardingGuide.svelte';
 	import StudySubNav from '$components/study/StudySubNav.svelte';
 	import {
 		createStudyFolder,
@@ -18,14 +20,28 @@
 		FileSpreadsheet,
 		FolderPlus,
 		FolderTree,
+		HelpCircle,
+		Plus,
 		Search,
 		Tag,
 		Trash2
 	} from '@lucide/svelte';
 
+	const NOTEBOOK_GUIDE_STORAGE_KEY = 'duro:notebook-guide-dismissed:v1';
+
+	function readInitialGuideOpen(): boolean {
+		if (!browser) return true;
+		try {
+			return window.localStorage.getItem(NOTEBOOK_GUIDE_STORAGE_KEY) !== '1';
+		} catch {
+			return true;
+		}
+	}
+
 	const workspace = useStudyWorkspaceLive();
 	const snap = $derived(workspace.current);
 
+	let isGuideOpen = $state(readInitialGuideOpen());
 	let searchQuery = $state('');
 	let selectedStateFilter = $state<'all' | MasteryVisualState>('all');
 	let selectedTagFilter = $state<string>('all');
@@ -38,6 +54,32 @@
 	let newParentId = $state<string>('');
 	let newColorTag = $state<FolderColorTag>('honey');
 	let newTagsCsv = $state('Tự học, JLPT');
+
+	function dismissGuide() {
+		isGuideOpen = false;
+		if (browser) {
+			try {
+				window.localStorage.setItem(NOTEBOOK_GUIDE_STORAGE_KEY, '1');
+			} catch {
+				// Ignore storage quota errors
+			}
+		}
+	}
+
+	function toggleGuide() {
+		if (isGuideOpen) {
+			dismissGuide();
+		} else {
+			isGuideOpen = true;
+			if (browser) {
+				try {
+					window.localStorage.removeItem(NOTEBOOK_GUIDE_STORAGE_KEY);
+				} catch {
+					// Ignore storage errors
+				}
+			}
+		}
+	}
 
 	const rootFolders = $derived(snap.folders.filter((f) => !f.parentFolderId));
 
@@ -126,12 +168,12 @@
 	}
 
 	const masteryFilterOptions: Array<{ key: 'all' | MasteryVisualState; label: string }> = [
-		{ key: 'all', label: 'Tất cả 5 trạng thái' },
-		{ key: 'fading_due', label: '🟠 Sắp quên / Cần ôn' },
-		{ key: 'learning', label: '🔵 Đang làm quen' },
-		{ key: 'memorizing', label: '🟡 Đang ghi nhớ' },
-		{ key: 'mastered', label: '🟢 Đã khắc sâu' },
-		{ key: 'unseen', label: '⚪ Chưa học' }
+		{ key: 'all', label: 'Tất cả 5 cấp độ' },
+		{ key: 'fading_due', label: 'Cấp 3 · Sắp quên / Cần ôn' },
+		{ key: 'learning', label: 'Cấp 1 · Đang làm quen' },
+		{ key: 'memorizing', label: 'Cấp 2 · Đang ghi nhớ' },
+		{ key: 'mastered', label: 'Cấp 4 · Đã khắc sâu' },
+		{ key: 'unseen', label: 'Cấp 0 · Chưa học' }
 	];
 </script>
 
@@ -148,6 +190,14 @@
 		isFrozen={snap.settings.vacationFreeze.isActive}
 	/>
 
+	<!-- FIRST-TIME ONBOARDING GUIDE (3 QUICK STEPS) -->
+	<NotebookOnboardingGuide
+		open={isGuideOpen}
+		onDismiss={dismissGuide}
+		onOpenCreateAction={() => (showCreateForm = true)}
+		onOpenByodModal={() => (showByodModal = true)}
+	/>
+
 	<!-- ACTION TOOLBAR -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 		<div class="flex flex-wrap items-center justify-between gap-3">
@@ -155,21 +205,35 @@
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 				>
-					<FolderTree class="h-3.5 w-3.5" />
+					<FolderTree class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					Cấu trúc Sổ tay 2 Tầng · Gắn Tag · Tự học Sạch Bản Quyền 100%
 				</span>
 				<h2 class="mt-1.5 text-xl font-bold text-text-primary">
 					Kho Sổ tay Cá nhân & Nhập/Xuất BYOD ({snap.cards.length} mục)
 				</h2>
+				<p class="mt-0.5 text-xs text-text-secondary">
+					Gom từ theo chủ đề hoặc bài học, nhập danh sách Excel / Anki và tự động ôn theo lịch chống quên FSRS v5.
+				</p>
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
 				<button
 					type="button"
+					aria-expanded={isGuideOpen}
+					onclick={toggleGuide}
+					class="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition {isGuideOpen
+						? 'border-brand-yellow bg-bg-yellow-tint text-text-on-yellow'
+						: 'border-border-strong bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-tint'}"
+				>
+					<HelpCircle class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					<span>Hướng dẫn thao tác</span>
+				</button>
+				<button
+					type="button"
 					onclick={() => (showByodModal = true)}
 					class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-subtle px-4 py-2.5 text-xs font-bold text-text-primary transition hover:border-brand-yellow hover:bg-bg-yellow-tint"
 				>
-					<FileSpreadsheet class="h-4 w-4" />
+					<FileSpreadsheet class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					BYOD Nhập / Xuất CSV & JSON
 				</button>
 				<button
@@ -177,7 +241,7 @@
 					onclick={() => (showCreateForm = !showCreateForm)}
 					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover"
 				>
-					<FolderPlus class="h-4 w-4" />
+					<FolderPlus class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					Tạo Sổ tay mới
 				</button>
 			</div>
@@ -207,7 +271,7 @@
 					>
 						<option value="">— Đặt làm Sổ tay Gốc (Tầng 1) —</option>
 						{#each rootFolders as rf (rf.id)}
-							<option value={rf.id}>↳ Con của: {rf.name}</option>
+							<option value={rf.id}>↳ Bài học con của: {rf.name}</option>
 						{/each}
 					</select>
 				</label>
@@ -232,15 +296,13 @@
 						/>
 					</label>
 					<label class="block">
-						<span class="text-xs font-bold text-text-primary">Màu đánh dấu</span>
+						<span class="text-xs font-bold text-text-primary">Sắc độ nhãn</span>
 						<select
 							bind:value={newColorTag}
 							class="mt-1 w-full rounded-xl border border-border-strong bg-bg-surface px-3 py-2 text-sm text-text-primary"
 						>
 							<option value="honey">Vàng mật ong</option>
-							<option value="emerald">Xanh ngọc lục</option>
 							<option value="amber">Hổ phách ấm</option>
-							<option value="sky">Xanh da trời</option>
 							<option value="stone">Kem đá trầm</option>
 						</select>
 					</label>
@@ -280,19 +342,24 @@
 							<div
 								class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow"
 							>
-								<BookMarked class="h-5 w-5" />
+								<BookMarked class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							</div>
 							<div>
-								<a
-									href={resolve('/(app-shell)/study/notebooks/[folderId]', { folderId: folder.id })}
-									class="text-base font-bold text-text-primary hover:underline"
-								>
-									{folder.name}
-								</a>
+								<div class="flex flex-wrap items-center gap-1.5">
+									<a
+										href={resolve('/(app-shell)/study/notebooks/[folderId]', { folderId: folder.id })}
+										class="text-base font-bold text-text-primary hover:underline"
+									>
+										{folder.name}
+									</a>
+									<span class="rounded-md bg-bg-subtle px-1.5 py-0.5 text-[10px] font-bold text-text-secondary">
+										Sổ tay Tầng 1
+									</span>
+								</div>
 								<div class="text-xs text-text-muted">
-									{treeCards.length} mục tổng hợp
+									{treeCards.length} thẻ lưu trữ
 									{#if subFolders.length > 0}
-										· {subFolders.length} sổ tay con
+										· {subFolders.length} bài học con
 									{/if}
 								</div>
 							</div>
@@ -305,7 +372,7 @@
 								class="rounded-lg p-1.5 text-text-muted hover:bg-error-bg hover:text-error-fg"
 								title="Xóa sổ tay (các thẻ vẫn được giữ an toàn ở Sổ tay gốc)"
 							>
-								<Trash2 class="h-4 w-4" />
+								<Trash2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 							</button>
 						{/if}
 					</div>
@@ -314,40 +381,47 @@
 						<p class="mt-2 text-xs text-text-secondary">{folder.description}</p>
 					{/if}
 
-					<!-- 5-color mini distribution bar -->
-					<div class="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
-						{#if stCounts.fading_due > 0}
-							<span class="duro-mastery-fading rounded-md border px-2 py-0.5">
-								Cần ôn: {stCounts.fading_due}
-							</span>
-						{/if}
-						{#if stCounts.learning > 0}
-							<span class="duro-mastery-learning rounded-md border px-2 py-0.5">
-								Làm quen: {stCounts.learning}
-							</span>
-						{/if}
-						{#if stCounts.memorizing > 0}
-							<span class="duro-mastery-memorizing rounded-md border px-2 py-0.5">
-								Đang nhớ: {stCounts.memorizing}
-							</span>
-						{/if}
-						{#if stCounts.mastered > 0}
-							<span class="duro-mastery-mastered rounded-md border px-2 py-0.5">
-								Khắc sâu: {stCounts.mastered}
-							</span>
-						{/if}
-						{#if stCounts.unseen > 0}
-							<span class="duro-mastery-unseen rounded-md border px-2 py-0.5">
-								Mới: {stCounts.unseen}
-							</span>
-						{/if}
-					</div>
+					<!-- 5-level warm mastery mini distribution or beginner empty hint -->
+					{#if treeCards.length === 0}
+						<div class="mt-3 rounded-xl border border-dashed border-border-strong bg-bg-canvas p-3 text-xs text-text-secondary">
+							Sổ tay chưa có thẻ nào — bấm <strong class="text-text-primary">Mở & Thêm thẻ</strong> bên
+							dưới để ghi từ mới, nhập file CSV/Anki hoặc lưu 1 chạm khi tra từ điển.
+						</div>
+					{:else}
+						<div class="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
+							{#if stCounts.fading_due > 0}
+								<span class="duro-mastery-fading rounded-md border px-2 py-0.5">
+									Cần ôn: {stCounts.fading_due}
+								</span>
+							{/if}
+							{#if stCounts.learning > 0}
+								<span class="duro-mastery-learning rounded-md border px-2 py-0.5">
+									Làm quen: {stCounts.learning}
+								</span>
+							{/if}
+							{#if stCounts.memorizing > 0}
+								<span class="duro-mastery-memorizing rounded-md border px-2 py-0.5">
+									Đang nhớ: {stCounts.memorizing}
+								</span>
+							{/if}
+							{#if stCounts.mastered > 0}
+								<span class="duro-mastery-mastered rounded-md border px-2 py-0.5">
+									Khắc sâu: {stCounts.mastered}
+								</span>
+							{/if}
+							{#if stCounts.unseen > 0}
+								<span class="duro-mastery-unseen rounded-md border px-2 py-0.5">
+									Mới: {stCounts.unseen}
+								</span>
+							{/if}
+						</div>
+					{/if}
 
 					<!-- Tier-2 Child Sub-folders -->
 					{#if subFolders.length > 0}
 						<div class="mt-3 space-y-1.5 border-t border-border-default pt-3">
 							<div class="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-								Sổ tay con (Tầng 2):
+								Bài học con bên trong (Tầng 2):
 							</div>
 							{#each subFolders as sub (sub.id)}
 								{@const subCount = snap.cards.filter((c) => c.folderIds.includes(sub.id)).length}
@@ -368,7 +442,7 @@
 											class="text-text-muted hover:text-error-fg"
 											aria-label="Xóa sổ tay con {sub.name}"
 										>
-											<Trash2 class="h-3.5 w-3.5" />
+											<Trash2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 										</button>
 									</div>
 								</div>
@@ -381,7 +455,7 @@
 					<div class="flex flex-wrap gap-1">
 						{#each folder.tags.slice(0, 3) as tg (tg)}
 							<span class="inline-flex items-center gap-0.5 rounded-md bg-bg-subtle px-2 py-0.5 text-[11px] font-medium text-text-secondary">
-								<Tag class="h-2.5 w-2.5" />
+								<Tag class="h-2.5 w-2.5" strokeWidth={1.8} aria-hidden="true" />
 								{tg}
 							</span>
 						{/each}
@@ -391,24 +465,29 @@
 						href={resolve('/(app-shell)/study/notebooks/[folderId]', { folderId: folder.id })}
 						class="inline-flex items-center gap-1 rounded-xl bg-bg-yellow-soft px-3.5 py-1.5 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow"
 					>
-						Mở & Luyện nhanh
-						<ArrowRight class="h-3.5 w-3.5" />
+						{#if treeCards.length === 0}
+							<Plus class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>Mở & Thêm thẻ</span>
+						{:else}
+							<span>Mở & Luyện nhanh</span>
+							<ArrowRight class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+						{/if}
 					</a>
 				</div>
 			</article>
 		{/each}
 	</section>
 
-	<!-- GLOBAL 5-COLOR & TAG FILTER ACROSS ALL CARDS -->
+	<!-- GLOBAL 5-LEVEL & TAG FILTER ACROSS ALL CARDS -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h3 class="text-base font-bold text-text-primary">
-				Tra lọc Nhanh Toàn bộ Thẻ theo 5 Trạng thái Màu & Tag ({filteredCardsPreview.length} kết quả)
+				Tra lọc Nhanh Toàn bộ Thẻ theo 5 Cấp độ Thành thạo & Tag ({filteredCardsPreview.length} kết quả)
 			</h3>
 
 			<div class="flex flex-wrap items-center gap-2">
 				<div class="relative">
-					<Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+					<Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" strokeWidth={1.8} aria-hidden="true" />
 					<input
 						type="text"
 						bind:value={searchQuery}
@@ -419,7 +498,7 @@
 
 				<select
 					bind:value={selectedStateFilter}
-					aria-label="Lọc theo trạng thái trí nhớ 5 màu"
+					aria-label="Lọc theo trạng thái trí nhớ 5 cấp độ"
 					class="rounded-xl border border-border-strong bg-bg-canvas px-3 py-1.5 text-xs font-semibold text-text-primary"
 				>
 					{#each masteryFilterOptions as opt (opt.key)}

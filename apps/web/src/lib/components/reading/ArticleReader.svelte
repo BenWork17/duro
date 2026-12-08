@@ -1,16 +1,20 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import { resolve } from '$app/paths';
+	import { base, resolve } from '$app/paths';
 	import {
-		Volume2,
-		Sparkles,
-		Star,
+		BookMarked,
+		Calendar,
+		Camera,
+		Check,
 		CheckCircle2,
 		Clock,
 		Eye,
 		EyeOff,
-		BookMarked,
-		Check,
+		Lightbulb,
+		Newspaper,
+		Sparkles,
+		Star,
+		Volume2,
 		X
 	} from '@lucide/svelte';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
@@ -33,6 +37,7 @@
 		getJlptBadgeStyle,
 		parseArticleRubySegments,
 		resolveArticleKeyVocab,
+		resolveNewsImageSrc,
 		stripRubyNotation,
 		type ArticleVocabItem
 	} from './reading-data';
@@ -78,6 +83,10 @@
 	const tierLabel = $derived(
 		article.difficultyTier === 'easy' ? 'Duro Easy News' : 'Duro Hard News'
 	);
+	const imageSrc = $derived(resolveNewsImageSrc(base, article.imageUrl, article.slug));
+	const imageAlt = $derived(article.imageAltVi ?? article.titleVi);
+	const captionJp = $derived(article.imageCaptionJp ?? `写真：${article.titleRuby}`);
+	const captionVi = $derived(article.imageCaptionVi ?? `Ảnh minh họa: ${article.titleVi}`);
 
 	// Đồng bộ 2 chiều Zero-CLS với thuộc tính toàn cục html[data-furigana="on|off"]
 	$effect(() => {
@@ -446,7 +455,7 @@
 			class="flex items-center justify-between rounded-xl border border-brand-yellow bg-bg-yellow-soft px-4 py-2.5 text-sm font-semibold text-[#1C1917]"
 		>
 			<span class="inline-flex items-center gap-2">
-				<CheckCircle2 class="h-4 w-4 text-[#1C1917]" />
+				<CheckCircle2 class="h-4 w-4 text-[#1C1917]" strokeWidth={1.8} />
 				{toastMessage}
 			</span>
 			<a href={resolve('/study')} class="underline font-bold text-[#1C1917] hover:opacity-80">
@@ -455,54 +464,91 @@
 		</div>
 	{/if}
 
-	<!-- Khung bài báo chính -->
+	<!-- Khung bài báo chính theo chuẩn Tờ báo Nhật Bản -->
 	<article
-		class="rounded-2xl border border-border-default bg-bg-surface p-5 sm:p-8 shadow-[var(--shadow-card)] space-y-6"
+		class="space-y-6 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)] sm:p-8"
 	>
-		<!-- Tiêu đề & Metadata bài báo -->
-		<header class="border-b border-border-default pb-5 space-y-3">
+		<!-- Tiêu đề, Chuyên mục & Ngày xuất bản -->
+		<header class="space-y-3 border-b border-border-default pb-5">
 			<div class="flex flex-wrap items-center gap-2">
 				<span
-					class="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold border {article.difficultyTier ===
+					class="inline-flex items-center gap-1.5 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-xs font-extrabold text-[#1C1917]"
+				>
+					<Newspaper class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+					{article.categoryVi}
+				</span>
+
+				<span
+					class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {article.difficultyTier ===
 					'easy'
-						? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
-						: 'bg-bg-yellow-soft text-[#1C1917] border-brand-yellow'}"
+						? 'border-[#D6CCB8] bg-[#FAF6EA] text-[#1C1917]'
+						: 'border-brand-yellow bg-bg-yellow-soft text-[#1C1917]'}"
 				>
 					{tierLabel}
 				</span>
 
 				<span
-					class="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold border {getJlptBadgeStyle(
+					class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {getJlptBadgeStyle(
 						article.jlptLevel
 					)}"
 				>
 					JLPT {article.jlptLevel}
 				</span>
 
-				<span class="rounded-full bg-bg-subtle px-3 py-1 text-xs font-medium text-text-secondary border border-border-default">
-					{article.categoryVi}
+				<span class="inline-flex items-center gap-1 text-xs font-medium text-text-secondary">
+					<Calendar class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+					{article.publishedAt}
 				</span>
 
 				<span class="inline-flex items-center gap-1 text-xs font-medium text-text-secondary">
-					<Clock class="h-3.5 w-3.5 text-brand-yellow-text" />
-					{article.estimatedMinutes} phút · {article.publishedAt}
+					<Clock class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+					{article.estimatedMinutes} phút đọc
 				</span>
 			</div>
 
-			<h1 class="font-jp text-2xl sm:text-[28px] font-bold text-text-primary leading-[2.05]">
+			<h1 class="font-jp text-2xl font-bold text-text-primary leading-[2.05] sm:text-[28px]">
 				<StreamingRubyText text={article.titleRuby} class="jp-prose-ruby leading-[2.05]" />
 			</h1>
 
 			{#if showAllTranslations}
-				<p class="text-base sm:text-lg font-semibold text-text-secondary">
+				<p class="text-base font-semibold text-text-secondary sm:text-lg">
 					{article.titleVi}
 				</p>
 			{/if}
 
-			<p class="text-xs text-text-muted">
-				💡 Mẹo học nhanh: Chạm vào bất kỳ từ chữ Hán nào trong câu để tra nhanh & lưu vào Sổ tay FSRS, hoặc bấm <strong>✨ Hỏi Duro AI</strong> để phân tích ngữ pháp từng câu.
+			<p class="inline-flex items-start gap-1.5 text-xs text-text-muted">
+				<Lightbulb class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
+				<span>
+					Mẹo học nhanh: Chạm vào bất kỳ từ chữ Hán nào trong câu để tra nhanh & lưu vào Sổ tay FSRS, hoặc bấm <strong>Hỏi Duro AI</strong> để phân tích ngữ pháp từng câu.
+				</span>
 			</p>
 		</header>
+
+		<!-- Khung ảnh báo chí 16:9 sắc nét + Dòng chú thích ảnh song ngữ kiểu báo Nhật (Zero-CLS) -->
+		<figure class="overflow-hidden rounded-2xl border border-border-default bg-bg-canvas">
+			<div class="aspect-video w-full overflow-hidden bg-bg-subtle">
+				<img
+					src={imageSrc}
+					alt={imageAlt}
+					width="1200"
+					height="675"
+					loading="eager"
+					decoding="sync"
+					class="h-full w-full object-cover"
+				/>
+			</div>
+			<figcaption class="space-y-1 border-t border-border-default bg-bg-subtle/75 px-4 py-3">
+				<div class="flex items-start gap-2 font-jp text-xs font-semibold text-text-primary leading-[2.05] sm:text-[13px]">
+					<Camera class="mt-1.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
+					<p class="jp-prose-ruby leading-[2.05]">
+						<StreamingRubyText text={captionJp} class="jp-prose-ruby leading-[2.05]" />
+					</p>
+				</div>
+				<p class="pl-5 text-xs leading-relaxed text-text-secondary">
+					{captionVi}
+				</p>
+			</figcaption>
+		</figure>
 
 		<!-- Danh sách từng câu của bài báo (line-height: 2.05 + Highlight #FEF9C3 khi đang đọc Shadowing) -->
 		<div class="space-y-4">
@@ -515,9 +561,9 @@
 
 				<div
 					id="reading-sentence-{sIdx}"
-					class="rounded-2xl border p-4 sm:p-5 transition-all {isActiveShadowing
-						? 'bg-[#FEF9C3] border-brand-yellow shadow-xs text-[#1C1917]'
-						: 'bg-bg-canvas border-border-default hover:border-border-strong'}"
+					class="rounded-2xl border p-4 transition-all sm:p-5 {isActiveShadowing
+						? 'border-brand-yellow bg-[#FEF9C3] text-[#1C1917] shadow-xs'
+						: 'border-border-default bg-bg-canvas hover:border-border-strong'}"
 				>
 					<div class="flex items-start gap-3">
 						<!-- Số thứ tự câu & Nút phát Shadowing 1 câu -->
@@ -526,26 +572,26 @@
 							onclick={() => speakSentenceAt(sIdx, true)}
 							aria-label="Nghe Shadowing câu {sIdx + 1}"
 							title="Phát âm câu này (ja-JP)"
-							class="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-xs font-bold transition-colors cursor-pointer {isActiveShadowing
-								? 'bg-brand-yellow border-brand-yellow text-[#1C1917]'
-								: 'bg-bg-surface border-border-default text-text-secondary hover:bg-bg-yellow-soft hover:text-[#1C1917]'}"
+							class="mt-1.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border text-xs font-bold transition-colors {isActiveShadowing
+								? 'border-brand-yellow bg-brand-yellow text-[#1C1917]'
+								: 'border-border-default bg-bg-surface text-text-secondary hover:bg-bg-yellow-soft hover:text-[#1C1917]'}"
 						>
 							{#if isActiveShadowing && isPlaying}
-								<Volume2 class="h-4 w-4 text-[#1C1917]" />
+								<Volume2 class="h-4 w-4 text-[#1C1917]" strokeWidth={1.8} />
 							{:else}
 								{sIdx + 1}
 							{/if}
 						</button>
 
-						<div class="flex-1 min-w-0 space-y-2.5">
+						<div class="min-w-0 flex-1 space-y-2.5">
 							<!-- Văn bản tiếng Nhật chuẩn line-height: 2.05, 0 {@html}, từ có Furigana bấm được -->
-							<p class="jp-prose-ruby font-jp text-[18px] sm:text-[19px] leading-[2.05] text-[#1C1917]">
+							<p class="jp-prose-ruby font-jp text-[18px] text-[#1C1917] leading-[2.05] sm:text-[19px]">
 								{#each segments as seg, segIdx (segIdx)}
 									{#if seg.f}
 										<button
 											type="button"
 											onclick={() => handleRubyWordClick(seg, sentence, sIdx)}
-											class="inline cursor-pointer rounded-md px-0.5 transition-colors hover:bg-brand-yellow/30 focus-visible:outline-2 focus-visible:outline-brand-yellow text-[#1C1917] leading-[2.05]"
+											class="inline cursor-pointer rounded-md px-0.5 text-[#1C1917] leading-[2.05] transition-colors hover:bg-brand-yellow/30 focus-visible:outline-2 focus-visible:outline-brand-yellow"
 											title="Chạm để xem nghĩa & lưu từ {seg.t} vào Sổ tay FSRS"
 										>
 											<ruby class="duro-ruby">{seg.t}<rp>(</rp><rt>{seg.f}</rt><rp>)</rp></ruby>
@@ -559,8 +605,8 @@
 							<!-- Bản dịch tiếng Việt từng câu -->
 							{#if isTranslationVisible}
 								<p
-									class="text-sm sm:text-[15px] leading-relaxed {isActiveShadowing
-										? 'text-[#1C1917] font-medium'
+									class="text-sm leading-relaxed sm:text-[15px] {isActiveShadowing
+										? 'font-medium text-[#1C1917]'
 										: 'text-text-secondary'}"
 								>
 									{sentence.viText}
@@ -570,7 +616,7 @@
 							<!-- Thẻ tra nhanh từ khóa ngay dưới câu đang chọn -->
 							{#if selectedWord && selectedWord.sentenceIndex === sIdx}
 								<div
-									class="mt-2 rounded-xl border border-brand-yellow bg-bg-surface p-3.5 text-text-primary shadow-xs space-y-2"
+									class="mt-2 space-y-2 rounded-xl border border-brand-yellow bg-bg-surface p-3.5 text-text-primary shadow-xs"
 								>
 									<div class="flex flex-wrap items-center justify-between gap-2">
 										<div class="flex flex-wrap items-center gap-2">
@@ -582,13 +628,13 @@
 											{#if selectedWord.vocab.sinoVi}
 												<span
 													data-hanviet-badge
-													class="rounded-md bg-bg-subtle px-2 py-0.5 text-xs font-bold text-brand-yellow-text border border-border-default"
+													class="rounded-md border border-border-default bg-bg-subtle px-2 py-0.5 text-xs font-bold text-brand-yellow-text"
 												>
 													{selectedWord.vocab.sinoVi}
 												</span>
 											{/if}
 											<span
-												class="rounded-full px-2 py-0.5 text-[11px] font-bold border {getJlptBadgeStyle(
+												class="rounded-full border px-2 py-0.5 text-[11px] font-bold {getJlptBadgeStyle(
 													selectedWord.vocab.jlptLevel
 												)}"
 											>
@@ -600,9 +646,9 @@
 											type="button"
 											onclick={() => (selectedWord = null)}
 											aria-label="Đóng thẻ từ khóa"
-											class="rounded-lg p-1 text-text-secondary hover:bg-bg-subtle cursor-pointer"
+											class="cursor-pointer rounded-lg p-1 text-text-secondary hover:bg-bg-subtle"
 										>
-											<X class="h-4 w-4" />
+											<X class="h-4 w-4" strokeWidth={1.8} />
 										</button>
 									</div>
 
@@ -612,9 +658,9 @@
 										<button
 											type="button"
 											onclick={() => speakShortWord(selectedWord!.vocab.headword)}
-											class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-subtle px-2.5 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint cursor-pointer"
+											class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-default bg-bg-subtle px-2.5 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 										>
-											<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
+											<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 											Nghe từ
 										</button>
 
@@ -626,13 +672,13 @@
 													selectedWord!.sentenceJpRuby,
 													selectedWord!.sentenceVi
 												)}
-											class="inline-flex items-center gap-1 rounded-lg bg-brand-yellow px-3 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+											class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-yellow px-3 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow-hover"
 										>
 											{#if savedKeys[selectedWord.vocab.id]}
-												<Check class="h-3.5 w-3.5 text-[#1C1917]" />
+												<Check class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
 												<span>Đã lưu FSRS</span>
 											{:else}
-												<Star class="h-3.5 w-3.5 text-[#1C1917]" />
+												<Star class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
 												<span>Lưu từ vào Sổ tay FSRS</span>
 											{/if}
 										</button>
@@ -640,10 +686,10 @@
 										<button
 											type="button"
 											onclick={() => handleAskAiWord(selectedWord!.vocab)}
-											class="inline-flex items-center gap-1 rounded-lg border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow cursor-pointer"
+											class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow"
 										>
-											<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" />
-											<span>✨ Hỏi Duro AI về từ này</span>
+											<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+											<span>Hỏi Duro AI về từ này</span>
 										</button>
 									</div>
 								</div>
@@ -654,9 +700,9 @@
 								<button
 									type="button"
 									onclick={() => speakSentenceAt(sIdx, true)}
-									class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-yellow-soft cursor-pointer"
+									class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-yellow-soft"
 								>
-									<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
+									<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 									<span>Shadowing câu</span>
 								</button>
 
@@ -664,13 +710,13 @@
 									<button
 										type="button"
 										onclick={() => toggleSingleTranslation(sIdx)}
-										class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-subtle cursor-pointer"
+										class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-subtle"
 									>
 										{#if revealedSentences[sIdx]}
-											<EyeOff class="h-3.5 w-3.5" />
+											<EyeOff class="h-3.5 w-3.5" strokeWidth={1.8} />
 											<span>Ẩn dịch</span>
 										{:else}
-											<Eye class="h-3.5 w-3.5" />
+											<Eye class="h-3.5 w-3.5" strokeWidth={1.8} />
 											<span>Xem dịch câu</span>
 										{/if}
 									</button>
@@ -679,13 +725,13 @@
 								<button
 									type="button"
 									onclick={() => void handleSaveSentenceToSrs(sentence, sIdx)}
-									class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-yellow-soft cursor-pointer"
+									class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-yellow-soft"
 								>
 									{#if isSentenceSaved}
-										<Check class="h-3.5 w-3.5 text-success-fg" />
-										<span class="text-success-fg">Đã lưu Sổ tay</span>
+										<Check class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+										<span class="font-bold text-brand-yellow-text">Đã lưu Sổ tay</span>
 									{:else}
-										<Star class="h-3.5 w-3.5 text-brand-yellow-text" />
+										<Star class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 										<span>Lưu câu FSRS</span>
 									{/if}
 								</button>
@@ -693,10 +739,10 @@
 								<button
 									type="button"
 									onclick={() => handleAskAiSentence(sentence, sIdx)}
-									class="inline-flex items-center gap-1 rounded-lg border border-brand-yellow bg-bg-yellow-soft px-2.5 py-1 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow transition-colors cursor-pointer"
+									class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-brand-yellow bg-bg-yellow-soft px-2.5 py-1 text-xs font-bold text-[#1C1917] transition-colors hover:bg-brand-yellow"
 								>
-									<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" />
-									<span>✨ Hỏi Duro AI mổ xẻ cấu trúc câu này</span>
+									<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+									<span>Hỏi Duro AI mổ xẻ cấu trúc câu này</span>
 								</button>
 							</div>
 						</div>
@@ -709,8 +755,8 @@
 		<footer class="flex flex-wrap items-center justify-between gap-3 border-t border-border-default pt-5">
 			<div class="text-sm text-text-secondary">
 				{#if isCompleted}
-					<span class="inline-flex items-center gap-1.5 font-semibold text-success-fg">
-						<CheckCircle2 class="h-4 w-4" />
+					<span class="inline-flex items-center gap-1.5 font-semibold text-brand-yellow-text">
+						<CheckCircle2 class="h-4 w-4" strokeWidth={1.8} />
 						Bạn đã hoàn thành bài đọc này!
 					</span>
 				{:else}
@@ -721,11 +767,11 @@
 			<button
 				type="button"
 				onclick={() => void handleToggleComplete()}
-				class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors cursor-pointer {isCompleted
-					? 'bg-bg-subtle text-text-primary border border-border-default hover:bg-bg-yellow-tint'
+				class="inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors {isCompleted
+					? 'border border-border-default bg-bg-subtle text-text-primary hover:bg-bg-yellow-tint'
 					: 'bg-brand-yellow text-[#1C1917] hover:bg-brand-yellow-hover'}"
 			>
-				<CheckCircle2 class="h-4 w-4" />
+				<CheckCircle2 class="h-4 w-4" strokeWidth={1.8} />
 				<span>{isCompleted ? 'Đánh dấu Đang đọc lại' : 'Đánh dấu Đã hoàn thành bài đọc'}</span>
 			</button>
 		</footer>
@@ -735,17 +781,17 @@
 	{#if keyVocabList.length > 0}
 		<section
 			aria-label="Từ khóa trọng tâm trong bài đọc"
-			class="rounded-2xl border border-border-default bg-bg-surface p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-4"
+			class="space-y-4 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
 		>
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<h2 class="inline-flex items-center gap-2 text-base sm:text-lg font-bold text-text-primary">
-					<BookMarked class="h-5 w-5 text-brand-yellow-text" />
+				<h2 class="inline-flex items-center gap-2 text-base font-bold text-text-primary sm:text-lg">
+					<BookMarked class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} />
 					<span>Từ khóa trọng tâm rút từ bài đọc ({keyVocabList.length})</span>
 				</h2>
 				<span class="text-xs text-text-secondary">Lưu nhanh vào Sổ tay FSRS v5 chỉ với 1 chạm</span>
 			</div>
 
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				{#each keyVocabList as vocab (vocab.id)}
 					{@const isSaved = Boolean(savedKeys[vocab.id])}
 					<div
@@ -759,20 +805,20 @@
 								{#if vocab.sinoVi}
 									<span
 										data-hanviet-badge
-										class="rounded bg-bg-surface px-1.5 py-0.5 text-[11px] font-bold text-brand-yellow-text border border-border-default"
+										class="rounded border border-border-default bg-bg-surface px-1.5 py-0.5 text-[11px] font-bold text-brand-yellow-text"
 									>
 										{vocab.sinoVi}
 									</span>
 								{/if}
 								<span
-									class="rounded-full px-2 py-0.5 text-[11px] font-bold border {getJlptBadgeStyle(
+									class="rounded-full border px-2 py-0.5 text-[11px] font-bold {getJlptBadgeStyle(
 										vocab.jlptLevel
 									)}"
 								>
 									{vocab.jlptLevel}
 								</span>
 							</div>
-							<p class="text-xs sm:text-sm text-text-secondary line-clamp-2">
+							<p class="line-clamp-2 text-xs text-text-secondary sm:text-sm">
 								{vocab.meaningVi}
 							</p>
 						</div>
@@ -782,23 +828,23 @@
 								type="button"
 								onclick={() => speakShortWord(vocab.headword)}
 								aria-label="Nghe phát âm từ {vocab.headword}"
-								class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-surface text-text-primary hover:bg-bg-yellow-tint cursor-pointer"
+								class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border-default bg-bg-surface text-text-primary hover:bg-bg-yellow-tint"
 							>
-								<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" />
+								<Volume2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 							</button>
 
 							<button
 								type="button"
 								onclick={() => void handleSaveWordToSrs(vocab, article.sentences[0]?.jpRuby, article.sentences[0]?.viText)}
-								class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer {isSaved
-									? 'bg-success-bg text-success-fg'
-									: 'bg-bg-yellow-soft border border-brand-yellow text-[#1C1917] hover:bg-brand-yellow'}"
+								class="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors {isSaved
+									? 'border border-brand-yellow/60 bg-[#FEF9C3] text-[#1C1917]'
+									: 'border border-brand-yellow bg-bg-yellow-soft text-[#1C1917] hover:bg-brand-yellow'}"
 							>
 								{#if isSaved}
-									<Check class="h-3.5 w-3.5" />
+									<Check class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 									<span>Đã lưu</span>
 								{:else}
-									<Star class="h-3.5 w-3.5 text-[#1C1917]" />
+									<Star class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
 									<span>Lưu FSRS</span>
 								{/if}
 							</button>
@@ -808,9 +854,9 @@
 								onclick={() => handleAskAiWord(vocab)}
 								aria-label="Hỏi Duro AI về từ {vocab.headword}"
 								title="Hỏi Duro AI về từ này"
-								class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-yellow bg-bg-yellow-soft text-[#1C1917] hover:bg-brand-yellow cursor-pointer"
+								class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-brand-yellow bg-bg-yellow-soft text-[#1C1917] hover:bg-brand-yellow"
 							>
-								<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" />
+								<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
 							</button>
 						</div>
 					</div>

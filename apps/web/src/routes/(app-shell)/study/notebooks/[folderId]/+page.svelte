@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ByodImportExportModal from '$components/study/ByodImportExportModal.svelte';
 	import MultiModalStudyPlayer from '$components/study/MultiModalStudyPlayer.svelte';
+	import NotebookOnboardingGuide from '$components/study/NotebookOnboardingGuide.svelte';
 	import StudyRubyText from '$components/study/StudyRubyText.svelte';
 	import StudySubNav from '$components/study/StudySubNav.svelte';
 	import {
@@ -33,19 +35,34 @@
 	import type { MasteryVisualState } from '$types/contracts';
 	import {
 		ArrowLeft,
+		BookOpen,
 		CheckCircle2,
 		EyeOff,
 		FileSpreadsheet,
 		Grid2x2,
+		HelpCircle,
 		Layers,
 		PenTool,
 		Plus,
 		Puzzle,
 		RotateCcw,
+		Search,
 		Sparkles,
 		Trash2,
+		Upload,
 		Volume2
 	} from '@lucide/svelte';
+
+	const NOTEBOOK_GUIDE_STORAGE_KEY = 'duro:notebook-guide-dismissed:v1';
+
+	function readInitialGuideOpen(): boolean {
+		if (!browser) return true;
+		try {
+			return window.localStorage.getItem(NOTEBOOK_GUIDE_STORAGE_KEY) !== '1';
+		} catch {
+			return true;
+		}
+	}
 
 	const workspace = useStudyWorkspaceLive();
 	const snap = $derived(workspace.current);
@@ -65,10 +82,37 @@
 		return snap.cards.filter((c) => c.folderIds.some((fid) => validIds.has(fid)));
 	});
 
+	let isGuideOpen = $state(readInitialGuideOpen());
 	let activePracticeTab = $state<'list' | 'flashcard' | 'quiz' | 'matching'>('list');
 	let stateFilter = $state<'all' | MasteryVisualState>('all');
 	let showAddCardForm = $state(false);
 	let showByodModal = $state(false);
+
+	function dismissGuide() {
+		isGuideOpen = false;
+		if (browser) {
+			try {
+				window.localStorage.setItem(NOTEBOOK_GUIDE_STORAGE_KEY, '1');
+			} catch {
+				// Ignore storage quota errors
+			}
+		}
+	}
+
+	function toggleGuide() {
+		if (isGuideOpen) {
+			dismissGuide();
+		} else {
+			isGuideOpen = true;
+			if (browser) {
+				try {
+					window.localStorage.removeItem(NOTEBOOK_GUIDE_STORAGE_KEY);
+				} catch {
+					// Ignore storage errors
+				}
+			}
+		}
+	}
 
 	// Quick add card state
 	let addType = $state<KnowledgeItemType>('vocab');
@@ -260,6 +304,16 @@
 		isFrozen={snap.settings.vacationFreeze.isActive}
 	/>
 
+	<!-- CONTEXTUAL FOLDER ONBOARDING GUIDE -->
+	<NotebookOnboardingGuide
+		variant="folder"
+		folderName={currentFolder?.name ?? 'Sổ tay Học tập'}
+		open={isGuideOpen}
+		onDismiss={dismissGuide}
+		onOpenCreateAction={() => (showAddCardForm = true)}
+		onOpenByodModal={() => (showByodModal = true)}
+	/>
+
 	<!-- FOLDER HEADER & PRACTICE MODE SWITCHER -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 		<div class="flex flex-wrap items-start justify-between gap-3">
@@ -268,7 +322,7 @@
 					href={resolve('/study/notebooks')}
 					class="inline-flex items-center gap-1 text-xs font-bold text-text-secondary hover:text-text-primary"
 				>
-					<ArrowLeft class="h-3.5 w-3.5" />
+					<ArrowLeft class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Quay lại Danh sách Sổ tay 2 tầng
 				</a>
 				<h2 class="mt-1.5 text-xl font-bold text-text-primary sm:text-2xl">
@@ -283,10 +337,21 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<button
 					type="button"
+					aria-expanded={isGuideOpen}
+					onclick={toggleGuide}
+					class="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition {isGuideOpen
+						? 'border-brand-yellow bg-bg-yellow-tint text-text-on-yellow'
+						: 'border-border-strong bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-tint'}"
+				>
+					<HelpCircle class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					<span>Hướng dẫn thao tác</span>
+				</button>
+				<button
+					type="button"
 					onclick={() => (showByodModal = true)}
 					class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-subtle px-3.5 py-2 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 				>
-					<FileSpreadsheet class="h-4 w-4" />
+					<FileSpreadsheet class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					Nhập / Xuất CSV
 				</button>
 				<button
@@ -294,7 +359,7 @@
 					onclick={() => (showAddCardForm = !showAddCardForm)}
 					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 				>
-					<Plus class="h-4 w-4" />
+					<Plus class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					Thêm mục mới
 				</button>
 			</div>
@@ -310,7 +375,7 @@
 					? 'bg-brand-yellow text-text-on-yellow'
 					: 'bg-bg-subtle text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary'}"
 			>
-				<Grid2x2 class="h-4 w-4" />
+				<Grid2x2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				Danh sách thẻ ({folderCards.length})
 			</button>
 
@@ -318,12 +383,12 @@
 				type="button"
 				disabled={folderCards.length === 0}
 				onclick={() => (activePracticeTab = 'flashcard')}
-				class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition {activePracticeTab ===
+				class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 {activePracticeTab ===
 				'flashcard'
 					? 'bg-brand-yellow text-text-on-yellow'
 					: 'bg-bg-subtle text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary'}"
 			>
-				<Sparkles class="h-4 w-4" />
+				<Sparkles class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				Luyện Flashcard 2 chiều
 			</button>
 
@@ -331,12 +396,12 @@
 				type="button"
 				disabled={folderCards.length === 0}
 				onclick={() => (activePracticeTab = 'quiz')}
-				class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition {activePracticeTab ===
+				class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 {activePracticeTab ===
 				'quiz'
 					? 'bg-brand-yellow text-text-on-yellow'
 					: 'bg-bg-subtle text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary'}"
 			>
-				<Layers class="h-4 w-4" />
+				<Layers class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				Trắc nghiệm Quiz
 			</button>
 
@@ -347,12 +412,12 @@
 					activePracticeTab = 'matching';
 					initMatchingGame(folderCards);
 				}}
-				class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition {activePracticeTab ===
+				class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 {activePracticeTab ===
 				'matching'
 					? 'bg-brand-yellow text-text-on-yellow'
 					: 'bg-bg-subtle text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary'}"
 			>
-				<Puzzle class="h-4 w-4" />
+				<Puzzle class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				Ghép cặp phản xạ (Matching)
 			</button>
 		</div>
@@ -472,10 +537,11 @@
 		<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<h3 class="text-lg font-bold text-text-primary">
-						🧩 Trò chơi Ghép cặp Phản xạ (Chữ Nhật ⇄ Nghĩa Tiếng Việt)
+					<h3 class="inline-flex items-center gap-2 text-lg font-bold text-text-primary">
+						<Puzzle class="h-5 w-5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>Trò chơi Ghép cặp Phản xạ (Chữ Nhật ⇄ Nghĩa Tiếng Việt)</span>
 					</h3>
-					<p class="text-xs text-text-secondary">
+					<p class="mt-0.5 text-xs text-text-secondary">
 						Chạm 1 ô tiếng Nhật rồi chạm ô nghĩa tiếng Việt tương ứng · Lượt ghép:
 						<strong>{matchMoves}</strong>
 					</p>
@@ -485,14 +551,14 @@
 					onclick={() => initMatchingGame(folderCards)}
 					class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
 				>
-					<RotateCcw class="h-3.5 w-3.5" />
+					<RotateCcw class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Trộn bộ thẻ mới
 				</button>
 			</div>
 
 			{#if matchTiles.length > 0 && matchedPairIds.length * 2 === matchTiles.length}
 				<div class="mt-5 rounded-2xl border border-brand-yellow bg-bg-yellow-tint p-6 text-center text-text-on-yellow">
-					<CheckCircle2 class="mx-auto h-10 w-10 text-success-fg" />
+					<CheckCircle2 class="mx-auto h-10 w-10 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					<h4 class="mt-2 text-lg font-bold">
 						Xuất sắc! Bạn đã ghép sạch {matchedPairIds.length} cặp trong {matchMoves} lượt chạm!
 					</h4>
@@ -515,7 +581,7 @@
 							disabled={isSolved}
 							onclick={() => handleTileClick(tile)}
 							class="flex min-h-24 flex-col items-center justify-center rounded-2xl border p-3 text-center transition {isSolved
-								? 'border-success-fg/40 bg-success-bg text-success-fg opacity-65'
+								? 'border-brand-yellow/60 bg-bg-yellow-tint text-brand-yellow-text opacity-80'
 								: isWrong
 									? 'border-error-fg bg-error-bg text-error-fg'
 									: isPicked
@@ -534,7 +600,7 @@
 			{/if}
 		</section>
 	{:else}
-		<!-- CARD LIST VIEW WITH 5-COLOR FILTER -->
+		<!-- CARD LIST VIEW WITH 5-LEVEL WARM FILTER -->
 		<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex flex-wrap gap-1.5">
@@ -560,10 +626,55 @@
 			</div>
 
 			<div class="mt-4 space-y-2.5">
-				{#if filteredListCards.length === 0}
+				{#if folderCards.length === 0}
+					<div class="rounded-2xl border border-dashed border-border-strong bg-bg-canvas p-7 text-center">
+						<div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-bg-yellow-soft text-brand-yellow-text">
+							<BookOpen class="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
+						</div>
+						<h3 class="mt-3 text-base font-bold text-text-primary">
+							Sổ tay này đang trống — Hãy thêm những thẻ đầu tiên!
+						</h3>
+						<p class="mx-auto mt-1 max-w-lg text-xs leading-relaxed text-text-secondary">
+							Bạn có thể tự thêm từ vựng/ngữ pháp thủ công, tải file CSV / Excel / Anki có sẵn lên,
+							hoặc mở Từ điển tra từ rồi bấm <strong class="text-text-primary">Lưu vào Sổ tay</strong> chỉ với 1 chạm.
+						</p>
+						<div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+							<button
+								type="button"
+								onclick={() => (showAddCardForm = true)}
+								class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
+							>
+								<Plus class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+								<span>Ghi thẻ đầu tiên</span>
+							</button>
+							<button
+								type="button"
+								onclick={() => (showByodModal = true)}
+								class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-4 py-2 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
+							>
+								<Upload class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>Tải file CSV / Anki</span>
+							</button>
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+							<a href="{resolve('/search')}?q=%E5%8B%89%E5%BC%B7"
+								class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-4 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
+							>
+								<Search class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>Tra từ điển & Lưu 1 chạm</span>
+							</a>
+						</div>
+					</div>
+				{:else if filteredListCards.length === 0}
 					<div class="rounded-2xl bg-bg-canvas p-6 text-center text-sm text-text-secondary">
-						Chưa có thẻ nào khớp bộ lọc trong Sổ tay này — bấm <strong>Thêm mục mới</strong> hoặc
-						<strong>Nhập / Xuất CSV</strong> ở trên!
+						Chưa có thẻ nào thuộc cấp độ đang lọc trong Sổ tay này — bấm chọn
+						<button
+							type="button"
+							onclick={() => (stateFilter = 'all')}
+							class="font-bold text-text-primary underline decoration-brand-yellow"
+						>
+							Tất cả ({folderCards.length} thẻ)
+						</button>
+						để xem toàn bộ danh sách.
 					</div>
 				{:else}
 					{#each filteredListCards as card (card.id)}
@@ -611,7 +722,7 @@
 									class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 									title="Nghe phát âm"
 								>
-									<Volume2 class="h-4 w-4" />
+									<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 								</button>
 								{#if KANJI_CHAR_RE.test(card.headword)}
 									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -619,7 +730,7 @@
 										class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 										title="Đưa vào Vở Tập Chép Kanji"
 									>
-										<PenTool class="h-4 w-4" />
+										<PenTool class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 									</a>
 								{/if}
 								<button
@@ -629,7 +740,7 @@
 									class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 									title={card.isSuspended ? 'Mở lại thẻ' : 'Tạm treo thẻ đã quá quen'}
 								>
-									<EyeOff class="h-4 w-4" />
+									<EyeOff class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 								</button>
 								<button
 									type="button"
@@ -637,7 +748,7 @@
 									class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-muted hover:bg-error-bg hover:text-error-fg"
 									title="Xóa thẻ khỏi Sổ tay"
 								>
-									<Trash2 class="h-4 w-4" />
+									<Trash2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 								</button>
 							</div>
 						</article>

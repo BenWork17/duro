@@ -62,7 +62,7 @@ export const SMART_PROMPT_CHIPS_BY_TYPE: Record<TutorTargetType, SmartPromptChip
 		{
 			id: 'grammar_forbidden',
 			labelVi: 'Khi nào CẤM dùng?',
-			questionVi: 'Chỉ rõ các trường hợp CẤM dùng mẫu ngữ pháp này (cặp câu Đúng ⭕ vs Sai ❌).'
+			questionVi: 'Chỉ rõ các trường hợp CẤM dùng mẫu ngữ pháp này (cặp câu Đúng vs Sai).'
 		},
 		{
 			id: 'grammar_kaiwa',
@@ -251,7 +251,7 @@ export const KAIWA_SCENARIOS: KaiwaScenario[] = [
 				labelVi: '3. Hỏi thanh toán bằng PayPay / Mã QR',
 				matchKeywords: ['paypay', 'ペイペイ', 'qr', 'コード', '払', 'はら', 'カード'],
 				nextAiReplyRuby:
-					'はい、PayPayですね！ピッ♪ ありがとうございました。お[気]{き}をつけてお[帰]{かえ}りくださいませ！',
+					'はい、PayPayですね！ピッ！ ありがとうございました。お[気]{き}をつけてお[帰]{かえ}りくださいませ！',
 				nextAiReplyVi: 'Vâng, PayPay ạ! *Bíp* Xin cảm ơn quý khách rất nhiều. Chúc quý khách về bình an ạ!',
 				nextSuggestions: [
 					{

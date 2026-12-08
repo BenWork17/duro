@@ -5,6 +5,8 @@
 		AlertTriangle,
 		CheckCircle2,
 		CircleX,
+		Flag,
+		Ghost,
 		Sparkles,
 		RotateCcw,
 		Star,
@@ -111,9 +113,7 @@
 	<!-- 1. Tổng kết Điểm số & Kiểm tra Điểm liệt từng phần (minPassScore) -->
 	<section
 		aria-label="Kết quả chấm điểm đề thi thử CBT"
-		class="rounded-2xl border p-6 sm:p-7 shadow-[var(--shadow-card)] space-y-5 {evaluation.isPassed
-			? 'border-success-fg bg-bg-surface'
-			: 'border-brand-yellow bg-bg-surface'}"
+		class="rounded-2xl border border-brand-yellow bg-bg-surface p-6 sm:p-7 shadow-[var(--shadow-card)] space-y-5"
 	>
 		<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
 			<div class="space-y-2">
@@ -121,7 +121,7 @@
 					<span
 						class="rounded-full px-3 py-1 text-xs font-bold border {exam.examType ===
 						'JFT_BASIC'
-							? 'bg-bg-yellow-soft text-[#1C1917] border-brand-yellow'
+							? 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow'
 							: getJlptBadgeStyle(exam.level)}"
 					>
 						{exam.examType === 'JFT_BASIC' ? 'JFT-Basic A2' : `JLPT ${exam.level}`}
@@ -129,23 +129,23 @@
 
 					{#if evaluation.isPassed}
 						<span
-							class="inline-flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1 text-xs font-bold text-success-fg"
+							class="inline-flex items-center gap-1.5 rounded-full border border-brand-yellow-hover bg-brand-yellow px-3 py-1 text-xs font-bold text-text-on-yellow"
 						>
-							<Trophy class="h-3.5 w-3.5" />
+							<Trophy class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 							KẾT QUẢ: ĐẠT CHUẨN ĐỖ
 						</span>
 					{:else if evaluation.hasParalysisFailure && evaluation.totalScore >= evaluation.passTotalScore}
 						<span
 							class="inline-flex items-center gap-1.5 rounded-full bg-error-bg px-3 py-1 text-xs font-bold text-error-fg"
 						>
-							<ShieldAlert class="h-3.5 w-3.5" />
+							<ShieldAlert class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							CHƯA ĐẠT DO DÍNH ĐIỂM LIỆT PHẦN THI
 						</span>
 					{:else}
 						<span
 							class="inline-flex items-center gap-1.5 rounded-full bg-error-bg px-3 py-1 text-xs font-bold text-error-fg"
 						>
-							<AlertTriangle class="h-3.5 w-3.5" />
+							<AlertTriangle class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							KẾT QUẢ: CHƯA ĐẠT ĐIỂM CHUẨN
 						</span>
 					{/if}
@@ -156,8 +156,11 @@
 				</h1>
 
 				{#if evaluation.hasParalysisFailure}
-					<p class="text-sm font-semibold text-error-fg">
-						⚠️ Cảnh báo điểm liệt: Phần <strong>{evaluation.failedSectionTitles.join(', ')}</strong> chưa đạt mức tối thiểu quy định (`minPassScore`).
+					<p class="flex items-start gap-1.5 text-sm font-semibold text-error-fg">
+						<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+						<span>
+							Cảnh báo điểm liệt: Phần <strong>{evaluation.failedSectionTitles.join(', ')}</strong> chưa đạt mức tối thiểu quy định (`minPassScore`).
+						</span>
 					</p>
 				{:else if evaluation.isPassed}
 					<p class="text-sm text-text-secondary">
@@ -168,16 +171,16 @@
 
 			<!-- Khối Tổng Điểm Lớn -->
 			<div
-				class="flex shrink-0 flex-col items-center justify-center rounded-2xl border border-brand-yellow bg-bg-yellow-soft px-6 py-4 text-[#1C1917]"
+				class="flex shrink-0 flex-col items-center justify-center rounded-2xl border border-brand-yellow bg-bg-yellow-soft px-6 py-4 text-text-on-yellow"
 			>
-				<span class="text-xs font-bold uppercase tracking-wider text-[#1C1917]">
+				<span class="text-xs font-bold uppercase tracking-wider text-text-on-yellow">
 					Tổng điểm đạt được
 				</span>
-				<div class="mt-1 text-3xl sm:text-4xl font-extrabold text-[#1C1917]">
+				<div class="mt-1 text-3xl sm:text-4xl font-extrabold text-text-on-yellow">
 					{evaluation.totalScore}
-					<span class="text-lg font-bold text-[#1C1917]/80">/ {evaluation.totalMaxScore}</span>
+					<span class="text-lg font-bold text-text-on-yellow/80">/ {evaluation.totalMaxScore}</span>
 				</div>
-				<span class="mt-1 text-xs font-semibold text-[#1C1917]">
+				<span class="mt-1 text-xs font-semibold text-text-on-yellow">
 					Điểm chuẩn đỗ: ≥ {evaluation.passTotalScore}đ · Đúng {evaluation.correctCount}/{evaluation.totalQuestions} câu
 				</span>
 			</div>
@@ -197,11 +200,17 @@
 							{sec.titleVi}
 						</h2>
 						<span
-							class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold {sec.passedMinScore
-								? 'bg-success-bg text-success-fg'
+							class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold {sec.passedMinScore
+								? 'border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 								: 'bg-error-bg text-error-fg'}"
 						>
-							{sec.passedMinScore ? 'Qua điểm liệt ✓' : 'Điểm liệt ✗'}
+							{#if sec.passedMinScore}
+								<Check class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>Qua điểm liệt</span>
+							{:else}
+								<CircleX class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+								<span>Điểm liệt</span>
+							{/if}
 						</span>
 					</div>
 
@@ -232,19 +241,23 @@
 
 		<!-- Thông báo tự động đẩy câu sai vào GhostReviews & ErrorBank -->
 		<div
-			class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-brand-yellow bg-[#FEF9C3] p-4 text-[#1C1917]"
+			class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-brand-yellow bg-bg-yellow-tint p-4 text-text-on-yellow"
 		>
 			<div class="space-y-0.5">
 				{#if ghostPushedCount > 0}
-					<p class="text-sm font-bold text-[#1C1917]">
-						👻 Đã tự động đẩy {ghostPushedCount} câu làm sai vào Hàng đợi Ghost Reviews (+4h) & Error Bank!
+					<p class="flex items-start gap-2 text-sm font-bold text-text-on-yellow">
+						<Ghost class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>
+							Đã tự động đẩy {ghostPushedCount} câu làm sai vào Hàng đợi Ghost Reviews (+4h) & Error Bank!
+						</span>
 					</p>
-					<p class="text-xs text-[#1C1917]/90">
+					<p class="text-xs text-text-on-yellow/90">
 						Các câu sai sẽ tự động tái xuất hiện trong chu trình "15 Phút Chống Quên" và Phòng Đặc trị Leech Clinic để bạn không bao giờ mắc lại bẫy này.
 					</p>
 				{:else}
-					<p class="text-sm font-bold text-[#1C1917]">
-						🏆 Tuyệt đối 100%! Bạn không mắc lỗi câu nào trong đề thi này.
+					<p class="flex items-start gap-2 text-sm font-bold text-text-on-yellow">
+						<Trophy class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>Tuyệt đối 100%! Bạn không mắc lỗi câu nào trong đề thi này.</span>
 					</p>
 				{/if}
 			</div>
@@ -253,18 +266,18 @@
 				{#if ghostPushedCount > 0}
 					<a
 						href={resolve('/study')}
-						class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-[#1C1917] hover:bg-bg-subtle"
+						class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary hover:bg-bg-subtle"
 					>
-						<BookOpen class="h-3.5 w-3.5" />
+						<BookOpen class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span>Ôn Ghost FSRS</span>
 					</a>
 				{/if}
 				<button
 					type="button"
 					onclick={onRetakeExam}
-					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover cursor-pointer"
 				>
-					<RotateCcw class="h-3.5 w-3.5 text-[#1C1917]" />
+					<RotateCcw class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					<span>Làm lại đề này</span>
 				</button>
 			</div>
@@ -283,7 +296,7 @@
 					type="button"
 					onclick={() => (filter = 'all')}
 					class="rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer {filter === 'all'
-						? 'bg-brand-yellow border-brand-yellow text-[#1C1917]'
+						? 'bg-brand-yellow border-brand-yellow text-text-on-yellow'
 						: 'bg-bg-surface border-border-default text-text-secondary hover:text-text-primary'}"
 				>
 					Tất cả ({allFlattened.length})
@@ -301,12 +314,13 @@
 					<button
 						type="button"
 						onclick={() => (filter = 'flagged')}
-						class="rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer {filter ===
+						class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer {filter ===
 						'flagged'
-							? 'bg-warning-bg border-warning-fg text-warning-fg'
+							? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow'
 							: 'bg-bg-surface border-border-default text-text-secondary hover:text-text-primary'}"
 					>
-						Đã cắm cờ 🚩 ({flaggedIds.length})
+						<Flag class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+						<span>Đã cắm cờ ({flaggedIds.length})</span>
 					</button>
 				{/if}
 			</div>
@@ -333,16 +347,16 @@
 
 					{#if isCorrect}
 						<span
-							class="inline-flex items-center gap-1 rounded-full bg-success-bg px-3 py-1 text-xs font-bold text-success-fg"
+							class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 						>
-							<CheckCircle2 class="h-3.5 w-3.5" />
+							<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							Chính xác (+{question.points}đ raw)
 						</span>
 					{:else}
 						<span
 							class="inline-flex items-center gap-1 rounded-full bg-error-bg px-3 py-1 text-xs font-bold text-error-fg"
 						>
-							<CircleX class="h-3.5 w-3.5" />
+							<CircleX class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							{userPicked ? `Chọn ${userPicked} · Đúng là ${question.correctOptionId}` : `Bỏ trống · Đúng là ${question.correctOptionId}`}
 						</span>
 					{/if}
@@ -350,9 +364,12 @@
 
 				<!-- Đoạn văn Dokkai (nếu có) -->
 				{#if question.passageRuby}
-					<div class="rounded-xl border border-border-default bg-[#FFFDF7] p-4 space-y-2">
+					<div class="rounded-xl border border-border-default bg-bg-canvas p-4 space-y-2">
 						<div class="flex items-center justify-between">
-							<span class="text-xs font-bold text-text-secondary">📖 Đoạn văn Dokkai</span>
+							<span class="inline-flex items-center gap-1.5 text-xs font-bold text-text-secondary">
+								<BookOpen class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>Đoạn văn Dokkai</span>
+							</span>
 							<button
 								type="button"
 								onclick={() =>
@@ -396,16 +413,16 @@
 
 						<div
 							class="flex items-start gap-2.5 rounded-xl border p-3 text-sm {isRightOpt
-								? 'bg-success-bg/70 border-success-fg text-text-primary'
+								? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow'
 								: isUserWrongOpt
 									? 'bg-error-bg/70 border-error-fg text-text-primary'
 									: 'bg-bg-canvas border-border-default text-text-secondary'}"
 						>
 							<span
 								class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold {isRightOpt
-									? 'bg-success-fg text-[#FFFFFF]'
+									? 'bg-brand-yellow text-text-on-yellow'
 									: isUserWrongOpt
-										? 'bg-error-fg text-[#FFFFFF]'
+										? 'bg-error-fg text-bg-surface'
 										: 'bg-bg-subtle text-text-secondary border border-border-default'}"
 							>
 								{opt.id}
@@ -415,9 +432,15 @@
 									<StreamingRubyText text={opt.textRuby} class="jp-prose-ruby leading-[2.05]" />
 								</p>
 								{#if isRightOpt}
-									<span class="text-[11px] font-bold text-success-fg">✓ Đáp án đúng</span>
+									<span class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-yellow-text">
+										<CheckCircle2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+										<span>Đáp án đúng</span>
+									</span>
 								{:else if isUserWrongOpt}
-									<span class="text-[11px] font-bold text-error-fg">✗ Đáp án bạn đã chọn</span>
+									<span class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-error-fg">
+										<CircleX class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+										<span>Đáp án bạn đã chọn</span>
+									</span>
 								{/if}
 							</div>
 						</div>
@@ -439,13 +462,13 @@
 						<button
 							type="button"
 							onclick={() => handleAskAiWhyWrong(question)}
-							class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow transition-colors cursor-pointer"
+							class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow transition-colors cursor-pointer"
 						>
-							<Sparkles class="h-3.5 w-3.5 text-[#1C1917]" />
+							<Sparkles class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 							<span>
 								{isCorrect
-									? '✨ Hỏi Duro AI mở rộng kiến thức câu này'
-									: '✨ Hỏi Duro AI vì sao đáp án của tôi sai'}
+									? 'Hỏi Duro AI mở rộng kiến thức câu này'
+									: 'Hỏi Duro AI vì sao đáp án của tôi sai'}
 							</span>
 						</button>
 
@@ -455,10 +478,10 @@
 							class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3 py-2 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint cursor-pointer"
 						>
 							{#if isSaved}
-								<Check class="h-3.5 w-3.5 text-success-fg" />
-								<span class="text-success-fg">Đã lưu vào Sổ tay FSRS</span>
+								<Check class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span class="text-brand-yellow-text">Đã lưu vào Sổ tay FSRS</span>
 							{:else}
-								<Star class="h-3.5 w-3.5 text-brand-yellow-text" />
+								<Star class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 								<span>Lưu mục này vào Sổ tay FSRS</span>
 							{/if}
 						</button>

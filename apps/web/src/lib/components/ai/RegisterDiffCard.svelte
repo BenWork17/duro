@@ -91,21 +91,21 @@
 		if (scoreValue >= 88) {
 			return {
 				labelVi: 'Tự nhiên chuẩn người Nhật bản xứ',
-				pillClass: 'bg-success-bg text-success-fg border-success-fg/25',
-				barClass: 'bg-success-fg'
+				pillClass: 'bg-brand-yellow text-text-on-yellow border-brand-yellow-hover',
+				barClass: 'bg-brand-yellow'
 			};
 		}
 		if (scoreValue >= 70) {
 			return {
 				labelVi: 'Đúng ngữ pháp · Có thể trau chuốt mượt hơn',
 				pillClass: 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow',
-				barClass: 'bg-brand-yellow'
+				barClass: 'bg-brand-yellow-hover'
 			};
 		}
 		return {
 			labelVi: 'Hơi cứng · Dấu vết dịch từng từ (Translationese)',
-			pillClass: 'bg-warning-bg text-warning-fg border-warning-fg/25',
-			barClass: 'bg-warning-fg'
+			pillClass: 'bg-bg-subtle text-brand-yellow-text border-border-strong',
+			barClass: 'bg-brand-yellow-text'
 		};
 	});
 
@@ -151,7 +151,7 @@
 	<div class="space-y-2.5">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<span class="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-text-secondary uppercase">
-				<Scale class="h-3.5 w-3.5 text-text-primary" />
+				<Scale class="h-3.5 w-3.5 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 				Tầng 1 · Ngữ pháp & Trợ từ
 			</span>
 
@@ -159,14 +159,14 @@
 				<span
 					class="inline-flex items-center gap-1 rounded-full bg-error-bg px-2.5 py-0.5 text-xs font-semibold text-error-fg"
 				>
-					<TriangleAlert class="h-3.5 w-3.5" />
+					<TriangleAlert class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Cần chỉnh lỗi ngữ pháp
 				</span>
 			{:else}
 				<span
-					class="inline-flex items-center gap-1 rounded-full bg-success-bg px-2.5 py-0.5 text-xs font-semibold text-success-fg"
+					class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-semibold text-text-on-yellow"
 				>
-					<CheckCircle2 class="h-3.5 w-3.5" />
+					<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					Ngữ pháp cơ bản hợp lệ
 				</span>
 			{/if}
@@ -178,7 +178,7 @@
 						class="mx-0.5 rounded bg-error-bg px-1.5 py-0.5 font-medium text-error-fg line-through"
 						>{inlineDiff.removed}</del
 					>{/if}{#if inlineDiff.added}<ins
-						class="mx-0.5 rounded bg-success-bg px-1.5 py-0.5 font-semibold text-success-fg no-underline"
+						class="mx-0.5 rounded border border-brand-yellow/60 bg-bg-yellow-soft px-1.5 py-0.5 font-semibold text-text-on-yellow no-underline"
 						>{inlineDiff.added}</ins
 					>{/if}<span>{inlineDiff.suffix}</span>
 			</div>
@@ -200,7 +200,7 @@
 					aria-label="Nghe đọc câu đã sửa chuẩn"
 					title="Nghe câu chuẩn"
 				>
-					<Volume2 class="h-4 w-4" />
+					<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			</div>
 		{/if}
@@ -217,7 +217,7 @@
 		<div class="space-y-2 border-t border-border-default pt-3.5">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<span class="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-text-secondary uppercase">
-					<Sparkles class="h-3.5 w-3.5 text-text-primary" />
+					<Sparkles class="h-3.5 w-3.5 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					Tầng 2 · Độ tự nhiên bản xứ
 				</span>
 				<span
@@ -298,7 +298,7 @@
 								class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-medium text-text-primary transition-colors hover:bg-bg-yellow-tint"
 								aria-label="Nghe phát âm thanh ghi {activeVariant.labelVi}"
 							>
-								<Volume2 class="h-3.5 w-3.5" />
+								<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								<span>Nghe</span>
 							</button>
 
@@ -311,10 +311,10 @@
 									: `Sao chép câu ${activeVariant.labelVi}`}
 							>
 								{#if copiedRegister === activeVariant.register}
-									<Check class="h-3.5 w-3.5 text-success-fg" />
-									<span class="text-success-fg">Đã chép</span>
+									<Check class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+									<span class="text-brand-yellow-text">Đã chép</span>
 								{:else}
-									<Copy class="h-3.5 w-3.5" />
+									<Copy class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 									<span>Sao chép</span>
 								{/if}
 							</button>

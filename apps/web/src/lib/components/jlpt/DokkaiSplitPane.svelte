@@ -50,14 +50,14 @@
 	<!-- CỘT TRÁI (7/12): Đoạn văn Đọc hiểu Dokkai dài, cuộn độc lập, line-height: 2.05 -->
 	<section
 		aria-label="Văn bản bài đọc hiểu Dokkai"
-		class="lg:col-span-7 rounded-2xl border border-border-default bg-[#FFFDF7] p-5 sm:p-6 shadow-[var(--shadow-card)] lg:max-h-[calc(100vh-210px)] lg:overflow-y-auto space-y-4"
+		class="lg:col-span-7 rounded-2xl border border-border-default bg-bg-canvas p-5 sm:p-6 shadow-[var(--shadow-card)] lg:max-h-[calc(100vh-210px)] lg:overflow-y-auto space-y-4"
 	>
 		<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-default">
 			<div class="inline-flex items-center gap-2">
 				<span
-					class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-[#1C1917] border border-brand-yellow"
+					class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow border border-brand-yellow"
 				>
-					<Columns2 class="h-3.5 w-3.5 text-[#1C1917]" />
+					<Columns2 class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					Split-pane Dokkai · Cuộn độc lập
 				</span>
 			</div>
@@ -68,7 +68,7 @@
 					onclick={() => (fontSizeMode = 'normal')}
 					aria-pressed={fontSizeMode === 'normal'}
 					class="rounded-md px-2.5 py-1 text-xs font-bold cursor-pointer {fontSizeMode === 'normal'
-						? 'bg-brand-yellow text-[#1C1917]'
+						? 'bg-brand-yellow text-text-on-yellow'
 						: 'text-text-secondary hover:text-text-primary'}"
 				>
 					A
@@ -78,7 +78,7 @@
 					onclick={() => (fontSizeMode = 'large')}
 					aria-pressed={fontSizeMode === 'large'}
 					class="rounded-md px-2.5 py-1 text-xs font-bold cursor-pointer {fontSizeMode === 'large'
-						? 'bg-brand-yellow text-[#1C1917]'
+						? 'bg-brand-yellow text-text-on-yellow'
 						: 'text-text-secondary hover:text-text-primary'}"
 				>
 					A+
@@ -106,7 +106,7 @@
 	>
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex flex-wrap items-center gap-2">
-				<span class="rounded-xl bg-brand-yellow px-3 py-1 text-xs font-bold text-[#1C1917]">
+				<span class="rounded-xl bg-brand-yellow px-3 py-1 text-xs font-bold text-text-on-yellow">
 					Câu {question.number}
 				</span>
 				<span class="text-xs font-semibold text-text-secondary">
@@ -119,10 +119,10 @@
 				onclick={onToggleFlag}
 				aria-pressed={isFlagged}
 				class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer {isFlagged
-					? 'bg-warning-bg border-warning-fg text-warning-fg'
+					? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow'
 					: 'bg-bg-canvas border-border-default text-text-secondary hover:text-text-primary'}"
 			>
-				<Flag class="h-3.5 w-3.5" />
+				<Flag class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				<span>{isFlagged ? 'Đã cắm cờ Xem lại' : 'Xem lại'}</span>
 			</button>
 		</div>
@@ -144,17 +144,17 @@
 					aria-checked={isSelected}
 					onclick={() => onSelectOption(opt.id)}
 					class="w-full flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-yellow {isSelected
-						? 'bg-bg-yellow-soft border-brand-yellow text-[#1C1917] shadow-xs'
+						? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow shadow-xs'
 						: 'bg-bg-canvas border-border-default text-text-primary hover:border-border-strong hover:bg-bg-subtle'}"
 				>
 					<span
 						class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold {isSelected
-							? 'bg-brand-yellow border-brand-yellow text-[#1C1917]'
+							? 'bg-brand-yellow border-brand-yellow text-text-on-yellow'
 							: 'bg-bg-surface border-border-default text-text-secondary'}"
 					>
 						{opt.id}
 					</span>
-					<span class="jp-prose-ruby font-jp text-sm sm:text-base leading-[2.05] text-[#1C1917]">
+					<span class="jp-prose-ruby font-jp text-sm sm:text-base leading-[2.05] text-text-primary">
 						<StreamingRubyText text={opt.textRuby} class="jp-prose-ruby leading-[2.05]" />
 					</span>
 				</button>
@@ -169,7 +169,7 @@
 				disabled={!canGoPrev}
 				class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-3.5 py-2 text-xs sm:text-sm font-semibold text-text-primary hover:bg-bg-subtle disabled:opacity-40 cursor-pointer"
 			>
-				<ChevronLeft class="h-4 w-4" />
+				<ChevronLeft class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				<span>Câu trước</span>
 			</button>
 
@@ -177,10 +177,10 @@
 				type="button"
 				onclick={onNext}
 				disabled={!canGoNext}
-				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover disabled:opacity-40 cursor-pointer"
+				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-40 cursor-pointer"
 			>
 				<span>Câu tiếp theo</span>
-				<ChevronRight class="h-4 w-4 text-[#1C1917]" />
+				<ChevronRight class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 			</button>
 		</div>
 	</section>

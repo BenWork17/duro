@@ -122,7 +122,7 @@
 				<span
 					class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-bg-yellow-soft text-text-on-yellow"
 				>
-					<Puzzle class="h-4 w-4" />
+					<Puzzle class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</span>
 				<div>
 					<h3 class="text-sm font-bold text-text-primary">Tra cứu Kanji theo 214 Bộ thủ</h3>
@@ -139,7 +139,7 @@
 						onclick={onClear}
 						class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-primary hover:border-brand-yellow"
 					>
-						<Eraser class="h-3.5 w-3.5" />
+						<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						Xóa ({selectedRadicals.length})
 					</button>
 				{/if}
@@ -149,7 +149,7 @@
 					class="rounded-lg p-1.5 text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
 					aria-label="Đóng bảng bộ thủ"
 				>
-					<X class="h-4 w-4" />
+					<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			</div>
 		</div>
@@ -157,7 +157,7 @@
 		<!-- Filter by Hán Việt & Stroke Count -->
 		<div class="mt-3 flex flex-wrap items-center gap-2">
 			<div class="relative min-w-[180px] flex-1">
-				<Search class="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-text-muted" />
+				<Search class="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-text-muted" strokeWidth={1.8} aria-hidden="true" />
 				<input
 					type="text"
 					bind:value={searchFilter}
