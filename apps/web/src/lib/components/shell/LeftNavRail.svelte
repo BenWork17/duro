@@ -1,25 +1,33 @@
 <script lang="ts">
 	import {
 		BrainCircuit,
+		CheckCircle2,
 		ChevronLeft,
 		ChevronRight,
+		Cloud,
 		FolderKanban,
 		GraduationCap,
 		Grid2x2,
+		HardDrive,
 		Info,
 		Languages,
 		LayoutDashboard,
+		LogIn,
 		Network,
 		Newspaper,
 		PenTool,
+		RefreshCw,
 		Search,
 		Settings,
+		ShieldCheck,
 		Sparkles,
 		Stethoscope,
 		UserCheck
 	} from '@lucide/svelte';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
+	import { base, resolve } from '$app/paths';
+	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
+	import { authStore } from '$runes/auth-sync.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { Component } from 'svelte';
@@ -39,7 +47,8 @@
 		| '/ai-sensei'
 		| '/tools/convert-name'
 		| '/settings'
-		| '/about/credits';
+		| '/about/credits'
+		| '/admin';
 
 	interface NavItem {
 		href: NavRoute;
@@ -55,12 +64,13 @@
 	}
 
 	const stats = useDashboardLearningStats();
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
 
 	const totalDueBadge = $derived(
 		(stats.current?.dueCount ?? 0) + (stats.current?.ghostCount ?? 0)
 	);
 
-	const NAV_GROUPS: NavGroup[] = [
+	const BASE_NAV_GROUPS: NavGroup[] = [
 		{
 			title: 'Tổng quan & Tra cứu',
 			items: [
@@ -103,6 +113,35 @@
 		}
 	];
 
+	const navGroups = $derived.by((): NavGroup[] => {
+		if (!authStore.isAdmin) return BASE_NAV_GROUPS;
+		return [
+			...BASE_NAV_GROUPS,
+			{
+				title: 'Quản trị Hệ thống',
+				items: [{ href: '/admin', label: 'Quản trị Web', icon: ShieldCheck }]
+			}
+		];
+	});
+
+	const railSyncText = $derived.by(() => {
+		if (authStore.status !== 'authenticated' || !authStore.user) {
+			return 'Khách · Lưu cục bộ';
+		}
+		switch (authStore.visualSyncState) {
+			case 'syncing':
+				return 'Đang đồng bộ...';
+			case 'synced_cloud':
+				return 'Đã đồng bộ Cloud';
+			case 'local_account':
+				return 'Kho cục bộ đã lưu';
+			case 'sync_error':
+				return 'Chờ thử đồng bộ lại';
+			default:
+				return 'Đã kết nối';
+		}
+	});
+
 	function isActive(item: NavItem, pathname: string): boolean {
 		if (item.exact) {
 			return pathname === item.href;
@@ -134,16 +173,16 @@
 				<div data-rail-expanded-only class="min-w-0">
 					<span class="block text-base font-extrabold tracking-tight text-text-primary">DURO</span>
 					<span class="block truncate text-[11px] font-medium text-text-muted">
-						Từ điển & Chống quên
+						Từ điển &amp; Chống quên
 					</span>
 				</div>
 			{/if}
 		</a>
 	</div>
 
-	<!-- 5 Navigation Groups -->
+	<!-- Navigation Groups -->
 	<nav class="flex-1 space-y-4 overflow-y-auto px-2.5 py-3.5">
-		{#each NAV_GROUPS as group (group.title)}
+		{#each navGroups as group (group.title)}
 			<div>
 				{#if !uiPrefs.sidebarCollapsed}
 					<p
@@ -156,11 +195,12 @@
 
 				<ul class="space-y-0.5">
 					{#each group.items as item (item.href)}
-						{@const active = isActive(item, page.url.pathname)}
+						{@const active = isActive(item, currentPath)}
 						{@const Icon = item.icon}
 						<li>
 							<a
 								href={resolve(item.href)}
+								data-testid={item.href === '/admin' ? 'left-rail-admin-link' : undefined}
 								aria-current={active ? 'page' : undefined}
 								title={uiPrefs.sidebarCollapsed ? item.label : undefined}
 								class="group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-colors {uiPrefs.sidebarCollapsed
@@ -185,6 +225,8 @@
 									<span data-rail-label class="duro-rail-label min-w-0 flex-1 truncate">
 										{item.label}
 									</span>
+								{:else}
+									<span class="sr-only">{item.label}</span>
 								{/if}
 
 								{#if item.showDueBadge && totalDueBadge > 0}
@@ -211,8 +253,60 @@
 		{/each}
 	</nav>
 
-	<!-- Collapse / Expand Rail Toggle (Shortcut '[') -->
-	<div class="shrink-0 border-t border-border-default p-2.5">
+	<!-- Mini Account & Cloud Sync Badge + Collapse / Expand Rail Toggle (Shortcut '[') -->
+	<div class="shrink-0 space-y-2 border-t border-border-default p-2.5">
+		{#if authStore.status === 'authenticated' && authStore.user}
+			<a
+				href={resolve('/settings')}
+				data-testid="left-rail-sync-badge"
+				title={uiPrefs.sidebarCollapsed ? `${authStore.user.displayName} — ${railSyncText}` : undefined}
+				class="flex items-center gap-2 rounded-xl border border-border-default bg-bg-subtle px-2.5 py-2 text-xs transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow {uiPrefs.sidebarCollapsed
+					? 'justify-center'
+					: ''}"
+			>
+				{#if authStore.visualSyncState === 'syncing'}
+					<RefreshCw class="h-4 w-4 shrink-0 animate-spin text-brand-yellow-text" aria-hidden="true" />
+				{:else if authStore.visualSyncState === 'synced_cloud'}
+					<CheckCircle2 class="h-4 w-4 shrink-0 text-success-fg" aria-hidden="true" />
+				{:else if authStore.visualSyncState === 'local_account'}
+					<HardDrive class="h-4 w-4 shrink-0 text-brand-yellow-text" aria-hidden="true" />
+				{:else}
+					<Cloud class="h-4 w-4 shrink-0 text-brand-yellow-text" aria-hidden="true" />
+				{/if}
+
+				{#if !uiPrefs.sidebarCollapsed}
+					<div data-rail-expanded-only class="min-w-0 flex-1">
+						<p class="truncate text-[11px] font-extrabold text-text-primary">
+							{authStore.user.displayName}
+						</p>
+						<p class="truncate text-[10px] font-medium text-text-secondary">
+							{railSyncText}
+						</p>
+					</div>
+				{:else}
+					<span class="sr-only">{authStore.user.displayName} — {railSyncText}</span>
+				{/if}
+			</a>
+		{:else if authStore.status === 'guest'}
+			<a
+				href={resolve('/auth/login')}
+				data-testid="left-rail-sync-badge"
+				title={uiPrefs.sidebarCollapsed ? 'Đăng nhập đồng bộ tiến độ' : undefined}
+				class="flex items-center gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-2.5 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow {uiPrefs.sidebarCollapsed
+					? 'justify-center'
+					: ''}"
+			>
+				<LogIn class="h-4 w-4 shrink-0" aria-hidden="true" />
+				{#if !uiPrefs.sidebarCollapsed}
+					<span data-rail-expanded-only class="truncate text-[11px]">
+						Đăng nhập &amp; Đồng bộ
+					</span>
+				{:else}
+					<span class="sr-only">Đăng nhập &amp; Đồng bộ</span>
+				{/if}
+			</a>
+		{/if}
+
 		<button
 			type="button"
 			onclick={() => uiPrefs.toggleSidebar()}

@@ -26,13 +26,19 @@ import {
 	type JlptExamAttempt,
 	type KanjiCopybookSession,
 	type KnowledgeItemType,
+	type LocalAccountSnapshotRecord,
+	type LocalAdminAuditLogRecord,
+	type LocalVaultAccount,
+	type LocalVaultSessionRecord,
 	type ReadingArticleProgress,
 	type RecallModality,
 	type SearchHistoryItem,
 	type SearchHistoryMeta,
 	type SrsCard,
 	type SrsReviewLog,
+	type StudyDatasetSnapshot,
 	type StudyFolder,
+	type SyncedUIPrefsRecord,
 	type SyncMetadata,
 	type UserUnifiedSettings
 } from './schema';
@@ -41,12 +47,41 @@ export * from './schema';
 
 export const SYSTEM_DEFAULT_FOLDER_ID = 'folder-default-core';
 
+const LOCAL_VAULT_TABLE_NAMES = new Set([
+	'localAccounts',
+	'localVaultSessions',
+	'localAccountSnapshots',
+	'localAuditLogs'
+]);
+
+type WorkspaceMutationListener = (tableName: string) => void;
+const workspaceMutationListeners = new Set<WorkspaceMutationListener>();
+let suppressWorkspaceMutationDepth = 0;
+
+export function onStudyWorkspaceMutated(listener: WorkspaceMutationListener): () => void {
+	workspaceMutationListeners.add(listener);
+	return () => {
+		workspaceMutationListeners.delete(listener);
+	};
+}
+
 export function hasIndexedDb(): boolean {
 	return typeof indexedDB !== 'undefined';
 }
 
 export function normalizeBookmarkedFlag(val: boolean | number | null | undefined): 0 | 1 {
 	return val === true || val === 1 ? 1 : 0;
+}
+
+/**
+ * Strips ES6 Proxy wrappers (including Svelte 5 $state proxies) cleanly before writing to IndexedDB
+ * so Chromium never throws DataCloneError.
+ */
+export function toPlainCloneable<T>(value: T): T {
+	if (value === null || value === undefined || typeof value !== 'object') {
+		return value;
+	}
+	return JSON.parse(JSON.stringify(value)) as T;
 }
 
 function makeUuid(): string {
@@ -83,6 +118,32 @@ function normalizeRecordForW3cIndexes(
 ): unknown {
 	if (!raw || typeof raw !== 'object') return raw;
 	const rec = raw as Record<string, unknown>;
+
+	switch (tableName) {
+		case 'localAccounts': {
+			const emailSource =
+				typeof rec.email === 'string' && rec.email.trim().length > 0
+					? rec.email
+					: String(rec.emailNormalized ?? '');
+			rec.emailNormalized = emailSource.trim().toLowerCase();
+			rec.activeStatusNum = rec.status === 'suspended' ? 0 : 1;
+			rec.isDemoAccountNum = rec.isDemoAccountNum === 1 ? 1 : 0;
+			return rec;
+		}
+		case 'localVaultSessions': {
+			rec.revokedNum = rec.revokedNum === 1 || Boolean(rec.revokedAt) ? 1 : 0;
+			return rec;
+		}
+		case 'localAccountSnapshots': {
+			rec.dirtySyncNum = rec.dirtySyncNum === 1 ? 1 : 0;
+			return rec;
+		}
+		case 'localAuditLogs': {
+			rec.actorUserIdKey = typeof rec.actorUserId === 'string' ? rec.actorUserId : '';
+			rec.targetUserIdKey = typeof rec.targetUserId === 'string' ? rec.targetUserId : '';
+			return rec;
+		}
+	}
 
 	if (tableName !== 'searchHistory') {
 		rec.syncPending = rec.syncedAt ? 0 : 1;
@@ -144,7 +205,7 @@ function normalizeRecordForW3cIndexes(
 }
 
 // =============================================================================
-// DuroDatabase — Unified 12-Table + userSettings Local-First IndexedDB (Dexie v4)
+// DuroDatabase — Unified 17-Table Local-First IndexedDB (Dexie.js v4, Schema v3)
 // =============================================================================
 
 export class DuroDatabase extends Dexie {
@@ -160,7 +221,11 @@ export class DuroDatabase extends Dexie {
 	readingProgress!: EntityTable<ReadingArticleProgress, 'id'>; // 10. Graded reading progress
 	aiConversations!: EntityTable<AiConversationThread, 'id'>; // 11. Duro AI Sensei threads
 	searchHistory!: EntityTable<SearchHistoryItem, 'id'>; // 12. Recent dictionary queries
-	userSettings!: EntityTable<UserUnifiedSettings, 'id'>; // Personal FSRS & UI settings
+	userSettings!: EntityTable<UserUnifiedSettings, 'id'>; // 13. Personal FSRS & UI settings
+	localAccounts!: EntityTable<LocalVaultAccount, 'id'>; // 14. Local Browser Auth Vault accounts
+	localVaultSessions!: EntityTable<LocalVaultSessionRecord, 'id'>; // 15. SHA-256 hashed local sessions
+	localAccountSnapshots!: EntityTable<LocalAccountSnapshotRecord, 'accountId'>; // 16. Isolated per-user snapshots
+	localAuditLogs!: EntityTable<LocalAdminAuditLogRecord, 'id'>; // 17. Local Admin audit trail
 
 	constructor(name = 'DuroUnifiedDB') {
 		super(name);
@@ -252,6 +317,35 @@ export class DuroDatabase extends Dexie {
 				}
 			});
 
+		// Version 3: Add 4 Local Auth Vault & Per-Account Isolated Snapshot tables (100% W3C string/0|1 keys)
+		this.version(3).stores({
+			studyFolders:
+				'id, parentFolderId, parentFolderKey, activeNum, sortOrder, *tags, updatedAt, syncPending',
+			itemNotes: 'id, &[targetType+targetId], activeNum, updatedAt, syncPending',
+			srsCards:
+				'id, &[targetType+targetId], [suspendedNum+dueAt], suspendedNum, leechNum, activeNum, jlptLevel, state, dueAt, *folderIds, *tags, updatedAt, syncPending',
+			srsReviewLogs:
+				'id, cardId, sessionId, reviewedAt, [cardId+reviewedAt], modality, rating, syncPending',
+			ghostReviews:
+				'id, parentCardId, status, [status+dueAt], [targetType+targetId], dueAt, updatedAt, syncPending',
+			errorBank:
+				'id, &[targetType+targetId], leechNum, cardId, errorCategory, occurrenceCount, lastErrorAt, updatedAt, syncPending',
+			dailySessions: 'id, studyDateLocal, sessionMode, completedAt, updatedAt, syncPending',
+			kanjiCopybookSessions:
+				'id, kanji, status, [kanji+status], linkedCardId, updatedAt, syncPending',
+			jlptExamAttempts:
+				'id, examId, status, [examId+status], jlptLevel, updatedAt, syncPending',
+			readingProgress: 'id, &articleSlug, status, isBookmarked, updatedAt, syncPending',
+			aiConversations: 'id, mode, contextKey, updatedAt, syncPending',
+			searchHistory: 'id, [tab+query], tab, searchedAt',
+			userSettings: 'id, updatedAt, syncPending',
+			localAccounts:
+				'id, &emailNormalized, role, status, [role+status], targetJlptLevel, activeStatusNum, isDemoAccountNum, createdAt, updatedAt',
+			localVaultSessions: 'id, accountId, [accountId+revokedNum], revokedNum, expiresAt',
+			localAccountSnapshots: 'accountId, backendMode, dirtySyncNum, savedAt, updatedAt',
+			localAuditLogs: 'id, actorUserIdKey, targetUserIdKey, action, createdAt'
+		});
+
 		// Ensure all runtime writes (add/put/bulkPut/update/modify) preserve valid W3C IndexedDB numeric keys
 		this.use({
 			stack: 'dbcore',
@@ -269,7 +363,24 @@ export class DuroDatabase extends Dexie {
 										normalizeRecordForW3cIndexes(tableName, req.values[i]);
 									}
 								}
-								return downlevelTable.mutate(req);
+								const res = downlevelTable.mutate(req);
+								if (
+									suppressWorkspaceMutationDepth === 0 &&
+									workspaceMutationListeners.size > 0 &&
+									!LOCAL_VAULT_TABLE_NAMES.has(tableName)
+								) {
+									void res.then(() => {
+										if (suppressWorkspaceMutationDepth > 0) return;
+										for (const listener of workspaceMutationListeners) {
+											try {
+												listener(tableName);
+											} catch {
+												// Ignore listener errors
+											}
+										}
+									});
+								}
+								return res;
 							}
 						};
 					}
@@ -2732,8 +2843,376 @@ export async function deleteSrsCard(cardId: string): Promise<void> {
 	});
 }
 
+const UI_PREFS_STORAGE_KEY = 'duro:ui-prefs:v1';
+
+function readLocalStorageUiPrefsOverlay(): Partial<SyncedUIPrefsRecord> {
+	if (typeof localStorage === 'undefined') return {};
+	try {
+		const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+		if (!raw) return {};
+		const parsed = JSON.parse(raw) as Record<string, unknown>;
+		const overlay: Partial<SyncedUIPrefsRecord> = {};
+		if (typeof parsed.furigana === 'boolean') overlay.furigana = parsed.furigana;
+		if (typeof parsed.hanViet === 'boolean') overlay.hanViet = parsed.hanViet;
+		if (typeof parsed.pitchAccent === 'boolean') overlay.pitchAccent = parsed.pitchAccent;
+		if (typeof parsed.quickLookup === 'boolean') overlay.quickLookup = parsed.quickLookup;
+		if (typeof parsed.sidebarCollapsed === 'boolean') {
+			overlay.sidebarCollapsed = parsed.sidebarCollapsed;
+		}
+		if (typeof parsed.ttsRate === 'number' && Number.isFinite(parsed.ttsRate)) {
+			overlay.ttsRate = parsed.ttsRate;
+		}
+		if (typeof parsed.ttsVoiceURI === 'string' || parsed.ttsVoiceURI === null) {
+			overlay.ttsVoiceURI = parsed.ttsVoiceURI;
+		}
+		if (parsed.gradingProfile === 'lenient' || parsed.gradingProfile === 'strict') {
+			overlay.gradingProfile = parsed.gradingProfile;
+		}
+		return overlay;
+	} catch {
+		return {};
+	}
+}
+
+function persistLocalStorageUiPrefsFromRecord(prefs: SyncedUIPrefsRecord): void {
+	if (typeof localStorage === 'undefined') return;
+	try {
+		const existingRaw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+		const existing = existingRaw ? (JSON.parse(existingRaw) as Record<string, unknown>) : {};
+		const next = {
+			furigana: prefs.furigana ?? existing.furigana ?? true,
+			hanViet: prefs.hanViet ?? existing.hanViet ?? true,
+			pitchAccent: prefs.pitchAccent ?? existing.pitchAccent ?? true,
+			quickLookup: prefs.quickLookup ?? existing.quickLookup ?? true,
+			sidebarCollapsed: prefs.sidebarCollapsed ?? existing.sidebarCollapsed ?? false,
+			targetJlpt: prefs.targetJlptLevel ?? existing.targetJlpt ?? 'N3',
+			ttsRate: prefs.ttsRate ?? existing.ttsRate ?? 1.0,
+			ttsVoiceURI:
+				prefs.ttsVoiceURI !== undefined ? prefs.ttsVoiceURI : (existing.ttsVoiceURI ?? null),
+			fsrsRetention:
+				prefs.desiredRetention === 0.85 ||
+				prefs.desiredRetention === 0.9 ||
+				prefs.desiredRetention === 0.93
+					? prefs.desiredRetention
+					: (existing.fsrsRetention ?? 0.9),
+			gradingProfile: prefs.gradingProfile ?? existing.gradingProfile ?? 'lenient'
+		};
+		localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(next));
+	} catch {
+		// Ignore storage quota or private mode restrictions
+	}
+}
+
+export function createEmptyStudyDatasetSnapshot(): StudyDatasetSnapshot {
+	return {
+		srsCards: [],
+		notebooks: [],
+		notebookItems: [],
+		kanjiCopyLogs: [],
+		examAttempts: [],
+		dailyStats: [],
+		uiPrefs: null,
+		srsReviewLogs: [],
+		ghostReviews: [],
+		errorBank: [],
+		readingProgress: [],
+		aiConversations: [],
+		searchHistory: []
+	};
+}
+
+function getStudyTables(targetDb: DuroDatabase) {
+	return [
+		targetDb.studyFolders,
+		targetDb.itemNotes,
+		targetDb.srsCards,
+		targetDb.srsReviewLogs,
+		targetDb.ghostReviews,
+		targetDb.errorBank,
+		targetDb.dailySessions,
+		targetDb.kanjiCopybookSessions,
+		targetDb.jlptExamAttempts,
+		targetDb.readingProgress,
+		targetDb.aiConversations,
+		targetDb.searchHistory,
+		targetDb.userSettings
+	] as const;
+}
+
+/**
+ * Atomically captures all 13 active study/settings tables into a plain cloneable snapshot
+ * without touching the 4 Local Auth Vault tables.
+ */
+export async function captureActiveWorkspaceSnapshot(
+	options: {
+		uiPrefsOverlay?: Partial<SyncedUIPrefsRecord>;
+		targetDatabase?: DuroDatabase;
+	} = {}
+): Promise<StudyDatasetSnapshot> {
+	if (!hasIndexedDb()) return createEmptyStudyDatasetSnapshot();
+	const targetDb = options.targetDatabase ?? duroDb;
+	const localOverlay = readLocalStorageUiPrefsOverlay();
+
+	const snapshot = await targetDb.transaction('r', getStudyTables(targetDb), async () => {
+		const [
+			notebooks,
+			notebookItems,
+			srsCards,
+			srsReviewLogs,
+			ghostReviews,
+			errorBank,
+			dailyStats,
+			kanjiCopyLogs,
+			examAttempts,
+			readingProgress,
+			aiConversations,
+			searchHistory,
+			settingsRow
+		] = await Promise.all([
+			targetDb.studyFolders.toArray(),
+			targetDb.itemNotes.toArray(),
+			targetDb.srsCards.toArray(),
+			targetDb.srsReviewLogs.toArray(),
+			targetDb.ghostReviews.toArray(),
+			targetDb.errorBank.toArray(),
+			targetDb.dailySessions.toArray(),
+			targetDb.kanjiCopybookSessions.toArray(),
+			targetDb.jlptExamAttempts.toArray(),
+			targetDb.readingProgress.toArray(),
+			targetDb.aiConversations.toArray(),
+			targetDb.searchHistory.toArray(),
+			targetDb.userSettings.get('default')
+		]);
+
+		const uiPrefs: SyncedUIPrefsRecord | null = settingsRow
+			? {
+					...settingsRow,
+					...localOverlay,
+					...options.uiPrefsOverlay
+				}
+			: null;
+
+		return {
+			srsCards,
+			notebooks,
+			notebookItems,
+			kanjiCopyLogs,
+			examAttempts,
+			dailyStats,
+			uiPrefs,
+			srsReviewLogs,
+			ghostReviews,
+			errorBank,
+			readingProgress,
+			aiConversations,
+			searchHistory
+		};
+	});
+
+	return toPlainCloneable(snapshot);
+}
+
+/**
+ * Atomically replaces the 13 study/settings tables with an isolated user dataset while
+ * keeping the 4 Local Auth Vault tables (`localAccounts`, `localVaultSessions`,
+ * `localAccountSnapshots`, `localAuditLogs`) 100% untouched.
+ */
+export async function replaceActiveWorkspaceWithDataset(
+	rawDataset: StudyDatasetSnapshot,
+	options: {
+		ownerUserId?: string | null;
+		displayName?: string;
+		targetJlptLevel?: UserUnifiedSettings['targetJlptLevel'];
+		syncedAt?: string | null;
+		targetDatabase?: DuroDatabase;
+	} = {}
+): Promise<void> {
+	if (!hasIndexedDb()) return;
+	const targetDb = options.targetDatabase ?? duroDb;
+	const dataset = toPlainCloneable(rawDataset);
+	const nowIso = new Date().toISOString();
+	const hasOwnerOverride = 'ownerUserId' in options;
+	const ownerUserId = options.ownerUserId ?? null;
+	const hasSyncedOverride = 'syncedAt' in options;
+
+	const stampMeta = <T extends { userId?: string | null; syncedAt?: string | null }>(
+		items: T[]
+	): T[] =>
+		items.map((item) => ({
+			...item,
+			...(hasOwnerOverride ? { userId: ownerUserId } : {}),
+			...(hasSyncedOverride ? { syncedAt: options.syncedAt ?? null } : {})
+		}));
+
+	const baseSettings = dataset.uiPrefs
+		? { ...createDefaultUserSettings(nowIso), ...dataset.uiPrefs }
+		: {
+				...createDefaultUserSettings(nowIso),
+				streakDays: 0,
+				lastStudyDateLocal: null
+			};
+
+	const resolvedSettings: SyncedUIPrefsRecord = toPlainCloneable({
+		...baseSettings,
+		id: 'default',
+		userId: hasOwnerOverride ? ownerUserId : (baseSettings.userId ?? null),
+		displayName: options.displayName?.trim() || baseSettings.displayName || 'Học viên Duro',
+		targetJlptLevel: options.targetJlptLevel ?? baseSettings.targetJlptLevel ?? 'N3',
+		...(hasSyncedOverride ? { syncedAt: options.syncedAt ?? null } : {})
+	});
+
+	const stampedNotebooks = stampMeta(dataset.notebooks ?? []);
+	if (!stampedNotebooks.some((f) => f.id === SYSTEM_DEFAULT_FOLDER_ID)) {
+		stampedNotebooks.unshift({
+			...makeSyncMeta(SYSTEM_DEFAULT_FOLDER_ID, nowIso),
+			userId: hasOwnerOverride ? ownerUserId : null,
+			syncedAt: hasSyncedOverride ? (options.syncedAt ?? null) : null,
+			name: 'Sổ tay Cốt lõi N5–N3',
+			description: 'Từ vựng, Kanji và Ngữ pháp trọng tâm đang ôn luyện mỗi ngày',
+			parentFolderId: null,
+			parentFolderKey: '',
+			icon: 'BookMarked',
+			colorTag: 'honey',
+			tags: ['JLPT', 'Cốt lõi'],
+			isSystemDefault: true,
+			sortOrder: 1
+		});
+	}
+
+	const stampedCards = stampMeta(dataset.srsCards ?? []);
+	const stampedNotes = stampMeta(dataset.notebookItems ?? []);
+	const stampedReviews = stampMeta(dataset.srsReviewLogs ?? []);
+	const stampedGhosts = stampMeta(dataset.ghostReviews ?? []);
+	const stampedErrors = stampMeta(dataset.errorBank ?? []);
+	const stampedDaily = stampMeta(dataset.dailyStats ?? []);
+	const stampedKanji = stampMeta(dataset.kanjiCopyLogs ?? []);
+	const stampedExams = stampMeta(dataset.examAttempts ?? []);
+	const stampedReading = stampMeta(dataset.readingProgress ?? []);
+	const stampedAi = stampMeta(dataset.aiConversations ?? []);
+	const cleanSearch = toPlainCloneable(dataset.searchHistory ?? []);
+
+	suppressWorkspaceMutationDepth += 1;
+	try {
+		const studyTables = getStudyTables(targetDb);
+		await targetDb.transaction('rw', studyTables, async () => {
+			await Promise.all(studyTables.map((table) => table.clear()));
+
+			const settingsToStore: UserUnifiedSettings = {
+				id: 'default',
+				userId: resolvedSettings.userId ?? null,
+				displayName: resolvedSettings.displayName,
+				targetJlptLevel: resolvedSettings.targetJlptLevel,
+				dailyHabitMinutes: resolvedSettings.dailyHabitMinutes,
+				dailyCardTarget: resolvedSettings.dailyCardTarget,
+				desiredRetention: resolvedSettings.desiredRetention,
+				fsrsWeights: resolvedSettings.fsrsWeights,
+				maxNewItemsPerDay: resolvedSettings.maxNewItemsPerDay,
+				ghostMode: resolvedSettings.ghostMode,
+				maxActiveGhosts: resolvedSettings.maxActiveGhosts,
+				streakDays: resolvedSettings.streakDays,
+				lastStudyDateLocal: resolvedSettings.lastStudyDateLocal,
+				vacationFreeze: resolvedSettings.vacationFreeze,
+				backlogRescueMode: resolvedSettings.backlogRescueMode,
+				silentCommuteMode: resolvedSettings.silentCommuteMode,
+				typingFallbackForKanji: resolvedSettings.typingFallbackForKanji,
+				createdAt: resolvedSettings.createdAt ?? nowIso,
+				updatedAt: resolvedSettings.updatedAt ?? nowIso,
+				syncedAt: resolvedSettings.syncedAt ?? null,
+				deletedAt: null,
+				version: resolvedSettings.version ?? 1,
+				activeNum: 1,
+				syncPending: resolvedSettings.syncedAt ? 0 : 1
+			};
+
+			await targetDb.userSettings.put(settingsToStore);
+			if (stampedNotebooks.length > 0) await targetDb.studyFolders.bulkPut(stampedNotebooks);
+			if (stampedNotes.length > 0) await targetDb.itemNotes.bulkPut(stampedNotes);
+			if (stampedCards.length > 0) await targetDb.srsCards.bulkPut(stampedCards);
+			if (stampedReviews.length > 0) await targetDb.srsReviewLogs.bulkPut(stampedReviews);
+			if (stampedGhosts.length > 0) await targetDb.ghostReviews.bulkPut(stampedGhosts);
+			if (stampedErrors.length > 0) await targetDb.errorBank.bulkPut(stampedErrors);
+			if (stampedDaily.length > 0) await targetDb.dailySessions.bulkPut(stampedDaily);
+			if (stampedKanji.length > 0) await targetDb.kanjiCopybookSessions.bulkPut(stampedKanji);
+			if (stampedExams.length > 0) await targetDb.jlptExamAttempts.bulkPut(stampedExams);
+			if (stampedReading.length > 0) await targetDb.readingProgress.bulkPut(stampedReading);
+			if (stampedAi.length > 0) await targetDb.aiConversations.bulkPut(stampedAi);
+			if (cleanSearch.length > 0) await targetDb.searchHistory.bulkPut(cleanSearch);
+		});
+
+		persistLocalStorageUiPrefsFromRecord(resolvedSettings);
+	} finally {
+		suppressWorkspaceMutationDepth = Math.max(0, suppressWorkspaceMutationDepth - 1);
+	}
+}
+
+/**
+ * Atomically wipes active study tables after Logout into a clean 0-card Guest workspace
+ * (`userSettings.get('default')` present with `userId: null`, `streakDays: 0`) so:
+ * 1) `ensureInitialDemoStudyData()` does NOT re-inject 13 demo cards after logout, and
+ * 2) Logging into User B immediately afterward starts with 0 guest data (0% leakage from User A).
+ */
+export async function resetActiveWorkspaceToCleanGuest(
+	options: {
+		now?: Date;
+		targetDatabase?: DuroDatabase;
+	} = {}
+): Promise<void> {
+	if (!hasIndexedDb()) return;
+	const targetDb = options.targetDatabase ?? duroDb;
+	const nowIso = (options.now ?? new Date()).toISOString();
+
+	const cleanGuestSettings: UserUnifiedSettings = {
+		...createDefaultUserSettings(nowIso),
+		id: 'default',
+		userId: null,
+		displayName: 'Học viên Duro',
+		targetJlptLevel: 'N3',
+		streakDays: 0,
+		lastStudyDateLocal: null,
+		createdAt: nowIso,
+		updatedAt: nowIso,
+		syncedAt: null,
+		deletedAt: null,
+		version: 1,
+		activeNum: 1,
+		syncPending: 1
+	};
+
+	const defaultFolder: StudyFolder = {
+		...makeSyncMeta(SYSTEM_DEFAULT_FOLDER_ID, nowIso),
+		userId: null,
+		name: 'Sổ tay Cốt lõi N5–N3',
+		description: 'Từ vựng, Kanji và Ngữ pháp trọng tâm đang ôn luyện mỗi ngày',
+		parentFolderId: null,
+		parentFolderKey: '',
+		icon: 'BookMarked',
+		colorTag: 'honey',
+		tags: ['JLPT', 'Cốt lõi'],
+		isSystemDefault: true,
+		sortOrder: 1
+	};
+
+	suppressWorkspaceMutationDepth += 1;
+	try {
+		const studyTables = getStudyTables(targetDb);
+		await targetDb.transaction('rw', studyTables, async () => {
+			await Promise.all(studyTables.map((table) => table.clear()));
+			await targetDb.userSettings.put(cleanGuestSettings);
+			await targetDb.studyFolders.put(defaultFolder);
+		});
+		persistLocalStorageUiPrefsFromRecord(cleanGuestSettings);
+	} finally {
+		suppressWorkspaceMutationDepth = Math.max(0, suppressWorkspaceMutationDepth - 1);
+	}
+}
+
 export async function clearAllStudyDataForTesting(): Promise<void> {
 	if (!hasIndexedDb()) return;
 	seedInFlight = null;
-	await Promise.all(duroDb.tables.map((t) => t.clear()));
+	suppressWorkspaceMutationDepth += 1;
+	try {
+		await Promise.all(duroDb.tables.map((t) => t.clear()));
+	} finally {
+		suppressWorkspaceMutationDepth = Math.max(0, suppressWorkspaceMutationDepth - 1);
+	}
 }

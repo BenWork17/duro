@@ -1,22 +1,31 @@
 <script lang="ts">
 	import {
 		BrainCircuit,
+		CheckCircle2,
+		Cloud,
 		Flame,
 		Ghost,
+		HardDrive,
+		LogIn,
 		PenTool,
+		RefreshCw,
 		Settings,
+		ShieldCheck,
 		Sparkles,
 		Stethoscope
 	} from '@lucide/svelte';
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
+	import { authStore } from '$runes/auth-sync.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 
 	const statsResource = useDashboardLearningStats();
 
 	const stats = $derived(statsResource.current);
-	const targetLevel = $derived(uiPrefs.targetJlpt || stats.targetJlpt || 'N3');
+	const targetLevel = $derived(
+		authStore.user?.targetJlptLevel || uiPrefs.targetJlpt || stats.targetJlpt || 'N3'
+	);
 	const progressPct = $derived(Math.min(100, Math.max(0, Math.round(stats.jlptProgressPct || 68))));
 
 	// SVG concentric ring geometry (r = 40 -> circumference = 251.33)
@@ -30,6 +39,31 @@
 		if (hour < 12) return 'Chào buổi sáng';
 		if (hour < 18) return 'Chào buổi chiều';
 		return 'Chào buổi tối';
+	});
+
+	const profileInitials = $derived.by(() => {
+		if (authStore.status !== 'authenticated' || !authStore.user) return '学';
+		const raw = (authStore.user.displayName || authStore.user.email || 'D').trim();
+		const parts = raw.split(/\s+/).filter(Boolean);
+		if (parts.length >= 2) {
+			return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+		}
+		return raw.slice(0, 2).toUpperCase();
+	});
+
+	const syncLabelVi = $derived.by(() => {
+		switch (authStore.visualSyncState) {
+			case 'syncing':
+				return 'Đang đồng bộ...';
+			case 'synced_cloud':
+				return 'Đã đồng bộ Cloud ⚡';
+			case 'local_account':
+				return 'Kho cục bộ trình duyệt';
+			case 'sync_error':
+				return 'Chờ đồng bộ lại';
+			default:
+				return 'Khách (Chưa đồng bộ)';
+		}
 	});
 
 	const maxBarValue = $derived.by(() => {
@@ -47,7 +81,7 @@
 </script>
 
 <div class="space-y-5 p-4">
-	<!-- Section 1: Figma Concentric JLPT Progress Avatar + Greeting + Streak -->
+	<!-- Section 1: Figma Concentric JLPT Progress Avatar + Greeting + Account/Sync Status + Streak -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 		<div class="flex items-center justify-between">
 			<span class="text-xs font-extrabold tracking-wide text-text-secondary uppercase">
@@ -56,14 +90,14 @@
 			<span
 				class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-extrabold text-text-on-yellow"
 			>
-				<Flame class="h-3.5 w-3.5" />
+				<Flame class="h-3.5 w-3.5" aria-hidden="true" />
 				{stats.streakDays} ngày
 			</span>
 		</div>
 
 		<div class="mt-3 flex flex-col items-center text-center">
 			<div class="relative flex h-24 w-24 items-center justify-center">
-				<svg viewBox="0 0 96 96" class="h-full w-full -rotate-90">
+				<svg viewBox="0 0 96 96" class="h-full w-full -rotate-90" aria-hidden="true">
 					<circle
 						cx="48"
 						cy="48"
@@ -89,7 +123,7 @@
 				<div
 					class="absolute inset-3 flex flex-col items-center justify-center rounded-full border border-border-default bg-bg-yellow-tint font-jp text-lg font-extrabold text-text-on-yellow"
 				>
-					<span>学</span>
+					<span>{profileInitials}</span>
 				</div>
 
 				<span
@@ -99,12 +133,75 @@
 				</span>
 			</div>
 
-			<h3 class="mt-3 text-sm font-bold text-text-primary">
-				{greetingVi}, Học viên Duro! 🔥
+			<h3 data-testid="profile-rail-greeting" class="mt-3 text-sm font-bold text-text-primary">
+				{greetingVi}, {authStore.status === 'authenticated' && authStore.user
+					? authStore.user.displayName
+					: 'Học viên Duro'}! 🔥
 			</h3>
 			<p class="mt-0.5 text-xs text-text-secondary">
 				Độ bền trí nhớ FSRS đạt <strong>{stats.retentionPct}%</strong>
 			</p>
+
+			<!-- Account Role & Cloud Sync Badges -->
+			{#if authStore.status === 'authenticated' && authStore.user}
+				<div class="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+					{#if authStore.isAdmin}
+						<span
+							data-testid="profile-rail-admin-badge"
+							class="rounded-full border border-brand-yellow bg-brand-yellow px-2.5 py-0.5 text-[10px] font-extrabold text-text-on-yellow"
+						>
+							Quản trị viên Admin
+						</span>
+					{:else}
+						<span
+							data-testid="profile-rail-role-badge"
+							class="rounded-full border border-border-strong bg-bg-subtle px-2.5 py-0.5 text-[10px] font-bold text-text-primary"
+						>
+							Học viên
+						</span>
+					{/if}
+
+					<span
+						class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-canvas px-2 py-0.5 text-[10px] font-bold text-text-primary"
+					>
+						{#if authStore.visualSyncState === 'syncing'}
+							<RefreshCw class="h-3 w-3 animate-spin text-brand-yellow-text" aria-hidden="true" />
+						{:else if authStore.visualSyncState === 'synced_cloud'}
+							<CheckCircle2 class="h-3 w-3 text-success-fg" aria-hidden="true" />
+						{:else if authStore.visualSyncState === 'local_account'}
+							<HardDrive class="h-3 w-3 text-brand-yellow-text" aria-hidden="true" />
+						{:else}
+							<Cloud class="h-3 w-3 text-brand-yellow-text" aria-hidden="true" />
+						{/if}
+						<span>{syncLabelVi}</span>
+					</span>
+				</div>
+
+				{#if authStore.isAdmin}
+					<a
+						href={resolve('/admin')}
+						data-testid="profile-rail-admin-link"
+						class="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+					>
+						<ShieldCheck class="h-3.5 w-3.5" aria-hidden="true" />
+						<span>Mở Quản trị Web (/admin)</span>
+					</a>
+				{/if}
+			{:else if authStore.status === 'guest'}
+				<div class="mt-2.5 w-full rounded-xl border border-border-default bg-bg-subtle p-2.5 text-center">
+					<p class="text-[11px] font-semibold text-text-secondary">
+						Trạng thái: <strong class="text-text-primary">Khách (Chưa đồng bộ)</strong>
+					</p>
+					<a
+						href={resolve('/auth/login')}
+						data-testid="profile-rail-login-cta"
+						class="mt-1.5 inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+					>
+						<LogIn class="h-3.5 w-3.5" aria-hidden="true" />
+						<span>Đăng nhập / Lưu tiến độ</span>
+					</a>
+				</div>
+			{/if}
 
 			<!-- 3 Figma Circular Quick Action Buttons -->
 			<div class="mt-3 flex items-center justify-center gap-2.5">

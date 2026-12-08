@@ -1,15 +1,23 @@
 <script lang="ts">
 	import { X } from '@lucide/svelte';
+	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import ContextualStudyRail from '$components/shell/ContextualStudyRail.svelte';
+	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import LearningProfileRail from '$components/shell/LearningProfileRail.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 
 	type RailMode = 'profile' | 'context' | 'hidden';
 
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
+
 	const railMode = $derived.by((): RailMode => {
-		const path = page.url.pathname;
+		const path = currentPath;
 		if (
+			path === '/auth' ||
+			path.startsWith('/auth/') ||
+			path === '/admin' ||
+			path.startsWith('/admin/') ||
 			path.startsWith('/kanji-studio') ||
 			path.startsWith('/jlpt') ||
 			path.startsWith('/ai-sensei')

@@ -61,7 +61,7 @@ describe('Duro FSRS v5 Engine, 12-Table Dexie Local-First DB & Retention Workflo
 			duroDb.dailySessions.toArray()
 		]);
 
-		expect(duroDb.tables.length).toBe(13); // 12 domain tables + userSettings
+		expect(duroDb.tables.length).toBe(17); // 12 study tables + userSettings + 4 local vault/snapshot tables
 		expect(folders.length).toBe(5);
 		expect(folders.some((f) => f.parentFolderId !== null)).toBe(true); // 2-tier hierarchy
 		expect(cards.length).toBe(13);

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -34,8 +35,25 @@ type Handlers struct {
 	Kanji       http.Handler
 	NLP         http.Handler
 	AI          http.Handler
+	Auth        http.Handler
+	Sync        http.Handler
+	Admin       http.Handler
 	ConvertName http.HandlerFunc
 	HealthCheck func(ctx context.Context) contracts.HealthStatusResponse
+}
+
+// NormalizeOrigin extracts canonical "scheme://host" in lowercase via url.Parse so
+// configured origins with subpaths (e.g. "https://benwork17.github.io/duro/") match
+// standard browser Origin headers ("https://benwork17.github.io").
+func NormalizeOrigin(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || trimmed == "*" {
+		return trimmed
+	}
+	if u, err := url.Parse(trimmed); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+		return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+	}
+	return strings.ToLower(strings.TrimRight(trimmed, "/"))
 }
 
 func isLocalDevOrigin(norm string) bool {
@@ -57,6 +75,13 @@ func isLocalDevOrigin(norm string) bool {
 		}
 	}
 	return true
+}
+
+func withNoStore(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		h.ServeHTTP(w, r)
+	})
 }
 
 // NewRouter constructs the production-grade Chi v5.5.0 HTTP pipeline with
@@ -97,7 +122,7 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 	// 3. Flush-safe structured request logger (statusRecorder implements Unwrap())
 	r.Use(SlogRequestLogger(logger))
 
-	// 4. CORS policy bridging Svelte 5 (Vite :5173/:4173, Vercel, Cloudflare Pages) and Go API
+	// 4. CORS policy bridging Svelte 5 (Vite :5173/:4173, GitHub Pages, Vercel, Cloudflare Pages) and Go API
 	hasWildcard := false
 	for _, ao := range cfg.AllowedOrigins {
 		if strings.TrimSpace(ao) == "*" {
@@ -105,26 +130,29 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 			break
 		}
 	}
-	allowedOrigins := cfg.AllowedOrigins
-	if len(allowedOrigins) == 0 {
-		allowedOrigins = []string{
+	rawOrigins := cfg.AllowedOrigins
+	if len(rawOrigins) == 0 {
+		rawOrigins = []string{
 			"http://localhost:5173",
 			"http://127.0.0.1:5173",
 			"http://localhost:4173",
 			"http://127.0.0.1:4173",
+			"https://benwork17.github.io",
 		}
 	}
-	originSet := make(map[string]bool, len(allowedOrigins))
-	for _, ao := range allowedOrigins {
-		norm := strings.ToLower(strings.TrimRight(strings.TrimSpace(ao), "/"))
-		if norm != "" && norm != "*" {
+	originSet := make(map[string]bool, len(rawOrigins))
+	allowedOrigins := make([]string, 0, len(rawOrigins))
+	for _, ao := range rawOrigins {
+		norm := NormalizeOrigin(ao)
+		if norm != "" && norm != "*" && !originSet[norm] {
 			originSet[norm] = true
+			allowedOrigins = append(allowedOrigins, norm)
 		}
 	}
 
 	corsOpts := cors.Options{
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Request-ID", "X-Duro-Client"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Request-ID", "X-Duro-Client", "X-Duro-Device-ID"},
 		ExposedHeaders:   []string{"X-Request-ID", "X-Cache-Hit", "X-Response-Time-Us", "Retry-After"},
 		AllowCredentials: !hasWildcard,
 		MaxAge:           86400,
@@ -134,7 +162,7 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 	} else {
 		corsOpts.AllowedOrigins = allowedOrigins
 		corsOpts.AllowOriginFunc = func(_ *http.Request, origin string) bool {
-			norm := strings.ToLower(strings.TrimRight(strings.TrimSpace(origin), "/"))
+			norm := NormalizeOrigin(origin)
 			if originSet[norm] {
 				return true
 			}
@@ -188,13 +216,15 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 					AIBackendMode:  "local_demo",
 					DictReady:      true,
 					TokenizerReady: true,
+					AuthReady:      true,
 				}
 			}
 			if status.Version == "" {
 				status.Version = cfg.Version
 			}
 			code := http.StatusOK
-			if requireReady && (!status.DictReady || !status.TokenizerReady) {
+			authRequired := h.Auth != nil
+			if requireReady && (!status.DictReady || !status.TokenizerReady || (authRequired && !status.AuthReady)) {
 				status.Status = "degraded"
 				code = http.StatusServiceUnavailable
 			} else if status.Status == "" {
@@ -281,7 +311,23 @@ func NewRouter(cfg RouterConfig, logger *slog.Logger, h Handlers) http.Handler {
 				aiGroup.Mount("/ai", h.AI)
 			})
 		}
+
+		// Tier C: Auth & Google OAuth 2.0 PKCE (Cache-Control: no-store, 32 KB cap, tiered rate limits)
+		if h.Auth != nil {
+			v1.Mount("/auth", withNoStore(h.Auth))
+		}
+
+		// Tier D: 2-Way FSRS Cloud Sync & Guest Auto-Merge (Cache-Control: no-store, 10 MB cap, 30s timeout)
+		if h.Sync != nil {
+			v1.Mount("/sync", withNoStore(h.Sync))
+		}
+
+		// Tier E: RBAC Admin Portal & Audit Logs (Cache-Control: no-store, RequireAdmin)
+		if h.Admin != nil {
+			v1.Mount("/admin", withNoStore(h.Admin))
+		}
 	})
 
 	return r
 }
+

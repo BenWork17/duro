@@ -29,6 +29,21 @@ import * as wanakana from 'wanakana';
 
 const API_ORIGIN = (env.PUBLIC_API_BASE_URL ?? '').replace(/\/$/, '');
 
+let authTokenGetter: (() => string | null) | null = null;
+let deviceIdGetter: (() => string | null) | null = null;
+
+export function setApiAuthTokenGetter(getter: (() => string | null) | null): void {
+	authTokenGetter = getter;
+}
+
+export function setApiDeviceIdGetter(getter: (() => string | null) | null): void {
+	deviceIdGetter = getter;
+}
+
+export function getApiOrigin(): string {
+	return API_ORIGIN;
+}
+
 export type QueryParams = Record<string, string | number | boolean | string[] | undefined>;
 
 export function buildApiUrl(path: string, params?: QueryParams): string {
@@ -61,6 +76,69 @@ export class ApiClientError extends Error {
 	}
 }
 
+export interface ApiRequestOptions {
+	method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+	params?: QueryParams;
+	body?: unknown;
+	headers?: Record<string, string>;
+	fetchFn?: typeof fetch;
+	signal?: AbortSignal;
+	includeAuth?: boolean;
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+	const method = options.method ?? 'GET';
+	const f = options.fetchFn ?? fetch;
+
+	const headers: Record<string, string> = {
+		Accept: 'application/json',
+		...options.headers
+	};
+
+	if (options.body !== undefined && !headers['Content-Type']) {
+		headers['Content-Type'] = 'application/json';
+	}
+
+	if (options.includeAuth !== false) {
+		const token = authTokenGetter?.();
+		if (token && !headers.Authorization) {
+			headers.Authorization = `Bearer ${token}`;
+		}
+		const deviceId = deviceIdGetter?.();
+		if (deviceId && !headers['X-Duro-Device-ID']) {
+			headers['X-Duro-Device-ID'] = deviceId;
+		}
+	}
+
+	const res = await f(buildApiUrl(path, options.params), {
+		method,
+		credentials: 'include',
+		headers,
+		body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+		signal: options.signal
+	});
+
+	if (!res.ok) {
+		let problem: ProblemDetail | undefined;
+		try {
+			problem = (await res.json()) as ProblemDetail;
+		} catch {
+			// Ignore non-JSON error body
+		}
+		const fallbackLabel =
+			method === 'GET'
+				? `Lỗi kết nối API (${res.status}): ${path}`
+				: `Lỗi gửi yêu cầu API (${res.status}): ${path}`;
+		throw new ApiClientError(problem?.detailVi ?? fallbackLabel, res.status, problem);
+	}
+
+	if (res.status === 204) {
+		return undefined as T;
+	}
+
+	return (await res.json()) as T;
+}
+
 export async function apiGet<T>(
 	path: string,
 	options: {
@@ -69,64 +147,66 @@ export async function apiGet<T>(
 		signal?: AbortSignal;
 	} = {}
 ): Promise<T> {
-	const f = options.fetchFn ?? fetch;
-	const res = await f(buildApiUrl(path, options.params), {
+	return apiRequest<T>(path, {
 		method: 'GET',
-		headers: { Accept: 'application/json' },
+		params: options.params,
+		fetchFn: options.fetchFn,
 		signal: options.signal
 	});
-
-	if (!res.ok) {
-		let problem: ProblemDetail | undefined;
-		try {
-			problem = (await res.json()) as ProblemDetail;
-		} catch {
-			// Ignore non-JSON error body
-		}
-		throw new ApiClientError(
-			problem?.detailVi ?? `Lỗi kết nối API (${res.status}): ${path}`,
-			res.status,
-			problem
-		);
-	}
-
-	return (await res.json()) as T;
 }
 
 export async function apiPost<T>(
 	path: string,
 	body: unknown,
 	options: {
+		params?: QueryParams;
 		fetchFn?: typeof fetch;
 		signal?: AbortSignal;
 	} = {}
 ): Promise<T> {
-	const f = options.fetchFn ?? fetch;
-	const res = await f(buildApiUrl(path), {
+	return apiRequest<T>(path, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Accept: 'application/json'
-		},
-		body: JSON.stringify(body),
+		params: options.params,
+		body,
+		fetchFn: options.fetchFn,
 		signal: options.signal
 	});
+}
 
-	if (!res.ok) {
-		let problem: ProblemDetail | undefined;
-		try {
-			problem = (await res.json()) as ProblemDetail;
-		} catch {
-			// Ignore non-JSON error body
-		}
-		throw new ApiClientError(
-			problem?.detailVi ?? `Lỗi gửi yêu cầu API (${res.status}): ${path}`,
-			res.status,
-			problem
-		);
-	}
+export async function apiPatch<T>(
+	path: string,
+	body: unknown,
+	options: {
+		params?: QueryParams;
+		fetchFn?: typeof fetch;
+		signal?: AbortSignal;
+	} = {}
+): Promise<T> {
+	return apiRequest<T>(path, {
+		method: 'PATCH',
+		params: options.params,
+		body,
+		fetchFn: options.fetchFn,
+		signal: options.signal
+	});
+}
 
-	return (await res.json()) as T;
+export async function apiDelete<T = { ok: boolean }>(
+	path: string,
+	options: {
+		params?: QueryParams;
+		body?: unknown;
+		fetchFn?: typeof fetch;
+		signal?: AbortSignal;
+	} = {}
+): Promise<T> {
+	return apiRequest<T>(path, {
+		method: 'DELETE',
+		params: options.params,
+		body: options.body,
+		fetchFn: options.fetchFn,
+		signal: options.signal
+	});
 }
 
 // =============================================================================

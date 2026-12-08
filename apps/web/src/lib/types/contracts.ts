@@ -557,6 +557,7 @@ export interface HealthStatusResponse {
 	aiBackendMode: AIBackendMode | string;
 	dictReady: boolean;
 	tokenizerReady: boolean;
+	authReady?: boolean;
 }
 
 export interface ProblemDetail {
@@ -568,3 +569,379 @@ export interface ProblemDetail {
 	retryAfterSeconds?: number;
 	requestId?: string;
 }
+
+// =============================================================================
+// 10. User Identity, Local Auth Vault & Google OAuth 2.0 PKCE
+// =============================================================================
+
+export type UserRole = 'user' | 'admin';
+export type AccountStatus = 'active' | 'suspended';
+export type AuthRuntimeMode = 'cloud_api' | 'local_vault';
+export type CloudSyncVisualState =
+	| 'guest_unsynced'
+	| 'syncing'
+	| 'synced_cloud'
+	| 'local_account'
+	| 'sync_error';
+
+export interface AuthUser {
+	id: string;
+	email: string;
+	displayName: string;
+	avatarUrl?: string;
+	role: UserRole;
+	status: AccountStatus;
+	targetJlptLevel: JlptLevel;
+	authProviders: string[];
+	emailVerified: boolean;
+	lastLoginAt?: string | null;
+	lastSyncAt?: string | null;
+	syncSeq: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface GoogleOAuthStatusResponse {
+	enabled: boolean;
+	configured: boolean;
+	provider: string;
+	reasonVi?: string;
+}
+
+export interface AuthPublicConfigResponse {
+	authMode: AuthRuntimeMode | string;
+	passwordMinLength: number;
+	googleOAuth: GoogleOAuthStatusResponse;
+	demoAdminEnabled: boolean;
+	demoAdminEmail?: string;
+}
+
+export interface AuthSessionStatusResponse {
+	authenticated: boolean;
+	user: AuthUser | null;
+	sessionExpiresAt?: string;
+	authMode?: AuthRuntimeMode | string;
+	passwordMinLength?: number;
+	googleOAuth: GoogleOAuthStatusResponse;
+	googleOAuthEnabled: boolean;
+	demoAdminAvailable: boolean;
+	demoAdminEmail?: string;
+}
+
+export interface AuthRegisterRequest {
+	email: string;
+	password: string;
+	displayName: string;
+	targetJlptLevel?: JlptLevel | string;
+}
+
+export interface AuthLoginRequest {
+	email: string;
+	password: string;
+}
+
+export interface AuthUpdateProfileRequest {
+	displayName?: string;
+	targetJlptLevel?: JlptLevel | string;
+	avatarUrl?: string;
+}
+
+export interface AuthChangePasswordRequest {
+	currentPassword: string;
+	newPassword: string;
+}
+
+export interface AuthOAuthExchangeRequest {
+	ticket: string;
+}
+
+export interface AuthSessionResponse {
+	user: AuthUser;
+	sessionToken: string;
+	expiresAt: string;
+}
+
+export interface AuthMeResponse {
+	user: AuthUser;
+	sessionExpiresAt: string;
+}
+
+// =============================================================================
+// 11. 2-Way Cloud Sync, Guest Auto-Merge & Study Summary Contracts
+// =============================================================================
+
+export type MasteryVisualCounts = {
+	unseen: number;
+	learning: number;
+	memorizing: number;
+	fading_due: number;
+	mastered: number;
+};
+
+export interface UserStudySummary {
+	totalCards: number;
+	newCards: number;
+	learningCards: number;
+	youngCards: number;
+	matureCards: number;
+	masteredCards: number;
+	dueCards: number;
+	leechCards: number;
+	retentionPct: number;
+	masteryCounts: MasteryVisualCounts;
+	notebooksCount: number;
+	notebookItemsCount: number;
+	kanjiSessionsCount: number;
+	kanjiAvgAccuracy: number;
+	jlptAttemptsCount: number;
+	jlptBestScore: number;
+	streakDays: number;
+	lastStudyDateLocal?: string;
+	totalStudySeconds: number;
+	updatedAt: string;
+}
+
+export interface SyncPayload {
+	srsCards?: unknown[];
+	notebooks?: unknown[];
+	notebookItems?: unknown[];
+	kanjiCopyLogs?: unknown[];
+	examAttempts?: unknown[];
+	dailyStats?: unknown[];
+	uiPrefs?: unknown | null;
+	srsReviewLogs?: unknown[];
+	ghostReviews?: unknown[];
+	errorBank?: unknown[];
+	readingProgress?: unknown[];
+}
+
+export interface SyncRequest {
+	sinceSeq: number;
+	isGuestMerge?: boolean;
+	deviceId?: string;
+	changes: SyncPayload;
+}
+
+export interface SyncResponse {
+	serverSeq: number;
+	syncedAt: string;
+	acceptedCounts: Record<string, number>;
+	conflictCount: number;
+	remoteChanges: SyncPayload;
+	summary: UserStudySummary;
+}
+
+export interface SyncPullResponse {
+	serverSeq: number;
+	hasMore: boolean;
+	syncedAt: string;
+	payload: SyncPayload;
+	summary: UserStudySummary;
+}
+
+// =============================================================================
+// 12. Admin User Management, Learner Progress Inspection & Audit Logs
+// =============================================================================
+
+export interface AdminFsrsDistribution {
+	newCards: number;
+	learningCards: number;
+	youngCards: number;
+	matureCards: number;
+	masteredCards: number;
+	leechCards: number;
+}
+
+export interface AdminRoleStatusBreakdown {
+	activeUsers: number;
+	suspendedUsers: number;
+	adminUsers: number;
+	learnerUsers: number;
+}
+
+export interface AdminOverview {
+	mode: AuthRuntimeMode;
+	totalUsers: number;
+	activeUsers7d: number;
+	newRegistrations7d: number;
+	activeAccountsCount: number;
+	suspendedUsersCount: number;
+	adminUsersCount: number;
+	learnerUsersCount: number;
+	totalSyncedSrsCards: number;
+	totalSyncedNotebooks: number;
+	totalKanjiCopySessions: number;
+	totalJlptAttempts: number;
+	masteryDistribution: MasteryVisualCounts;
+	fsrsDistribution?: AdminFsrsDistribution;
+	jlptDistribution: Record<string, number>;
+	roleStatusBreakdown?: AdminRoleStatusBreakdown;
+	generatedAt: string;
+}
+
+export interface AdminUserListItem extends AuthUser {
+	suspendedReason?: string;
+	lastActiveAt?: string | null;
+	studySummary: UserStudySummary;
+}
+
+export type AdminUserRow = AdminUserListItem;
+
+export interface AdminUserListResponse {
+	items: AdminUserListItem[];
+	total: number;
+	page: number;
+	pageSize: number;
+	totalPages: number;
+}
+
+export interface AdminNotebookSummary {
+	id: string;
+	name: string;
+	colorTag: string;
+	cardCount: number;
+	updatedAt: string;
+}
+
+export interface AdminKanjiLogSummary {
+	id: string;
+	kanji: string;
+	status: string;
+	completedCells: number;
+	totalCells: number;
+	stage3AvgAccuracy: number;
+	updatedAt: string;
+}
+
+export interface AdminExamAttemptSummary {
+	id: string;
+	examId: string;
+	examTitleVi?: string;
+	jlptLevel: string;
+	status: string;
+	totalScore: number;
+	maxScore: number;
+	passed: boolean;
+	submittedAt?: string | null;
+	updatedAt: string;
+}
+
+export interface AdminDailyStatPoint {
+	studyDateLocal: string;
+	completedCount: number;
+	correctCount: number;
+	targetCount: number;
+	durationSeconds: number;
+}
+
+export interface AdminSrsCardPreview {
+	id: string;
+	targetType: string;
+	headword: string;
+	reading: string;
+	meaningVi: string;
+	jlptLevel?: string;
+	state: number;
+	stability: number;
+	reps: number;
+	lapses: number;
+	isLeech: boolean;
+	dueAt: string;
+}
+
+export type AdminAuditAction =
+	| 'system.bootstrap_admin'
+	| 'user.create'
+	| 'user.update'
+	| 'user.role_change'
+	| 'user.suspend'
+	| 'user.activate'
+	| 'user.reactivate'
+	| 'user.password_reset'
+	| 'user.delete';
+
+export interface AdminAuditLogEntry {
+	id: string;
+	actorUserId?: string;
+	actorName: string;
+	actorEmail: string;
+	action: AdminAuditAction | string;
+	targetUserId?: string;
+	targetName: string;
+	targetEmail: string;
+	summaryVi: string;
+	reasonVi?: string;
+	metadataJson?: string;
+	clientIp?: string;
+	createdAt: string;
+}
+
+export interface AdminAuditLogListResponse {
+	items: AdminAuditLogEntry[];
+	total: number;
+	page: number;
+	pageSize: number;
+	totalPages: number;
+}
+
+export interface AdminUserDetail {
+	user: AdminUserListItem;
+	activeSessionsCount: number;
+	masteryCounts: MasteryVisualCounts;
+	activeGhostCount: number;
+	activeLeechCount: number;
+	notebooks: AdminNotebookSummary[];
+	recentCards: AdminSrsCardPreview[];
+	kanjiCopyLogs: AdminKanjiLogSummary[];
+	examAttempts: AdminExamAttemptSummary[];
+	dailyStats14d: AdminDailyStatPoint[];
+	recentAuditLogs: AdminAuditLogEntry[];
+}
+
+export interface AdminCreateUserRequest {
+	email: string;
+	displayName: string;
+	password: string;
+	role: UserRole;
+	targetJlptLevel?: JlptLevel | string;
+}
+
+export interface AdminUpdateUserRequest {
+	displayName?: string;
+	targetJlptLevel?: JlptLevel | string;
+}
+
+export interface AdminUpdateRoleRequest {
+	role: UserRole;
+	reasonVi?: string;
+}
+
+export interface AdminUpdateStatusRequest {
+	status: AccountStatus;
+	reasonVi?: string;
+}
+
+export interface AdminResetPasswordRequest {
+	newPassword: string;
+	reasonVi?: string;
+}
+
+export interface AdminUserFilterParams {
+	q?: string;
+	role?: UserRole | 'all' | '';
+	status?: AccountStatus | 'all' | '';
+	jlpt?: JlptLevel | 'all' | '';
+	sort?: 'created_desc' | 'created_asc' | 'active_desc' | 'name_asc' | 'cards_desc' | string;
+	page?: number;
+	pageSize?: number;
+}
+
+export interface AdminAuditFilterParams {
+	q?: string;
+	action?: AdminAuditAction | 'all' | string;
+	actorId?: string;
+	targetId?: string;
+	page?: number;
+	pageSize?: number;
+}
+

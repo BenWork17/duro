@@ -9,11 +9,13 @@
 		X
 	} from '@lucide/svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { base, resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import AccountMenuChip from '$components/auth/AccountMenuChip.svelte';
 	import RadicalPickerPopover from '$components/dictionary/RadicalPickerPopover.svelte';
 	import HandwritingLookupModal from '$components/kanji/HandwritingLookupModal.svelte';
+	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { recordSearchHistory, type SearchHistoryMeta } from '$db/duro-db';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
@@ -38,6 +40,10 @@
 	let voiceToast = $state<string | null>(null);
 
 	const stats = useDashboardLearningStats();
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
+	const isWideAdminStage = $derived(
+		currentPath === '/admin' || currentPath.startsWith('/admin/')
+	);
 	let recognitionRef: WebSpeechRecognitionInstance | null = null;
 	let voiceToastTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastSyncedSearchHref = '';
@@ -49,7 +55,7 @@
 	// Sync input box, direction & radicals whenever /search URL changes (including Browser Back to empty /search)
 	$effect(() => {
 		const href = page.url.href;
-		if (page.url.pathname === '/search' && href !== lastSyncedSearchHref) {
+		if (currentPath === '/search' && href !== lastSyncedSearchHref) {
 			lastSyncedSearchHref = href;
 			const urlQ = page.url.searchParams.get('q') ?? '';
 			const urlDir = page.url.searchParams.get('dir');
@@ -67,7 +73,7 @@
 						.map((s) => s.trim())
 						.filter(Boolean)
 				: [];
-		} else if (page.url.pathname !== '/search') {
+		} else if (currentPath !== '/search') {
 			lastSyncedSearchHref = '';
 		}
 	});
@@ -138,7 +144,7 @@
 
 	function handleToggleDirection() {
 		omniSearch.toggleDirection();
-		if (page.url.pathname === '/search') {
+		if (currentPath === '/search') {
 			const q = omniSearch.query.trim();
 			const urlTab = (page.url.searchParams.get('tab') as SearchTab | null) ?? omniSearch.activeTab;
 			const urlJlpt = page.url.searchParams.get('jlpt') ?? '';
@@ -286,7 +292,11 @@
 <header
 	class="no-print sticky top-0 z-30 border-b border-border-default bg-bg-canvas/95 px-3 py-2.5 backdrop-blur-md sm:px-5"
 >
-	<div class="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
+	<div
+		class="mx-auto flex flex-wrap items-center gap-2 {isWideAdminStage
+			? 'max-w-6xl'
+			: 'max-w-5xl'}"
+	>
 		<!-- Mobile Brand Badge -->
 		<a
 			href={resolve('/')}
@@ -570,6 +580,9 @@
 			<span>{stats.current?.streakDays ?? 14}</span>
 			<span class="sr-only"> ngày Streak</span>
 		</button>
+
+		<!-- Account & Cloud Sync Menu Chip -->
+		<AccountMenuChip />
 	</div>
 
 	{#if voiceToast}

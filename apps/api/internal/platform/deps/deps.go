@@ -11,6 +11,7 @@ import (
 	_ "github.com/go-chi/httprate"
 	_ "github.com/ikawaha/kagome-dict/ipa"
 	_ "github.com/ikawaha/kagome/v2/tokenizer"
+	_ "golang.org/x/crypto/argon2"
 	_ "google.golang.org/genai"
 	_ "modernc.org/sqlite"
 )

@@ -17,13 +17,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/BenWork17/duro/apps/api/internal/admin"
 	"github.com/BenWork17/duro/apps/api/internal/ai"
+	"github.com/BenWork17/duro/apps/api/internal/auth"
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/BenWork17/duro/apps/api/internal/dict"
 	"github.com/BenWork17/duro/apps/api/internal/kanji"
 	"github.com/BenWork17/duro/apps/api/internal/nlp"
 	"github.com/BenWork17/duro/apps/api/internal/platform/httpx"
 	"github.com/BenWork17/duro/apps/api/internal/platform/sqlitepool"
+	durosync "github.com/BenWork17/duro/apps/api/internal/sync"
 )
 
 const duroAPIVersion = "3.0.0-m1"
@@ -84,20 +87,31 @@ func main() {
 	defer rtReader.Close()
 	defer rtWriter.Close()
 
-	// 3. Initialize Kagome v2 IPADIC singleton tokenizer
+	// 3. Ensure Auth, 2-Way Sync & Admin SQLite schema + safe Admin Bootstrap
+	if err := auth.EnsureRuntimeSchema(ctx, rtWriter); err != nil {
+		logger.Error("failed to initialize runtime auth/sync/admin schema", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	bootAdmin, err := auth.BootstrapAdmin(ctx, rtWriter, envMode, logger)
+	if err != nil {
+		logger.Error("failed to bootstrap admin account", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+
+	// 4. Initialize Kagome v2 IPADIC singleton tokenizer
 	tok, err := nlp.GetTokenizer()
 	if err != nil {
 		logger.Error("failed to initialize Kagome v2 IPADIC tokenizer", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 
-	// 4. Wire Dictionary Repository <-> 4-Layer BFS De-inflector & 15-Form Conjugator
+	// 5. Wire Dictionary Repository <-> 4-Layer BFS De-inflector & 15-Form Conjugator
 	repo := dict.NewRepository(roDB)
 	deinflector := nlp.NewDeinflector(repo, tok)
 	repo.SetDeinflector(deinflector.Deinflect)
 	repo.SetConjugator(nlp.Conjugate)
 
-	// 5. Initialize Duro AI Sensei (Auto-Key AQ./AIza/LocalDemo + SQLite SHA-256 Cache)
+	// 6. Initialize Duro AI Sensei (Auto-Key AQ./AIza/LocalDemo + SQLite SHA-256 Cache)
 	aiCache, err := ai.NewCacheStore(rtWriter, rtReader)
 	if err != nil {
 		logger.Error("failed to initialize AI SQLite cache schema", slog.String("error", err.Error()))
@@ -105,7 +119,51 @@ func main() {
 	}
 	aiClients := ai.NewClientManagerFromEnv(ctx, logger)
 
-	// 6. Mount HTTP handlers onto Chi v5.5.0 router
+	// 7. Wire Auth, 2-Way Cloud Sync & RBAC Admin Handlers
+	allowedOrigins := parseCSVEnv("ALLOWED_ORIGINS")
+	isProd := envMode == "production"
+
+	authStore := auth.NewStore(rtWriter, rtReader)
+	authMW := auth.NewMiddleware(authStore, isProd)
+	authHandler := auth.NewHandler(
+		authStore,
+		authMW,
+		nil,
+		auth.HandlerConfig{
+			ForceSecureCookies: isProd,
+			DemoAdminEnabled:   bootAdmin.DemoAdminEnabled,
+			DemoAdminEmail:     bootAdmin.DemoAdminEmail,
+			GoogleOAuth:        auth.GoogleOAuthConfigFromEnv(allowedOrigins),
+		},
+		logger,
+	)
+
+	syncRate := 180
+	if isProd {
+		syncRate = 60
+	}
+	syncStore := durosync.NewStore(rtWriter, rtReader)
+	syncHandler := durosync.NewHandler(
+		syncStore,
+		authMW,
+		durosync.HandlerConfig{RatePerMinute: syncRate},
+		logger,
+	)
+
+	adminRate := 240
+	if isProd {
+		adminRate = 120
+	}
+	adminStore := admin.NewStore(rtWriter, rtReader)
+	adminSvc := admin.NewService(adminStore)
+	adminHandler := admin.NewHandler(
+		adminSvc,
+		authMW,
+		admin.HandlerConfig{RatePerMinute: adminRate},
+		logger,
+	)
+
+	// 8. Mount HTTP handlers onto Chi v5.5.0 router
 	dictHandler := dict.NewHandler(repo)
 	kanjiHandler := kanji.NewHandler(repo)
 	nlpHandler := nlp.NewHandler(tok, deinflector, repo, dict.ConvertVietnameseName)
@@ -113,8 +171,8 @@ func main() {
 
 	router := httpx.NewRouter(
 		httpx.RouterConfig{
-			AllowedOrigins:    parseCSVEnv("ALLOWED_ORIGINS"),
-			AllowLocalOrigins: envMode != "production",
+			AllowedOrigins:    allowedOrigins,
+			AllowLocalOrigins: !isProd,
 			ProxyMode:         os.Getenv("DURO_PROXY_MODE"),
 			Version:           duroAPIVersion,
 		},
@@ -124,16 +182,20 @@ func main() {
 			Kanji:       kanjiHandler.Routes(),
 			NLP:         nlpHandler.Routes(),
 			AI:          aiHandler.Routes(),
+			Auth:        authHandler.Routes(),
+			Sync:        syncHandler.Routes(),
+			Admin:       adminHandler.Routes(),
 			ConvertName: dictHandler.HandleConvertName,
 			HealthCheck: func(checkCtx context.Context) contracts.HealthStatusResponse {
-				dictOK := roDB.PingContext(checkCtx) == nil &&
-					rtReader.PingContext(checkCtx) == nil
+				roOK := roDB.PingContext(checkCtx) == nil
+				rtOK := rtReader.PingContext(checkCtx) == nil && rtWriter.PingContext(checkCtx) == nil
 				return contracts.HealthStatusResponse{
 					Status:         "ok",
 					Version:        duroAPIVersion,
 					AIBackendMode:  string(aiClients.Mode()),
-					DictReady:      dictOK,
+					DictReady:      roOK && rtOK,
 					TokenizerReady: tok.Ready(),
+					AuthReady:      rtOK,
 				}
 			},
 		},
