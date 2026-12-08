@@ -49,10 +49,10 @@
 				>
 					{#if expanded}
 						Thu gọn 6 thể chính
-						<ChevronUp class="h-3.5 w-3.5" />
+						<ChevronUp class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					{:else}
 						Xem đủ {forms.length} thể
-						<ChevronDown class="h-3.5 w-3.5" />
+						<ChevronDown class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					{/if}
 				</button>
 			{/if}
@@ -85,7 +85,7 @@
 						aria-label="Nghe phát âm {form.surface}"
 						title="Nghe phát âm"
 					>
-						<Volume2 class="h-4 w-4" />
+						<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</button>
 				</div>
 			{/each}

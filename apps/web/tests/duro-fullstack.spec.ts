@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -214,8 +214,404 @@ async function readDuroIdbStoreAll<T = Record<string, unknown>>(
 	}, storeName);
 }
 
+interface EmojiUiOffender {
+	tag: string;
+	role: string;
+	text: string;
+	emojis: string[];
+}
+
+/**
+ * Check 5: Verifies 0 raw OS Extended_Pictographic emoji characters appear inside
+ * any visible <button>, <a>, tab/switch/option control, or rounded badge/pill UI element.
+ */
+async function assertZeroRawEmojiInUiControls(page: Page, screenName: string): Promise<void> {
+	const offenders = await page.evaluate<EmojiUiOffender[]>(() => {
+		const emojiRegex = /\p{Extended_Pictographic}/gu;
+		const selector = [
+			'button',
+			'a',
+			'[role="button"]',
+			'[role="tab"]',
+			'[role="switch"]',
+			'[role="option"]',
+			'span[class*="rounded-full"]',
+			'div[class*="rounded-full"]',
+			'[class*="badge"]',
+			'[class*="pill"]'
+		].join(',');
+
+		const seen = new Set<HTMLElement>();
+		const results: EmojiUiOffender[] = [];
+
+		for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
+			if (seen.has(el)) continue;
+			seen.add(el);
+			const rect = el.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			const style = window.getComputedStyle(el);
+			if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) {
+				continue;
+			}
+			const rawText = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+			if (!rawText) continue;
+			const matched = rawText.match(emojiRegex);
+			if (matched && matched.length > 0) {
+				results.push({
+					tag: el.tagName.toLowerCase(),
+					role: el.getAttribute('role') ?? '',
+					text: rawText.slice(0, 80),
+					emojis: Array.from(new Set(matched))
+				});
+			}
+		}
+		return results;
+	});
+
+	expect(
+		offenders,
+		`[${screenName}] Expected 0 raw OS emojis in buttons/links/badges/pills, found: ${JSON.stringify(offenders)}`
+	).toHaveLength(0);
+}
+
+interface OffPaletteOffender {
+	tag: string;
+	className: string;
+	text: string;
+	bg: string;
+}
+
+/**
+ * Check 3: Audits computed `backgroundColor` across visible cards, badges, and pills on
+ * `/study` & `/study/knowledge-graph` to confirm 0 sky-blue, mint-green, cyan, teal, or purple
+ * rainbow surfaces break the unified Warm Cream (#FFFDF7) & Honey Gold (#F5B800) palette.
+ */
+async function assertWarmCreamHoneyPaletteOnly(page: Page, screenName: string): Promise<void> {
+	const offenders = await page.evaluate<OffPaletteOffender[]>(() => {
+		const parseRgb = (raw: string): [number, number, number, number] | null => {
+			const m = raw.match(
+				/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/
+			);
+			if (!m) return null;
+			return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1];
+		};
+
+		const found: OffPaletteOffender[] = [];
+		for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+			const rect = el.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			const style = window.getComputedStyle(el);
+			if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) {
+				continue;
+			}
+			const parsed = parseRgb(style.backgroundColor);
+			if (!parsed) continue;
+			const [r, g, b, a] = parsed;
+			if (a < 0.12) continue;
+
+			// In Duro's Warm Cream / Champagne / Honey Gold / Espresso / Semantic Red system,
+			// R >= G >= B always holds (within 1-2 rounding units). Cool mint/emerald (G > R)
+			// and sky-blue/cyan/indigo/purple (B > R or B >> G) violate the warm monochromatic system.
+			const isCoolMintOrGreen = g - r >= 8;
+			const isCoolBlueOrPurple = b - r >= 8 || (b - g >= 12 && b >= 120);
+
+			if (isCoolMintOrGreen || isCoolBlueOrPurple) {
+				found.push({
+					tag: el.tagName.toLowerCase(),
+					className: (typeof el.className === 'string' ? el.className : '').slice(0, 80),
+					text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60),
+					bg: style.backgroundColor
+				});
+			}
+		}
+		return found;
+	});
+
+	expect(
+		offenders,
+		`[${screenName}] Expected 0 off-brand sky-blue / mint-green / purple surfaces, found: ${JSON.stringify(offenders)}`
+	).toHaveLength(0);
+}
+
+interface CanvasBufferAudit {
+	width: number;
+	height: number;
+	totalPixels: number;
+	opaqueBlackPixels: number;
+	inkPixels: number;
+	transparentPixels: number;
+	opaqueBlackRatio: number;
+	transparentRatio: number;
+	cssBgColor: string;
+}
+
+async function auditCanvasBufferPixels(canvasLocator: Locator): Promise<CanvasBufferAudit> {
+	return canvasLocator.evaluate((el): CanvasBufferAudit => {
+		const canvas = el as HTMLCanvasElement;
+		const ctx = canvas.getContext('2d');
+		const cssBgColor = window.getComputedStyle(canvas).backgroundColor;
+		if (!ctx || canvas.width === 0 || canvas.height === 0) {
+			return {
+				width: canvas.width,
+				height: canvas.height,
+				totalPixels: 0,
+				opaqueBlackPixels: 0,
+				inkPixels: 0,
+				transparentPixels: 0,
+				opaqueBlackRatio: 0,
+				transparentRatio: 1,
+				cssBgColor
+			};
+		}
+		const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+		const data = img.data;
+		const totalPixels = canvas.width * canvas.height;
+		let opaqueBlackPixels = 0;
+		let inkPixels = 0;
+		let transparentPixels = 0;
+
+		for (let i = 0; i < data.length; i += 4) {
+			const r = data[i]!;
+			const g = data[i + 1]!;
+			const b = data[i + 2]!;
+			const a = data[i + 3]!;
+			if (a === 0) {
+				transparentPixels += 1;
+			} else if (a >= 160 && r <= 55 && g <= 55 && b <= 55) {
+				inkPixels += 1;
+				if (a >= 220 && r <= 35 && g <= 35 && b <= 35) {
+					opaqueBlackPixels += 1;
+				}
+			}
+		}
+
+		return {
+			width: canvas.width,
+			height: canvas.height,
+			totalPixels,
+			opaqueBlackPixels,
+			inkPixels,
+			transparentPixels,
+			opaqueBlackRatio: totalPixels > 0 ? opaqueBlackPixels / totalPixels : 0,
+			transparentRatio: totalPixels > 0 ? transparentPixels / totalPixels : 1,
+			cssBgColor
+		};
+	});
+}
+
+interface CompositedPadAudit {
+	totalPixels: number;
+	opaqueBlackRatio: number;
+	warmCreamRatio: number;
+	darkStrokePixels: number;
+	wrapperBgColor: string;
+}
+
+/**
+ * Captures an actual composited PNG screenshot of the writing pad wrapper and inspects
+ * rendered pixels so even GPU/compositor scanout black-box regressions (`desynchronized: true`)
+ * are deterministically caught alongside `ctx.getImageData()`.
+ */
+async function auditCompositedPadScreenshot(
+	page: Page,
+	wrapperLocator: Locator
+): Promise<CompositedPadAudit> {
+	const wrapperBgColor = await wrapperLocator.evaluate(
+		(el) => window.getComputedStyle(el).backgroundColor
+	);
+	const pngBase64 = (await wrapperLocator.screenshot({ animations: 'disabled' })).toString('base64');
+
+	const decoded = await page.evaluate<
+		Omit<CompositedPadAudit, 'wrapperBgColor'>,
+		string
+	>(async (b64) => {
+		const img = new Image();
+		await new Promise<void>((resolve, reject) => {
+			img.onload = () => resolve();
+			img.onerror = () => reject(new Error('Failed to decode pad screenshot PNG'));
+			img.src = `data:image/png;base64,${b64}`;
+		});
+		const off = document.createElement('canvas');
+		off.width = img.naturalWidth;
+		off.height = img.naturalHeight;
+		const offCtx = off.getContext('2d')!;
+		offCtx.drawImage(img, 0, 0);
+		const pixels = offCtx.getImageData(0, 0, off.width, off.height).data;
+		const totalPixels = off.width * off.height;
+		let opaqueBlackPixels = 0;
+		let warmCreamPixels = 0;
+		let darkStrokePixels = 0;
+
+		for (let i = 0; i < pixels.length; i += 4) {
+			const r = pixels[i]!;
+			const g = pixels[i + 1]!;
+			const b = pixels[i + 2]!;
+			const a = pixels[i + 3]!;
+			if (a >= 200 && r <= 42 && g <= 42 && b <= 42) {
+				opaqueBlackPixels += 1;
+				darkStrokePixels += 1;
+			} else if (a >= 200 && r >= 242 && g >= 238 && b >= 224) {
+				warmCreamPixels += 1;
+			}
+		}
+
+		return {
+			totalPixels,
+			opaqueBlackRatio: totalPixels > 0 ? opaqueBlackPixels / totalPixels : 0,
+			warmCreamRatio: totalPixels > 0 ? warmCreamPixels / totalPixels : 0,
+			darkStrokePixels
+		};
+	}, pngBase64);
+
+	return {
+		...decoded,
+		wrapperBgColor
+	};
+}
+
+/**
+ * Check 1: Draws a real pointer stroke in 0..109 KanjiVG coordinates onto `<canvas>`,
+ * verifying BOTH mid-stroke wet ink (`getImageData`) AND post-stroke composited pad pixels
+ * never turn solid black (`opaqueBlackRatio < 0.15`), keeping warm cream `#FFFDF7` visible.
+ */
+async function drawStrokeAndAssertTransparentCanvas(
+	page: Page,
+	canvasLocator: Locator,
+	wrapperLocator: Locator,
+	strokePts109: ReadonlyArray<{ x: number; y: number }>,
+	label: string
+): Promise<void> {
+	await expect(canvasLocator).toBeVisible();
+	await canvasLocator.scrollIntoViewIfNeeded();
+	const box = await canvasLocator.boundingBox();
+	expect(box, `[${label}] Expected visible bounding box for <canvas>`).not.toBeNull();
+	expect(strokePts109.length, `[${label}] Expected >= 2 stroke points`).toBeGreaterThanOrEqual(2);
+
+	const toScreen = (pt: { x: number; y: number }) => ({
+		x: box!.x + (pt.x / 109) * box!.width,
+		y: box!.y + (pt.y / 109) * box!.height
+	});
+
+	const first = toScreen(strokePts109[0]!);
+	await page.mouse.move(first.x, first.y);
+	await page.mouse.down();
+
+	const step = Math.max(1, Math.floor(strokePts109.length / 10));
+	for (let idx = step; idx < strokePts109.length - 1; idx += step) {
+		const p = toScreen(strokePts109[idx]!);
+		await page.mouse.move(p.x, p.y);
+	}
+	const last = toScreen(strokePts109[strokePts109.length - 1]!);
+	await page.mouse.move(last.x, last.y);
+
+	// Mid-stroke audit BEFORE mouse.up(): wet ink #1C1917 is actively painted on <canvas>,
+	// while > 85% of the <canvas> buffer remains 100% transparent (never flooded #000000).
+	const midCanvasAudit = await auditCanvasBufferPixels(canvasLocator);
+	expect(
+		midCanvasAudit.inkPixels,
+		`[${label}] Expected visible wet ink pixels on <canvas> during active stroke`
+	).toBeGreaterThan(20);
+	expect(
+		midCanvasAudit.opaqueBlackRatio,
+		`[${label}] Mid-stroke <canvas> opaqueBlackRatio must stay < 0.15`
+	).toBeLessThan(0.15);
+	expect(
+		midCanvasAudit.transparentRatio,
+		`[${label}] Mid-stroke <canvas> background must stay > 85% transparent`
+	).toBeGreaterThan(0.85);
+	expect(midCanvasAudit.cssBgColor).toBe('rgba(0, 0, 0, 0)');
+
+	// Also verify actual Chromium compositor pixels mid-stroke
+	const midComposited = await auditCompositedPadScreenshot(page, wrapperLocator);
+	expect(
+		midComposited.opaqueBlackRatio,
+		`[${label}] Mid-stroke composited screenshot opaqueBlackRatio must stay < 0.15`
+	).toBeLessThan(0.15);
+	expect(
+		midComposited.warmCreamRatio,
+		`[${label}] Mid-stroke composited screenshot must preserve warm cream #FFFDF7 surface`
+	).toBeGreaterThan(0.6);
+
+	await page.mouse.up();
+
+	// Post-stroke audit AFTER mouse.up(): <canvas> clears cleanly & committed SVG stroke is visible over #FFFDF7
+	const postCanvasAudit = await auditCanvasBufferPixels(canvasLocator);
+	expect(
+		postCanvasAudit.opaqueBlackRatio,
+		`[${label}] Post-stroke <canvas> opaqueBlackRatio must stay < 0.15`
+	).toBeLessThan(0.15);
+
+	const postComposited = await auditCompositedPadScreenshot(page, wrapperLocator);
+	expect(
+		postComposited.opaqueBlackRatio,
+		`[${label}] Post-stroke composited screenshot opaqueBlackRatio must stay < 0.15`
+	).toBeLessThan(0.15);
+	expect(
+		postComposited.warmCreamRatio,
+		`[${label}] Post-stroke composited screenshot must keep warm cream #FFFDF7 background`
+	).toBeGreaterThan(0.6);
+	expect(
+		postComposited.darkStrokePixels,
+		`[${label}] Post-stroke composited screenshot must clearly display committed ink strokes`
+	).toBeGreaterThan(40);
+	expect(postComposited.wrapperBgColor).toBe('rgb(255, 253, 247)');
+}
+
+/**
+ * Check 2: Scrolls editorial news `<img>` illustrations into view (including lazy-loaded cards),
+ * verifies `img.complete === true && img.naturalWidth > 200`, and confirms HTTP 200 image delivery.
+ */
+async function assertIllustratedNewsImagesLoaded(
+	page: Page,
+	imgSelector: string,
+	minExpectedImages: number,
+	screenLabel: string
+): Promise<void> {
+	const imgs = page.locator(imgSelector);
+	const total = await imgs.count();
+	expect(
+		total,
+		`[${screenLabel}] Expected at least ${minExpectedImages} editorial news <img> elements`
+	).toBeGreaterThanOrEqual(minExpectedImages);
+
+	for (let i = 0; i < total; i++) {
+		const item = imgs.nth(i);
+		await item.scrollIntoViewIfNeeded();
+		await expect
+			.poll(
+				async () =>
+					item.evaluate((el) => {
+						const img = el as HTMLImageElement;
+						return img.complete && img.naturalWidth > 200 && img.naturalHeight > 100;
+					}),
+				{
+					timeout: 10_000,
+					message: `[${screenLabel}] Expected news image #${i + 1} to finish loading with naturalWidth > 200`
+				}
+			)
+			.toBe(true);
+	}
+
+	const uniqueSrcs = await imgs.evaluateAll((els) =>
+		Array.from(
+			new Set(
+				els
+					.map((el) => (el as HTMLImageElement).currentSrc || (el as HTMLImageElement).src)
+					.filter(Boolean)
+			)
+		)
+	);
+	expect(uniqueSrcs.length).toBeGreaterThan(0);
+
+	for (const src of uniqueSrcs) {
+		const imgRes = await page.request.get(src);
+		expect(imgRes.status(), `[${screenLabel}] Expected HTTP 200 for news image ${src}`).toBe(200);
+		expect(imgRes.headers()['content-type'] ?? '').toMatch(/^image\//i);
+	}
+}
+
 test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => {
-	test('Luồng 1: Dashboard Figma (Desktop 1440x900 & Mobile 390x844), Learning Profile Rail & Axe WCAG', async ({
+	test('Luồng 1: Dashboard Figma (Desktop 1440x900 & Mobile 390x844), Logo Chim Cánh Cụt, Sakura Mặc Định, Learning Profile Rail & Axe WCAG', async ({
 		page
 	}, testInfo) => {
 		const monitor = attachRuntimeMonitors(page);
@@ -232,6 +628,13 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		expect(readyBody.dictReady).toBe(true);
 		expect(readyBody.tokenizerReady).toBe(true);
 
+		// Check 4: /favicon.svg returns HTTP 200 with Duro Penguin vector identity
+		const faviconRes = await page.request.get('/favicon.svg');
+		expect(faviconRes.status()).toBe(200);
+		const faviconSvg = await faviconRes.text();
+		expect(faviconSvg).toContain('<svg');
+		expect(faviconSvg).toContain('#F5B800');
+
 		await page.goto('/', { waitUntil: 'networkidle' });
 
 		await expect(
@@ -240,14 +643,45 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		await expect(page.getByRole('link', { name: /Bắt đầu 15 phút chống quên/i })).toBeVisible();
 		await expect(page.getByRole('heading', { name: /Tiếp tục lộ trình đang học/i })).toBeVisible();
 
+		// Check 7 (Part A): SakuraFallingBackground is enabled by default on `/` & actively draws petals
+		const sakuraBg = page.getByTestId('sakura-falling-background');
+		await expect(sakuraBg).toHaveAttribute('data-sakura-enabled', 'true');
+		await expect(sakuraBg).toBeVisible();
+		await expect
+			.poll(async () => {
+				return page.getByTestId('sakura-canvas').evaluate((el) => {
+					const c = el as HTMLCanvasElement;
+					const ctx = c.getContext('2d');
+					if (!ctx || c.width === 0 || c.height === 0) return 0;
+					const data = ctx.getImageData(0, 0, c.width, c.height).data;
+					let pinkPetalPixels = 0;
+					for (let i = 0; i < data.length; i += 16) {
+						const r = data[i]!;
+						const b = data[i + 2]!;
+						const a = data[i + 3]!;
+						if (a > 20 && r >= 220 && b >= 180) pinkPetalPixels += 1;
+					}
+					return pinkPetalPixels;
+				});
+			})
+			.toBeGreaterThan(5);
+
 		if (!isMobile) {
+			// Check 4: DuroPenguinLogo visible in LeftNavRail
+			const railLogo = page
+				.locator('aside[data-left-nav-rail]')
+				.getByTestId('duro-penguin-logo')
+				.first();
+			await expect(railLogo).toBeVisible();
 			await expect(page.getByText('Hồ sơ học tập').first()).toBeVisible();
 			await expect(page.getByText('Hoạt động & Độ nhớ 7 ngày').first()).toBeVisible();
 		} else {
+			await expect(page.locator('header').getByTestId('duro-penguin-logo').first()).toBeVisible();
 			const mobileNav = page.getByRole('navigation', { name: /Điều hướng di động/i });
 			await expect(mobileNav).toBeVisible();
 		}
 
+		await assertZeroRawEmojiInUiControls(page, 'Dashboard /');
 		await assertWcagContrastAndNoWhiteOnYellow(
 			page,
 			isMobile ? 'Dashboard Mobile 390x844' : 'Dashboard Desktop 1440x900'
@@ -464,28 +898,25 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 			).toBeVisible();
 		}
 
+		// Check 1 (Part A): Draw 2 real strokes on /kanji-studio <canvas> & verify getImageData + composited pad screenshot never turn black (opaqueBlackRatio < 0.15)
 		const padCanvas = page.getByLabel('Khung tập viết chữ Hán phóng đại Ô 1');
-		await expect(padCanvas).toBeVisible();
-		await padCanvas.scrollIntoViewIfNeeded();
-		const box = await padCanvas.boundingBox();
-		const stroke1Pts = vgData.strokes[0]?.points32 ?? [];
-		if (box && stroke1Pts.length >= 2) {
-			const toScreen = (pt: { x: number; y: number }) => ({
-				x: box.x + (pt.x / 109) * box.width,
-				y: box.y + (pt.y / 109) * box.height
-			});
-			const first = toScreen(stroke1Pts[0]!);
-			await page.mouse.move(first.x, first.y);
-			await page.mouse.down();
-			for (let idx = 4; idx < stroke1Pts.length; idx += 4) {
-				const p = toScreen(stroke1Pts[idx]!);
-				await page.mouse.move(p.x, p.y);
-			}
-			const last = toScreen(stroke1Pts[stroke1Pts.length - 1]!);
-			await page.mouse.move(last.x, last.y);
-			await page.mouse.up();
-		}
+		const padWrapper = padCanvas.locator('..');
+		await drawStrokeAndAssertTransparentCanvas(
+			page,
+			padCanvas,
+			padWrapper,
+			vgData.strokes[0]?.points32 ?? [],
+			'Kanji 勉 Stroke 1'
+		);
+		await drawStrokeAndAssertTransparentCanvas(
+			page,
+			padCanvas,
+			padWrapper,
+			vgData.strokes[1]?.points32 ?? [],
+			'Kanji 勉 Stroke 2'
+		);
 
+		await assertZeroRawEmojiInUiControls(page, 'Kanji Copybook Studio /kanji-studio');
 		await assertWcagContrastAndNoWhiteOnYellow(page, 'Kanji Copybook Studio');
 
 		if (!isMobile) {
@@ -537,14 +968,60 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		await expect(pdfDialog).toBeHidden();
 		await expect(page.locator('#duro-printable-worksheet')).toHaveCount(0);
 
-		// 4. Kana Copybook Studio smoke + WCAG verification
+		// 4. Check 1 (Part B): Kana Copybook Studio (/kanji-studio/kana) — Draw 2 strokes on <canvas>, verify getImageData & composited screenshot (opaqueBlackRatio < 0.15, warm #FFFDF7), save ui_kana_canvas_fixed.png
 		await page.goto('/kanji-studio/kana', { waitUntil: 'networkidle' });
+		const kanaCanvas = page.getByLabel(/Khung tập viết nét Kana あ/i);
+		const kanaWrapper = kanaCanvas.locator('..');
+		await expect(kanaCanvas).toBeVisible();
+
+		const kanaTwoStrokesPts = await kanaWrapper.evaluate((wrapper) => {
+			const ghostPaths = Array.from(wrapper.querySelectorAll<SVGPathElement>('svg g path')).slice(
+				0,
+				2
+			);
+			return ghostPaths.map((pathEl) => {
+				const totalLen = pathEl.getTotalLength();
+				const pts: Array<{ x: number; y: number }> = [];
+				const samples = 16;
+				for (let i = 0; i < samples; i++) {
+					const p = pathEl.getPointAtLength((i / (samples - 1)) * totalLen);
+					pts.push({ x: p.x, y: p.y });
+				}
+				return pts;
+			});
+		});
+		expect(kanaTwoStrokesPts).toHaveLength(2);
+
+		await drawStrokeAndAssertTransparentCanvas(
+			page,
+			kanaCanvas,
+			kanaWrapper,
+			kanaTwoStrokesPts[0]!,
+			'Kana あ Stroke 1'
+		);
+		await drawStrokeAndAssertTransparentCanvas(
+			page,
+			kanaCanvas,
+			kanaWrapper,
+			kanaTwoStrokesPts[1]!,
+			'Kana あ Stroke 2'
+		);
+
+		await expect(page.getByText(/Nét 3 \/ 3/i)).toBeVisible();
+		await expect(page.getByText(/Độ chuẩn:\s*\d+%/i)).toBeVisible();
+
+		await assertZeroRawEmojiInUiControls(page, 'Kana Copybook Studio /kanji-studio/kana');
 		await assertWcagContrastAndNoWhiteOnYellow(page, 'Kana Copybook Studio');
+
+		if (!isMobile) {
+			await page.evaluate(() => window.scrollTo(0, 0));
+			await saveUiScreenshot(page, 'ui_kana_canvas_fixed.png');
+		}
 
 		monitor.assertCleanRuntime();
 	});
 
-	test('Luồng 4: Đồng bộ /settings (93% & N2) ⇄ IndexedDB DuroUnifiedDB (userSettings) & Công cụ Đổi Tên (/tools/convert-name)', async ({
+	test('Luồng 4: Đồng bộ /settings (93%, N2 & Công tắc Hoa Anh Đào Rơi) ⇄ IndexedDB / localStorage & Công cụ Đổi Tên (/tools/convert-name)', async ({
 		page
 	}) => {
 		const monitor = attachRuntimeMonitors(page);
@@ -580,7 +1057,46 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 				targetJlptLevel: 'N2'
 			});
 
-		await assertWcagContrastAndNoWhiteOnYellow(page, 'Settings FSRS & JLPT Sync');
+		// Check 7 (Part B): Toggle Sakura Falling Background switch OFF -> stops immediately & survives reload -> toggle ON
+		const sakuraSwitch = page.getByTestId('settings-sakura-switch');
+		const sakuraBg = page.getByTestId('sakura-falling-background');
+		await expect(sakuraSwitch).toBeVisible();
+		await expect(sakuraSwitch).toHaveAttribute('role', 'switch');
+		await expect(sakuraSwitch).toHaveAttribute('aria-checked', 'true');
+		await expect(sakuraBg).toHaveAttribute('data-sakura-enabled', 'true');
+
+		await sakuraSwitch.click();
+		await expect(sakuraSwitch).toHaveAttribute('aria-checked', 'false');
+		await expect(sakuraBg).toHaveAttribute('data-sakura-enabled', 'false');
+		await expect(sakuraBg).toBeHidden();
+
+		const clearedCanvasPixels = await page.getByTestId('sakura-canvas').evaluate((el) => {
+			const c = el as HTMLCanvasElement;
+			const ctx = c.getContext('2d');
+			if (!ctx || c.width === 0 || c.height === 0) return 0;
+			const data = ctx.getImageData(0, 0, c.width, c.height).data;
+			let nonZeroAlpha = 0;
+			for (let i = 3; i < data.length; i += 16) {
+				if (data[i]! > 0) nonZeroAlpha += 1;
+			}
+			return nonZeroAlpha;
+		});
+		expect(clearedCanvasPixels).toBe(0);
+
+		await page.reload({ waitUntil: 'networkidle' });
+		const sakuraSwitchAfterReload = page.getByTestId('settings-sakura-switch');
+		const sakuraBgAfterReload = page.getByTestId('sakura-falling-background');
+		await expect(sakuraSwitchAfterReload).toHaveAttribute('aria-checked', 'false');
+		await expect(sakuraBgAfterReload).toHaveAttribute('data-sakura-enabled', 'false');
+		await expect(sakuraBgAfterReload).toBeHidden();
+
+		await sakuraSwitchAfterReload.click();
+		await expect(sakuraSwitchAfterReload).toHaveAttribute('aria-checked', 'true');
+		await expect(sakuraBgAfterReload).toHaveAttribute('data-sakura-enabled', 'true');
+		await expect(sakuraBgAfterReload).toBeVisible();
+
+		await assertZeroRawEmojiInUiControls(page, 'Settings /settings');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Settings FSRS, Sakura Switch & JLPT Sync');
 
 		// 2. /tools/convert-name -> verify NGUYEN MINH TUAN passport uppercase ASCII & Katakana
 		const convertResPromise = page.waitForResponse(
@@ -597,6 +1113,7 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		await expect(page.getByText('NGUYEN MINH TUAN')).toBeVisible();
 		await expect(page.getByText(/グエン/).first()).toBeVisible();
 
+		await assertZeroRawEmojiInUiControls(page, 'Name Converter /tools/convert-name');
 		await assertWcagContrastAndNoWhiteOnYellow(page, 'Vietnamese Name Converter');
 
 		monitor.assertCleanRuntime();
@@ -722,12 +1239,43 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		monitor.assertCleanRuntime();
 	});
 
-	test('Luồng 6: Đọc Báo Phân Cấp (/reading/[slug]) — Bật/Tắt Furigana Zero-CLS, Bookmark Số 0|1 & Chuyển Bài Không Tràn Câu', async ({
+	test('Luồng 6: Đọc Báo Phân Cấp (/reading & /reading/[slug]) — Ảnh Báo Chí Minh Họa HTTP 200, Bật/Tắt Furigana Zero-CLS, Bookmark Số 0|1 & Chuyển Bài Không Tràn Câu', async ({
 		page
-	}) => {
+	}, testInfo) => {
 		const monitor = attachRuntimeMonitors(page);
+		const isMobile = testInfo.project.name === 'mobile-chromium';
 
+		// 0. Check 2 (Part A): /reading newspaper front page — verify Masthead, Lead Feature Story & all editorial <img> thumbnails (complete === true && naturalWidth > 200, HTTP 200)
+		await page.goto('/reading', { waitUntil: 'networkidle' });
+		await expect(
+			page.getByRole('heading', { name: /Đọc Báo Tiếng Nhật Phân Cấp/i })
+		).toBeVisible();
+		await expect(page.getByText(/BÀI TIÊU ĐIỂM/i).first()).toBeVisible();
+
+		await assertIllustratedNewsImagesLoaded(
+			page,
+			'main article img',
+			4,
+			'Illustrated Newspaper Front Page /reading'
+		);
+		await page.evaluate(() => window.scrollTo(0, 0));
+		await assertZeroRawEmojiInUiControls(page, 'Reading Hub /reading');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Illustrated Newspaper Front Page /reading');
+
+		if (!isMobile) {
+			await saveUiScreenshot(page, 'ui_reading_illustrated.png');
+		}
+
+		// Check 2 (Part B): /reading/[slug] editorial hero illustration & caption
 		await page.goto('/reading/mua-hoa-anh-dao-va-van-hoa-hanami', { waitUntil: 'networkidle' });
+		await assertIllustratedNewsImagesLoaded(
+			page,
+			'main img',
+			1,
+			'Article Reader /reading/mua-hoa-anh-dao-va-van-hoa-hanami'
+		);
+		await page.evaluate(() => window.scrollTo(0, 0));
+
 		const firstSentence = page.locator('#reading-sentence-0');
 		const secondSentence = page.locator('#reading-sentence-1');
 		await expect(firstSentence).toBeVisible();
@@ -792,6 +1340,7 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		const nextSentenceBtn = page.getByRole('button', { name: 'Chuyển sang câu tiếp theo' });
 		for (let step = 0; step < 5; step++) {
 			await nextSentenceBtn.click();
+			await expect(toolbar).toContainText(`Câu ${step + 1}/5`);
 		}
 		await expect(toolbar).toContainText('Câu 5/5');
 
@@ -803,23 +1352,36 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		await expect(toolbar).toContainText('Câu 1/4');
 		await expect(toolbar).not.toContainText('Câu 5/4');
 
+		await assertIllustratedNewsImagesLoaded(
+			page,
+			'main img',
+			1,
+			'Article Reader /reading/duro-easy-eco-bag-habit-n4'
+		);
+		await assertZeroRawEmojiInUiControls(page, 'Article Reader /reading/[slug]');
 		await assertWcagContrastAndNoWhiteOnYellow(page, 'Graded News Article Reader');
 
 		monitor.assertCleanRuntime();
 	});
 
-	test('Luồng 7: Phiên học FSRS (/study), Đồ thị Thanh phù (/study/knowledge-graph) & Sổ tay BYOD CSV + Backup JSON (/study/notebooks)', async ({
+	test('Luồng 7: Phiên học FSRS Đồng Nhất Màu Kem-Vàng (/study), Đồ thị Thanh phù (/study/knowledge-graph), Hướng dẫn Sổ tay 3 Bước & BYOD (/study/notebooks)', async ({
 		page
 	}, testInfo) => {
 		const monitor = attachRuntimeMonitors(page);
 		const isMobile = testInfo.project.name === 'mobile-chromium';
 
-		// 1. /study FSRS v5 Hub + grade 1 card to verify srsReviewLogs persistence
+		// 1. Check 3 (Part A): /study FSRS v5 Hub — Unified Warm Cream & Honey Gold palette (0 sky-blue/mint-green/purple, 0 emojis, 0 white-on-yellow) + ui_knowledge_fsrs.png
 		await page.goto('/study', { waitUntil: 'networkidle' });
 		await expect(
 			page.getByRole('heading', { name: /15 Phút Chống Quên Hôm Nay/i })
 		).toBeVisible();
+		await assertWarmCreamHoneyPaletteOnly(page, 'FSRS Study Hub /study');
+		await assertZeroRawEmojiInUiControls(page, 'FSRS Study Hub /study');
 		await assertWcagContrastAndNoWhiteOnYellow(page, 'FSRS Study Hub');
+
+		if (!isMobile) {
+			await saveUiScreenshot(page, 'ui_knowledge_fsrs.png');
+		}
 
 		const startStudyBtn = page.getByRole('button', { name: /Bắt đầu Ôn ngay/i });
 		await expect(startStudyBtn).toBeVisible();
@@ -834,27 +1396,58 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 			.poll(async () => (await readDuroIdbStoreAll(page, 'srsReviewLogs')).length)
 			.toBeGreaterThan(initialLogsCount);
 
-		// 2. /study/knowledge-graph — 5-Color Mastery Map, Phonetic Series 青 -> セイ & 12-Axis Grammar Matrix
+		// 2. Check 3 (Part B): /study/knowledge-graph — Monochromatic 5-Tier Warm Mastery Map, Phonetic Series 青 -> セイ & 12-Axis Grammar Matrix
 		await page.goto('/study/knowledge-graph', { waitUntil: 'networkidle' });
 		await expect(
 			page.getByRole('heading', { name: /Toàn cảnh Sức khỏe Trí nhớ Cá nhân/i })
 		).toBeVisible();
 		await expect(page.getByText(/THANH/i).first()).toBeVisible();
 		await expect(page.getByText(/セイ/).first()).toBeVisible();
+		await assertWarmCreamHoneyPaletteOnly(page, 'Knowledge Graph /study/knowledge-graph');
+		await assertZeroRawEmojiInUiControls(page, 'Knowledge Graph /study/knowledge-graph');
 		await assertWcagContrastAndNoWhiteOnYellow(page, 'Knowledge Graph & Phonetic Series 青');
-
-		if (!isMobile) {
-			await saveUiScreenshot(page, 'ui_knowledge_fsrs.png');
-		}
 
 		await page.getByRole('button', { name: /Ma trận Đối chiếu 12 Trục Ngữ pháp/i }).click();
 		await expect(
 			page.getByRole('heading', { name: /Ma trận Đối chiếu Trực diện Các Mẫu Ngữ pháp Dễ Nhầm/i })
 		).toBeVisible();
+		await assertWarmCreamHoneyPaletteOnly(page, '12-Axis Grammar Contrast Matrix');
 		await assertWcagContrastAndNoWhiteOnYellow(page, '12-Axis Grammar Contrast Matrix');
 
-		// 3. /study/notebooks — Create 2-tier folder, BYOD CSV Import & Full Study Backup JSON Export/Restore
+		// 3. Check 6: /study/notebooks — First-Time 3-Step Onboarding Guide (open by default -> screenshot -> collapse -> reopen) + 2-Tier Folder + BYOD CSV & JSON Backup
 		await page.goto('/study/notebooks', { waitUntil: 'networkidle' });
+
+		const onboardingGuide = page.locator('[data-notebook-onboarding-guide]');
+		await expect(onboardingGuide).toBeVisible();
+		await expect(onboardingGuide).toContainText(/Bước 1/i);
+		await expect(onboardingGuide).toContainText(/Bước 2/i);
+		await expect(onboardingGuide).toContainText(/Bước 3/i);
+
+		await assertWarmCreamHoneyPaletteOnly(page, 'Notebooks Onboarding Guide /study/notebooks');
+		await assertZeroRawEmojiInUiControls(page, 'Notebooks /study/notebooks');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Notebooks Onboarding Guide Open');
+
+		if (!isMobile) {
+			await saveUiScreenshot(page, 'ui_notebooks_guide.png');
+		}
+
+		// Dismiss / collapse onboarding guide & confirm persistence in localStorage
+		await onboardingGuide
+			.getByRole('button', { name: /Đã hiểu, thu gọn hướng dẫn/i })
+			.click();
+		await expect(onboardingGuide).toHaveCount(0);
+		const dismissedFlag = await page.evaluate(() =>
+			window.localStorage.getItem('duro:notebook-guide-dismissed:v1')
+		);
+		expect(dismissedFlag).toBe('1');
+
+		// Click "Hướng dẫn thao tác" toolbar button to reopen onboarding guide cleanly
+		const reopenGuideBtn = page.getByRole('button', { name: 'Hướng dẫn thao tác', exact: true });
+		await expect(reopenGuideBtn).toHaveAttribute('aria-expanded', 'false');
+		await reopenGuideBtn.click();
+		await expect(onboardingGuide).toBeVisible();
+		await expect(reopenGuideBtn).toHaveAttribute('aria-expanded', 'true');
+
 		await page.getByRole('button', { name: /Tạo Sổ tay mới/i }).click();
 		await page
 			.getByPlaceholder(/VD: Từ vựng Bài 28/i)
@@ -1086,6 +1679,59 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 
 		await page.reload({ waitUntil: 'networkidle' });
 		await expect(page.getByText(uniqueUtterance).first()).toBeVisible();
+
+		await assertZeroRawEmojiInUiControls(page, 'AI Sensei /ai-sensei');
+
+		monitor.assertCleanRuntime();
+	});
+
+	test('Luồng 9: Kiểm Định Toàn Diện Logo Chim Cánh Cụt (DuroPenguinLogo + /favicon.svg) & Quét Sạch 100% Emoji Thô Trên 11 Màn Hình Chính + /auth/login', async ({
+		page
+	}, testInfo) => {
+		test.setTimeout(90_000);
+		const monitor = attachRuntimeMonitors(page);
+		const isMobile = testInfo.project.name === 'mobile-chromium';
+
+		// Check 4: /favicon.svg HTTP 200 & DuroPenguinLogo SVG on /auth/login + LeftNavRail/Header
+		const favRes = await page.request.get('/favicon.svg');
+		expect(favRes.status()).toBe(200);
+		expect(await favRes.text()).toContain('#F5B800');
+
+		await page.goto('/auth/login', { waitUntil: 'networkidle' });
+		await expect(page.locator('main').getByTestId('duro-penguin-logo').first()).toBeVisible();
+		await assertZeroRawEmojiInUiControls(page, '/auth/login');
+
+		// Check 5: Sweep all 11 primary routes for 0 Extended_Pictographic raw OS emojis in <button>, <a>, and badge/pill UI
+		const mainRoutes = [
+			'/',
+			'/search?q=%E5%8B%89%E5%BC%B7',
+			'/study',
+			'/study/notebooks',
+			'/kanji-studio',
+			'/kanji-studio/kana',
+			'/reading',
+			'/jlpt',
+			'/ai-sensei',
+			'/admin',
+			'/settings'
+		] as const;
+
+		for (const route of mainRoutes) {
+			await page.goto(route, { waitUntil: 'networkidle' });
+			if (!isMobile) {
+				await expect(
+					page
+						.locator('aside[data-left-nav-rail]')
+						.getByTestId('duro-penguin-logo')
+						.first()
+				).toBeVisible();
+			} else {
+				await expect(
+					page.locator('header').getByTestId('duro-penguin-logo').first()
+				).toBeVisible();
+			}
+			await assertZeroRawEmojiInUiControls(page, `Sweep Route ${route}`);
+		}
 
 		monitor.assertCleanRuntime();
 	});

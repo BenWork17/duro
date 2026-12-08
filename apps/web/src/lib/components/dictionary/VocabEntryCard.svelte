@@ -75,17 +75,17 @@
 	function jlptBadgeClass(level?: string): string {
 		switch (level) {
 			case 'N5':
-				return 'bg-[var(--color-jlpt-n5-bg)] text-[var(--color-jlpt-n5-fg)]';
+				return 'border border-border-strong bg-bg-subtle text-text-primary';
 			case 'N4':
-				return 'bg-[var(--color-jlpt-n4-bg)] text-[var(--color-jlpt-n4-fg)]';
+				return 'border border-brand-yellow/55 bg-bg-yellow-tint text-text-on-yellow';
 			case 'N3':
-				return 'bg-[var(--color-jlpt-n3-bg)] text-[var(--color-jlpt-n3-fg)]';
+				return 'border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow';
 			case 'N2':
-				return 'bg-[var(--color-jlpt-n2-bg)] text-[var(--color-jlpt-n2-fg)]';
+				return 'border border-brand-yellow-hover bg-brand-yellow text-text-on-yellow';
 			case 'N1':
-				return 'bg-[var(--color-jlpt-n1-bg)] text-[var(--color-jlpt-n1-fg)]';
+				return 'border border-text-primary bg-text-primary text-bg-canvas';
 			default:
-				return 'bg-bg-subtle text-text-secondary';
+				return 'border border-border-default bg-bg-subtle text-text-secondary';
 		}
 	}
 
@@ -177,7 +177,7 @@
 					class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
 					aria-label="Nghe phát âm JP {entry.kanjiHeadword}"
 				>
-					<Volume2 class="h-3.5 w-3.5" />
+					<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					JP
 				</button>
 			</div>
@@ -208,10 +208,10 @@
 			title={isCompact ? 'Mở rộng đầy đủ nghĩa & ví dụ' : 'Thu gọn nghĩa'}
 		>
 			{#if isCompact}
-				<Maximize2 class="h-3.5 w-3.5" />
+				<Maximize2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Đầy đủ
 			{:else}
-				<Minimize2 class="h-3.5 w-3.5" />
+				<Minimize2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Thu gọn
 			{/if}
 		</button>
@@ -227,10 +227,10 @@
 				: 'border-border-strong bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 		>
 			{#if savedInSrs}
-				<Check class="h-3.5 w-3.5" />
+				<Check class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Đã lưu vào Sổ tay
 			{:else}
-				<Star class="h-3.5 w-3.5" />
+				<Star class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Lưu vào Sổ tay
 			{/if}
 		</button>
@@ -240,7 +240,7 @@
 				href={resolve(`/kanji-studio?kanji=${encodeURIComponent(kanjiCharsCsv)}`)}
 				class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-subtle px-3.5 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
 			>
-				<PenTool class="h-3.5 w-3.5" />
+				<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Tập chép chữ này ({kanjiCharsCsv.replace(/,/g, ' · ')})
 			</a>
 		{/if}
@@ -250,7 +250,7 @@
 			onclick={handleAskDuroAi}
 			class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 		>
-			<Sparkles class="h-3.5 w-3.5" />
+			<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			Hỏi Duro AI
 		</button>
 
@@ -259,7 +259,7 @@
 			onclick={() => (noteEditorOpen = !noteEditorOpen)}
 			class="ml-auto inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-canvas px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
 		>
-			<FileEdit class="h-3.5 w-3.5" />
+			<FileEdit class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			{noteText ? 'Ghi chú đã lưu' : 'Ghi chú cá nhân'}
 		</button>
 	</div>
@@ -268,7 +268,7 @@
 	{#if mode === 'jaja' && entry.sensesJa && entry.sensesJa.length > 0}
 		<div class="mt-4 space-y-3">
 			<div class="flex items-center gap-1.5 text-xs font-bold text-text-secondary uppercase">
-				<BookOpen class="h-3.5 w-3.5" />
+				<BookOpen class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Định nghĩa Quốc ngữ Nhật – Nhật (国語辞典)
 			</div>
 			<ol class="space-y-2.5">
@@ -330,7 +330,7 @@
 											class="shrink-0 rounded-lg p-1 text-text-muted hover:bg-bg-yellow-soft hover:text-text-primary"
 											aria-label="Nghe câu ví dụ"
 										>
-											<Volume2 class="h-3.5 w-3.5" />
+											<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 										</button>
 									</div>
 									<p class="mt-0.5 text-xs text-text-secondary">{ex.viText}</p>
@@ -349,7 +349,7 @@
 			{#if entry.transitivityPair}
 				<div class="rounded-xl border border-border-default bg-bg-canvas p-3">
 					<div class="flex items-center gap-1.5 text-xs font-bold text-text-secondary">
-						<ArrowLeftRight class="h-3.5 w-3.5" />
+						<ArrowLeftRight class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						Cặp Tự động từ ⇄ Tha động từ
 					</div>
 					<a
@@ -434,7 +434,7 @@
 			></textarea>
 			<div class="mt-2 flex items-center justify-end gap-2">
 				{#if noteSavedFeedback}
-					<span class="text-xs font-semibold text-success-fg">Đã lưu ghi chú!</span>
+					<span class="text-xs font-semibold text-brand-yellow-text">Đã lưu ghi chú!</span>
 				{/if}
 				<button
 					type="button"

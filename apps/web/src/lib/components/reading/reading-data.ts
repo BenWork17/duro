@@ -40,23 +40,39 @@ export function extractHiraganaReading(input: string): string {
 }
 
 /**
- * Lớp màu Badge cấp độ JLPT đồng bộ 100% với DESIGN_SYSTEM.md (tương phản chuẩn WCAG AA/AAA).
+ * Lớp màu Badge cấp độ JLPT đồng nhất hệ màu Trắng Kem (#FFFDF7) – Cát Ấm (#FAF6EA) – Vàng Mật Ong (#F5B800)
+ * (0 mảng xanh dương/xanh bạc hà/tím lạc tông, tương phản chữ tối >= 6.5:1 chuẩn WCAG AA/AAA).
  */
 export function getJlptBadgeStyle(level: string): string {
 	switch (level.toUpperCase()) {
 		case 'N5':
-			return 'bg-[var(--color-jlpt-n5-bg)] text-[var(--color-jlpt-n5-fg)] border-[#BBF7D0]';
+			return 'bg-bg-subtle text-text-primary border-border-strong';
 		case 'N4':
-			return 'bg-[var(--color-jlpt-n4-bg)] text-[var(--color-jlpt-n4-fg)] border-[#BAE6FD]';
+			return 'bg-bg-yellow-tint text-text-on-yellow border-brand-yellow/60';
 		case 'N3':
-			return 'bg-[var(--color-jlpt-n3-bg)] text-[#1C1917] border-[#F5B800]';
+			return 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow';
 		case 'N2':
-			return 'bg-[var(--color-jlpt-n2-bg)] text-[var(--color-jlpt-n2-fg)] border-[#FED7AA]';
+			return 'bg-brand-yellow text-text-on-yellow border-brand-yellow-hover';
 		case 'N1':
-			return 'bg-[var(--color-jlpt-n1-bg)] text-[var(--color-jlpt-n1-fg)] border-[#FECACA]';
+			return 'bg-text-primary text-bg-canvas border-text-primary';
 		default:
-			return 'bg-bg-yellow-soft text-[#1C1917] border-brand-yellow';
+			return 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow';
 	}
+}
+
+/**
+ * Chuẩn hóa đường dẫn ảnh minh họa bài báo tương thích 100% với cả localhost (`base = ''`)
+ * lẫn GitHub Pages (`BASE_PATH=/duro` -> `base = '/duro'`).
+ */
+export function resolveNewsImageSrc(
+	basePath: string,
+	imageUrl?: string,
+	slug?: string
+): string {
+	const raw = imageUrl && imageUrl.trim().length > 0 ? imageUrl.trim() : slug ? `/images/news/${slug}.webp` : '/images/news/duro-easy-sakura-spring-n5.webp';
+	if (/^https?:\/\//i.test(raw)) return raw;
+	const cleanPath = raw.startsWith('/') ? raw : `/${raw}`;
+	return `${basePath}${cleanPath}`;
 }
 
 /**
@@ -259,7 +275,7 @@ export const ARTICLE_VOCAB_GLOSSARY: Record<string, ArticleVocabItem> = {
 
 /**
  * Bộ bài báo biên soạn gốc 100% "Duro Easy News" (N5–N4) & "Duro Hard News" (N3–N1)
- * sạch bản quyền tuyệt đối, phục vụ SSR tức thì và chế độ Offline Local-First.
+ * sạch bản quyền tuyệt đối, kèm ảnh minh họa báo chí 16:9 phục vụ SSR tức thì và chế độ Offline Local-First.
  */
 export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 	{
@@ -267,11 +283,17 @@ export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 		slug: 'duro-easy-sakura-spring-n5',
 		difficultyTier: 'easy',
 		jlptLevel: 'N5',
-		categoryVi: 'Đời sống Nhật Bản',
+		categoryVi: 'Đời sống Tokyo',
 		titleRuby: '[東京]{とうきょう}の[公園]{こうえん}でお[花見]{はなみ}の[季節]{きせつ}が[始]{はじ}まりました',
 		titleVi: 'Mùa ngắm hoa anh đào đã bắt đầu tại các công viên ở Tokyo',
 		summaryVi:
 			'Bài đọc Duro Easy News cấp độ N5 về không khí mùa xuân ấm áp, thưởng thức cơm hộp bento và chụp ảnh dưới tán hoa anh đào.',
+		imageUrl: '/images/news/duro-easy-sakura-spring-n5.webp',
+		imageAltVi: 'Các gia đình và sinh viên thưởng thức cơm hộp bento dưới tán hoa anh đào nở rộ tại công viên gần ga tàu ở Tokyo',
+		imageCaptionJp:
+			'写真：[駅]{えき}[近]{ちか}くの[公園]{こうえん}で[満開]{まんかい}の[桜]{さくら}の[下]{した}、お[弁当]{べんとう}を[囲]{かこ}んでお[花見]{はなみ}を[楽]{たの}しむ[家族]{かぞく}や[学生]{がくせい}たち',
+		imageCaptionVi:
+			'Ảnh: Các gia đình và sinh viên quây quần thưởng thức cơm hộp bento dưới tán hoa anh đào nở rộ tại công viên gần nhà ga ở Tokyo.',
 		estimatedMinutes: 3,
 		publishedAt: '2026-03-28',
 		keyVocabIds: ['公園', '花見', '季節', '弁当', '写真', '家族'],
@@ -308,11 +330,17 @@ export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 		slug: 'duro-easy-bicycle-rules-n4',
 		difficultyTier: 'easy',
 		jlptLevel: 'N4',
-		categoryVi: 'Giao thông & An toàn',
+		categoryVi: 'An toàn giao thông',
 		titleRuby: '[自転車]{じてんしゃ}に[乗]{の}るときの[安全]{あんぜん}ルールを[確認]{かくにん}しましょう',
 		titleVi: 'Cùng kiểm tra lại các quy tắc an toàn khi đi xe đạp tại Nhật Bản',
 		summaryVi:
 			'Bài đọc Duro Easy News cấp độ N4 tổng hợp những lưu ý giao thông quan trọng hằng ngày dành cho du học sinh và người đi làm bằng xe đạp.',
+		imageUrl: '/images/news/duro-easy-bicycle-rules-n4.webp',
+		imageAltVi: 'Học sinh và người đi làm bật đèn xe đạp và quan sát hai bên trái phải khi qua ngã tư lúc chiều tối tại Nhật Bản',
+		imageCaptionJp:
+			'写真：[夕暮]{ゆうぐ}れの[交差点]{こうさてん}でライトを[点灯]{てんとう}し、[左右]{さゆう}の[安全]{あんぜん}をしっかり[確認]{かくにん}する[自転車]{じてんしゃ}の[利用者]{りようしゃ}',
+		imageCaptionVi:
+			'Ảnh: Người đi xe đạp bật đèn chiếu sáng và quan sát kỹ hai bên trái phải trước vạch qua đường lúc chập tối.',
 		estimatedMinutes: 4,
 		publishedAt: '2026-04-02',
 		keyVocabIds: ['自転車', '安全', '確認'],
@@ -349,11 +377,17 @@ export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 		slug: 'duro-easy-eco-bag-habit-n4',
 		difficultyTier: 'easy',
 		jlptLevel: 'N4',
-		categoryVi: 'Môi trường & Đời sống',
+		categoryVi: 'Môi trường',
 		titleRuby: '[買]{か}い[物]{もの}にマイバッグを[持]{も}っていく[習慣]{しゅうかん}が[広]{ひろ}がっています',
 		titleVi: 'Thói quen mang theo túi cá nhân khi đi mua sắm ngày càng lan rộng',
 		summaryVi:
 			'Bài đọc Duro Easy News N4 giúp luyện mẫu câu mục đích 〜ために và từ vựng đời sống siêu thị, bảo vệ môi trường.',
+		imageUrl: '/images/news/duro-easy-eco-bag-habit-n4.webp',
+		imageAltVi: 'Khách hàng tại quầy thu ngân siêu thị Nhật Bản xếp rau củ tươi vào túi vải sinh thái cá nhân thay cho túi nhựa',
+		imageCaptionJp:
+			'写真：スーパーのレジでレジ[袋]{ぶくろ}を[断]{ことわ}り、[持参]{じさん}したマイバッグに[食材]{しょくざい}を[入]{い}れる[買]{か}い[物客]{ものきゃく}',
+		imageCaptionVi:
+			'Ảnh: Khách mua hàng từ chối túi ni-lông tại quầy thu ngân siêu thị và xếp thực phẩm vào túi sinh thái mang theo.',
 		estimatedMinutes: 4,
 		publishedAt: '2026-04-05',
 		keyVocabIds: ['習慣', '環境', '便利'],
@@ -385,11 +419,17 @@ export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 		slug: 'duro-hard-hybrid-work-engineers-n3',
 		difficultyTier: 'hard',
 		jlptLevel: 'N3',
-		categoryVi: 'Công nghệ & Việc làm',
+		categoryVi: 'Công nghệ & IT',
 		titleRuby: '[日本]{にほん}のＩＴ[企業]{きぎょう}におけるハイブリッド[勤務]{きんむ}と[働]{はたら}き[方]{かた}の[変化]{へんか}',
 		titleVi: 'Chế độ làm việc kết hợp (Hybrid Work) và sự thay đổi cách làm việc tại các doanh nghiệp IT Nhật Bản',
 		summaryVi:
 			'Bài báo Duro Hard News cấp độ N3 phân tích cách các kỹ sư phần mềm kết hợp làm việc tại nhà và lên văn phòng để nâng cao hiệu suất.',
+		imageUrl: '/images/news/duro-hard-hybrid-work-engineers-n3.webp',
+		imageAltVi: 'Nhóm kỹ sư phần mềm Nhật Bản thảo luận thiết kế hệ thống trực tiếp bên bảng trắng tại văn phòng Tokyo trong ngày làm việc kết hợp',
+		imageCaptionJp:
+			'写真：[チーム出社日]{ちーむしゅっしゃび}にホワイトボードを[囲]{かこ}み、[対面]{たいめん}でシステム[設計]{せっけい}を[議論]{ぎろん}するＩＴエンジニアたち',
+		imageCaptionVi:
+			'Ảnh: Các kỹ sư CNTT quây quần thảo luận kiến trúc hệ thống bên bảng trắng vào ngày toàn nhóm lên văn phòng.',
 		estimatedMinutes: 6,
 		publishedAt: '2026-04-08',
 		keyVocabIds: ['企業', '勤務', '効率', '相談'],
@@ -421,11 +461,17 @@ export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 		slug: 'duro-hard-ai-translation-language-value-n2',
 		difficultyTier: 'hard',
 		jlptLevel: 'N2',
-		categoryVi: 'Giáo dục & Ngôn ngữ',
+		categoryVi: 'Giáo dục',
 		titleRuby: 'ＡＩ[翻訳]{ほんやく}[時代]{じだい}における[外国語]{がいこくご}[学習]{がくしゅう}の[本質的]{ほんしつてき}な[価値]{かち}',
 		titleVi: 'Giá trị cốt lõi của việc học ngoại ngữ trong kỷ nguyên dịch thuật AI',
 		summaryVi:
 			'Bài bình luận chuyên sâu Duro Hard News cấp độ N2 về tầm quan trọng của việc thấu hiểu ngữ cảnh văn hóa, kính ngữ và xây dựng lòng tin trực tiếp.',
+		imageUrl: '/images/news/duro-hard-ai-translation-language-value-n2.webp',
+		imageAltVi: 'Hai đối tác trò chuyện trực tiếp chân thành bằng tiếng Nhật bên bàn trà gỗ với máy tính bảng hỗ trợ dịch AI đặt gọn bên cạnh',
+		imageCaptionJp:
+			'写真：ＡＩ[翻訳]{ほんやく}[技術]{ぎじゅつ}を[相棒]{あいぼう}としつつ、[敬語]{けいご}と[自分]{じぶん}の[言葉]{ことば}で[信頼]{しんらい}[関係]{かんけい}を[築]{きず}く[対話]{たいわ}の[現場]{げんば}',
+		imageCaptionVi:
+			'Ảnh: Đối thoại trực tiếp bằng lời nói chân thành và kính ngữ chuẩn mực vẫn là nền tảng cốt lõi xây dựng lòng tin trong kỷ nguyên AI.',
 		estimatedMinutes: 7,
 		publishedAt: '2026-04-10',
 		keyVocabIds: ['翻訳', '文脈', '敬語', '信頼'],
@@ -457,11 +503,17 @@ export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 		slug: 'duro-hard-care-robotics-society-n1',
 		difficultyTier: 'hard',
 		jlptLevel: 'N1',
-		categoryVi: 'Kinh tế & Xã hội',
+		categoryVi: 'Xã hội',
 		titleRuby: '[少子高齢化]{しょうしこうれいか}に[伴]{ともな}う[介護]{かいご}ロボット[導入]{どうにゅう}の[展望]{てんぼう}と[課題]{かだい}',
 		titleVi: 'Triển vọng và thách thức trong việc triển khai robot điều dưỡng trước bối cảnh già hóa dân số',
 		summaryVi:
 			'Bài đọc học thuật Duro Hard News cấp độ N1 luyện cấu trúc văn viết trang trọng (〜に伴って, 〜といえども, 不可欠) thường gặp trong Dokkai N1.',
+		imageUrl: '/images/news/duro-hard-care-robotics-society-n1.webp',
+		imageAltVi: 'Robot hỗ trợ điều dưỡng và nhân viên chăm sóc ân cần đồng hành cùng cụ bà tươi cười trong viện dưỡng lão ấm cúng tại Nhật Bản',
+		imageCaptionJp:
+			'写真：[福祉]{ふくし}の[現場]{げんば}で[介護]{かいご}ロボットと[職員]{しょくいん}が[役割]{やくわり}を[分担]{ぶんたん}し、[利用者]{りようしゃ}の[安]{やす}らぎを[支]{ささ}える[様子]{ようす}',
+		imageCaptionVi:
+			'Ảnh: Robot điều dưỡng phối hợp cùng nhân viên chăm sóc giảm tải gánh nặng thể chất và giữ trọn sự ấm áp cho người cao tuổi.',
 		estimatedMinutes: 9,
 		publishedAt: '2026-04-12',
 		keyVocabIds: ['少子高齢化', '介護', '導入', '不可欠'],

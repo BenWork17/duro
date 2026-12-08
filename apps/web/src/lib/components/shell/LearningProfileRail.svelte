@@ -56,7 +56,7 @@
 			case 'syncing':
 				return 'Đang đồng bộ...';
 			case 'synced_cloud':
-				return 'Đã đồng bộ Cloud ⚡';
+				return 'Đã đồng bộ Cloud';
 			case 'local_account':
 				return 'Kho cục bộ trình duyệt';
 			case 'sync_error':
@@ -90,7 +90,7 @@
 			<span
 				class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-extrabold text-text-on-yellow"
 			>
-				<Flame class="h-3.5 w-3.5" aria-hidden="true" />
+				<Flame class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				{stats.streakDays} ngày
 			</span>
 		</div>
@@ -133,10 +133,16 @@
 				</span>
 			</div>
 
-			<h3 data-testid="profile-rail-greeting" class="mt-3 text-sm font-bold text-text-primary">
-				{greetingVi}, {authStore.status === 'authenticated' && authStore.user
-					? authStore.user.displayName
-					: 'Học viên Duro'}! 🔥
+			<h3
+				data-testid="profile-rail-greeting"
+				class="mt-3 inline-flex items-center justify-center gap-1.5 text-sm font-bold text-text-primary"
+			>
+				<span>
+					{greetingVi}, {authStore.status === 'authenticated' && authStore.user
+						? authStore.user.displayName
+						: 'Học viên Duro'}!
+				</span>
+				<Sparkles class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			</h3>
 			<p class="mt-0.5 text-xs text-text-secondary">
 				Độ bền trí nhớ FSRS đạt <strong>{stats.retentionPct}%</strong>
@@ -165,13 +171,13 @@
 						class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-canvas px-2 py-0.5 text-[10px] font-bold text-text-primary"
 					>
 						{#if authStore.visualSyncState === 'syncing'}
-							<RefreshCw class="h-3 w-3 animate-spin text-brand-yellow-text" aria-hidden="true" />
+							<RefreshCw class="h-3 w-3 animate-spin text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						{:else if authStore.visualSyncState === 'synced_cloud'}
-							<CheckCircle2 class="h-3 w-3 text-success-fg" aria-hidden="true" />
+							<CheckCircle2 class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						{:else if authStore.visualSyncState === 'local_account'}
-							<HardDrive class="h-3 w-3 text-brand-yellow-text" aria-hidden="true" />
+							<HardDrive class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						{:else}
-							<Cloud class="h-3 w-3 text-brand-yellow-text" aria-hidden="true" />
+							<Cloud class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						{/if}
 						<span>{syncLabelVi}</span>
 					</span>
@@ -183,7 +189,7 @@
 						data-testid="profile-rail-admin-link"
 						class="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 					>
-						<ShieldCheck class="h-3.5 w-3.5" aria-hidden="true" />
+						<ShieldCheck class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span>Mở Quản trị Web (/admin)</span>
 					</a>
 				{/if}
@@ -197,7 +203,7 @@
 						data-testid="profile-rail-login-cta"
 						class="mt-1.5 inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 					>
-						<LogIn class="h-3.5 w-3.5" aria-hidden="true" />
+						<LogIn class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span>Đăng nhập / Lưu tiến độ</span>
 					</a>
 				</div>
@@ -211,7 +217,7 @@
 					title="Vào phiên ôn FSRS ngay"
 					aria-label="Vào phiên ôn FSRS ngay"
 				>
-					<BrainCircuit class="h-4 w-4" />
+					<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</a>
 				<a
 					href={resolve('/ai-sensei')}
@@ -219,7 +225,7 @@
 					title="Luyện hội thoại cùng Duro AI Sensei"
 					aria-label="Luyện hội thoại cùng Duro AI Sensei"
 				>
-					<Sparkles class="h-4 w-4" />
+					<Sparkles class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</a>
 				<a
 					href={resolve('/settings')}
@@ -227,7 +233,7 @@
 					title="Cài đặt mục tiêu JLPT & FSRS"
 					aria-label="Cài đặt mục tiêu JLPT"
 				>
-					<Settings class="h-4 w-4" />
+					<Settings class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</a>
 			</div>
 		</div>
@@ -291,7 +297,7 @@
 			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
 				<div class="flex min-w-0 items-center gap-2.5">
 					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-yellow-soft text-text-on-yellow">
-						<BrainCircuit class="h-4 w-4" />
+						<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</span>
 					<div class="min-w-0">
 						<p class="truncate text-xs font-bold text-text-primary">
@@ -311,7 +317,7 @@
 			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
 				<div class="flex min-w-0 items-center gap-2.5">
 					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-subtle text-text-primary">
-						<PenTool class="h-4 w-4" />
+						<PenTool class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</span>
 					<div class="min-w-0">
 						<p class="truncate text-xs font-bold text-text-primary">
@@ -330,8 +336,8 @@
 
 			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
 				<div class="flex min-w-0 items-center gap-2.5">
-					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-warning-fg">
-						<Ghost class="h-4 w-4" />
+					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-yellow/60 bg-bg-yellow-tint text-brand-yellow-text">
+						<Ghost class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</span>
 					<div class="min-w-0">
 						<p class="truncate text-xs font-bold text-text-primary">
@@ -350,8 +356,8 @@
 
 			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
 				<div class="flex min-w-0 items-center gap-2.5">
-					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-error-bg text-error-fg">
-						<Stethoscope class="h-4 w-4" />
+					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-subtle text-brand-yellow-text">
+						<Stethoscope class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</span>
 					<div class="min-w-0">
 						<p class="truncate text-xs font-bold text-text-primary">

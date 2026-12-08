@@ -87,7 +87,7 @@
 								href={resolve(`/kanji-studio?kanji=${encodeURIComponent(k.char)}`)}
 								class="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-bg-yellow-soft border border-brand-yellow py-1 text-[11px] font-bold text-text-on-yellow hover:bg-brand-yellow"
 							>
-								<PenTool class="h-3 w-3" />
+								<PenTool class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 								Tập chép
 							</a>
 						</div>
@@ -105,7 +105,7 @@
 	<section class="rounded-2xl border border-brand-yellow/45 bg-bg-yellow-tint/55 p-4">
 		<div class="flex items-center justify-between">
 			<span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-text-on-yellow uppercase">
-				<Sun class="h-3.5 w-3.5" />
+				<Sun class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Từ vựng mỗi ngày
 			</span>
 			{#if dailyWord.jlptLevel}
@@ -128,7 +128,7 @@
 				class="rounded-full bg-bg-surface p-1.5 text-text-primary shadow-2xs hover:bg-brand-yellow"
 				aria-label="Nghe từ vựng mỗi ngày"
 			>
-				<Volume2 class="h-3.5 w-3.5" />
+				<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			</button>
 		</div>
 
@@ -146,7 +146,7 @@
 				href={resolve(`/search?q=${encodeURIComponent(dailyWord.kanjiHeadword)}&tab=vocab`)}
 				class="inline-flex items-center gap-1 text-[11px] font-bold text-text-on-yellow hover:underline"
 			>
-				<Sparkles class="h-3 w-3" />
+				<Sparkles class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 				Xem ví dụ & 15 thể →
 			</a>
 		</div>
@@ -155,7 +155,7 @@
 	<!-- Section 3: Recent Lookup & Saved History -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-text-secondary uppercase">
-			<Clock class="h-3.5 w-3.5" />
+			<Clock class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			Lịch sử & Ghi nhớ gần đây
 		</div>
 

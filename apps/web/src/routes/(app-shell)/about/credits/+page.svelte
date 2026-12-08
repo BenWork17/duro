@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { BookCheck, ExternalLink, Scale, ShieldCheck } from '@lucide/svelte';
+	import { BookCheck, ExternalLink, Scale } from '@lucide/svelte';
+	import DuroPenguinLogo from '$components/brand/DuroPenguinLogo.svelte';
 
 	interface CreditSource {
 		name: string;
@@ -84,11 +85,7 @@
 	<!-- Hero Attribution Statement -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-6 shadow-[var(--shadow-card)]">
 		<div class="flex items-start gap-3.5">
-			<span
-				class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-yellow text-text-on-yellow"
-			>
-				<ShieldCheck class="h-5 w-5" />
-			</span>
+			<DuroPenguinLogo size={44} class="shrink-0 rounded-2xl shadow-xs" />
 			<div>
 				<h1 class="text-lg font-extrabold text-text-primary sm:text-xl">
 					Ghi Công Bản Quyền & Cam Kết Dữ Liệu Mở Minh Bạch
@@ -103,7 +100,7 @@
 	<!-- Open Lexicographical & Vector Datasets -->
 	<section class="space-y-3">
 		<div class="flex items-center gap-2 px-1">
-			<Scale class="h-4 w-4 text-brand-yellow-text" />
+			<Scale class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<h2 class="text-sm font-extrabold tracking-wide text-text-primary uppercase">
 				Các Bộ Dữ Liệu Từ Điển, Hán Tự & Câu Mẫu Mở
 			</h2>
@@ -135,7 +132,7 @@
 							class="inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-text hover:underline"
 						>
 							Xem giấy phép gốc
-							<ExternalLink class="h-3 w-3" />
+							<ExternalLink class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 						</a>
 					</div>
 				</article>
@@ -146,7 +143,7 @@
 	<!-- Open-Source Software Engines & Original Content Pledge -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-			<BookCheck class="h-4 w-4 text-brand-yellow-text" />
+			<BookCheck class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<h2>Thư Viện Mã Nguồn Mở & Nội Dung Sư Phạm Gốc Duro</h2>
 		</div>
 
@@ -159,7 +156,7 @@
 		</ul>
 
 		<p class="mt-4 rounded-xl border border-brand-yellow/40 bg-bg-yellow-tint/60 p-3.5 text-xs font-medium text-text-on-yellow leading-relaxed">
-			<strong>Chính sách Chia sẻ Tương đồng (ShareAlike):</strong> Các phần dữ liệu từ điển phái sinh từ JMdict/KANJIDIC2 (CC BY-SA 4.0) và vector nét chữ từ KanjiVG (CC BY-SA 3.0) tiếp tục được Duro bảo toàn quyền ghi công và chia sẻ theo đúng giấy phép tương ứng. JLPT® là nhãn hiệu của Japan Foundation và JEES; các đề luyện tập trên Duro là học liệu mô phỏng biên soạn độc lập phục vụ người tự học.
+			<strong>Chính sách Chia sẻ Tương đồng (ShareAlike):</strong> Các phần dữ liệu từ điển phái sinh từ JMdict/KANJIDIC2 (CC BY-SA 4.0) và vector nét chữ từ KanjiVG (CC BY-SA 3.0) tiếp tục được Duro bảo toàn quyền ghi công và chia sẻ theo đúng giấy phép tương ứng. JLPT là nhãn hiệu đã đăng ký của Japan Foundation và JEES; các đề luyện tập trên Duro là học liệu mô phỏng biên soạn độc lập phục vụ người tự học.
 		</p>
 	</section>
 </div>

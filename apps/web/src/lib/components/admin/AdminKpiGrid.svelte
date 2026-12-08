@@ -36,7 +36,7 @@
 					class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow"
 					aria-hidden="true"
 				>
-					<Users class="h-4 w-4" />
+					<Users class="h-4 w-4" strokeWidth={1.8} />
 				</span>
 			</div>
 			<p class="mt-2 text-2xl font-extrabold text-text-primary">
@@ -57,10 +57,10 @@
 					Hoạt động 7 ngày
 				</span>
 				<span
-					class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-success-bg text-success-fg"
+					class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow"
 					aria-hidden="true"
 				>
-					<Activity class="h-4 w-4" />
+					<Activity class="h-4 w-4" strokeWidth={1.8} />
 				</span>
 			</div>
 			<p class="mt-2 text-2xl font-extrabold text-text-primary">
@@ -84,7 +84,7 @@
 					class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-bg-yellow-tint text-text-on-yellow"
 					aria-hidden="true"
 				>
-					<BrainCircuit class="h-4 w-4" />
+					<BrainCircuit class="h-4 w-4" strokeWidth={1.8} />
 				</span>
 			</div>
 			<p class="mt-2 text-2xl font-extrabold text-text-primary">
@@ -109,12 +109,12 @@
 					class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-bg-subtle text-text-primary"
 					aria-hidden="true"
 				>
-					<ShieldCheck class="h-4 w-4" />
+					<ShieldCheck class="h-4 w-4" strokeWidth={1.8} />
 				</span>
 			</div>
 			<p class="mt-2 text-2xl font-extrabold text-text-primary">
 				{(overview?.activeAccountsCount ?? 0).toLocaleString('vi-VN')}
-				<span class="text-sm font-bold text-success-fg">hoạt động</span>
+				<span class="text-sm font-bold text-brand-yellow-text">hoạt động</span>
 			</p>
 			<div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
 				<span class="rounded-full bg-bg-yellow-soft px-2 py-0.5 text-text-on-yellow">

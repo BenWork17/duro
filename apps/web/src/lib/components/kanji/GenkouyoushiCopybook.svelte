@@ -12,6 +12,7 @@
 		Lock,
 		Maximize2,
 		Palette,
+		PenTool,
 		Printer,
 		RotateCcw,
 		Sparkles,
@@ -328,8 +329,8 @@
 
 	function strokeTemplateColor(stroke: KanjiStrokeVector): string {
 		if (!colorByPart) return '#78716C';
-		if (stroke.partGroup === 'radical') return '#B47B00'; // Bộ thủ chính
-		if (stroke.partGroup === 'phonetic') return '#075985'; // Thanh phù gợi âm
+		if (stroke.partGroup === 'radical') return '#B47B00'; // Bộ thủ chính (Vàng hổ phách)
+		if (stroke.partGroup === 'phonetic') return '#9A3412'; // Thanh phù gợi âm (Chu sa ấm)
 		return '#44403C';
 	}
 
@@ -739,15 +740,24 @@
 	function fsrsGradeLabel(grade: number | null): { text: string; classes: string } {
 		switch (grade) {
 			case 4:
-				return { text: 'FSRS: Easy (Khắc sâu xuất sắc)', classes: 'bg-success-bg text-success-fg' };
+				return {
+					text: 'FSRS: Easy (Khắc sâu xuất sắc)',
+					classes: 'border border-brand-yellow bg-brand-yellow text-text-on-yellow'
+				};
 			case 3:
-				return { text: 'FSRS: Good (Nhớ vững)', classes: 'bg-success-bg text-success-fg' };
+				return {
+					text: 'FSRS: Good (Nhớ vững)',
+					classes: 'border border-brand-yellow/70 bg-bg-yellow-tint text-text-on-yellow'
+				};
 			case 2:
-				return { text: 'FSRS: Hard (Cần ôn sớm)', classes: 'bg-warning-bg text-warning-fg' };
+				return {
+					text: 'FSRS: Hard (Cần ôn sớm)',
+					classes: 'border border-border-strong bg-bg-surface text-text-primary'
+				};
 			case 1:
 				return { text: 'FSRS: Again (Ưu tiên tập chép lại)', classes: 'bg-error-bg text-error-fg' };
 			default:
-				return { text: 'Đã lưu tiến độ', classes: 'bg-bg-yellow-soft text-text-on-yellow' };
+				return { text: 'Đã lưu tiến độ', classes: 'bg-bg-yellow-tint text-text-on-yellow' };
 		}
 	}
 </script>
@@ -852,7 +862,7 @@
 				{#each [
 					{ id: 'ta' as const, label: '田 Điền' },
 					{ id: 'kome' as const, label: '米 Mễ' },
-					{ id: 'blank' as const, label: '□ Trơn' }
+					{ id: 'blank' as const, label: 'Ô trơn' }
 				] as g (g.id)}
 					<button
 						type="button"
@@ -874,9 +884,9 @@
 				class="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors {colorByPart
 					? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 					: 'border-border-default bg-bg-subtle text-text-secondary hover:text-text-primary'}"
-				title="Tô màu phân tách Bộ thủ (#B47B00) và Thanh phù (#075985)"
+				title="Tô màu phân tách Bộ thủ (#B47B00) và Thanh phù (#9A3412)"
 			>
-				<Palette class="h-3.5 w-3.5" />
+				<Palette class="h-3.5 w-3.5" strokeWidth={1.8} />
 				Bộ thủ & Thanh phù
 			</button>
 
@@ -892,10 +902,10 @@
 				title="Chuyển giữa Khung viết phóng đại và Viết trực tiếp lên hàng ô lớn (iPad/Tablet)"
 			>
 				{#if layoutMode === 'magnified'}
-					<Grid2x2 class="h-3.5 w-3.5" />
+					<Grid2x2 class="h-3.5 w-3.5" strokeWidth={1.8} />
 					Viết trực tiếp ô lớn (iPad)
 				{:else}
-					<Maximize2 class="h-3.5 w-3.5" />
+					<Maximize2 class="h-3.5 w-3.5" strokeWidth={1.8} />
 					Khung phóng đại chuẩn
 				{/if}
 			</button>
@@ -906,7 +916,7 @@
 					onclick={onOpenPrintModal}
 					class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-yellow px-3 py-1.5 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
 				>
-					<Printer class="h-3.5 w-3.5" />
+					<Printer class="h-3.5 w-3.5" strokeWidth={1.8} />
 					Xuất PDF A4
 				</button>
 			{/if}
@@ -965,15 +975,16 @@
 						</span>
 						{#if profile.phoneticComponent && !memoryCurtainActive}
 							<span>
-								<strong class="text-[#075985]">Thanh phù:</strong>
+								<strong class="text-[#9A3412]">Thanh phù:</strong>
 								<span class="font-jp font-semibold">{profile.phoneticComponent}</span>
 							</span>
 						{/if}
 					</div>
 
 					{#if profile.mnemonicVi && !memoryCurtainActive}
-						<p class="text-xs text-text-muted">
-							💡 {profile.mnemonicVi}
+						<p class="inline-flex items-start gap-1.5 text-xs text-text-muted">
+							<Lightbulb class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
+							<span>{profile.mnemonicVi}</span>
 						</p>
 					{/if}
 				</div>
@@ -990,7 +1001,7 @@
 					}}
 					class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow"
 				>
-					<Volume2 class="h-4 w-4 text-brand-yellow-text" />
+					<Volume2 class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} />
 					Nghe phát âm
 				</button>
 
@@ -999,7 +1010,7 @@
 					onclick={openAiMnemonicHelper}
 					class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 				>
-					<Sparkles class="h-4 w-4" />
+					<Sparkles class="h-4 w-4" strokeWidth={1.8} />
 					Hỏi Duro AI chiết tự
 				</button>
 			</div>
@@ -1011,15 +1022,16 @@
 				class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-4 py-3"
 			>
 				<div>
-					<div class="flex items-center gap-2">
+					<div class="flex flex-wrap items-center gap-2">
 						<span
 							class="rounded-full bg-brand-yellow px-2 py-0.5 text-[10px] font-extrabold text-text-on-yellow uppercase"
 						>
 							Giai đoạn 3 · Đề bài Ô {activeCell.index + 1}
 							{activeCell.isBonusBlindCell ? '(Ô bù)' : ''}
 						</span>
-						<span class="text-xs font-semibold text-text-on-yellow">
-							🔒 Rèm che Trí nhớ đang bật — Hãy nhớ lại chữ 「{profile.sinoVietnamese}」 để điền vào từ ghép:
+						<span class="inline-flex items-center gap-1 text-xs font-semibold text-text-on-yellow">
+							<Lock class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
+							Rèm che Trí nhớ đang bật — Hãy nhớ lại chữ 「{profile.sinoVietnamese}」 để điền vào từ ghép:
 						</span>
 					</div>
 					<p class="mt-1.5 font-jp text-lg font-bold text-text-on-yellow">
@@ -1044,8 +1056,8 @@
 					disabled={peekFullGhost || strokes.length === 0}
 					class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow-text/40 bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary transition-colors hover:bg-bg-yellow-soft disabled:cursor-not-allowed disabled:opacity-60"
 				>
-					<Eye class="h-3.5 w-3.5 text-brand-yellow-text" />
-					👁 Xem thoáng mẫu 1.5s (+1 ô mù)
+					<Eye class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+					Xem thoáng mẫu 1.5s (+1 ô mù)
 				</button>
 			</div>
 		{/if}
@@ -1106,7 +1118,7 @@
 								onclick={completeZenInfiniteSession}
 								class="ml-1 flex cursor-pointer items-center gap-1 rounded-lg bg-text-primary px-2.5 py-1 text-[11px] font-bold text-bg-canvas transition-opacity hover:opacity-90"
 							>
-								<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow" />
+								<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow" strokeWidth={1.8} />
 								Hoàn tất phiên Zen ({completedCellsCount} ô)
 							</button>
 						{/if}
@@ -1120,9 +1132,9 @@
 						<span class="inline-block h-2.5 w-2.5 rounded-full bg-[#B47B00]"></span>
 						Bộ thủ (#B47B00)
 					</span>
-					<span class="flex items-center gap-1 text-[#075985]">
-						<span class="inline-block h-2.5 w-2.5 rounded-full bg-[#075985]"></span>
-						Thanh phù (#075985)
+					<span class="flex items-center gap-1 text-[#9A3412]">
+						<span class="inline-block h-2.5 w-2.5 rounded-full bg-[#9A3412]"></span>
+						Thanh phù (#9A3412)
 					</span>
 				</div>
 			{/if}
@@ -1133,7 +1145,7 @@
 				role="status"
 				class="flex items-start gap-3 rounded-xl border border-brand-yellow/60 bg-bg-yellow-tint p-4 text-xs text-text-primary"
 			>
-				<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" />
+				<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
 				<div>
 					<p class="font-bold">
 						Chữ 「{profile.char}」 hiện chưa có dữ liệu vector nét viết KanjiVG ngoại tuyến.
@@ -1224,9 +1236,9 @@
 								class="absolute inset-0 flex flex-col items-center justify-center bg-bg-subtle/92 backdrop-blur-xs"
 								title="Rèm che Trí nhớ đang ẩn chữ đã viết để chống liếc chép vẹt"
 							>
-								<Lock class="h-4 w-4 text-brand-yellow-text" />
+								<Lock class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} />
 								<span class="mt-0.5 text-[9px] font-extrabold text-text-primary">
-									Ô {cell.index + 1} ✓
+									Ô {cell.index + 1}
 								</span>
 							</div>
 						{/if}
@@ -1362,7 +1374,7 @@
 									disabled: isRowCompleted || strokes.length === 0 || currentStrokeIdx >= strokes.length,
 									onStrokeGraded: handleStrokeGraded
 								}}
-								class="absolute inset-0 h-full w-full cursor-crosshair touch-none select-none"
+								class="absolute inset-0 h-full w-full cursor-crosshair bg-transparent touch-none select-none"
 								aria-label="Khung tập viết chữ Hán phóng đại Ô {activeCell.index + 1}"
 							></canvas>
 						</div>
@@ -1423,7 +1435,7 @@
 									disabled={currentStrokeIdx === 0}
 									class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
 								>
-									<Undo2 class="h-3.5 w-3.5" />
+									<Undo2 class="h-3.5 w-3.5" strokeWidth={1.8} />
 									Hoàn tác nét
 								</button>
 
@@ -1433,7 +1445,7 @@
 									disabled={currentStrokeIdx === 0}
 									class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
 								>
-									<Eraser class="h-3.5 w-3.5" />
+									<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} />
 									Xóa ô này
 								</button>
 
@@ -1444,10 +1456,10 @@
 									class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow disabled:cursor-not-allowed disabled:opacity-60"
 								>
 									{#if activeCell.stage === 3}
-										<Eye class="h-3.5 w-3.5" />
+										<Eye class="h-3.5 w-3.5" strokeWidth={1.8} />
 										Xem thoáng mẫu 1.5s (+1 ô mù)
 									{:else}
-										<Lightbulb class="h-3.5 w-3.5" />
+										<Lightbulb class="h-3.5 w-3.5" strokeWidth={1.8} />
 										Gợi ý nét #{currentStrokeIdx + 1}
 									{/if}
 								</button>
@@ -1459,10 +1471,10 @@
 									title="Tự động đọc vang âm On/Kun hoặc từ ghép khi viết xong mỗi ô"
 								>
 									{#if autoSpeakOnCellDone}
-										<Volume2 class="h-3.5 w-3.5 text-success-fg" />
+										<Volume2 class="h-3.5 w-3.5 text-success-fg" strokeWidth={1.8} />
 										Tự đọc khi xong ô: Bật
 									{:else}
-										<VolumeX class="h-3.5 w-3.5 text-text-muted" />
+										<VolumeX class="h-3.5 w-3.5 text-text-muted" strokeWidth={1.8} />
 										Tự đọc: Tắt
 									{/if}
 								</button>
@@ -1473,7 +1485,7 @@
 										onclick={completeZenInfiniteSession}
 										class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-text-primary px-3 py-2 text-xs font-bold text-bg-canvas transition-opacity hover:opacity-90"
 									>
-										<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow" />
+										<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow" strokeWidth={1.8} />
 										Hoàn tất phiên Zen
 									</button>
 								{/if}
@@ -1489,7 +1501,7 @@
 									? 'border-error-fg/30 bg-error-bg text-error-fg'
 									: feedbackToast.kind === 'warn'
 										? 'border-brand-yellow bg-bg-yellow-tint text-text-on-yellow'
-										: 'border-success-fg/30 bg-success-bg text-success-fg'}"
+										: 'border-success-fg/30 bg-bg-yellow-tint text-text-on-yellow'}"
 							>
 								{feedbackToast.message}
 							</div>
@@ -1523,8 +1535,9 @@
 			<!-- MODE B: Direct-on-Grid Large Squares Mode for iPad / Tablet / Apple Pencil -->
 			<div class="sticky top-16 z-10 mb-3 space-y-2 rounded-xl border border-border-default bg-bg-subtle/95 px-3.5 py-2.5 text-xs backdrop-blur-xs">
 				<div class="flex flex-wrap items-center justify-between gap-2">
-					<span class="font-semibold text-text-primary">
-						✍️ Chế độ Viết trực tiếp lên hàng ô lớn (iPad / Stylus): Viết xong ô đang sáng vàng là đặt bút viết luôn ô kế tiếp!
+					<span class="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+						<PenTool class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
+						<span>Chế độ Viết trực tiếp lên hàng ô lớn (iPad / Stylus): Viết xong ô đang sáng vàng là đặt bút viết luôn ô kế tiếp!</span>
 					</span>
 					<div class="flex flex-wrap items-center gap-2">
 						<button
@@ -1538,33 +1551,42 @@
 							type="button"
 							onclick={undoLastStroke}
 							disabled={currentStrokeIdx === 0 || isRowCompleted}
-							class="cursor-pointer rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
+							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
 						>
-							↩ Hoàn tác
+							<Undo2 class="h-3.5 w-3.5" strokeWidth={1.8} />
+							Hoàn tác
 						</button>
 						<button
 							type="button"
 							onclick={clearCurrentCell}
 							disabled={currentStrokeIdx === 0 || isRowCompleted}
-							class="cursor-pointer rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
+							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 font-semibold text-text-primary disabled:opacity-40"
 						>
-							🧹 Xóa ô
+							<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} />
+							Xóa ô
 						</button>
 						<button
 							type="button"
 							onclick={handleHintOrPeek}
 							disabled={isRowCompleted || (activeCell?.stage === 3 && peekFullGhost)}
-							class="cursor-pointer rounded-lg bg-brand-yellow px-2.5 py-1 font-bold text-text-on-yellow disabled:opacity-40"
+							class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-yellow px-2.5 py-1 font-bold text-text-on-yellow disabled:opacity-40"
 						>
-							💡 {activeCell?.stage === 3 ? 'Mẫu 1.5s (+1 ô)' : 'Gợi ý'}
+							{#if activeCell?.stage === 3}
+								<Eye class="h-3.5 w-3.5" strokeWidth={1.8} />
+								Mẫu 1.5s (+1 ô)
+							{:else}
+								<Lightbulb class="h-3.5 w-3.5" strokeWidth={1.8} />
+								Gợi ý
+							{/if}
 						</button>
 						{#if cellCountMode === 'infinite' && !isRowCompleted && completedCellsCount >= 1}
 							<button
 								type="button"
 								onclick={completeZenInfiniteSession}
-								class="cursor-pointer rounded-lg bg-text-primary px-2.5 py-1 font-bold text-bg-canvas"
+								class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-text-primary px-2.5 py-1 font-bold text-bg-canvas"
 							>
-								✓ Hoàn tất phiên Zen
+								<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow" strokeWidth={1.8} />
+								Hoàn tất phiên Zen
 							</button>
 						{/if}
 					</div>
@@ -1572,8 +1594,9 @@
 
 				{#if memoryCurtainActive && activeCell?.clozePrompt}
 					<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-yellow bg-bg-yellow-tint px-3 py-1.5 text-text-on-yellow">
-						<p class="font-jp text-xs font-bold">
-							🔒 Ô {activeCell.index + 1}{activeCell.isBonusBlindCell ? '+' : ''}:
+						<p class="inline-flex flex-wrap items-center gap-1 font-jp text-xs font-bold">
+							<Lock class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} />
+							<span>Ô {activeCell.index + 1}{activeCell.isBonusBlindCell ? '+' : ''}:</span>
 							<span class="text-sm">{activeCell.clozePrompt.clozeDisplay}</span>
 							{#if activeCell.clozePrompt.readingHiragana}
 								<span class="ml-1 font-medium">— {activeCell.clozePrompt.readingHiragana}</span>
@@ -1710,7 +1733,7 @@
 									disabled: isRowCompleted || strokes.length === 0 || currentStrokeIdx >= strokes.length,
 									onStrokeGraded: handleStrokeGraded
 								}}
-								class="absolute inset-0 h-full w-full cursor-crosshair touch-none select-none"
+								class="absolute inset-0 h-full w-full cursor-crosshair bg-transparent touch-none select-none"
 								aria-label="Ô tập viết trực tiếp số {cell.index + 1}"
 							></canvas>
 						{/if}
@@ -1719,8 +1742,8 @@
 							<div
 								class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-bg-subtle/92 backdrop-blur-xs"
 							>
-								<Lock class="h-5 w-5 text-brand-yellow-text" />
-								<span class="mt-1 text-xs font-bold text-text-primary">Ô {cell.index + 1} ✓</span>
+								<Lock class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} />
+								<span class="mt-1 text-xs font-bold text-text-primary">Ô {cell.index + 1}</span>
 							</div>
 						{/if}
 
@@ -1752,7 +1775,7 @@
 						? 'bg-error-bg text-error-fg'
 						: feedbackToast.kind === 'warn'
 							? 'bg-bg-yellow-tint text-text-on-yellow'
-							: 'bg-success-bg text-success-fg'}"
+							: 'bg-bg-yellow-tint text-text-on-yellow'}"
 				>
 					{feedbackToast.message}
 				</div>
@@ -1770,7 +1793,7 @@
 						<span
 							class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-yellow text-text-on-yellow"
 						>
-							<Award class="h-6 w-6" />
+							<Award class="h-6 w-6" strokeWidth={1.8} />
 						</span>
 						<div>
 							<div class="flex flex-wrap items-center gap-2">
@@ -1794,7 +1817,7 @@
 							onclick={() => resetCopybook(profile, cellCountMode)}
 							class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-text-primary/20 bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary transition-colors hover:bg-bg-canvas"
 						>
-							<RotateCcw class="h-3.5 w-3.5" />
+							<RotateCcw class="h-3.5 w-3.5" strokeWidth={1.8} />
 							Chép lại chữ này
 						</button>
 
@@ -1804,9 +1827,9 @@
 								onclick={onNextKanji}
 								class="flex cursor-pointer items-center gap-1.5 rounded-xl bg-text-primary px-4 py-2 text-xs font-bold text-bg-canvas transition-opacity hover:opacity-90"
 							>
-								<CheckCircle2 class="h-3.5 w-3.5" />
+								<CheckCircle2 class="h-3.5 w-3.5" strokeWidth={1.8} />
 								Sang chữ tiếp theo
-								<ArrowRight class="h-3.5 w-3.5" />
+								<ArrowRight class="h-3.5 w-3.5" strokeWidth={1.8} />
 							</button>
 						{/if}
 					</div>

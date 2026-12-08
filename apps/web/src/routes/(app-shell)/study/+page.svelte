@@ -10,6 +10,8 @@
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { MasteryVisualState } from '$types/contracts';
 	import {
+		Award,
+		BookOpen,
 		Bot,
 		CalendarOff,
 		CheckCircle2,
@@ -18,9 +20,12 @@
 		HeartPulse,
 		Layers,
 		LifeBuoy,
+		Lock,
 		PenTool,
 		Play,
+		Snowflake,
 		Sparkles,
+		Sprout,
 		Volume2
 	} from '@lucide/svelte';
 
@@ -82,6 +87,65 @@
 		'mastered',
 		'unseen'
 	];
+
+	const masteryVisualSpec: Record<
+		MasteryVisualState,
+		{
+			icon: typeof Flame;
+			filledBars: 0 | 1 | 2 | 3 | 4;
+			badgeLabel: string;
+			badgeClass: string;
+			labelClass: string;
+			activeBarClass: string;
+			emptyBarClass: string;
+		}
+	> = {
+		unseen: {
+			icon: BookOpen,
+			filledBars: 0,
+			badgeLabel: '0/4',
+			badgeClass: 'border border-border-default bg-bg-subtle text-text-secondary',
+			labelClass: 'text-text-secondary',
+			activeBarClass: 'bg-brand-yellow',
+			emptyBarClass: 'bg-border-default'
+		},
+		learning: {
+			icon: Sprout,
+			filledBars: 1,
+			badgeLabel: '1/4',
+			badgeClass: 'border border-[#E5D3A3] bg-[#FAF5E6] text-text-primary',
+			labelClass: 'text-text-primary',
+			activeBarClass: 'bg-brand-yellow',
+			emptyBarClass: 'bg-border-default'
+		},
+		memorizing: {
+			icon: Sparkles,
+			filledBars: 2,
+			badgeLabel: '2/4',
+			badgeClass: 'border border-[#F2CF6B] bg-bg-yellow-soft text-text-on-yellow',
+			labelClass: 'text-text-primary',
+			activeBarClass: 'bg-brand-yellow',
+			emptyBarClass: 'bg-[#E5D3A3]'
+		},
+		fading_due: {
+			icon: Flame,
+			filledBars: 3,
+			badgeLabel: 'Ưu tiên',
+			badgeClass: 'bg-[#FDE68A] text-brand-yellow-text',
+			labelClass: 'text-brand-yellow-text',
+			activeBarClass: 'bg-[#D97706]',
+			emptyBarClass: 'bg-[#F2CF6B]'
+		},
+		mastered: {
+			icon: Award,
+			filledBars: 4,
+			badgeLabel: '4/4',
+			badgeClass: 'bg-brand-yellow text-text-on-yellow',
+			labelClass: 'text-text-primary',
+			activeBarClass: 'bg-[#C28800]',
+			emptyBarClass: 'bg-[#F2CF6B]'
+		}
+	};
 </script>
 
 <svelte:head>
@@ -115,14 +179,19 @@
 			<section class="rounded-2xl border border-brand-yellow bg-bg-yellow-soft p-5 text-text-on-yellow shadow-card">
 				<div class="flex flex-wrap items-center justify-between gap-4">
 					<div class="flex items-start gap-3">
-						<CalendarOff class="mt-0.5 h-6 w-6 shrink-0 text-text-on-yellow" />
+						<CalendarOff class="mt-0.5 h-6 w-6 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<div>
-							<h2 class="text-base font-bold text-text-on-yellow">
-								❄️ Đang bật Đóng băng Kỳ nghỉ ({snap.settings.vacationFreeze.plannedDays} ngày)
+							<h2 class="inline-flex items-center gap-2 text-base font-bold text-text-on-yellow">
+								<Snowflake class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>Đang bật Đóng băng Kỳ nghỉ ({snap.settings.vacationFreeze.plannedDays} ngày)</span>
 							</h2>
 							<p class="mt-1 text-xs text-text-primary sm:text-sm">
-								Chuỗi <strong>🔥 {snap.settings.streakDays} ngày Streak</strong> đang được bảo toàn.
-								Khi bạn bấm mở lại, toàn bộ lịch FSRS sẽ tịnh tiến êm ái không gây dồn bài!
+								Chuỗi
+								<strong class="inline-flex items-center gap-1 align-baseline">
+									<Flame class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+									<span>{snap.settings.streakDays} ngày Streak</span>
+								</strong>
+								đang được bảo toàn. Khi bạn bấm mở lại, toàn bộ lịch FSRS sẽ tịnh tiến êm ái không gây dồn bài!
 							</p>
 						</div>
 					</div>
@@ -139,10 +208,10 @@
 		{/if}
 
 		{#if dailyPlan.overdueBacklogCount >= 10 && !snap.settings.vacationFreeze.isActive}
-			<section class="rounded-2xl border border-warning-fg/30 bg-warning-bg p-4 text-warning-fg">
+			<section class="rounded-2xl border border-brand-yellow bg-bg-yellow-tint p-4 text-text-primary">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex items-center gap-2.5">
-						<LifeBuoy class="h-5 w-5 shrink-0" />
+						<LifeBuoy class="h-5 w-5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<p class="text-xs font-semibold sm:text-sm">
 							Bạn có <strong>{dailyPlan.overdueBacklogCount} mục đang chờ ôn</strong>. Đừng lo —
 							Phễu Giải cứu Bài tồn đọng sẽ san tải theo xác suất nhớ R(t) để bạn không bị ngợp!
@@ -168,11 +237,12 @@
 						<span
 							class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 						>
-							<Flame class="h-3.5 w-3.5" />
+							<Flame class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							Khẩu phần Vàng 70 / 20 / 10 · Giảm 30% lượt ôn thừa nhờ FSRS v5
 						</span>
-						<span class="rounded-full bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-secondary">
-							🔥 Streak {snap.settings.streakDays} ngày
+						<span class="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-secondary">
+							<Flame class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							Streak {snap.settings.streakDays} ngày
 						</span>
 					</div>
 
@@ -190,19 +260,22 @@
 
 					<div class="flex flex-wrap gap-2 pt-1">
 						<span
-							class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow/60 bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-text-on-yellow"
+							class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-text-on-yellow"
 						>
-							🔥 {dailyPlan.quotaBreakdown.dueCount} Sắp quên (70%)
+							<Flame class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							{dailyPlan.quotaBreakdown.dueCount} Sắp quên (70%)
 						</span>
 						<span
-							class="inline-flex items-center gap-1.5 rounded-xl border border-warning-fg/25 bg-warning-bg px-3 py-1.5 text-xs font-bold text-warning-fg"
+							class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-yellow-tint px-3 py-1.5 text-xs font-bold text-text-on-yellow"
 						>
-							👻 {dailyPlan.quotaBreakdown.ghostLeechCount} Ghost & Leech (20%)
+							<Ghost class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							{dailyPlan.quotaBreakdown.ghostLeechCount} Ghost & Leech (20%)
 						</span>
 						<span
-							class="inline-flex items-center gap-1.5 rounded-xl border border-success-fg/25 bg-success-bg px-3 py-1.5 text-xs font-bold text-success-fg"
+							class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-1.5 text-xs font-bold text-text-primary"
 						>
-							🌱 {dailyPlan.quotaBreakdown.newGraphCount} Từ mới cùng họ chữ (10%)
+							<Sprout class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							{dailyPlan.quotaBreakdown.newGraphCount} Từ mới cùng họ chữ (10%)
 						</span>
 					</div>
 				</div>
@@ -214,13 +287,13 @@
 							onclick={() => start15MinSession()}
 							class="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-yellow px-6 py-3.5 text-base font-bold text-text-on-yellow shadow-xs transition hover:bg-brand-yellow-hover"
 						>
-							<Play class="h-5 w-5 fill-current text-text-on-yellow" />
+							<Play class="h-5 w-5 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 							Bắt đầu Ôn ngay · {dailyPlan.totalItems} mục
 						</button>
 					{:else if !snap.settings.vacationFreeze.isActive}
-						<div class="flex items-center gap-2 rounded-2xl bg-success-bg px-5 py-3 text-sm font-bold text-success-fg">
-							<CheckCircle2 class="h-5 w-5" />
-							Hàng đợi hôm nay đã xanh sạch 100%!
+						<div class="flex items-center gap-2 rounded-2xl border border-brand-yellow bg-bg-yellow-tint px-5 py-3 text-sm font-bold text-text-on-yellow">
+							<CheckCircle2 class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							Hàng đợi hôm nay đã hoàn tất 100%!
 						</div>
 					{/if}
 
@@ -247,13 +320,36 @@
 		<section class="grid grid-cols-2 gap-3 sm:grid-cols-5">
 			{#each masteryKeys as key (key)}
 				{@const meta = MASTERY_STATE_META[key]}
+				{@const spec = masteryVisualSpec[key]}
+				{@const StateIcon = spec.icon}
 				<a
 					href={resolve('/study/knowledge-graph')}
-					class="rounded-2xl border p-3.5 transition hover:shadow-xs {meta.cssClass}"
+					class="flex flex-col justify-between rounded-2xl border p-3.5 transition hover:shadow-xs {meta.cssClass}"
 				>
-					<div class="text-xs font-bold">{meta.labelVi}</div>
-					<div class="mt-1 text-2xl font-bold">{snap.masteryCounts[key]}</div>
-					<div class="mt-0.5 text-[11px] font-medium">thẻ trong kho</div>
+					<div class="flex items-start justify-between gap-1.5">
+						<div class="inline-flex items-center gap-1.5 text-xs font-bold {spec.labelClass}">
+							<StateIcon class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+							<span>{meta.labelVi}</span>
+						</div>
+						<span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {spec.badgeClass}">
+							{spec.badgeLabel}
+						</span>
+					</div>
+
+					<div class="mt-2">
+						<div class="text-2xl font-bold text-text-primary">{snap.masteryCounts[key]}</div>
+						<div class="mt-0.5 text-[11px] font-medium text-text-secondary">thẻ trong kho</div>
+					</div>
+
+					<div class="mt-2.5 grid grid-cols-4 gap-1" aria-hidden="true">
+						{#each [1, 2, 3, 4] as seg (seg)}
+							<span
+								class="h-1 rounded-full {seg <= spec.filledBars
+									? spec.activeBarClass
+									: spec.emptyBarClass}"
+							></span>
+						{/each}
+					</div>
 				</a>
 			{/each}
 		</section>
@@ -269,8 +365,9 @@
 						tập trung kỹ năng bạn muốn:
 					</p>
 				</div>
-				<span class="rounded-full bg-bg-yellow-tint px-3 py-1 text-xs font-bold text-text-on-yellow">
-					🔒 Khóa nút Easy nếu &gt; 12s hoặc mở gợi ý
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-tint px-3 py-1 text-xs font-bold text-text-on-yellow">
+					<Lock class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					Khóa nút Easy nếu &gt; 12s hoặc mở gợi ý
 				</span>
 			</div>
 
@@ -296,7 +393,7 @@
 								<span
 									class="flex h-8 w-8 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow"
 								>
-									<IconComp class="h-4 w-4" />
+									<IconComp class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 								</span>
 								<span class="text-xs font-bold text-text-primary">{meta.badgeVi}</span>
 							</div>
@@ -314,7 +411,7 @@
 			<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-2">
-						<Ghost class="h-5 w-5 text-text-primary" />
+						<Ghost class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<h3 class="text-base font-bold text-text-primary">
 							Bóng ma Lỗi sai Song song ({snap.activeGhosts.length}/{MAX_ACTIVE_GHOSTS})
 						</h3>
@@ -361,7 +458,7 @@
 			<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card">
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-2">
-						<HeartPulse class="h-5 w-5 text-warning-fg" />
+						<HeartPulse class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<h3 class="text-base font-bold text-text-primary">
 							Phòng Đặc trị Từ hay quên ({leechCount} mục Leech ≥ 3 lần sai)
 						</h3>
@@ -382,12 +479,12 @@
 					{#each snap.errors.filter((e) => e.isLeech).slice(0, 3) as err (err.id)}
 						<a
 							href={resolve('/study/leech-clinic')}
-							class="flex items-center justify-between gap-2 rounded-xl border border-warning-fg/25 bg-warning-bg/50 p-3 transition hover:bg-warning-bg"
+							class="flex items-center justify-between gap-2 rounded-xl border border-border-strong bg-bg-canvas p-3 transition hover:border-brand-yellow hover:bg-bg-yellow-tint"
 						>
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
 									<span class="font-jp text-sm font-bold text-text-primary">{err.headword}</span>
-									<span class="text-xs font-semibold text-warning-fg">
+									<span class="rounded-md bg-bg-yellow-soft px-2 py-0.5 text-xs font-semibold text-brand-yellow-text">
 										Sai {err.occurrenceCount} lần
 									</span>
 								</div>

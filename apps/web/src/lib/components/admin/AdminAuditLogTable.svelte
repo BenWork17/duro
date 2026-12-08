@@ -51,12 +51,12 @@
 			case 'user.create':
 				return {
 					labelVi: 'Tạo tài khoản',
-					classes: 'border-success-fg/25 bg-success-bg text-success-fg'
+					classes: 'border-brand-yellow/60 bg-bg-yellow-tint text-text-on-yellow'
 				};
 			case 'user.role_change':
 				return {
 					labelVi: 'Đổi vai trò',
-					classes: 'border-brand-yellow bg-bg-yellow-tint text-text-on-yellow'
+					classes: 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 				};
 			case 'user.suspend':
 				return {
@@ -67,12 +67,12 @@
 			case 'user.reactivate':
 				return {
 					labelVi: 'Mở khóa',
-					classes: 'border-success-fg/25 bg-success-bg text-success-fg'
+					classes: 'border-brand-yellow/60 bg-bg-yellow-tint text-text-on-yellow'
 				};
 			case 'user.password_reset':
 				return {
 					labelVi: 'Đặt lại mật khẩu',
-					classes: 'border-warning-fg/25 bg-warning-bg text-warning-fg'
+					classes: 'border-border-strong bg-bg-subtle text-text-primary'
 				};
 			case 'user.delete':
 				return {

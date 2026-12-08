@@ -43,14 +43,14 @@
 		</span>
 	</div>
 
-	<!-- Bộ lọc nhanh: Tất cả | Chưa làm | Xem lại 🚩 -->
+	<!-- Bộ lọc nhanh: Tất cả | Chưa làm | Xem lại -->
 	<div class="flex flex-wrap items-center gap-1.5">
 		<button
 			type="button"
 			onclick={() => (filterMode = 'all')}
 			class="rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer {filterMode ===
 			'all'
-				? 'bg-bg-yellow-soft border border-brand-yellow text-[#1C1917]'
+				? 'bg-bg-yellow-soft border border-brand-yellow text-text-on-yellow'
 				: 'bg-bg-subtle text-text-secondary hover:text-text-primary'}"
 		>
 			Tất cả ({totalQuestions})
@@ -60,7 +60,7 @@
 			onclick={() => (filterMode = 'unanswered')}
 			class="rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer {filterMode ===
 			'unanswered'
-				? 'bg-bg-yellow-soft border border-brand-yellow text-[#1C1917]'
+				? 'bg-bg-yellow-soft border border-brand-yellow text-text-on-yellow'
 				: 'bg-bg-subtle text-text-secondary hover:text-text-primary'}"
 		>
 			Chưa làm ({unansweredCount})
@@ -70,10 +70,10 @@
 			onclick={() => (filterMode = 'flagged')}
 			class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer {filterMode ===
 			'flagged'
-				? 'bg-warning-bg border border-warning-fg text-warning-fg'
+				? 'bg-bg-yellow-soft border border-brand-yellow text-text-on-yellow'
 				: 'bg-bg-subtle text-text-secondary hover:text-text-primary'}"
 		>
-			<Flag class="h-3 w-3" />
+			<Flag class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 			<span>Xem lại ({flaggedIds.length})</span>
 		</button>
 	</div>
@@ -109,22 +109,22 @@
 								onclick={() => onJumpToQuestion(q.id)}
 								aria-current={isCurrent ? 'step' : undefined}
 								class="relative flex h-10 flex-col items-center justify-center rounded-xl border text-xs font-bold transition-all cursor-pointer {isCurrent
-									? 'ring-2 ring-brand-yellow bg-brand-yellow text-[#1C1917] border-brand-yellow'
+									? 'ring-2 ring-brand-yellow bg-brand-yellow text-text-on-yellow border-brand-yellow'
 									: pickedOption
-										? 'bg-bg-yellow-soft border-brand-yellow text-[#1C1917] hover:bg-brand-yellow/60'
+										? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow hover:bg-brand-yellow/60'
 										: 'bg-bg-canvas border-border-default text-text-primary hover:bg-bg-subtle'}"
 							>
 								<span>{q.number}</span>
 								{#if pickedOption}
-									<span class="text-[10px] leading-none text-[#1C1917] opacity-85">{pickedOption}</span>
+									<span class="text-[10px] leading-none text-text-on-yellow opacity-85">{pickedOption}</span>
 								{/if}
 								{#if isFlagged}
 									<span
 										title="Đã cắm cờ Xem lại"
 										aria-hidden="true"
-										class="absolute -top-1 -right-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-warning-bg border border-warning-fg text-[9px] text-warning-fg"
+										class="absolute -top-1 -right-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-bg-yellow-tint border border-brand-yellow-hover text-text-on-yellow"
 									>
-										⚑
+										<Flag class="h-2 w-2" strokeWidth={1.8} aria-hidden="true" />
 									</span>
 								{/if}
 								<span class="sr-only"
@@ -155,7 +155,7 @@
 			Chưa chọn
 		</span>
 		<span class="inline-flex items-center gap-1.5">
-			<span class="h-3 w-3 rounded bg-warning-bg border border-warning-fg"></span>
+			<span class="h-3 w-3 rounded bg-bg-yellow-tint border border-brand-yellow-hover"></span>
 			Cắm cờ Xem lại
 		</span>
 	</div>
@@ -163,13 +163,13 @@
 	<button
 		type="button"
 		onclick={onRequestSubmit}
-		class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover transition-colors cursor-pointer"
+		class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover transition-colors cursor-pointer"
 	>
 		{#if unansweredCount === 0}
-			<CheckCircle2 class="h-4 w-4 text-[#1C1917]" />
+			<CheckCircle2 class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 			<span>Hoàn tất & Nộp bài ngay</span>
 		{:else}
-			<Send class="h-4 w-4 text-[#1C1917]" />
+			<Send class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 			<span>Nộp bài chấm điểm</span>
 		{/if}
 	</button>

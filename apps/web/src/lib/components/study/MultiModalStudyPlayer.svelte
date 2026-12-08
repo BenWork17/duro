@@ -26,17 +26,25 @@
 	import {
 		ArrowRight,
 		Bot,
+		Brain,
 		CheckCircle2,
 		Clock,
 		Eye,
+		FileText,
+		Flame,
+		Gauge,
 		Ghost,
+		Headphones,
 		Keyboard,
+		Languages,
 		Lightbulb,
 		Lock,
 		PenTool,
 		RotateCcw,
+		Scale,
 		SlidersHorizontal,
 		Sparkles,
+		Sprout,
 		Volume2,
 		VolumeX,
 		XCircle
@@ -421,7 +429,7 @@
 			});
 			if (ghostRes?.status === 'slain') {
 				slainGhostsInSession += 1;
-				copybookDoneMessageVi = `👻 Đã tiêu diệt Bóng ma bằng ${resolvedCells} ô Kanji mù (${avgAccuracy}%)!`;
+				copybookDoneMessageVi = `Đã tiêu diệt Bóng ma bằng ${resolvedCells} ô Kanji mù (${avgAccuracy}%)!`;
 			} else {
 				copybookDoneMessageVi = `Đã chấm Bóng ma qua ${resolvedCells} ô Kanji mù (${avgAccuracy}%, ${copyHintsUsed} gợi ý) → Chuỗi ${ghostRes?.consecutiveCorrect ?? 0}/3`;
 			}
@@ -538,7 +546,7 @@
 			<div
 				class="flex h-14 w-14 items-center justify-center rounded-2xl bg-bg-yellow-soft text-text-on-yellow"
 			>
-				<CheckCircle2 class="h-8 w-8 text-text-on-yellow" />
+				<CheckCircle2 class="h-8 w-8 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			</div>
 			<span
 				class="mt-3 rounded-full bg-bg-yellow-tint px-3 py-1 text-xs font-bold text-text-on-yellow"
@@ -554,7 +562,11 @@
 					{completedCount > 0 ? Math.round((correctCount / completedCount) * 100) : 100}%
 				</strong>
 				{#if slainGhostsInSession > 0}
-					· Đã tiêu diệt dứt điểm <strong>👻 {slainGhostsInSession} Bóng ma lỗi sai</strong>!
+					· Đã tiêu diệt dứt điểm
+					<strong class="inline-flex items-center gap-1 align-baseline text-text-primary">
+						<Ghost class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>{slainGhostsInSession} Bóng ma lỗi sai</span>
+					</strong>!
 				{/if}
 			</p>
 
@@ -565,7 +577,7 @@
 				</div>
 				<div class="rounded-xl border border-border-default bg-bg-canvas p-3">
 					<div class="text-xs text-text-muted">Chính xác</div>
-					<div class="mt-0.5 text-xl font-bold text-success-fg">{correctCount}/{completedCount}</div>
+					<div class="mt-0.5 text-xl font-bold text-brand-yellow-text">{correctCount}/{completedCount}</div>
 				</div>
 				<div class="rounded-xl border border-border-default bg-bg-canvas p-3">
 					<div class="text-xs text-text-muted">Độ bền mục tiêu</div>
@@ -580,7 +592,7 @@
 				<a href="{resolve('/ai-sensei')}?tab=srs&cards={encodeURIComponent(sessionAiCardsParam)}"
 					class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-5 py-2.5 text-sm font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover"
 				>
-					<Bot class="h-4 w-4 text-text-on-yellow" />
+					<Bot class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					Bậc 6: Hội thoại vận dụng từ vừa ôn với Duro AI Sensei
 				</a>
 				{#if onExitSession}
@@ -612,15 +624,16 @@
 
 				{#if currentItem.bucketRole === 'due_70'}
 					<span
-						class="rounded-full bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-semibold text-text-on-yellow"
+						class="inline-flex items-center gap-1 rounded-full border border-brand-yellow/60 bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-semibold text-text-on-yellow"
 					>
-						🔥 70% Sắp quên · R ≈ {currentItem.retrievabilityPct}%
+						<Flame class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>70% Sắp quên · R ≈ {currentItem.retrievabilityPct}%</span>
 					</span>
 				{:else if currentItem.bucketRole === 'ghost_leech_20'}
 					<span
-						class="inline-flex items-center gap-1 rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-semibold text-warning-fg"
+						class="inline-flex items-center gap-1 rounded-full border border-border-strong bg-bg-yellow-tint px-2.5 py-0.5 text-xs font-semibold text-text-on-yellow"
 					>
-						<Ghost class="h-3.5 w-3.5" />
+						<Ghost class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						{#if currentItem.ghost}
 							20% Bóng ma Cấp {currentItem.ghost.ghostStage} · Chuỗi {currentItem.ghost.consecutiveCorrect}/3
 						{:else}
@@ -629,9 +642,10 @@
 					</span>
 				{:else}
 					<span
-						class="rounded-full bg-success-bg px-2.5 py-0.5 text-xs font-semibold text-success-fg"
+						class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-primary"
 					>
-						🌱 10% Mới · Cùng họ chữ
+						<Sprout class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>10% Mới · Cùng họ chữ</span>
 					</span>
 				{/if}
 			</div>
@@ -641,11 +655,11 @@
 				<span
 					class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold {elapsedMs >
 					12_000
-						? 'border-warning-fg/40 bg-warning-bg text-warning-fg'
+						? 'border-brand-yellow bg-bg-yellow-soft text-brand-yellow-text'
 						: 'border-border-default bg-bg-canvas text-text-secondary'}"
 					title="Hybrid Telemetry: Quá 12 giây hoặc mở gợi ý sẽ khóa nút Thuộc nằm lòng (Easy)"
 				>
-					<Clock class="h-3.5 w-3.5" />
+					<Clock class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					{(elapsedMs / 1000).toFixed(1)}s
 					{#if hintsUsedCount > 0}
 						· {hintsUsedCount} gợi ý
@@ -661,10 +675,10 @@
 					title="Tạm chuyển bài Nghe/Nói sang Điền câu khi ở nơi công cộng"
 				>
 					{#if settings.silentCommuteMode}
-						<VolumeX class="h-3.5 w-3.5" />
+						<VolumeX class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span>Tắt Nghe (15p)</span>
 					{:else}
-						<Volume2 class="h-3.5 w-3.5" />
+						<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span>Có Âm thanh</span>
 					{/if}
 				</button>
@@ -677,7 +691,7 @@
 						: 'border-border-default bg-bg-subtle text-text-secondary hover:text-text-primary'}"
 					title="Tạm đổi bài Viết tay Kanji sang Gõ chữ"
 				>
-					<Keyboard class="h-3.5 w-3.5" />
+					<Keyboard class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					<span>{settings.typingFallbackForKanji ? 'Gõ thay Viết' : 'Có Viết tay'}</span>
 				</button>
 			</div>
@@ -749,7 +763,7 @@
 							onclick={() => speakTarget(1.0)}
 							class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 						>
-							<Volume2 class="h-3.5 w-3.5" />
+							<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Nghe phát âm
 						</button>
 						<button
@@ -757,7 +771,7 @@
 							onclick={revealPedagogicalHint}
 							class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 						>
-							<Lightbulb class="h-3.5 w-3.5" />
+							<Lightbulb class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							Mở gợi ý Hán Việt
 						</button>
 						{#if currentItem.primaryKanjiChar}
@@ -766,15 +780,16 @@
 								onclick={() => switchStepManually(5)}
 								class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 							>
-								<PenTool class="h-3.5 w-3.5" />
+								<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								Chép 3 ô mù
 							</button>
 						{/if}
 					</div>
 
 					{#if hintMessageVi}
-						<p class="mt-3 rounded-xl bg-bg-yellow-tint px-3 py-2 text-xs font-medium text-text-on-yellow">
-							💡 {hintMessageVi}
+						<p class="mt-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-bg-yellow-tint px-3 py-2 text-xs font-medium text-text-on-yellow">
+							<Lightbulb class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>{hintMessageVi}</span>
 						</p>
 					{/if}
 
@@ -787,7 +802,7 @@
 								onclick={() => handleMcqSelect(opt.id, opt.isCorrect)}
 								class="flex items-start gap-3 rounded-xl border p-3.5 transition {answerEvaluated
 									? opt.isCorrect
-										? 'border-success-fg bg-success-bg text-success-fg'
+										? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 										: isPicked
 											? 'border-error-fg bg-error-bg text-error-fg'
 											: 'border-border-default bg-bg-surface opacity-65'
@@ -825,7 +840,7 @@
 								}}
 								class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 							>
-								<RotateCcw class="h-3.5 w-3.5" />
+								<RotateCcw class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								{activeModality === 'flashcard_jp_vi'
 									? 'Chiều: Nhật → Việt'
 									: 'Chiều: Việt → Nhật'}
@@ -835,7 +850,7 @@
 								onclick={() => (showFaceCustomizer = !showFaceCustomizer)}
 								class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 							>
-								<SlidersHorizontal class="h-3.5 w-3.5" />
+								<SlidersHorizontal class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								Tùy biến mặt thẻ
 							</button>
 						</div>
@@ -845,7 +860,7 @@
 							onclick={() => speakTarget(1.0)}
 							class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 						>
-							<Volume2 class="h-3.5 w-3.5" />
+							<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Nghe ja-JP
 						</button>
 					</div>
@@ -927,7 +942,7 @@
 								}}
 								class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-6 py-3 text-sm font-bold text-text-on-yellow shadow-xs transition hover:bg-brand-yellow-hover"
 							>
-								<Eye class="h-4 w-4 text-text-on-yellow" />
+								<Eye class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 								Lật xem đáp án (Phím Space)
 							</button>
 						</div>
@@ -967,15 +982,19 @@
 							{/if}
 
 							{#if currentItem.card.personalMnemonicVi}
-								<div class="mt-3 rounded-xl border border-brand-yellow/50 bg-bg-yellow-tint px-3 py-2 text-xs text-text-on-yellow">
-									<strong>📝 Mẹo nhớ cá nhân:</strong> {currentItem.card.personalMnemonicVi}
+								<div class="mt-3 flex items-start gap-2 rounded-xl border border-brand-yellow/50 bg-bg-yellow-tint px-3 py-2 text-xs text-text-on-yellow">
+									<FileText class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+									<span><strong>Mẹo nhớ cá nhân:</strong> {currentItem.card.personalMnemonicVi}</span>
 								</div>
 							{/if}
 
 							{#if currentItem.card.confusableHint}
-								<div class="mt-2.5 rounded-xl bg-warning-bg px-3 py-2 text-xs text-warning-fg">
-									<strong>⚖️ Phân biệt dễ nhầm ({currentItem.card.confusableHint.headword}):</strong>
-									{currentItem.card.confusableHint.distinctionTipVi}
+								<div class="mt-2.5 flex items-start gap-2 rounded-xl border border-border-strong bg-bg-subtle px-3 py-2 text-xs text-text-primary">
+									<Scale class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+									<span>
+										<strong>Phân biệt dễ nhầm ({currentItem.card.confusableHint.headword}):</strong>
+										{currentItem.card.confusableHint.distinctionTipVi}
+									</span>
 								</div>
 							{/if}
 						</div>
@@ -989,8 +1008,9 @@
 				<div class="rounded-2xl border border-border-default bg-bg-canvas p-5">
 					{#if activeModality === 'audio_dictation'}
 						<div class="text-center">
-							<span class="rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow">
-								🎧 Nghe giọng Nhật & Gõ lại từ nghe được (Romaji / Kana / Kanji)
+							<span class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow">
+								<Headphones class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>Nghe giọng Nhật & Gõ lại từ nghe được (Romaji / Kana / Kanji)</span>
 							</span>
 							<div class="mt-4 flex flex-wrap items-center justify-center gap-3">
 								<button
@@ -998,7 +1018,7 @@
 									onclick={() => playStudySpeech(currentItem.card.headword, 1.0)}
 									class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 								>
-									<Volume2 class="h-4 w-4" />
+									<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 									Phát tốc độ chuẩn 1.0x
 								</button>
 								<button
@@ -1009,7 +1029,8 @@
 									}}
 									class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary hover:bg-bg-yellow-tint"
 								>
-									🐢 Nghe chậm 0.75x
+									<Gauge class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+									<span>Nghe chậm 0.75x</span>
 								</button>
 							</div>
 							<p class="mt-3 text-sm text-text-secondary">
@@ -1027,7 +1048,7 @@
 									onclick={revealPedagogicalHint}
 									class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 								>
-									<Lightbulb class="h-3.5 w-3.5" />
+									<Lightbulb class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 									Gợi ý Hán Việt / Khởi âm
 								</button>
 							</div>
@@ -1041,7 +1062,10 @@
 							</div>
 
 							<div class="mt-2.5 flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-								<span>🇻🇳 {currentItem.clozeSpec.translationVi}</span>
+								<span class="inline-flex items-center gap-1.5">
+									<Languages class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+									<span>{currentItem.clozeSpec.translationVi}</span>
+								</span>
 								<span class="rounded-lg bg-bg-yellow-tint px-2.5 py-0.5 text-xs font-semibold text-text-on-yellow">
 									Gợi ý sắc thái: {currentItem.clozeSpec.nuanceHintVi}
 								</span>
@@ -1050,8 +1074,9 @@
 					{/if}
 
 					{#if hintMessageVi}
-						<p class="mt-3 rounded-xl bg-bg-yellow-tint px-3 py-2 text-xs font-medium text-text-on-yellow">
-							💡 {hintMessageVi}
+						<p class="mt-3 flex items-start gap-1.5 rounded-xl bg-bg-yellow-tint px-3 py-2 text-xs font-medium text-text-on-yellow">
+							<Lightbulb class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>{hintMessageVi}</span>
 						</p>
 					{/if}
 
@@ -1141,7 +1166,7 @@
 						<a href="/kanji-studio?kanji={encodeURIComponent(currentItem.primaryKanjiChar ?? currentItem.card.headword)}"
 							class="inline-flex items-center gap-1 font-bold text-text-primary underline decoration-brand-yellow decoration-2 underline-offset-4"
 						>
-							<PenTool class="h-3.5 w-3.5" />
+							<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Mở Vở Tập Chép Kanji Studio →
 						</a>
 					</div>
@@ -1155,7 +1180,7 @@
 								class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 							>
 								Qua thẻ tiếp theo
-								<ArrowRight class="h-4 w-4" />
+								<ArrowRight class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 							</button>
 						</div>
 					{/if}
@@ -1168,7 +1193,7 @@
 				<div class="rounded-2xl border border-border-default bg-bg-canvas p-5">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<span class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow">
-							<Bot class="h-3.5 w-3.5" />
+							<Bot class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							Bậc 6 · Vận dụng Đặt câu thực tế cùng Duro AI Sensei
 						</span>
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -1212,7 +1237,7 @@
 									)}
 								class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 							>
-								<Sparkles class="h-3.5 w-3.5" />
+								<Sparkles class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 								Nhờ Duro AI chấm độ tự nhiên 3 thanh ghi
 							</button>
 						</div>
@@ -1230,12 +1255,12 @@
 					<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 						<div class="flex items-center gap-2">
 							{#if wasObjectiveCorrect}
-								<CheckCircle2 class="h-5 w-5 text-success-fg" />
-								<span class="text-sm font-bold text-success-fg">
+								<CheckCircle2 class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span class="text-sm font-bold text-text-primary">
 									Chính xác! {currentItem.card.headword} （{currentItem.card.reading}） — {currentItem.card.meaningVi}
 								</span>
 							{:else}
-								<XCircle class="h-5 w-5 text-error-fg" />
+								<XCircle class="h-5 w-5 text-error-fg" strokeWidth={1.8} aria-hidden="true" />
 								<span class="text-sm font-bold text-error-fg">
 									Đáp án chuẩn: {currentItem.card.headword} （{currentItem.card.reading}） — {currentItem.card.meaningVi}
 								</span>
@@ -1249,17 +1274,17 @@
 									onclick={() => switchStepManually(5)}
 									class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 								>
-									<PenTool class="h-3.5 w-3.5" />
+									<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 									Quên mặt chữ? Chép 3 ô mù
 								</button>
 							{/if}
 							<button
 								type="button"
 								onclick={askAiSenseiWhy}
-								class="inline-flex items-center gap-1 rounded-lg bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
+								class="inline-flex items-center gap-1.5 rounded-lg bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
 							>
-								<Sparkles class="h-3.5 w-3.5" />
-								✨ Hỏi Duro AI vì sao dễ nhầm
+								<Sparkles class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								Hỏi Duro AI vì sao dễ nhầm
 							</button>
 						</div>
 					</div>
@@ -1267,10 +1292,13 @@
 
 				<!-- Telemetry guidance note -->
 				<div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
-					<span>🧠 <strong>Hybrid Telemetry:</strong> {telemetryEval.telemetryNoteVi}</span>
+					<span class="inline-flex items-center gap-1.5">
+						<Brain class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span><strong>Hybrid Telemetry:</strong> {telemetryEval.telemetryNoteVi}</span>
+					</span>
 					{#if easyLockStatus.locked && easyLockStatus.reasonVi}
-						<span class="inline-flex items-center gap-1 font-semibold text-warning-fg">
-							<Lock class="h-3.5 w-3.5" />
+						<span class="inline-flex items-center gap-1 font-semibold text-brand-yellow-text">
+							<Lock class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							{easyLockStatus.reasonVi}
 						</span>
 					{/if}
@@ -1288,7 +1316,10 @@
 							: 'border-border-default bg-bg-surface text-text-primary hover:border-error-fg hover:bg-error-bg/50'}"
 					>
 						<span class="text-xs font-bold">1 · Quên rồi</span>
-						<span class="mt-0.5 text-[11px] font-medium">{intervalPreview[1]} + 👻</span>
+						<span class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium">
+							<span>{intervalPreview[1]} +</span>
+							<Ghost class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+						</span>
 					</button>
 
 					<button
@@ -1297,8 +1328,8 @@
 						onclick={() => commitGradeAndAdvance(2)}
 						class="flex flex-col items-center rounded-xl border p-2.5 transition {telemetryEval.recommendedGrade ===
 						2
-							? 'border-warning-fg bg-warning-bg text-warning-fg ring-2 ring-warning-fg/30'
-							: 'border-border-default bg-bg-surface text-text-primary hover:border-warning-fg hover:bg-warning-bg/60'}"
+							? 'border-[#D97706] bg-bg-yellow-soft text-text-on-yellow ring-2 ring-brand-yellow/40'
+							: 'border-border-default bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-tint'}"
 					>
 						<span class="text-xs font-bold">2 · Nhớ mang máng</span>
 						<span class="mt-0.5 text-[11px] font-medium">{intervalPreview[2]}</span>
@@ -1325,12 +1356,12 @@
 						class="flex flex-col items-center rounded-xl border p-2.5 transition {easyLockStatus.locked
 							? 'cursor-not-allowed border-border-default bg-bg-canvas text-text-muted opacity-60'
 							: telemetryEval.recommendedGrade === 4
-								? 'border-success-fg bg-success-bg text-success-fg ring-2 ring-success-fg/30'
-								: 'border-border-default bg-bg-surface text-text-primary hover:border-success-fg hover:bg-success-bg'}"
+								? 'border-brand-yellow bg-[#FDE68A] text-text-on-yellow ring-2 ring-brand-yellow/40'
+								: 'border-border-default bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 					>
 						<span class="inline-flex items-center gap-1 text-xs font-bold">
 							{#if easyLockStatus.locked}
-								<Lock class="h-3 w-3" />
+								<Lock class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 							{/if}
 							4 · Thuộc nằm lòng
 						</span>

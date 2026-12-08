@@ -238,7 +238,7 @@
 			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-yellow bg-bg-yellow-tint px-4 py-3 text-text-on-yellow"
 		>
 			<div class="flex items-start gap-2.5">
-				<GitBranch class="mt-0.5 h-4 w-4 shrink-0 text-text-on-yellow" />
+				<GitBranch class="mt-0.5 h-4 w-4 shrink-0 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 				<div class="text-xs">
 					<p class="font-bold">
 						Đã nhận diện từ đã chia <span class="font-jp underline">{hint.surface || data.query}</span>
@@ -270,7 +270,7 @@
 					})}
 				class="inline-flex items-center gap-1 rounded-full border border-text-primary/20 bg-bg-surface px-3 py-1 text-xs font-bold text-text-on-yellow hover:bg-bg-yellow-soft"
 			>
-				<Sparkles class="h-3.5 w-3.5" />
+				<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Giải thích cách chia này
 			</button>
 		</div>
@@ -303,7 +303,7 @@
 				<span
 					class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-bg-yellow-soft text-text-on-yellow"
 				>
-					<Search class="h-5 w-5" />
+					<Search class="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
 				</span>
 				<div>
 					<h1 class="text-lg font-extrabold text-text-primary">
@@ -338,7 +338,7 @@
 					href={resolve('/translate')}
 					class="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-subtle/60 p-3 transition-colors hover:border-brand-yellow"
 				>
-					<Languages class="h-4 w-4 shrink-0 text-text-primary" />
+					<Languages class="h-4 w-4 shrink-0 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					<div class="text-xs">
 						<p class="font-bold text-text-primary">Dịch & Tách từ 5.000 chữ</p>
 						<p class="text-text-muted">Kagome v2 + Văn phong 3 lớp</p>
@@ -348,7 +348,7 @@
 					href={resolve('/kanji-studio')}
 					class="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-subtle/60 p-3 transition-colors hover:border-brand-yellow"
 				>
-					<BookText class="h-4 w-4 shrink-0 text-text-primary" />
+					<BookText class="h-4 w-4 shrink-0 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					<div class="text-xs">
 						<p class="font-bold text-text-primary">Vở chép Kanji 10 ô</p>
 						<p class="text-text-muted">Chấm nét 5 cổng & PDF A4</p>
@@ -358,7 +358,7 @@
 					href={resolve('/tools/convert-name')}
 					class="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-subtle/60 p-3 transition-colors hover:border-brand-yellow"
 				>
-					<UserCheck class="h-4 w-4 shrink-0 text-text-primary" />
+					<UserCheck class="h-4 w-4 shrink-0 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					<div class="text-xs">
 						<p class="font-bold text-text-primary">Đổi Tên sang Katakana</p>
 						<p class="text-text-muted">Chuẩn CV & Hồ sơ Nhật Bản</p>
@@ -395,7 +395,7 @@
 				</div>
 			{:else}
 				<div class="rounded-2xl border border-border-default bg-bg-surface p-6 text-center">
-					<BookOpen class="mx-auto h-8 w-8 text-text-muted" />
+					<BookOpen class="mx-auto h-8 w-8 text-text-muted" strokeWidth={1.8} aria-hidden="true" />
 					<p class="mt-2 text-sm font-bold text-text-primary">
 						Chưa tìm thấy mục từ vựng trực tiếp cho "{data.query}"
 					</p>
@@ -425,7 +425,7 @@
 								})}
 							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
 						>
-							<Sparkles class="h-3.5 w-3.5" />
+							<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Hỏi Duro AI phân tích "{data.query}"
 						</button>
 					</div>
@@ -485,7 +485,7 @@
 								})}
 							class="inline-flex items-center gap-1 rounded-full bg-brand-yellow px-3.5 py-1 text-xs font-bold text-text-on-yellow"
 						>
-							<Sparkles class="h-3.5 w-3.5" />
+							<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Nhờ Duro AI giải thích
 						</button>
 					</div>
@@ -500,7 +500,7 @@
 				</div>
 			{:else}
 				<div class="rounded-2xl border border-border-default bg-bg-surface p-6 text-center">
-					<Quote class="mx-auto h-7 w-7 text-text-muted" />
+					<Quote class="mx-auto h-7 w-7 text-text-muted" strokeWidth={1.8} aria-hidden="true" />
 					<p class="mt-2 text-sm font-bold text-text-primary">
 						Chưa có câu mẫu song ngữ khớp với "{data.query}"
 					</p>
@@ -516,7 +516,7 @@
 							})}
 						class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow"
 					>
-						<Sparkles class="h-3.5 w-3.5" />
+						<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						Nhờ Duro AI đặt 3 câu mẫu với "{data.query}"
 					</button>
 				</div>

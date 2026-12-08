@@ -59,7 +59,7 @@
 {#if railMode !== 'hidden'}
 	<aside
 		aria-label={railMode === 'profile' ? 'Hồ sơ học tập & Tiến độ FSRS' : 'Bối cảnh Hán tự & Tra cứu'}
-		class="no-print sticky top-0 hidden h-dvh w-[320px] shrink-0 overflow-y-auto border-l border-border-default bg-bg-canvas xl:block"
+		class="no-print sticky top-0 z-10 hidden h-dvh w-[320px] shrink-0 overflow-y-auto border-l border-border-default bg-bg-canvas/75 xl:block"
 	>
 		{#if railMode === 'profile'}
 			<LearningProfileRail />

@@ -13,7 +13,15 @@
 		type ParsedByodRow
 	} from '$db/csv-import-export';
 	import { SYSTEM_DEFAULT_FOLDER_ID, type SrsCard, type StudyFolder } from '$db/duro-db';
-	import { CheckCircle2, Download, FileSpreadsheet, FileUp, Upload, X } from '@lucide/svelte';
+	import {
+		CheckCircle2,
+		Download,
+		FileSpreadsheet,
+		FileUp,
+		Package,
+		Upload,
+		X
+	} from '@lucide/svelte';
 
 	interface Props {
 		open: boolean;
@@ -197,7 +205,7 @@
 					<span
 						class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 					>
-						<FileSpreadsheet class="h-3.5 w-3.5" />
+						<FileSpreadsheet class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						BYOD Open Data · Tự nhận diện cột Từ / Kana / Hán Việt / Nghĩa
 					</span>
 					<h2 class="mt-1.5 text-lg font-bold text-text-primary sm:text-xl">
@@ -210,7 +218,7 @@
 					class="rounded-xl border border-border-default bg-bg-subtle p-2 text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 					aria-label="Đóng"
 				>
-					<X class="h-4 w-4" />
+					<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			</div>
 
@@ -223,7 +231,7 @@
 						? 'bg-brand-yellow text-text-on-yellow'
 						: 'bg-bg-subtle text-text-secondary hover:text-text-primary'}"
 				>
-					<Upload class="h-3.5 w-3.5" />
+					<Upload class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Nhập từ CSV / TSV / JSON
 				</button>
 				<button
@@ -234,14 +242,14 @@
 						? 'bg-brand-yellow text-text-on-yellow'
 						: 'bg-bg-subtle text-text-secondary hover:text-text-primary'}"
 				>
-					<Download class="h-3.5 w-3.5" />
+					<Download class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Xuất CSV & Sao lưu JSON ({cardsForExport.length} thẻ)
 				</button>
 			</div>
 
 			{#if statusBanner}
-				<div class="mt-3 flex items-center gap-2 rounded-xl bg-success-bg px-4 py-2.5 text-xs font-semibold text-success-fg">
-					<CheckCircle2 class="h-4 w-4 shrink-0" />
+				<div class="mt-3 flex items-center gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-4 py-2.5 text-xs font-semibold text-text-on-yellow">
+					<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					<span>{statusBanner}</span>
 				</div>
 			{/if}
@@ -333,8 +341,9 @@
 					<div class="rounded-xl border border-border-default bg-bg-canvas p-3">
 						<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-text-primary">
 							{#if fullBackupMeta.isFullBackup}
-								<span class="rounded-lg bg-bg-yellow-soft px-2.5 py-1 text-text-on-yellow">
-									📦 Bản sao lưu Toàn vẹn FSRS: {fullBackupMeta.folderCount} sổ tay 2 tầng · {fullBackupMeta.cardCount} thẻ DSR
+								<span class="inline-flex items-center gap-1.5 rounded-lg bg-bg-yellow-soft px-2.5 py-1 text-text-on-yellow">
+									<Package class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+									<span>Bản sao lưu Toàn vẹn FSRS: {fullBackupMeta.folderCount} sổ tay 2 tầng · {fullBackupMeta.cardCount} thẻ DSR</span>
 								</span>
 							{:else}
 								<span>Xem trước nhận diện tự động ({previewRows.length} mục hợp lệ)</span>
@@ -394,7 +403,7 @@
 							onclick={handleCommitImport}
 							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-5 py-2 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover disabled:opacity-50"
 						>
-							<FileUp class="h-4 w-4" />
+							<FileUp class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 							{#if fullBackupMeta.isFullBackup}
 								Khôi phục Bản sao lưu FSRS ({fullBackupMeta.cardCount} thẻ)
 							{:else}
@@ -416,7 +425,7 @@
 							onclick={handleExportCsv}
 							class="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 						>
-							<Download class="h-4 w-4" />
+							<Download class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 							Tải xuống CSV ({cardsForExport.length} thẻ)
 						</button>
 					</div>
@@ -432,7 +441,7 @@
 							onclick={handleExportJson}
 							class="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-4 py-2 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 						>
-							<Download class="h-4 w-4" />
+							<Download class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 							Tải xuống JSON Backup
 						</button>
 					</div>

@@ -209,7 +209,7 @@
 			return 'border-border-strong bg-bg-subtle text-text-primary';
 		}
 		if (p.includes('adj') || p.includes('tính')) {
-			return 'border-success-fg/30 bg-success-bg/60 text-text-primary';
+			return 'border-brand-yellow bg-bg-yellow-soft/85 text-text-on-yellow';
 		}
 		if (p.includes('particle') || p.includes('trợ')) {
 			return 'border-border-default bg-bg-canvas text-text-secondary';
@@ -284,7 +284,7 @@
 			<span
 				class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-bg-yellow-soft text-text-on-yellow"
 			>
-				<Languages class="h-5 w-5" />
+				<Languages class="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
 			</span>
 			<div>
 				<h1 class="text-base font-extrabold text-text-primary sm:text-lg">
@@ -313,7 +313,7 @@
 				onclick={triggerDeepAiTranslate}
 				class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-2 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 			>
-				<Sparkles class="h-3.5 w-3.5" />
+				<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Dịch sâu Duro AI
 			</button>
 
@@ -322,7 +322,7 @@
 				onclick={triggerRegisterCheck}
 				class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
 			>
-				<Scale class="h-3.5 w-3.5" />
+				<Scale class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Chấm văn phong 3 lớp
 			</button>
 		</div>
@@ -375,10 +375,10 @@
 							: 'border-border-default bg-bg-subtle text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 					>
 						{#if isSpeaking}
-							<Square class="h-3.5 w-3.5 fill-current" />
+							<Square class="h-3.5 w-3.5 fill-current" strokeWidth={1.8} aria-hidden="true" />
 							Dừng đọc
 						{:else}
-							<Volume2 class="h-3.5 w-3.5" />
+							<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Đọc đoạn văn
 						{/if}
 					</button>
@@ -393,7 +393,7 @@
 						disabled={!inputText}
 						class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary disabled:opacity-40"
 					>
-						<Eraser class="h-3.5 w-3.5" />
+						<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						Xóa
 					</button>
 				</div>
@@ -499,10 +499,10 @@
 							class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-subtle px-2.5 py-1 font-semibold text-text-primary hover:border-brand-yellow"
 						>
 							{#if copied}
-								<Check class="h-3.5 w-3.5 text-success-fg" />
+								<Check class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 								Đã chép
 							{:else}
-								<Copy class="h-3.5 w-3.5" />
+								<Copy class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								Sao chép
 							{/if}
 						</button>
@@ -512,7 +512,7 @@
 							onclick={triggerDeepAiTranslate}
 							class="inline-flex items-center gap-1 rounded-lg bg-brand-yellow px-3 py-1 font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
 						>
-							<Sparkles class="h-3.5 w-3.5" />
+							<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Mổ xẻ câu & Dịch AI
 						</button>
 					</div>
@@ -579,9 +579,9 @@
 							aria-label="Lưu {key} vào Sổ tay"
 						>
 							{#if isSaved}
-								<Check class="h-3.5 w-3.5" />
+								<Check class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							{:else}
-								<Star class="h-3.5 w-3.5" />
+								<Star class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							{/if}
 						</button>
 					</div>

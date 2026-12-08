@@ -219,6 +219,32 @@ function getAdminUserEntry(page: Page, isMobile: boolean, email: string): Locato
 	return page.locator(selector);
 }
 
+async function assertZeroRawEmojiInUiControls(page: Page, screenName: string): Promise<void> {
+	const offenders = await page.evaluate(() => {
+		const emojiRegex = /\p{Extended_Pictographic}/gu;
+		const selector =
+			'button, a, [role="button"], [role="tab"], [role="switch"], span[class*="rounded-full"], div[class*="rounded-full"], [class*="badge"], [class*="pill"]';
+		const found: Array<{ tag: string; text: string }> = [];
+		for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
+			const rect = el.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			const style = window.getComputedStyle(el);
+			if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) {
+				continue;
+			}
+			const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+			if (text && emojiRegex.test(text)) {
+				found.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 80) });
+			}
+		}
+		return found;
+	});
+	expect(
+		offenders,
+		`[${screenName}] Expected 0 raw OS emojis in UI controls, found: ${JSON.stringify(offenders)}`
+	).toHaveLength(0);
+}
+
 test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin Portal E2E', () => {
 	test.setTimeout(90_000);
 
@@ -484,11 +510,13 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				await expect(
 					page.getByRole('heading', { name: /Đăng nhập tài khoản Duro/i })
 				).toBeVisible();
+				await expect(page.locator('main').getByTestId('duro-penguin-logo').first()).toBeVisible();
 				await expect(page.getByTestId('guest-merge-notice')).toContainText(/0 thẻ chờ gộp/i);
 				await expect(page.getByTestId('google-oauth-btn')).toBeVisible();
 				await expect(page.getByTestId('demo-admin-quick-card')).toBeVisible();
 				await expect(page.getByTestId('demo-admin-login-btn')).toBeVisible();
 
+				await assertZeroRawEmojiInUiControls(page, 'Auth Login /auth/login');
 				await assertWcagContrastAndNoWhiteOnYellow(
 					page,
 					isMobile ? 'Auth Login Mobile 390x844' : 'Auth Login Desktop 1440x900'
@@ -572,6 +600,7 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				const selfLockProblem = (await selfLockApiRes.json()) as { code?: string };
 				expect(selfLockProblem.code).toBe('ADMIN_SELF_LOCK_FORBIDDEN');
 
+				await assertZeroRawEmojiInUiControls(page, 'Admin Portal Overview /admin');
 				await assertWcagContrastAndNoWhiteOnYellow(
 					page,
 					isMobile ? 'Admin Portal Overview Mobile' : 'Admin Portal Overview Desktop'
@@ -616,6 +645,7 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				await expect(notebooksSection).toBeVisible();
 				await expect(notebooksSection).toContainText('Sổ tay đã đồng bộ (5)');
 
+				await assertZeroRawEmojiInUiControls(page, 'AdminUserDetailDrawer Open /admin');
 				await assertWcagContrastAndNoWhiteOnYellow(
 					page,
 					isMobile ? 'AdminUserDetailDrawer Open Mobile' : 'AdminUserDetailDrawer Open Desktop'

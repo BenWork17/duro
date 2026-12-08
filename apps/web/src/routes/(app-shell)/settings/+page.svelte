@@ -5,6 +5,7 @@
 		Cloud,
 		Eye,
 		EyeOff,
+		Flower2,
 		HardDrive,
 		KeyRound,
 		LogIn,
@@ -220,7 +221,7 @@
 	<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-3">
 			<span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-bg-yellow-soft text-text-on-yellow">
-				<Settings class="h-5 w-5" />
+				<Settings class="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
 			</span>
 			<div>
 				<h1 class="text-lg font-extrabold text-text-primary">Cài Đặt Cá Nhân Hóa Duro</h1>
@@ -231,8 +232,8 @@
 		</div>
 
 		{#if savedNotice}
-			<span class="inline-flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1 text-xs font-bold text-success-fg">
-				<CheckCircle2 class="h-3.5 w-3.5" />
+			<span class="inline-flex items-center gap-1.5 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow">
+				<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				Đã áp dụng tức thì
 			</span>
 		{/if}
@@ -245,16 +246,16 @@
 	>
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-				<User class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
+				<User class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				<h2>Tài khoản, Đồng bộ Đám mây &amp; Bảo mật</h2>
 			</div>
 
 			<span class="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-bg-subtle px-2.5 py-0.5 text-[11px] font-bold text-text-primary">
 				{#if authStore.mode === 'local_vault'}
-					<HardDrive class="h-3.5 w-3.5 text-brand-yellow-text" aria-hidden="true" />
+					<HardDrive class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					<span>Chế độ Local Browser Vault</span>
 				{:else}
-					<Cloud class="h-3.5 w-3.5 text-brand-yellow-text" aria-hidden="true" />
+					<Cloud class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					<span>Chế độ Cloud API 2 chiều</span>
 				{/if}
 			</span>
@@ -264,7 +265,7 @@
 			<p
 				role="status"
 				aria-live="polite"
-				class="rounded-xl border border-success-fg/25 bg-success-bg px-3.5 py-2 text-xs font-bold text-success-fg"
+				class="rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow"
 			>
 				{accountMessageVi}
 			</p>
@@ -547,10 +548,10 @@
 		</div>
 	</section>
 
-	<!-- 3. Display, Furigana, Han-Viet, Quick-Lookup & Kanji Copybook Grading -->
+	<!-- 3. Display, Furigana, Han-Viet, Quick-Lookup, Sakura Petals & Kanji Copybook Grading -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-			<Eye class="h-4 w-4 text-brand-yellow-text" />
+			<Eye class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<h2>Hiển thị Tiếng Nhật & Tương tác Thông minh</h2>
 		</div>
 
@@ -570,10 +571,11 @@
 						uiPrefs.toggleFurigana();
 						flashSaved();
 					}}
-					class="rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.furigana
+					class="shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.furigana
 						? 'bg-brand-yellow text-text-on-yellow'
 						: 'border border-border-strong bg-bg-subtle text-text-secondary'}"
 				>
+					<span class="sr-only">Hiển thị Furigana toàn cục: </span>
 					{uiPrefs.furigana ? 'ĐANG BẬT' : 'ĐANG TẮT'}
 				</button>
 			</div>
@@ -593,10 +595,11 @@
 						uiPrefs.toggleHanViet();
 						flashSaved();
 					}}
-					class="rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.hanViet
+					class="shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.hanViet
 						? 'bg-brand-yellow text-text-on-yellow'
 						: 'border border-border-strong bg-bg-subtle text-text-secondary'}"
 				>
+					<span class="sr-only">Hiển thị Âm Hán Việt: </span>
 					{uiPrefs.hanViet ? 'ĐANG BẬT' : 'ĐANG TẮT'}
 				</button>
 			</div>
@@ -616,10 +619,11 @@
 						uiPrefs.togglePitchAccent();
 						flashSaved();
 					}}
-					class="rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.pitchAccent
+					class="shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.pitchAccent
 						? 'bg-brand-yellow text-text-on-yellow'
 						: 'border border-border-strong bg-bg-subtle text-text-secondary'}"
 				>
+					<span class="sr-only">Biểu đồ Trọng âm Tokyo: </span>
 					{uiPrefs.pitchAccent ? 'ĐANG BẬT' : 'ĐANG TẮT'}
 				</button>
 			</div>
@@ -639,18 +643,47 @@
 						uiPrefs.toggleQuickLookup();
 						flashSaved();
 					}}
-					class="rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.quickLookup
+					class="shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.quickLookup
 						? 'bg-brand-yellow text-text-on-yellow'
 						: 'border border-border-strong bg-bg-subtle text-text-secondary'}"
 				>
+					<span class="sr-only">Bôi đen chữ Nhật để Tra nhanh: </span>
 					{uiPrefs.quickLookup ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+				</button>
+			</div>
+
+			<div class="flex items-center justify-between gap-4 py-3">
+				<div>
+					<p class="flex items-center gap-1.5 text-sm font-bold text-text-primary">
+						<Flower2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>Hiệu ứng Hoa anh đào rơi trên nền</span>
+					</p>
+					<p class="text-xs text-text-secondary">
+						Hiển thị cánh hoa anh đào rơi nhẹ nhàng trên nền trang học tập. Tắt nếu bạn muốn không gian tối giản tuyệt đối.
+					</p>
+				</div>
+				<button
+					type="button"
+					role="switch"
+					data-testid="settings-sakura-switch"
+					aria-checked={uiPrefs.sakuraEnabled}
+					onclick={() => {
+						uiPrefs.toggleSakura();
+						flashSaved();
+					}}
+					class="shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.sakuraEnabled
+						? 'bg-brand-yellow text-text-on-yellow'
+						: 'border border-border-strong bg-bg-subtle text-text-secondary'}"
+				>
+					<span class="sr-only">Hiệu ứng Hoa anh đào rơi trên nền: </span>
+					{uiPrefs.sakuraEnabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}
 				</button>
 			</div>
 
 			<div class="flex flex-wrap items-center justify-between gap-4 py-3 last:pb-0">
 				<div>
 					<p class="flex items-center gap-1.5 text-sm font-bold text-text-primary">
-						<PenTool class="h-3.5 w-3.5" />
+						<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						Chế độ chấm nét Vở tập chép Kanji 5 Cổng
 					</p>
 					<p class="text-xs text-text-secondary">
@@ -686,7 +719,7 @@
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
-				<Volume2 class="h-4 w-4 text-brand-yellow-text" />
+				<Volume2 class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				<h2>Giọng đọc & Tốc độ Phát âm Tiếng Nhật (ja-JP TTS)</h2>
 			</div>
 
@@ -696,7 +729,7 @@
 					uiPrefs.speakJapanese('こんにちは。毎日デュロで楽しく日本語を勉強しましょう！')}
 				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-1.5 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
 			>
-				<Volume2 class="h-3.5 w-3.5" />
+				<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Nghe thử tốc độ {uiPrefs.ttsRate}x
 			</button>
 		</div>

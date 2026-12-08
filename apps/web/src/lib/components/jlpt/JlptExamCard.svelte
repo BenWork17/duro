@@ -61,23 +61,23 @@
 			<!-- Trạng thái: Chưa làm / Đang làm dở / Đã nộp — Đạt / Chưa đạt -->
 			{#if status === 'in_progress' && inProg}
 				<span
-					class="inline-flex items-center gap-1 rounded-full bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-bold text-[#1C1917] border border-brand-yellow"
+					class="inline-flex items-center gap-1 rounded-full bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-bold text-text-on-yellow border border-brand-yellow"
 				>
-					<Clock class="h-3.5 w-3.5 text-[#1C1917]" />
+					<Clock class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					Đang làm dở · Còn {formatRemainingMinSec(inProg.remainingSeconds)}
 				</span>
 			{:else if status === 'passed'}
 				<span
-					class="inline-flex items-center gap-1 rounded-full bg-success-bg px-2.5 py-0.5 text-xs font-bold text-success-fg"
+					class="inline-flex items-center gap-1 rounded-full border border-brand-yellow-hover bg-brand-yellow px-2.5 py-0.5 text-xs font-bold text-text-on-yellow"
 				>
-					<CheckCircle2 class="h-3.5 w-3.5" />
+					<CheckCircle2 class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					Đã nộp — Đạt
 				</span>
 			{:else if status === 'failed'}
 				<span
 					class="inline-flex items-center gap-1 rounded-full bg-error-bg px-2.5 py-0.5 text-xs font-bold text-error-fg"
 				>
-					<CircleX class="h-3.5 w-3.5" />
+					<CircleX class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Đã nộp — Chưa đạt
 				</span>
 			{:else}
@@ -99,15 +99,15 @@
 		<!-- Skill Tags & Pass Criteria -->
 		<div class="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
 			<span class="inline-flex items-center gap-1 rounded-lg bg-bg-canvas px-2 py-1 border border-border-default">
-				<FileText class="h-3.5 w-3.5 text-brand-yellow-text" />
+				<FileText class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				Từ vựng · Ngữ pháp
 			</span>
 			<span class="inline-flex items-center gap-1 rounded-lg bg-bg-canvas px-2 py-1 border border-border-default">
-				<Columns2 class="h-3.5 w-3.5 text-brand-yellow-text" />
+				<Columns2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				Split-pane Dokkai
 			</span>
 			<span class="inline-flex items-center gap-1 rounded-lg bg-bg-canvas px-2 py-1 border border-border-default">
-				<Headphones class="h-3.5 w-3.5 text-brand-yellow-text" />
+				<Headphones class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				Audio Choukai
 			</span>
 		</div>
@@ -124,7 +124,7 @@
 			<div>
 				<p class="text-text-secondary">Chuẩn đỗ · Điểm liệt</p>
 				<p class="mt-0.5 font-bold text-text-primary inline-flex items-center gap-1">
-					<ShieldCheck class="h-3.5 w-3.5 text-brand-yellow-text shrink-0" />
+					<ShieldCheck class="h-3.5 w-3.5 text-brand-yellow-text shrink-0" strokeWidth={1.8} aria-hidden="true" />
 					<span>
 						{exam.passTotalScore}/{exam.totalMaxScore}đ
 						{#if exam.sections[0] && exam.sections[0].minPassScore > 0}
@@ -138,7 +138,7 @@
 				<p class="text-text-secondary">Điểm cao nhất</p>
 				{#if summary && summary.bestScore !== null}
 					<p class="mt-0.5 font-bold text-text-primary inline-flex items-center gap-1">
-						<Trophy class="h-3.5 w-3.5 text-brand-yellow-text" />
+						<Trophy class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<span>{summary.bestScore} / {exam.totalMaxScore}đ</span>
 					</p>
 				{:else}
@@ -156,9 +156,9 @@
 			</span>
 			<a
 				href={resolve(`/jlpt/${exam.id}`)}
-				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover transition-colors"
+				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover transition-colors"
 			>
-				<Play class="h-3.5 w-3.5 fill-[#1C1917] text-[#1C1917]" />
+				<Play class="h-3.5 w-3.5 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 				<span>Tiếp tục làm bài</span>
 			</a>
 		{:else if status === 'passed' || status === 'failed'}
@@ -166,12 +166,12 @@
 				href={resolve(`/jlpt/${exam.id}?mode=retake`)}
 				class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-3 py-2 text-xs font-semibold text-text-primary hover:bg-bg-subtle transition-colors"
 			>
-				<RotateCcw class="h-3.5 w-3.5" />
+				<RotateCcw class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				<span>Thi lại đề mới</span>
 			</a>
 			<a
 				href={resolve(`/jlpt/${exam.id}?mode=review`)}
-				class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft border border-brand-yellow px-3.5 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow transition-colors"
+				class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft border border-brand-yellow px-3.5 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow transition-colors"
 			>
 				<span>Xem kết quả & giải thích</span>
 			</a>
@@ -179,9 +179,9 @@
 			<span class="text-xs text-text-secondary">Auto-save offline chống mất bài</span>
 			<a
 				href={resolve(`/jlpt/${exam.id}`)}
-				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover transition-colors"
+				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover transition-colors"
 			>
-				<Play class="h-3.5 w-3.5 fill-[#1C1917] text-[#1C1917]" />
+				<Play class="h-3.5 w-3.5 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 				<span>Vào phòng thi CBT</span>
 			</a>
 		{/if}

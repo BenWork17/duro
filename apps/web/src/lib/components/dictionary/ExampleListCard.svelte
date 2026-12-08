@@ -99,7 +99,7 @@
 			onclick={() => uiPrefs.speakJapanese(example.jpText, 1.0)}
 			class="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-bg-subtle px-3 py-1 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
 		>
-			<Volume2 class="h-3.5 w-3.5" />
+			<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			Nghe chuẩn
 		</button>
 
@@ -119,10 +119,10 @@
 				: 'border-border-default bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 		>
 			{#if saved}
-				<Check class="h-3.5 w-3.5" />
+				<Check class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Đã lưu SRS
 			{:else}
-				<Star class="h-3.5 w-3.5" />
+				<Star class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Lưu câu mẫu
 			{/if}
 		</button>
@@ -132,7 +132,7 @@
 			onclick={handleAskAi}
 			class="ml-auto inline-flex items-center gap-1.5 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-xs font-semibold text-text-on-yellow transition-colors hover:bg-brand-yellow"
 		>
-			<Sparkles class="h-3.5 w-3.5" />
+			<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			Hỏi Duro AI mổ xẻ câu
 		</button>
 	</div>

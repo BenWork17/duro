@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
-	import { BookOpen, Headphones, Sparkles, Star, GraduationCap } from '@lucide/svelte';
+	import {
+		ArrowRight,
+		GraduationCap,
+		Headphones,
+		Newspaper,
+		Sparkles,
+		Star
+	} from '@lucide/svelte';
 	import type { ReadingArticle } from '$types/contracts';
 	import ReadingArticleCard from '$components/reading/ReadingArticleCard.svelte';
 	import ReadingFilterTabs, {
@@ -88,6 +95,9 @@
 		});
 	});
 
+	const leadArticle = $derived(filteredArticles[0] ?? null);
+	const gridArticles = $derived(filteredArticles.slice(1));
+
 	function resetFilters() {
 		activeTab = 'all';
 		selectedLevel = 'ALL';
@@ -99,56 +109,57 @@
 	<title>Đọc báo Tiếng Nhật Phân cấp · Duro Easy & Hard News</title>
 	<meta
 		name="description"
-		content="Luyện đọc báo tiếng Nhật phân cấp Duro Easy News (N5–N4) & Duro Hard News (N3–N1) có Furigana 0ms, Audio Shadowing và giải thích cấu trúc câu cùng Duro AI."
+		content="Tờ báo tiếng Nhật minh họa phân cấp Duro Easy News (N5–N4) & Duro Hard News (N3–N1) có Furigana 0ms, Audio Shadowing và giải thích cấu trúc câu cùng Duro AI."
 	/>
 </svelte:head>
 
-<div class="mx-auto max-w-[960px] px-4 py-6 sm:px-6 space-y-6">
-	<!-- Hero Header: Đọc báo Phân cấp Duro Easy / Hard News -->
+<div class="mx-auto max-w-[1040px] space-y-6 px-4 py-6 sm:px-6">
+	<!-- Masthead Tờ báo Nhật Bản: DURO 新聞 -->
 	<header
-		class="rounded-2xl border border-brand-yellow bg-gradient-to-br from-[#FEF9C3] via-[#FEF3C7] to-[#FFFDF7] p-5 sm:p-6 text-[#1C1917] shadow-[var(--shadow-card)]"
+		class="rounded-2xl border border-brand-yellow bg-gradient-to-br from-[#FEF9C3] via-[#FEF3C7] to-[#FFFDF7] p-5 text-[#1C1917] shadow-[var(--shadow-card)] sm:p-6"
 	>
-		<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-			<div class="space-y-2">
-				<div class="inline-flex flex-wrap items-center gap-2">
-					<span
-						class="inline-flex items-center gap-1.5 rounded-full bg-brand-yellow px-3 py-1 text-xs font-bold text-[#1C1917]"
-					>
-						<BookOpen class="h-3.5 w-3.5 text-[#1C1917]" />
-						Duro Easy & Hard News
-					</span>
-					<span
-						class="inline-flex items-center gap-1 rounded-full bg-[#FFFDF7] px-2.5 py-1 text-xs font-semibold text-[#1C1917] border border-border-strong"
-					>
-						<Headphones class="h-3.5 w-3.5 text-[#1C1917]" />
-						Audio Shadowing 0.75x – 1.25x
-					</span>
-				</div>
-
-				<h1 class="text-2xl sm:text-3xl font-bold text-[#1C1917]">
-					Đọc Báo Tiếng Nhật Phân Cấp (N5 → N1)
-				</h1>
-
-				<p class="text-sm sm:text-[15px] text-[#1C1917]/90 max-w-2xl leading-relaxed">
-					Kho bài đọc biên soạn gốc 100% chia hai cấp <strong>Dễ (N5–N4)</strong> và
-					<strong>Khó (N3–N1)</strong> với Furigana thoáng mắt, nhại giọng Shadowing từng câu, chạm từ lưu Sổ tay FSRS và mổ xẻ ngữ pháp cùng
-					<strong>Duro AI Sensei</strong>.
-				</p>
+		<div class="flex flex-col gap-4 border-b border-border-strong/70 pb-4 md:flex-row md:items-center md:justify-between">
+			<div class="flex flex-wrap items-center gap-2">
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-brand-yellow px-3 py-1 text-xs font-extrabold tracking-wide text-[#1C1917]"
+				>
+					<Newspaper class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+					DURO 新聞 · ẤN PHẨM MINH HỌA
+				</span>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-[#FFFDF7] px-2.5 py-1 text-xs font-semibold text-[#1C1917]"
+				>
+					<Headphones class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+					Audio Shadowing 0.75x – 1.25x
+				</span>
 			</div>
 
 			<div class="flex shrink-0 flex-wrap items-center gap-2.5">
 				<a
 					href={resolve('/jlpt')}
-					class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-[#FFFFFF] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-[#FAF6EA] transition-colors"
+					class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-[#FFFFFF] px-4 py-2 text-xs font-bold text-[#1C1917] transition-colors hover:bg-[#FAF6EA] sm:text-sm"
 				>
-					<GraduationCap class="h-4 w-4 text-[#1C1917]" />
-					<span>Sang Phòng thi JLPT CBT →</span>
+					<GraduationCap class="h-4 w-4 text-[#1C1917]" strokeWidth={1.8} />
+					<span>Sang Phòng thi JLPT CBT</span>
+					<ArrowRight class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
 				</a>
 			</div>
 		</div>
+
+		<div class="mt-4 space-y-2">
+			<h1 class="text-2xl font-extrabold tracking-tight text-[#1C1917] sm:text-3xl">
+				Đọc Báo Tiếng Nhật Phân Cấp (N5 → N1)
+			</h1>
+
+			<p class="max-w-3xl text-sm leading-relaxed text-[#1C1917]/90 sm:text-[15px]">
+				Ấn phẩm báo chí biên soạn gốc 100% chia hai cấp <strong>Dễ (N5–N4)</strong> và
+				<strong>Khó (N3–N1)</strong> kèm ảnh minh họa biên tập, Furigana thoáng mắt, nhại giọng Shadowing từng câu, chạm từ lưu Sổ tay FSRS và mổ xẻ ngữ pháp cùng
+				<strong>Duro AI Sensei</strong>.
+			</p>
+		</div>
 	</header>
 
-	<!-- Thanh Tab Lọc: Tất cả | Dễ (N5–N4) | Khó (N3–N1) | Đã lưu ⭐ -->
+	<!-- Thanh Tab Lọc: Tất cả | Dễ (N5–N4) | Khó (N3–N1) | Đã lưu -->
 	<ReadingFilterTabs
 		{activeTab}
 		{selectedLevel}
@@ -159,31 +170,49 @@
 		onStatusChange={(st) => (selectedStatus = st)}
 	/>
 
-	<!-- Danh sách bài báo -->
-	{#if filteredArticles.length > 0}
-		<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-			{#each filteredArticles as article (article.slug)}
-				<ReadingArticleCard {article} progress={progressMap[article.slug]} />
-			{/each}
-		</div>
+	<!-- Bố cục Tờ báo Nhật thực thụ: Bài tiêu điểm (Lead Feature Story) + Lưới chuyên mục -->
+	{#if leadArticle}
+		<section aria-label="Bài báo tiêu điểm" class="space-y-5">
+			<ReadingArticleCard
+				article={leadArticle}
+				progress={progressMap[leadArticle.slug]}
+				variant="featured"
+			/>
+
+			{#if gridArticles.length > 0}
+				<div class="flex items-center gap-3 pt-1">
+					<h2 class="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-wide text-text-primary uppercase">
+						<Newspaper class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} />
+						Chuyên mục báo mới nhất ({gridArticles.length})
+					</h2>
+					<div class="h-px flex-1 bg-border-default"></div>
+				</div>
+
+				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+					{#each gridArticles as article (article.slug)}
+						<ReadingArticleCard {article} progress={progressMap[article.slug]} />
+					{/each}
+				</div>
+			{/if}
+		</section>
 	{:else}
 		<!-- Empty State thân thiện -->
 		<div
-			class="rounded-2xl border border-border-default bg-bg-surface p-8 text-center shadow-[var(--shadow-card)] space-y-3"
+			class="space-y-3 rounded-2xl border border-border-default bg-bg-surface p-8 text-center shadow-[var(--shadow-card)]"
 		>
 			<div
-				class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-bg-yellow-soft text-[#1C1917] border border-brand-yellow"
+				class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-yellow bg-bg-yellow-soft text-[#1C1917]"
 			>
 				{#if activeTab === 'saved'}
-					<Star class="h-6 w-6 text-[#1C1917]" />
+					<Star class="h-6 w-6 text-[#1C1917]" strokeWidth={1.8} />
 				{:else}
-					<Sparkles class="h-6 w-6 text-[#1C1917]" />
+					<Sparkles class="h-6 w-6 text-[#1C1917]" strokeWidth={1.8} />
 				{/if}
 			</div>
 
 			<h2 class="text-lg font-bold text-text-primary">
 				{#if activeTab === 'saved'}
-					Chưa có bài báo nào trong mục Đã lưu ⭐
+					Chưa có bài báo nào trong mục Đã lưu
 				{:else}
 					Không tìm thấy bài báo khớp bộ lọc hiện tại
 				{/if}
@@ -191,7 +220,7 @@
 
 			<p class="mx-auto max-w-md text-sm text-text-secondary">
 				{#if activeTab === 'saved'}
-					Hãy bấm biểu tượng ngôi sao ⭐ ở góc thẻ bài đọc hoặc trên thanh công cụ đọc báo để lưu lại các bài bạn muốn luyện Shadowing nhiều lần.
+					Hãy bấm biểu tượng ngôi sao ở góc thẻ bài đọc hoặc trên thanh công cụ đọc báo để lưu lại các bài bạn muốn luyện Shadowing nhiều lần.
 				{:else}
 					Hãy thử chuyển sang cấp độ JLPT khác hoặc đặt lại bộ lọc để xem toàn bộ kho bài báo Duro Easy & Hard News.
 				{/if}
@@ -201,7 +230,7 @@
 				<button
 					type="button"
 					onclick={resetFilters}
-					class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2 text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover cursor-pointer"
+					class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2 text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover"
 				>
 					Xem tất cả bài báo ({counts.all})
 				</button>

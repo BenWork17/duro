@@ -17,7 +17,7 @@
 	interface BottomItem {
 		href: BottomRoute;
 		label: string;
-		icon: Component<{ class?: string }>;
+		icon: Component<{ class?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 		exact?: boolean;
 		showBadge?: boolean;
 	}
@@ -56,7 +56,7 @@
 						? 'bg-bg-yellow-soft font-bold text-text-on-yellow'
 						: 'font-medium text-text-secondary hover:text-text-primary'}"
 				>
-					<Icon class="h-5 w-5" />
+					<Icon class="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
 					<span class="truncate">{item.label}</span>
 
 					{#if item.showBadge && dueBadge > 0}

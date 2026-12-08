@@ -13,6 +13,7 @@
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import AccountMenuChip from '$components/auth/AccountMenuChip.svelte';
+	import DuroPenguinLogo from '$components/brand/DuroPenguinLogo.svelte';
 	import RadicalPickerPopover from '$components/dictionary/RadicalPickerPopover.svelte';
 	import HandwritingLookupModal from '$components/kanji/HandwritingLookupModal.svelte';
 	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
@@ -300,10 +301,10 @@
 		<!-- Mobile Brand Badge -->
 		<a
 			href={resolve('/')}
-			class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-yellow text-base font-extrabold text-text-on-yellow md:hidden"
+			class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl md:hidden"
 			aria-label="Trang chủ Duro"
 		>
-			D
+			<DuroPenguinLogo size={40} class="rounded-xl shadow-2xs" />
 		</a>
 
 		<!-- Direction Pill: Tự động (Nhật ⇄ Việt) -> Nhật → Việt -> Việt → Nhật -->
@@ -313,7 +314,7 @@
 			class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
 			title="Chuyển chiều tra cứu: Tự động (Nhật ⇄ Việt) → Nhật → Việt → Việt → Nhật"
 		>
-			<ArrowLeftRight class="h-3.5 w-3.5" />
+			<ArrowLeftRight class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 			<span class="sr-only">
 				Chiều tra cứu hiện tại: {omniSearch.direction === 'auto'
 					? 'Tự động Nhật Việt'
@@ -342,7 +343,7 @@
 			<div
 				class="flex h-11 items-center rounded-xl border border-border-strong bg-bg-surface px-3 transition-shadow focus-within:border-brand-yellow focus-within:shadow-[var(--shadow-focus-yellow)]"
 			>
-				<Search class="h-4 w-4 shrink-0 text-text-muted" />
+				<Search class="h-4 w-4 shrink-0 text-text-muted" strokeWidth={1.8} aria-hidden="true" />
 
 				<input
 					bind:this={searchInputEl}
@@ -386,7 +387,7 @@
 						class="rounded-lg p-1 text-text-muted hover:bg-bg-subtle hover:text-text-primary"
 						aria-label="Xóa từ khóa tìm kiếm"
 					>
-						<X class="h-4 w-4" />
+						<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 					</button>
 				{/if}
 
@@ -405,7 +406,7 @@
 						title="Vẽ tay nhận diện chữ Hán bất biến thứ tự nét"
 						aria-label="Vẽ tay tra Kanji"
 					>
-						<PenTool class="h-3.5 w-3.5" />
+						<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span class="hidden lg:inline">Vẽ tay</span>
 					</button>
 
@@ -427,7 +428,7 @@
 							? `Bộ thủ ${omniSearch.selectedRadicals.length} — Bộ thủ 214`
 							: 'Bộ thủ 214'}
 					>
-						<Puzzle class="h-3.5 w-3.5" />
+						<Puzzle class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						<span class="hidden lg:inline">Bộ thủ</span>
 						{#if omniSearch.selectedRadicals.length > 0}
 							<span
@@ -447,7 +448,7 @@
 						title="Tìm kiếm bằng giọng nói (ja-JP / vi-VN)"
 						aria-label="Tìm kiếm bằng giọng nói"
 					>
-						<Mic class="h-3.5 w-3.5" />
+						<Mic class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					</button>
 				</div>
 			</div>
@@ -576,7 +577,7 @@
 			title="Mở hồ sơ học tập & nhiệm vụ hôm nay"
 		>
 			<span class="sr-only">Mở hồ sơ cá nhân — </span>
-			<Flame class="h-3.5 w-3.5 text-brand-yellow-text" aria-hidden="true" />
+			<Flame class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<span>{stats.current?.streakDays ?? 14}</span>
 			<span class="sr-only"> ngày Streak</span>
 		</button>

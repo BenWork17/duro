@@ -160,7 +160,7 @@ async function findExistingBySlug(
 }
 
 /**
- * Bật / Tắt đánh dấu sao "Đã lưu ⭐" cho một bài báo vào `duroDb.readingProgress` (lưu `0 | 1` chuẩn W3C IndexedDB).
+ * Bật / Tắt đánh dấu sao "Đã lưu" cho một bài báo vào `duroDb.readingProgress` (lưu `0 | 1` chuẩn W3C IndexedDB).
  */
 export async function toggleArticleBookmark(articleSlug: string): Promise<boolean> {
 	if (!hasIndexedDb()) return false;

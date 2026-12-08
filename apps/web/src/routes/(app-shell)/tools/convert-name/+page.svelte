@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, Copy, PenTool, Sparkles, UserCheck, Volume2 } from '@lucide/svelte';
+	import { Check, Copy, Lightbulb, PenTool, Sparkles, UserCheck, Volume2 } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { convertVietnameseNameApi, foldVietnamese } from '$api/client';
 	import { cancelJapaneseSpeech } from '$japanese/tts';
@@ -90,7 +90,7 @@
 			<span
 				class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-yellow text-text-on-yellow"
 			>
-				<UserCheck class="h-5 w-5" />
+				<UserCheck class="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
 			</span>
 			<div>
 				<h1 class="text-lg font-extrabold text-text-primary">
@@ -121,7 +121,7 @@
 				type="submit"
 				class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-yellow px-6 text-sm font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
 			>
-				<Sparkles class="h-4 w-4" />
+				<Sparkles class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				{isConverting ? 'Đang chuyển đổi...' : 'Chuyển sang tiếng Nhật'}
 			</button>
 		</form>
@@ -162,7 +162,7 @@
 							title="Nghe cách người Nhật đọc tên bạn"
 							aria-label="Nghe phát âm Katakana"
 						>
-							<Volume2 class="h-4 w-4" />
+							<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 						</button>
 						<button
 							type="button"
@@ -170,10 +170,10 @@
 							class="inline-flex items-center gap-1 rounded-lg bg-bg-surface px-2.5 py-1.5 text-xs font-bold text-text-primary hover:bg-brand-yellow"
 						>
 							{#if copiedField === 'kata'}
-								<Check class="h-3.5 w-3.5 text-success-fg" />
+								<Check class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 								Đã chép
 							{:else}
-								<Copy class="h-3.5 w-3.5" />
+								<Copy class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								Sao chép
 							{/if}
 						</button>
@@ -201,10 +201,10 @@
 						class="inline-flex items-center gap-1 rounded-lg border border-border-default bg-bg-subtle px-2.5 py-1.5 text-xs font-bold text-text-primary hover:border-brand-yellow"
 					>
 						{#if copiedField === 'hira'}
-							<Check class="h-3.5 w-3.5 text-success-fg" />
+							<Check class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							Đã chép
 						{:else}
-							<Copy class="h-3.5 w-3.5" />
+							<Copy class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 							Sao chép
 						{/if}
 					</button>
@@ -217,9 +217,12 @@
 					Phiên âm Romaji: <strong>{converted.romaji}</strong> · Chữ in hoa hộ chiếu:
 					<strong>{passportAsciiUpper}</strong>
 				</p>
-				<p class="mt-2 text-[11px] text-text-muted">
-					💡 Lưu ý trên CV Nhật: Nếu ô tiêu đề ghi <strong>フリガナ</strong> hãy điền Katakana; nếu ghi
-					<strong>ふりがな</strong> hãy điền Hiragana.
+				<p class="mt-2 flex items-start gap-1.5 text-[11px] text-text-muted">
+					<Lightbulb class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					<span>
+						Lưu ý trên CV Nhật: Nếu ô tiêu đề ghi <strong>フリガナ</strong> hãy điền Katakana; nếu ghi
+						<strong>ふりがな</strong> hãy điền Hiragana.
+					</span>
 				</p>
 			</div>
 		</section>
@@ -259,7 +262,7 @@
 						)}
 						class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft border border-brand-yellow px-3.5 py-2 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow"
 					>
-						<PenTool class="h-3.5 w-3.5" />
+						<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						Tập viết tên mình bằng chữ Hán
 					</a>
 				</div>

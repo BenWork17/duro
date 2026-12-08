@@ -10,6 +10,7 @@
 		Award,
 		CheckCircle2,
 		HeartPulse,
+		KeyRound,
 		Lightbulb,
 		PenTool,
 		Scale,
@@ -139,7 +140,7 @@
 				errorEntryId: currentCase.id,
 				personalMnemonicVi: mnemonicDraft
 			});
-			cureSuccessBanner = `🎉 Đã trị dứt điểm 「${curedHeadword}」! Ghi chú mẹo nhớ đã được đính vào mặt sau thẻ SRS và xóa cờ Leech.`;
+			cureSuccessBanner = `Đã trị dứt điểm 「${curedHeadword}」! Ghi chú mẹo nhớ đã được đính vào mặt sau thẻ SRS và xóa cờ Leech.`;
 			cureStep = 1;
 			drillAnswer1 = null;
 			drillAnswer2 = null;
@@ -168,7 +169,7 @@
 			role="status"
 			class="flex items-center gap-2.5 rounded-2xl border border-brand-yellow bg-bg-yellow-soft p-4 text-sm font-bold text-text-on-yellow shadow-card"
 		>
-			<Award class="h-5 w-5 shrink-0" />
+			<Award class="h-5 w-5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<span>{cureSuccessBanner}</span>
 		</div>
 	{/if}
@@ -179,12 +180,12 @@
 			<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-card">
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-2">
-						<HeartPulse class="h-5 w-5 text-warning-fg" />
+						<HeartPulse class="h-5 w-5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<h2 class="text-base font-bold text-text-primary">
 							Danh sách Cần Đặc trị ({activeLeeches.length})
 						</h2>
 					</div>
-					<span class="rounded-full bg-warning-bg px-2 py-0.5 text-[11px] font-bold text-warning-fg">
+					<span class="rounded-full bg-bg-yellow-soft px-2 py-0.5 text-[11px] font-bold text-brand-yellow-text">
 						Sai ≥ 3 lần
 					</span>
 				</div>
@@ -194,8 +195,8 @@
 
 				<div class="mt-3 space-y-2">
 					{#if activeLeeches.length === 0}
-						<div class="rounded-xl bg-success-bg p-4 text-center text-xs font-bold text-success-fg">
-							<CheckCircle2 class="mx-auto mb-1 h-6 w-6" />
+						<div class="rounded-xl border border-brand-yellow/60 bg-bg-yellow-tint p-4 text-center text-xs font-bold text-text-on-yellow">
+							<CheckCircle2 class="mx-auto mb-1 h-6 w-6 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							Tuyệt vời! Bạn không còn mục Leech nào tồn đọng!
 						</div>
 					{:else}
@@ -210,7 +211,7 @@
 							>
 								<div class="flex w-full items-center justify-between">
 									<span class="font-jp text-base font-bold">{item.headword}</span>
-									<span class="rounded-full bg-warning-bg px-2 py-0.5 text-[11px] font-bold text-warning-fg">
+									<span class="rounded-full border border-border-strong bg-bg-surface px-2 py-0.5 text-[11px] font-bold text-brand-yellow-text">
 										Sai {item.occurrenceCount}×
 									</span>
 								</div>
@@ -223,14 +224,15 @@
 
 			{#if graduatedCases.length > 0}
 				<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-card">
-					<h3 class="text-xs font-bold uppercase tracking-wider text-success-fg">
-						🏅 Đã tốt nghiệp Khóa Đặc trị ({graduatedCases.length})
+					<h3 class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-yellow-text">
+						<Award class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+						<span>Đã tốt nghiệp Khóa Đặc trị ({graduatedCases.length})</span>
 					</h3>
 					<div class="mt-2 space-y-1.5">
 						{#each graduatedCases as g (g.id)}
 							<div class="flex items-center justify-between rounded-xl bg-bg-canvas px-3 py-2 text-xs">
 								<span class="font-jp font-bold text-text-primary">{g.headword}</span>
-								<span class="text-success-fg">Đã trị dứt điểm</span>
+								<span class="font-semibold text-brand-yellow-text">Đã trị dứt điểm</span>
 							</div>
 						{/each}
 					</div>
@@ -247,7 +249,7 @@
 							<span
 								class="inline-flex items-center gap-1.5 rounded-full bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 							>
-								<Stethoscope class="h-3.5 w-3.5" />
+								<Stethoscope class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 								Khóa Đặc trị 3 Phút · Chữa Tận Gốc Không Treo Bỏ Thẻ
 							</span>
 							<div class="mt-2 flex flex-wrap items-baseline gap-2">
@@ -266,7 +268,7 @@
 									class="rounded-lg border border-border-default bg-bg-subtle p-1.5 text-text-primary hover:bg-bg-yellow-tint"
 									aria-label="Nghe phát âm"
 								>
-									<Volume2 class="h-4 w-4" />
+									<Volume2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 								</button>
 							</div>
 						</div>
@@ -294,8 +296,8 @@
 					<!-- STEP 1: CONFUSABLE PAIR DIAGNOSIS -->
 					{#if cureStep === 1}
 						<div class="mt-5 space-y-4">
-							<div class="rounded-2xl border border-warning-fg/30 bg-warning-bg/60 p-4">
-								<div class="text-xs font-bold uppercase text-warning-fg">
+							<div class="duro-mastery-fading rounded-2xl border p-4">
+								<div class="text-xs font-bold uppercase text-brand-yellow-text">
 									Hồ sơ Chẩn đoán Lỗi sai ({currentCase.occurrenceCount} lần mắc lỗi)
 								</div>
 								<p class="mt-1 text-sm font-medium text-text-primary">
@@ -305,7 +307,7 @@
 
 							<div class="rounded-2xl border border-border-default bg-bg-canvas p-4">
 								<div class="flex items-center gap-2 text-sm font-bold text-text-primary">
-									<Scale class="h-4 w-4" />
+									<Scale class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 									Bàn cân Soi chiếu Cặp Dễ Nhầm Trực Diện
 								</div>
 
@@ -326,7 +328,7 @@
 									</div>
 
 									<div class="rounded-xl border border-border-strong bg-bg-surface p-3.5">
-										<div class="text-xs font-bold text-warning-fg">Đối thủ gây nhầm lẫn</div>
+										<div class="text-xs font-bold text-brand-yellow-text">Đối thủ gây nhầm lẫn</div>
 										<div class="mt-1 font-jp text-2xl font-bold text-text-primary">
 											{currentCase.confusableHint?.headword ?? 'Từ gần nghĩa / giống nét'}
 											{#if currentCase.confusableHint?.reading}
@@ -342,8 +344,9 @@
 								</div>
 
 								{#if currentCase.confusableHint?.distinctionTipVi}
-									<p class="mt-3 rounded-xl bg-bg-yellow-tint px-3.5 py-2.5 text-xs font-semibold text-text-on-yellow">
-										🔑 <strong>Chốt phân biệt 1 giây:</strong> {currentCase.confusableHint.distinctionTipVi}
+									<p class="mt-3 flex items-start gap-2 rounded-xl bg-bg-yellow-tint px-3.5 py-2.5 text-xs font-semibold text-text-on-yellow">
+										<KeyRound class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+										<span><strong>Chốt phân biệt 1 giây:</strong> {currentCase.confusableHint.distinctionTipVi}</span>
 									</p>
 								{/if}
 							</div>
@@ -364,7 +367,7 @@
 						<div class="mt-5 space-y-4">
 							<div class="flex flex-wrap items-center justify-between gap-2">
 								<div class="flex items-center gap-2 text-sm font-bold text-text-primary">
-									<Lightbulb class="h-4 w-4" />
+									<Lightbulb class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 									Tự tạo Neo Trí nhớ Cá nhân (hiện trên mặt sau thẻ SRS ở mọi lần ôn tới)
 								</div>
 								<div class="flex items-center gap-2">
@@ -373,17 +376,17 @@
 										<a href="/kanji-studio?kanji={encodeURIComponent(currentCase.headword)}"
 											class="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-subtle px-3 py-1.5 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 										>
-											<PenTool class="h-3.5 w-3.5" />
+											<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 											Tập chép chữ này
 										</a>
 									{/if}
 									<button
 										type="button"
 										onclick={() => askAiMnemonic(currentCase)}
-										class="inline-flex items-center gap-1 rounded-xl bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
+										class="inline-flex items-center gap-1.5 rounded-xl bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow"
 									>
-										<Sparkles class="h-3.5 w-3.5" />
-										✨ Nhờ Duro AI tạo câu chuyện vui
+										<Sparkles class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+										Nhờ Duro AI tạo câu chuyện vui
 									</button>
 								</div>
 							</div>
@@ -482,7 +485,7 @@
 							</div>
 
 							{#if drillAnswer1 && drillAnswer2 && !isDrillPassed}
-								<p class="rounded-xl bg-error-bg px-4 py-2.5 text-xs font-bold text-error-fg">
+								<p class="duro-mastery-fading rounded-xl border px-4 py-2.5 text-xs font-bold">
 									Vẫn còn nhầm 1 vế! Hãy kiểm tra lại trợ từ / bộ thủ khu biệt ở Bước 1 rồi chọn lại nhé.
 								</p>
 							{/if}
@@ -502,7 +505,7 @@
 									onclick={handleFinishCure}
 									class="inline-flex items-center gap-2 rounded-xl bg-brand-yellow px-6 py-2.5 text-xs font-bold text-text-on-yellow shadow-xs transition hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-45"
 								>
-									<CheckCircle2 class="h-4 w-4" />
+									<CheckCircle2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 									Hoàn tất Khóa Đặc trị & Xóa nhãn Leech
 								</button>
 							</div>
@@ -511,7 +514,7 @@
 				</section>
 			{:else}
 				<section class="rounded-2xl border border-border-default bg-bg-surface p-8 text-center shadow-card">
-					<Award class="mx-auto h-12 w-12 text-brand-yellow-text" />
+					<Award class="mx-auto h-12 w-12 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 					<h2 class="mt-3 text-xl font-bold text-text-primary">
 						Phòng Đặc trị đang trống — Không có từ nào bị kẹt Leech!
 					</h2>

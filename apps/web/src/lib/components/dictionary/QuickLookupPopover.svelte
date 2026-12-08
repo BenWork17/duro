@@ -193,7 +193,7 @@
 				class="rounded-lg p-1 text-text-muted hover:bg-bg-subtle hover:text-text-primary"
 				aria-label="Đóng thanh tra nhanh"
 			>
-				<X class="h-4 w-4" />
+				<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 			</button>
 		</div>
 
@@ -213,7 +213,7 @@
 				onclick={() => uiPrefs.speakJapanese(quickLookup.selectedText)}
 				class="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-border-default bg-bg-subtle py-1.5 text-[11px] font-semibold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
 			>
-				<Volume2 class="h-3.5 w-3.5" />
+				<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Nghe
 			</button>
 
@@ -226,10 +226,10 @@
 					: 'border-border-default bg-bg-subtle text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 			>
 				{#if savedJustNow}
-					<Check class="h-3.5 w-3.5" />
+					<Check class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Đã lưu
 				{:else}
-					<Star class="h-3.5 w-3.5" />
+					<Star class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					Lưu SRS
 				{/if}
 			</button>
@@ -239,7 +239,7 @@
 				onclick={handleAskAiQuick}
 				class="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft py-1.5 text-[11px] font-bold text-text-on-yellow hover:bg-brand-yellow"
 			>
-				<Sparkles class="h-3.5 w-3.5" />
+				<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Hỏi AI
 			</button>
 
@@ -248,7 +248,7 @@
 				onclick={handleOpenFullSearch}
 				class="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl bg-brand-yellow py-1.5 text-[11px] font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 			>
-				<ExternalLink class="h-3.5 w-3.5" />
+				<ExternalLink class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Tra từ
 			</button>
 		</div>

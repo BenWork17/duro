@@ -59,28 +59,28 @@
 			labelVi: 'Đang làm quen',
 			descVi: 'Stability S < 3 ngày',
 			surfaceClass: 'duro-mastery-learning',
-			barColor: 'bg-[#075985]'
+			barColor: 'bg-[#E5D3A3]'
 		},
 		{
 			key: 'memorizing',
 			labelVi: 'Đang ghi nhớ',
 			descVi: '3 <= S < 21 ngày',
 			surfaceClass: 'duro-mastery-memorizing',
-			barColor: 'bg-brand-yellow'
+			barColor: 'bg-[#F2CF6B]'
 		},
 		{
 			key: 'fading_due',
 			labelVi: 'Sắp quên / Đến hạn',
 			descVi: 'Retrievability R < 88% / Ghost',
 			surfaceClass: 'duro-mastery-fading',
-			barColor: 'bg-[#EA580C]'
+			barColor: 'bg-[#D97706]'
 		},
 		{
 			key: 'mastered',
 			labelVi: 'Đã khắc sâu',
 			descVi: 'Stability S >= 21 ngày & R >= 88%',
 			surfaceClass: 'duro-mastery-mastered',
-			barColor: 'bg-[#15803D]'
+			barColor: 'bg-brand-yellow'
 		}
 	];
 
@@ -201,7 +201,7 @@
 					<section class="grid grid-cols-3 gap-2.5">
 						<div class="rounded-2xl border border-brand-yellow bg-bg-yellow-soft p-3 text-text-on-yellow">
 							<div class="flex items-center gap-1 text-[11px] font-extrabold uppercase">
-								<Flame class="h-3.5 w-3.5" aria-hidden="true" />
+								<Flame class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 								<span>Streak</span>
 							</div>
 							<p data-testid="drawer-streak-days" class="mt-1 text-xl font-extrabold">
@@ -234,7 +234,7 @@
 						</span>
 						<span>·</span>
 						<span>
-							Ghost đang nhắc: <strong class="text-warning-fg">{detail.activeGhostCount ?? 0}</strong>
+							Ghost đang nhắc: <strong class="text-brand-yellow-text">{detail.activeGhostCount ?? 0}</strong>
 						</span>
 						<span>·</span>
 						<span>
@@ -249,15 +249,15 @@
 					>
 						<div class="flex items-center justify-between gap-2">
 							<h3 class="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-text-primary uppercase">
-								<BrainCircuit class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
-								<span>Bản đồ 5 Màu Độ Phủ Trí Nhớ FSRS v5</span>
+								<BrainCircuit class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+								<span>Bản đồ 5 Cấp Độ Phủ Trí Nhớ FSRS v5</span>
 							</h3>
 							<span class="text-[11px] font-bold text-text-secondary">
 								{summary?.totalCards ?? 0} thẻ đồng bộ
 							</span>
 						</div>
 
-						<!-- Proportional 5-color progress bar -->
+						<!-- Proportional 5-level warm progress bar -->
 						<div
 							class="mt-3 flex h-3 w-full overflow-hidden rounded-full border border-border-default bg-bg-subtle"
 							aria-hidden="true"
@@ -281,7 +281,7 @@
 								>
 									<div class="min-w-0">
 										<p class="text-xs font-extrabold">{band.labelVi}</p>
-										<p class="truncate text-[10px] opacity-90">{band.descVi}</p>
+										<p class="truncate text-[10px]">{band.descVi}</p>
 									</div>
 									<span class="ml-2 text-sm font-extrabold">{count}</span>
 								</div>
@@ -295,7 +295,7 @@
 						class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]"
 					>
 						<h3 class="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-text-primary uppercase">
-							<FolderKanban class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
+							<FolderKanban class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							<span>Sổ tay đã đồng bộ ({detail.notebooks?.length ?? 0})</span>
 						</h3>
 
@@ -328,7 +328,7 @@
 						class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]"
 					>
 						<h3 class="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-text-primary uppercase">
-							<PenTool class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
+							<PenTool class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							<span>Lịch sử Tập chép Kanji ({detail.kanjiCopyLogs?.length ?? 0})</span>
 						</h3>
 
@@ -351,7 +351,7 @@
 												<p class="text-[10px] text-text-muted">{formatDateVi(log.updatedAt)}</p>
 											</div>
 										</div>
-										<span class="rounded-full bg-success-bg px-2.5 py-0.5 text-[11px] font-extrabold text-success-fg">
+										<span class="rounded-full border border-brand-yellow/60 bg-bg-yellow-tint px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow">
 											{Math.round(
 												log.stage3AvgAccuracy <= 1
 													? log.stage3AvgAccuracy * 100
@@ -370,7 +370,7 @@
 						class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]"
 					>
 						<h3 class="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-text-primary uppercase">
-							<GraduationCap class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
+							<GraduationCap class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							<span>Bài thi thử JLPT CBT ({detail.examAttempts?.length ?? 0})</span>
 						</h3>
 
@@ -387,9 +387,9 @@
 											<p class="text-[10px] text-text-muted">{formatDateVi(ex.updatedAt)}</p>
 										</div>
 										<span
-											class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold {ex.passed
-												? 'bg-success-bg text-success-fg'
-												: 'bg-warning-bg text-warning-fg'}"
+											class="shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold {ex.passed
+												? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+												: 'border-border-strong bg-bg-subtle text-text-secondary'}"
 										>
 											{ex.totalScore}/{ex.maxScore} · {ex.passed ? 'ĐẠT' : 'CHƯA ĐẠT'}
 										</span>
@@ -405,7 +405,7 @@
 						class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]"
 					>
 						<h3 class="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-text-primary uppercase">
-							<History class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
+							<History class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 							<span>Nhật ký quản trị liên quan ({detail.recentAuditLogs?.length ?? 0})</span>
 						</h3>
 

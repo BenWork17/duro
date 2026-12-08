@@ -38,7 +38,7 @@
 		{ id: 'all', label: 'Tất cả', countKey: 'all' },
 		{ id: 'easy', label: 'Dễ (N5–N4)', countKey: 'easy' },
 		{ id: 'hard', label: 'Khó (N3–N1)', countKey: 'hard' },
-		{ id: 'saved', label: 'Đã lưu ⭐', countKey: 'saved' }
+		{ id: 'saved', label: 'Đã lưu', countKey: 'saved' }
 	];
 
 	const levelChips: ReadingLevelFilter[] = ['ALL', 'N5', 'N4', 'N3', 'N2', 'N1'];
@@ -55,7 +55,7 @@
 	aria-label="Bộ lọc bài đọc tiếng Nhật phân cấp"
 	class="rounded-2xl border border-border-default bg-bg-surface p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-4"
 >
-	<!-- Hàng 1: 4 Tab chính: Tất cả | Dễ (N5–N4) | Khó (N3–N1) | Đã lưu ⭐ -->
+	<!-- Hàng 1: 4 Tab chính: Tất cả | Dễ (N5–N4) | Khó (N3–N1) | Đã lưu -->
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div role="tablist" aria-label="Phân cấp bài báo" class="flex flex-wrap items-center gap-2">
 			{#each mainTabs as tab (tab.id)}
@@ -70,7 +70,7 @@
 						: 'bg-bg-subtle text-text-primary border border-border-default hover:bg-bg-yellow-tint hover:text-[#1C1917]'}"
 				>
 					{#if tab.id === 'saved'}
-						<Star class="h-4 w-4 shrink-0 {isActive ? 'fill-[#1C1917] text-[#1C1917]' : 'text-brand-yellow-text'}" />
+						<Star class="h-4 w-4 shrink-0 {isActive ? 'fill-[#1C1917] text-[#1C1917]' : 'text-brand-yellow-text'}" strokeWidth={1.8} />
 					{/if}
 					<span>{tab.label}</span>
 					<span
@@ -87,15 +87,15 @@
 		<!-- Thống kê tiến độ đọc nhanh -->
 		<div class="flex flex-wrap items-center gap-2 text-xs font-medium text-text-secondary">
 			<span class="inline-flex items-center gap-1 rounded-full bg-bg-subtle px-2.5 py-1 border border-border-default">
-				<Clock class="h-3.5 w-3.5 text-text-secondary" />
+				<Clock class="h-3.5 w-3.5 text-text-secondary" strokeWidth={1.8} />
 				Chưa đọc: <strong class="text-text-primary">{counts.unread}</strong>
 			</span>
 			<span class="inline-flex items-center gap-1 rounded-full bg-bg-yellow-soft px-2.5 py-1 border border-brand-yellow text-[#1C1917]">
-				<BookOpen class="h-3.5 w-3.5 text-[#1C1917]" />
+				<BookOpen class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
 				Đang đọc: <strong class="text-[#1C1917]">{counts.reading}</strong>
 			</span>
-			<span class="inline-flex items-center gap-1 rounded-full bg-success-bg px-2.5 py-1 text-success-fg">
-				<CheckCircle2 class="h-3.5 w-3.5 text-success-fg" />
+			<span class="inline-flex items-center gap-1 rounded-full bg-[#FEF9C3] px-2.5 py-1 border border-brand-yellow/60 text-[#1C1917]">
+				<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
 				Đã hoàn thành: <strong>{counts.completed}</strong>
 			</span>
 		</div>
@@ -105,7 +105,7 @@
 	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-border-default">
 		<div class="flex flex-wrap items-center gap-1.5">
 			<span class="inline-flex items-center gap-1 text-xs font-semibold text-text-secondary mr-1">
-				<Filter class="h-3.5 w-3.5" />
+				<Filter class="h-3.5 w-3.5" strokeWidth={1.8} />
 				JLPT:
 			</span>
 			{#each levelChips as lvl (lvl)}

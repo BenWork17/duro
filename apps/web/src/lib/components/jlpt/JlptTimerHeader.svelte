@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import {
 		ArrowLeft,
+		Flag,
 		Pause,
 		Play,
 		Timer,
@@ -67,14 +68,14 @@
 				title="Tạm thoát về danh sách đề (đã Auto-save)"
 				class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint shrink-0"
 			>
-				<ArrowLeft class="h-3.5 w-3.5" />
+				<ArrowLeft class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				<span class="hidden sm:inline">Thoát (Đã lưu)</span>
 			</a>
 
 			<span
 				class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold border {exam.examType ===
 				'JFT_BASIC'
-					? 'bg-bg-yellow-soft text-[#1C1917] border-brand-yellow'
+					? 'bg-bg-yellow-soft text-text-on-yellow border-brand-yellow'
 					: getJlptBadgeStyle(exam.level)}"
 			>
 				{exam.examType === 'JFT_BASIC' ? 'JFT-Basic A2' : `JLPT ${exam.level}`}
@@ -90,7 +91,7 @@
 			<span
 				class="hidden xl:inline-flex items-center gap-1 rounded-full bg-bg-subtle px-2.5 py-1 text-[11px] font-semibold text-text-secondary border border-border-default"
 			>
-				<Save class="h-3 w-3 text-success-fg" />
+				<Save class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				{lastSavedLabel}
 			</span>
 
@@ -100,10 +101,10 @@
 				class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-sm sm:text-base font-bold {isCritical
 					? 'bg-error-bg border-error-fg text-error-fg'
 					: isUrgent
-						? 'bg-warning-bg border-warning-fg text-warning-fg'
+						? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow'
 						: 'bg-bg-subtle border-border-default text-text-primary'}"
 			>
-				<Timer class="h-4 w-4 shrink-0" />
+				<Timer class="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 				<span>{formattedClock}</span>
 			</div>
 
@@ -113,14 +114,14 @@
 				onclick={onTogglePause}
 				aria-pressed={isPaused}
 				class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer {isPaused
-					? 'bg-bg-yellow-soft border-brand-yellow text-[#1C1917]'
+					? 'bg-bg-yellow-soft border-brand-yellow text-text-on-yellow'
 					: 'bg-bg-canvas border-border-default text-text-primary hover:bg-bg-subtle'}"
 			>
 				{#if isPaused}
-					<Play class="h-3.5 w-3.5 fill-[#1C1917] text-[#1C1917]" />
+					<Play class="h-3.5 w-3.5 fill-current text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 					<span>Tiếp tục</span>
 				{:else}
-					<Pause class="h-3.5 w-3.5" />
+					<Pause class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					<span>Tạm dừng</span>
 				{/if}
 			</button>
@@ -132,7 +133,7 @@
 				aria-expanded={isPaletteOpenMobile}
 				class="xl:hidden inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-3 py-1.5 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint cursor-pointer"
 			>
-				<ListChecks class="h-4 w-4 text-brand-yellow-text" />
+				<ListChecks class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 				<span>Bảng câu ({answeredCount}/{totalQuestions})</span>
 			</button>
 
@@ -140,9 +141,9 @@
 			<button
 				type="button"
 				onclick={onRequestSubmit}
-				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-1.5 text-xs sm:text-sm font-bold text-[#1C1917] hover:bg-brand-yellow-hover transition-colors cursor-pointer"
+				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-1.5 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover transition-colors cursor-pointer"
 			>
-				<Send class="h-3.5 w-3.5 text-[#1C1917]" />
+				<Send class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 				<span>Nộp bài ({answeredCount}/{totalQuestions})</span>
 			</button>
 		</div>
@@ -159,7 +160,7 @@
 					aria-selected={isCurrentSec}
 					onclick={() => onSelectSection(idx)}
 					class="rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer {isCurrentSec
-						? 'bg-bg-yellow-soft border border-brand-yellow text-[#1C1917]'
+						? 'bg-bg-yellow-soft border border-brand-yellow text-text-on-yellow'
 						: 'bg-bg-canvas border border-border-default text-text-secondary hover:text-text-primary hover:bg-bg-subtle'}"
 				>
 					{sec.titleVi}
@@ -170,8 +171,9 @@
 		<div class="flex items-center gap-3 text-xs text-text-secondary">
 			<span>Đã chọn: <strong class="text-text-primary">{answeredCount}/{totalQuestions}</strong></span>
 			{#if flaggedCount > 0}
-				<span class="rounded-full bg-warning-bg px-2 py-0.5 font-semibold text-warning-fg">
-					🚩 Xem lại: {flaggedCount}
+				<span class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-0.5 font-semibold text-text-on-yellow">
+					<Flag class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					<span>Xem lại: {flaggedCount}</span>
 				</span>
 			{/if}
 		</div>

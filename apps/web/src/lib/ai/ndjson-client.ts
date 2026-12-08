@@ -254,7 +254,7 @@ function analyzeJapaneseSentenceLocally(sentenceRaw: string): {
 				}
 			],
 			explanationRuby:
-				'Lỗi kinh điển của người Việt mới học N5–N4: ghép thẳng `でした` sau tính từ đuôi `-i`.\n- Sai ❌: `[面白]{おもしろ}いでした`\n- Đúng ⭕: `[面白]{おもしろ}かったです` (quá khứ khẳng định) và `[面白]{おもしろ}くなかったです` (quá khứ phủ định).',
+				'Lỗi kinh điển của người Việt mới học N5–N4: ghép thẳng `でした` sau tính từ đuôi `-i`.\n- Sai: `[面白]{おもしろ}いでした`\n- Đúng: `[面白]{おもしろ}かったです` (quá khứ khẳng định) và `[面白]{おもしろ}くなかったです` (quá khứ phủ định).',
 			translationVi: 'Bộ phim hôm qua rất thú vị.'
 		};
 	}
@@ -418,7 +418,7 @@ function buildLocalMicroTutorReply(req: AIExplainRequest): {
 				`### Chiết tự & Quy tắc Hán Việt cho chữ **${ch}**\n` +
 				`1. **Móc neo Triết tự:** Tách chữ **${ch}** theo từng bộ thủ thành phần để nhớ hình ảnh logic thay vì chép vẹt từng nét rời.\n` +
 				`2. **Quy tắc Hán Việt → Âm On:** Các chữ có âm Hán Việt kết thúc bằng **-NG / -NH** (như *CƯỜNG, TRƯỜNG, THANH, TINH*) khi chuyển sang Âm On hầu hết mang **trường âm う hoặc い** (VD: \`[強]{きょう}\`, \`[長]{ちょう}\`, \`[青]{せい}\`, \`[精]{せい}\`). Âm đuôi **-M / -N** chuyển 100% về **ん** (\`[心]{しん}\`, \`[安]{あん}\`).\n` +
-				`3. **Từ ghép trọng tâm JLPT:** Hãy bấm nút **✍️ Mở Vở Tập Chép** bên dưới để khóa trí nhớ vận động qua 5–10 ô Genkouyoushi!`,
+				`3. **Từ ghép trọng tâm JLPT:** Hãy bấm nút **Mở Vở Tập Chép** bên dưới để khóa trí nhớ vận động qua 5–10 ô Genkouyoushi!`,
 			followUpChips: [
 				'Các chữ Kanji dễ nhìn nhầm với chữ này',
 				'Đặt câu ví dụ với từ ghép thông dụng nhất',
@@ -433,12 +433,12 @@ function buildLocalMicroTutorReply(req: AIExplainRequest): {
 				`### Giải phẫu Mẫu Ngữ pháp **${target}**\n` +
 				`- **Bản chất cốt lõi:** Luôn kiểm tra **vế sau** có chứa ý chí, mệnh lệnh (\`〜てください\`, \`〜ましょう\`, \`〜たい\`) hay không — đây là bẫy số 1 trong đề thi JLPT N4–N2!\n` +
 				`- **Đối chiếu nhanh:**\n` +
-				`  • \`〜と\`: Quy luật tự nhiên/máy móc 100% → **CẤM ❌** dùng mệnh lệnh ở vế sau.\n` +
-				`  • \`〜たら\`: Giả định 1 lần cụ thể sau khi vế 1 hoàn tất → **ĐƯỢC PHÉP ⭕** dùng \`〜てください\`.\n` +
+				`  • \`〜と\`: Quy luật tự nhiên/máy móc 100% → **CẤM** dùng mệnh lệnh ở vế sau.\n` +
+				`  • \`〜たら\`: Giả định 1 lần cụ thể sau khi vế 1 hoàn tất → **ĐƯỢC PHÉP** dùng \`〜てください\`.\n` +
 				`  • \`〜なら\`: Đón thông tin đối phương vừa nói để khuyên nhủ (\`[日本]{にほん}へ[行]{い}くなら...\`).\n` +
 				`- **Ví dụ chuẩn:** [駅]{えき}に[着]{つ}いたら、[すぐ]{すぐ}[連絡]{れんらく}してください。(Khi tới ga hãy liên lạc ngay nhé).`,
 			followUpChips: [
-				'Cho thêm 2 cặp câu Đúng ⭕ vs Sai ❌',
+				'Cho thêm 2 cặp câu Đúng vs Sai',
 				'Dùng mẫu này với cấp trên có lịch sự không?',
 				'Tạo 1 câu trắc nghiệm JLPT thử thách tôi'
 			]
@@ -469,7 +469,7 @@ function buildLocalMicroTutorReply(req: AIExplainRequest): {
 				`Ngữ cảnh câu hỏi: 「${target}」\n\n` +
 				`- **Vì sao phương án nhiễu dễ gây bẫy?** Đề JLPT thường đưa vào 1 đáp án có **nghĩa tiếng Việt giống hệt** đáp án đúng nhưng sai ở 1 trong 3 chốt chặn:\n` +
 				`  1. **Sai công thức kết nối** (\`V-る\` vs \`V-た\` vs \`Danh từ + の\`).\n` +
-				`  2. **Sai sắc thái Tích cực / Tiêu cực** (VD: \`〜おかげで\` hàm ý biết ơn kết quả tốt ⭕ vs \`〜せいで\` đổ lỗi kết quả xấu ❌).\n` +
+				`  2. **Sai sắc thái Tích cực / Tiêu cực** (VD: \`〜おかげで\` hàm ý biết ơn kết quả tốt vs \`〜せいで\` đổ lỗi kết quả xấu).\n` +
 				`  3. **Sai chủ thể hành động** (nhầm \`〜てあげる\` / \`〜てくれる\` hoặc Tôn kính ngữ / Khiêm nhường ngữ).\n` +
 				`- **Chiến thuật 10 giây:** Gạch chân ngay vị ngữ cuối câu trước khi nhìn 4 đáp án A/B/C/D!`,
 			followUpChips: [
