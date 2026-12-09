@@ -270,6 +270,262 @@ export const ARTICLE_VOCAB_GLOSSARY: Record<string, ArticleVocabItem> = {
 		sinoVi: 'BẤT KHẢ KHUYẾT',
 		meaningVi: 'Thiết yếu, không thể thiếu được',
 		jlptLevel: 'N1'
+	},
+	焼き芋: {
+		id: 'vocab:やきいも',
+		headword: '焼き芋',
+		reading: 'やきいも',
+		sinoVi: 'THIÊU VU',
+		meaningVi: 'Khoai lang nướng mùa thu',
+		jlptLevel: 'N5'
+	},
+	電気: {
+		id: 'vocab:でんき',
+		headword: '電気',
+		reading: 'でんき',
+		sinoVi: 'ĐIỆN KHÍ',
+		meaningVi: 'Điện, ánh sáng điện',
+		jlptLevel: 'N5'
+	},
+	荷物: {
+		id: 'vocab:にもつ',
+		headword: '荷物',
+		reading: 'にもつ',
+		sinoVi: 'HÀ VẬT',
+		meaningVi: 'Hành lý, bưu kiện',
+		jlptLevel: 'N5'
+	},
+	新幹線: {
+		id: 'vocab:しんかんせん',
+		headword: '新幹線',
+		reading: 'しんかんせん',
+		sinoVi: 'TÂN CÁN TUYẾN',
+		meaningVi: 'Tàu cao tốc Shinkansen',
+		jlptLevel: 'N5'
+	},
+	駅弁: {
+		id: 'vocab:えきべん',
+		headword: '駅弁',
+		reading: 'えきべん',
+		sinoVi: 'DỊCH BIỆN',
+		meaningVi: 'Cơm hộp đặc sản bán tại nhà ga',
+		jlptLevel: 'N4'
+	},
+	正確: {
+		id: 'vocab:せいかく',
+		headword: '正確',
+		reading: 'せいかく',
+		sinoVi: 'CHÍNH XÁC',
+		meaningVi: 'Chính xác, chuẩn xác',
+		jlptLevel: 'N3'
+	},
+	景色: {
+		id: 'vocab:けしき',
+		headword: '景色',
+		reading: 'けしき',
+		sinoVi: 'CẢNH SẮC',
+		meaningVi: 'Phong cảnh, khung cảnh',
+		jlptLevel: 'N4'
+	},
+	温泉: {
+		id: 'vocab:おんせん',
+		headword: '温泉',
+		reading: 'おんせん',
+		sinoVi: 'ÔN TUYỀN',
+		meaningVi: 'Suối nước nóng Onsen',
+		jlptLevel: 'N4'
+	},
+	文化: {
+		id: 'vocab:ぶんか',
+		headword: '文化',
+		reading: 'ぶんか',
+		sinoVi: 'VĂN HÓA',
+		meaningVi: 'Văn hóa, truyền thống',
+		jlptLevel: 'N4'
+	},
+	湯船: {
+		id: 'vocab:ゆぶね',
+		headword: '湯船',
+		reading: 'ゆぶね',
+		sinoVi: 'THANG THUYỀN',
+		meaningVi: 'Bồn tắm ngâm nước nóng',
+		jlptLevel: 'N3'
+	},
+	脱衣所: {
+		id: 'vocab:だついじょ',
+		headword: '脱衣所',
+		reading: 'だついじょ',
+		sinoVi: 'THOÁT Y SỞ',
+		meaningVi: 'Phòng thay đồ (tại nhà tắm / suối nước nóng)',
+		jlptLevel: 'N3'
+	},
+	決済: {
+		id: 'vocab:けっさい',
+		headword: '決済',
+		reading: 'けっさい',
+		sinoVi: 'QUYẾT TẾ',
+		meaningVi: 'Thanh toán, quyết toán giao dịch',
+		jlptLevel: 'N2'
+	},
+	普及: {
+		id: 'vocab:ふきゅう',
+		headword: '普及',
+		reading: 'ふきゅう',
+		sinoVi: 'PHỔ CẬP',
+		meaningVi: 'Phổ cập, lan rộng trong xã hội',
+		jlptLevel: 'N2'
+	},
+	商店街: {
+		id: 'vocab:しょうてんがい',
+		headword: '商店街',
+		reading: 'しょうてんがい',
+		sinoVi: 'THƯƠNG ĐIẾM NHAI',
+		meaningVi: 'Khu phố thương mại truyền thống',
+		jlptLevel: 'N3'
+	},
+	手数料: {
+		id: 'vocab:てすうりょう',
+		headword: '手数料',
+		reading: 'てすうりょう',
+		sinoVi: 'THỦ SỐ LIỆU',
+		meaningVi: 'Phí giao dịch, lệ phí dịch vụ',
+		jlptLevel: 'N3'
+	},
+	空き家: {
+		id: 'vocab:あきや',
+		headword: '空き家',
+		reading: 'あきや',
+		sinoVi: 'KHÔNG GIA',
+		meaningVi: 'Nhà bỏ trống, nhà hoang (Akiya)',
+		jlptLevel: 'N2'
+	},
+	古民家: {
+		id: 'vocab:こみんか',
+		headword: '古民家',
+		reading: 'こみんか',
+		sinoVi: 'CỔ DÂN GIA',
+		meaningVi: 'Nhà dân cổ truyền thống bằng gỗ',
+		jlptLevel: 'N2'
+	},
+	再生: {
+		id: 'vocab:さいせい',
+		headword: '再生',
+		reading: 'さいせい',
+		sinoVi: 'TÁI SINH',
+		meaningVi: 'Tái sinh, cải tạo hồi sinh',
+		jlptLevel: 'N2'
+	},
+	補助金: {
+		id: 'vocab:ほじょきん',
+		headword: '補助金',
+		reading: 'ほじょきん',
+		sinoVi: 'BỔ TRỢ KIM',
+		meaningVi: 'Tiền trợ cấp, khoản hỗ trợ từ chính quyền',
+		jlptLevel: 'N2'
+	},
+	地域活性化: {
+		id: 'vocab:ちいきかっせいか',
+		headword: '地域活性化',
+		reading: 'ちいきかっせいか',
+		sinoVi: 'ĐỊA VỰC HOẠT TÍNH HÓA',
+		meaningVi: 'Hồi sinh, phát triển sức sống cho địa phương',
+		jlptLevel: 'N2'
+	},
+	防災: {
+		id: 'vocab:ぼうさい',
+		headword: '防災',
+		reading: 'ぼうさい',
+		sinoVi: 'PHÒNG TAI',
+		meaningVi: 'Phòng chống thiên tai',
+		jlptLevel: 'N2'
+	},
+	避難: {
+		id: 'vocab:ひなん',
+		headword: '避難',
+		reading: 'ひなん',
+		sinoVi: 'TỊ NẠN',
+		meaningVi: 'Sơ tán, lánh nạn khẩn cấp',
+		jlptLevel: 'N2'
+	},
+	備蓄: {
+		id: 'vocab:びちく',
+		headword: '備蓄',
+		reading: 'びちく',
+		sinoVi: 'BỊ SÚC',
+		meaningVi: 'Dự trữ lương thực, vật tư khẩn cấp',
+		jlptLevel: 'N1'
+	},
+	警報: {
+		id: 'vocab:けいほう',
+		headword: '警報',
+		reading: 'けいほう',
+		sinoVi: 'CẢNH BÁO',
+		meaningVi: 'Cảnh báo khẩn cấp (thời tiết, thiên tai)',
+		jlptLevel: 'N2'
+	},
+	再生可能: {
+		id: 'vocab:さいせいかのう',
+		headword: '再生可能',
+		reading: 'さいせいかのう',
+		sinoVi: 'TÁI SINH KHẢ NĂNG',
+		meaningVi: 'Có thể tái tạo (năng lượng sạch)',
+		jlptLevel: 'N2'
+	},
+	蓄電池: {
+		id: 'vocab:ちくでんち',
+		headword: '蓄電池',
+		reading: 'ちくでんち',
+		sinoVi: 'SÚC ĐIỆN TRÌ',
+		meaningVi: 'Pin sạc, hệ thống lưu trữ điện năng',
+		jlptLevel: 'N1'
+	},
+	脱炭素: {
+		id: 'vocab:だつたんそ',
+		headword: '脱炭素',
+		reading: 'だつたんそ',
+		sinoVi: 'THOÁT THÁN TỐ',
+		meaningVi: 'Khử carbon, giảm phát thải khí nhà kính',
+		jlptLevel: 'N1'
+	},
+	合意形成: {
+		id: 'vocab:ごういけいせい',
+		headword: '合意形成',
+		reading: 'ごういけいせい',
+		sinoVi: 'HỢP Ý HÌNH THÀNH',
+		meaningVi: 'Xây dựng đồng thuận giữa các bên liên quan',
+		jlptLevel: 'N1'
+	},
+	分別: {
+		id: 'vocab:ぶんべつ',
+		headword: '分別',
+		reading: 'ぶんべつ',
+		sinoVi: 'PHÂN BIỆT',
+		meaningVi: 'Phân loại (rác thải sinh hoạt)',
+		jlptLevel: 'N3'
+	},
+	図書館: {
+		id: 'vocab:としょかん',
+		headword: '図書館',
+		reading: 'としょかん',
+		sinoVi: 'ĐỒ THƯ QUÁN',
+		meaningVi: 'Thư viện',
+		jlptLevel: 'N5'
+	},
+	報告: {
+		id: 'vocab:ほうこく',
+		headword: '報告',
+		reading: 'ほうこく',
+		sinoVi: 'BÁO CÁO',
+		meaningVi: 'Báo cáo công việc',
+		jlptLevel: 'N3'
+	},
+	連絡: {
+		id: 'vocab:れんらく',
+		headword: '連絡',
+		reading: 'れんらく',
+		sinoVi: 'LIÊN LẠC',
+		meaningVi: 'Liên lạc, thông tin kịp thời',
+		jlptLevel: 'N4'
 	}
 };
 
@@ -537,6 +793,577 @@ export const FALLBACK_READING_ARTICLES: ReadingArticle[] = [
 				index: 3,
 				jpRuby: '[今後]{こんご}は[技術]{ぎじゅつ}と[人的]{じんてき}ケアの[役割]{やくわり}[分担]{ぶんたん}を[明確]{めいかく}にし、[現場]{げんば}が[持続]{じぞく}[可能]{かのう}な[運用]{うんよう}[体制]{たいせい}を[整]{ととの}えることが[不可欠]{ふかけつ}である。',
 				viText: 'Trong thời gian tới, việc phân định rõ vai trò giữa công nghệ và sự chăm sóc của con người, đồng thời thiết lập cơ chế vận hành bền vững tại cơ sở là điều thiết yếu không thể thiếu.'
+			}
+		]
+	},
+	{
+		id: 'duro-news-07',
+		slug: 'duro-easy-konbini-autumn-n5',
+		difficultyTier: 'easy',
+		jlptLevel: 'N5',
+		categoryVi: 'Đời sống Nhật Bản',
+		titleRuby: '[秋]{あき}のコンビニで[温]{あたた}かい[食]{た}べ[物]{もの}が[人気]{にんき}です',
+		titleVi: 'Món ăn mùa thu ấm nóng và dịch vụ tiện lợi tại cửa hàng Konbini Nhật Bản',
+		summaryVi:
+			'Bài đọc Duro Easy News cấp độ N5 khám phá món Oden, khoai lang nướng mùa thu và những tiện ích 24 giờ quen thuộc tại cửa hàng tiện lợi Nhật Bản.',
+		imageUrl: '/images/news/duro-easy-konbini-autumn-n5.webp',
+		imageAltVi:
+			'Quầy bán món Oden bốc khói ấm nóng, khoai lang nướng, bánh hạt dẻ và cơm hộp mùa thu bên trong cửa hàng tiện lợi Konbini Nhật Bản',
+		imageCaptionJp:
+			'写真：[涼]{すず}しい[秋]{あき}の[夕方]{ゆうがた}、コンビニのレジ[横]{よこ}に[並]{なら}ぶおでんや[焼]{や}き[芋]{いも}、[季節]{きせつ}のお[弁当]{べんとう}',
+		imageCaptionVi:
+			'Ảnh: Quầy Oden nghi ngút khói, khoai lang nướng và các hộp cơm mùa thu bày gọn gàng bên cạnh quầy thu ngân cửa hàng tiện lợi buổi chiều thu.',
+		estimatedMinutes: 3,
+		publishedAt: '2026-04-14',
+		keyVocabIds: ['季節', '弁当', '焼き芋', '電気', '荷物', '便利'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[日本]{にほん}では、[十月]{じゅうがつ}になると[朝]{あさ}と[夜]{よる}が[少]{すこ}し[涼]{すず}しくなります。',
+				viText: 'Ở Nhật Bản, hễ sang tháng Mười thì buổi sáng và buổi tối bắt đầu hơi se lạnh.'
+			},
+			{
+				index: 1,
+				jpRuby: 'その[季節]{きせつ}になると、コンビニのレジの[近]{ちか}くに[温]{あたた}かいおでんや[焼]{や}き[芋]{いも}が[並]{なら}びます。',
+				viText: 'Khi mùa ấy tới, gần quầy thu ngân cửa hàng tiện lợi sẽ bày bán món Oden ấm nóng và khoai lang nướng.'
+			},
+			{
+				index: 2,
+				jpRuby: '[栗]{くり}を[使]{つか}った[甘]{あま}いお[菓子]{かし}や、[秋]{あき}の[魚]{さかな}が[入]{はい}ったお[弁当]{べんとう}もとてもおいしいです。',
+				viText: 'Những món bánh ngọt làm từ hạt dẻ và cơm hộp Bento có cá mùa thu cũng vô cùng ngon miệng.'
+			},
+			{
+				index: 3,
+				jpRuby: '[日本]{にほん}のコンビニでは、[食]{た}べ[物]{もの}を[買]{か}うだけでなく、[電気]{でんき}[代]{だい}を[払]{はら}ったり、[荷物]{にもつ}を[送]{おく}ったりできます。',
+				viText: 'Tại cửa hàng tiện lợi ở Nhật, không chỉ mua đồ ăn mà bạn còn có thể đóng tiền điện hay gửi bưu kiện nữa.'
+			},
+			{
+				index: 4,
+				jpRuby: '[二十四時間]{にじゅうよじかん}[開]{あ}いている[店]{みせ}が[多]{おお}いので、[留学生]{りゅうがくせい}や[働]{はたら}く[人]{ひと}にとても[便利]{べんり}です。',
+				viText: 'Vì có nhiều cửa hàng mở cửa suốt 24 giờ nên nơi đây cực kỳ tiện lợi với du học sinh và người đi làm.'
+			}
+		]
+	},
+	{
+		id: 'duro-news-08',
+		slug: 'duro-easy-shinkansen-travel-n5',
+		difficultyTier: 'easy',
+		jlptLevel: 'N5',
+		categoryVi: 'Du lịch & Giao thông',
+		titleRuby: '[新幹線]{しんかんせん}の[旅]{たび}と[駅弁]{えきべん}の[楽]{たの}しみ',
+		titleVi: 'Trải nghiệm đi tàu cao tốc Shinkansen và thưởng thức hộp cơm Ekiben',
+		summaryVi:
+			'Bài đọc Duro Easy News cấp độ N5 về chuyến đi tàu Shinkansen đúng giờ, ngắm núi Phú Sĩ qua ô cửa sổ và nét văn hóa cơm hộp nhà ga Ekiben.',
+		imageUrl: '/images/news/duro-easy-shinkansen-travel-n5.webp',
+		imageAltVi:
+			'Hộp cơm gỗ Ekiben nhiều món đặc sản mùa thu và chai trà xanh đặt trên bàn gấp cạnh ô cửa sổ tàu cao tốc Shinkansen nhìn ra núi Phú Sĩ',
+		imageCaptionJp:
+			'写真：[新幹線]{しんかんせん}の[窓]{まど}から[富士山]{ふじさん}を[眺]{なが}めながら、[土地]{とち}の[味]{あじ}がつまった[駅弁]{えきべん}を[味]{あじ}わう[旅]{たび}のひととき',
+		imageCaptionVi:
+			'Ảnh: Khoảnh khắc vừa ngắm núi Phú Sĩ qua khung cửa sổ tàu Shinkansen vừa thưởng thức hộp cơm đặc sản nhà ga Ekiben.',
+		estimatedMinutes: 3,
+		publishedAt: '2026-04-16',
+		keyVocabIds: ['新幹線', '駅弁', '正確', '景色', '弁当'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[新幹線]{しんかんせん}は、[日本]{にほん}の[大]{おお}きい[町]{まち}を[速]{はや}く[結]{むす}ぶ[有名]{ゆうめい}な[電車]{でんしゃ}です。',
+				viText: 'Shinkansen là tuyến tàu cao tốc nổi tiếng kết nối nhanh chóng các thành phố lớn của Nhật Bản.'
+			},
+			{
+				index: 1,
+				jpRuby: '[東京]{とうきょう}から[京都]{きょうと}まで、[二時間]{にじかん}[少]{すこ}しで[着]{つ}きますし、[時間]{じかん}もとても[正確]{せいかく}です。',
+				viText: 'Từ Tokyo tới Kyoto chỉ mất hơn hai tiếng một chút, và giờ tàu chạy cũng vô cùng chính xác.'
+			},
+			{
+				index: 2,
+				jpRuby: '[新幹線]{しんかんせん}に[乗]{の}る[前]{まえ}に、[駅]{えき}の[売店]{ばいてん}で「[駅弁]{えきべん}」を[買]{か}う[人]{ひと}がたくさんいます。',
+				viText: "Trước khi lên tàu Shinkansen, có rất nhiều người mua cơm hộp nhà ga 'Ekiben' tại quầy bán hàng trong ga."
+			},
+			{
+				index: 3,
+				jpRuby: '[駅弁]{えきべん}には、その[町]{まち}の[有名]{ゆうめい}な[魚]{さかな}や[野菜]{やさい}がきれいに[入]{はい}っていて、[見]{み}るだけでも[楽]{たの}しいです。',
+				viText: 'Bên trong hộp cơm Ekiben xếp đầy các món cá và rau củ đặc sản địa phương rất đẹp mắt, chỉ ngắm thôi cũng thấy thích thú.'
+			},
+			{
+				index: 4,
+				jpRuby: '[晴]{は}れた[日]{ひ}は、[窓]{まど}から[美]{うつく}しい[富士山]{ふじさん}の[景色]{けしき}を[見]{み}ながらお[弁当]{べんとう}を[食]{た}べることができます。',
+				viText: 'Vào ngày trời nắng đẹp, bạn có thể vừa ngắm khung cảnh núi Phú Sĩ hùng vĩ qua cửa sổ vừa thưởng thức cơm hộp.'
+			}
+		]
+	},
+	{
+		id: 'duro-news-09',
+		slug: 'duro-easy-onsen-etiquette-n4',
+		difficultyTier: 'easy',
+		jlptLevel: 'N4',
+		categoryVi: 'Văn hóa & Du lịch',
+		titleRuby: '[温泉]{おんせん}を[気持]{きも}ちよく[楽]{たの}しむための[四]{よっ}つのマナー',
+		titleVi: 'Văn hóa tắm suối nước nóng Onsen và 4 quy tắc cần nhớ',
+		summaryVi:
+			'Bài đọc Duro Easy News cấp độ N4 hướng dẫn 4 phép lịch sự cơ bản khi đi tắm suối nước nóng Onsen để thư giãn đúng chuẩn văn hóa Nhật Bản.',
+		imageUrl: '/images/news/duro-easy-onsen-etiquette-n4.webp',
+		imageAltVi:
+			'Bồn tắm suối nước nóng ngoài trời bằng đá tự nhiên và gỗ bách bốc hơi ấm áp, đặt sẵn chiếc khăn bông trắng gấp gọn trên chậu gỗ bên tán lá đỏ mùa thu',
+		imageCaptionJp:
+			'写真：[紅葉]{こうよう}に[囲]{かこ}まれた[露天風呂]{ろてんぶろ}と、[浴槽]{よくそう}の[外]{そと}にきちんと[置]{お}かれた[木桶]{きおけ}と[小]{ちい}さなタオル',
+		imageCaptionVi:
+			'Ảnh: Bồn tắm suối nước nóng ngoài trời giữa rừng lá đỏ mùa thu cùng chậu gỗ và chiếc khăn nhỏ đặt gọn ngoài thành bồn.',
+		estimatedMinutes: 4,
+		publishedAt: '2026-04-18',
+		keyVocabIds: ['温泉', '文化', '湯船', '脱衣所', '習慣'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[日本]{にほん}には[全国]{ぜんこく}にたくさんの[温泉]{おんせん}があり、[旅]{たび}の[疲]{つか}れを[癒]{いや}す[文化]{ぶんか}として[親]{した}しまれています。',
+				viText: 'Nhật Bản có rất nhiều suối nước nóng trên khắp cả nước và được yêu mến như một nét văn hóa giúp xua tan mệt mỏi sau chuyến đi.'
+			},
+			{
+				index: 1,
+				jpRuby: '[最初]{さいしょ}に[覚]{おぼ}えておきたいのは、[大]{おお}きい[湯船]{ゆぶね}に[入]{はい}る[前]{まえ}に、[必]{かなら}ずシャワーで[体]{からだ}を[洗]{あら}うことです。',
+				viText: 'Điều đầu tiên cần nhớ sẵn là trước khi bước vào bồn tắm lớn, nhất định phải tắm tráng sạch cơ thể dưới vòi sen.'
+			},
+			{
+				index: 2,
+				jpRuby: '[二]{ふた}つ[目]{め}に、[小]{ちい}さなタオルは[湯船]{ゆぶね}の[中]{なか}に[入]{い}れず、[頭]{あたま}の[上]{うえ}か[横]{よこ}の[岩]{いわ}に[置]{お}くのがマナーです。',
+				viText: 'Thứ hai, phép lịch sự là không nhúng chiếc khăn nhỏ vào trong nước bồn tắm mà đặt lên trên đầu hoặc lên tảng đá bên cạnh.'
+			},
+			{
+				index: 3,
+				jpRuby: '[三]{みっ}つ[目]{め}に、[長]{なが}い[髪]{かみ}は[湯]{ゆ}につかないようにゴムで[結]{むす}び、[浴場]{よくじょう}では[走]{はし}ったり[騒]{さわ}いだりしないようにします。',
+				viText: 'Thứ ba, tóc dài cần buộc gọn bằng dây thun để không chạm xuống nước, và tránh chạy nhảy hay gây ồn ào trong khu tắm.'
+			},
+			{
+				index: 4,
+				jpRuby: '[最後]{さいご}に、[脱衣所]{だついじょ}へ[戻]{もど}る[前]{まえ}に[体]{からだ}の[水滴]{すいてき}をよく[拭]{ふ}いておけば、みんなが[気持]{きも}ちよく[温泉]{おんせん}を[利用]{りよう}できます。',
+				viText: 'Cuối cùng, nếu lau khô nước trên người thật kỹ trước khi bước ra phòng thay đồ thì tất cả mọi người đều có thể tận hưởng Onsen thật dễ chịu.'
+			}
+		]
+	},
+	{
+		id: 'duro-news-10',
+		slug: 'duro-hard-cashless-japan-n3',
+		difficultyTier: 'hard',
+		jlptLevel: 'N3',
+		categoryVi: 'Kinh tế & Đời sống',
+		titleRuby: 'キャッシュレス[決済]{けっさい}の[普及]{ふきゅう}が[変]{か}える[日本]{にほん}の[商店街]{しょうてんがい}',
+		titleVi: 'Xu hướng thanh toán không tiền mặt đang thay đổi các cửa hàng truyền thống ở Nhật',
+		summaryVi:
+			'Bài đọc Duro Hard News cấp độ N3 phân tích tác động hai mặt của thanh toán mã QR và thẻ IC tại các khu phố thương mại lâu đời ở Nhật Bản.',
+		imageUrl: '/images/news/duro-hard-cashless-japan-n3.webp',
+		imageAltVi:
+			'Chủ tiệm bánh truyền thống Wagashi thân thiện trao hộp bánh trong khi khách hàng trẻ chạm điện thoại qua máy thanh toán không tiền mặt tại khu phố cổ Shotengai',
+		imageCaptionJp:
+			'写真：[昔]{むかし}ながらの[和菓子店]{わがしてん}の[店頭]{てんとう}で、スマートフォンによるキャッシュレス[決済]{けっさい}を[利用]{りよう}する[若]{わか}い[客]{きゃく}',
+		imageCaptionVi:
+			'Ảnh: Khách hàng trẻ chạm điện thoại thanh toán không tiền mặt ngay tại quầy một tiệm bánh truyền thống lâu đời ở khu phố thương mại.',
+		estimatedMinutes: 6,
+		publishedAt: '2026-04-20',
+		keyVocabIds: ['決済', '普及', '商店街', '手数料', '導入'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: 'かつて[現金]{げんきん}[中心]{ちゅうしん}と[言]{い}われてきた[日本]{にほん}でも、[近年]{きんねん}はＱＲコードや[交通系]{こうつうけい}ＩＣカードによるキャッシュレス[決済]{けっさい}が[急速]{きゅうそく}に[普及]{ふきゅう}している。',
+				viText: 'Ngay cả tại Nhật Bản — nơi từng được xem là xã hội chuộng tiền mặt — những năm gần đây thanh toán không tiền mặt qua mã QR và thẻ IC giao thông đang lan rộng nhanh chóng.'
+			},
+			{
+				index: 1,
+				jpRuby: '[大型]{おおがた}チェーン[店]{てん}だけでなく、[昔]{むかし}ながらの[商店街]{しょうてんがい}にある[和菓子店]{わがしてん}や[八百屋]{やおや}でも、[専用]{せんよう}[端末]{たんまつ}を[導入]{どうにゅう}する[店]{みせ}が[増]{ふ}えてきた。',
+				viText: 'Không chỉ các chuỗi cửa hàng lớn, mà ngay cả những tiệm bánh truyền thống hay cửa hàng rau củ trong các khu phố thương mại lâu đời cũng ngày càng nhiều nơi lắp đặt thiết bị thanh toán chuyên dụng.'
+			},
+			{
+				index: 2,
+				jpRuby: '[店主]{てんしゅ}からは「お[釣]{つ}りの[計算]{けいさん}ミスが[減]{へ}り、[外国人]{がいこくじん}[観光客]{かんこうきゃく}や[若]{わか}い[客]{きゃく}にも[気軽]{きがる}に[買]{か}ってもらえるようになった」という[前向]{まえむ}きな[声]{こえ}が[聞]{き}かれる。',
+				viText: "Từ các chủ tiệm có nhiều phản hồi tích cực rằng 'sai sót khi thối tiền thừa giảm hẳn, đồng thời du khách nước ngoài và khách trẻ cũng thoải mái ghé mua hơn'."
+			},
+			{
+				index: 3,
+				jpRuby: '[一方]{いっぽう}で、[売上]{うりあげ}の[一部]{いちぶ}が[決済]{けっさい}[手数料]{てすうりょう}としてかかることや、[停電時]{ていでんじ}への[備]{そな}えを[心配]{しんぱい}する[小規模]{しょうきぼ}[店舗]{てんぽ}も[少]{すく}なくない。',
+				viText: 'Mặt khác, không ít cửa hàng quy mô nhỏ vẫn băn khoăn về việc mất một phần doanh thu cho phí giao dịch thanh toán cũng như phương án dự phòng khi mất điện.'
+			},
+			{
+				index: 4,
+				jpRuby: 'そのため、[現金]{げんきん}を[好]{この}む[高齢]{こうれい}の[常連客]{じょうれんきゃく}とキャッシュレス[派]{は}の[双方]{そうほう}に[対応]{たいおう}しながら、[地域]{ちいき}に[愛]{あい}される[店]{みせ}づくりを[続]{つづ}ける[工夫]{くふう}が[広]{ひろ}がっている。',
+				viText: 'Vì vậy, cách làm vừa phục vụ khách quen cao tuổi thích dùng tiền mặt vừa đáp ứng nhóm khách không tiền mặt để duy trì cửa hàng được địa phương yêu mến đang ngày càng phổ biến.'
+			}
+		]
+	},
+	{
+		id: 'duro-news-11',
+		slug: 'duro-hard-akiya-renovation-n2',
+		difficultyTier: 'hard',
+		jlptLevel: 'N2',
+		categoryVi: 'Kiến trúc & Địa phương',
+		titleRuby: '[地方]{ちほう}の「[空]{あ}き[家]{や}」をカフェや[仕事場]{しごとば}へ——[古民家]{こみんか}[再生]{さいせい}の[挑戦]{ちょうせん}',
+		titleVi: 'Phong trào cải tạo nhà cổ (Akiya) thành quán cà phê và không gian làm việc tại vùng nông thôn Nhật Bản',
+		summaryVi:
+			'Bài đọc Duro Hard News cấp độ N2 về xu hướng hồi sinh nhà hoang truyền thống (Akiya / Kominka) bằng hỗ trợ địa phương và làm việc từ xa.',
+		imageUrl: '/images/news/duro-hard-akiya-renovation-n2.webp',
+		imageAltVi:
+			'Ngôi nhà gỗ truyền thống Nhật Bản được cải tạo thành quán cà phê và không gian làm việc chung sáng ấm với xà gỗ cổ nhìn ra cánh đồng lúa xanh',
+		imageCaptionJp:
+			'写真：[立派]{りっぱ}な[梁]{はり}を[残]{のこ}して[改修]{かいしゅう}された[古民家]{こみんか}コワーキングスペースで、[田園]{でんえん}[風景]{ふうけい}を[望]{のぞ}みながら[働]{はたら}く[利用者]{りようしゃ}',
+		imageCaptionVi:
+			'Ảnh: Người làm việc từ xa tập trung bên máy tính trong không gian coworking cải tạo từ ngôi nhà gỗ cổ vẫn giữ nguyên hàng xà gỗ nguyên bản nhìn ra đồng lúa.',
+		estimatedMinutes: 7,
+		publishedAt: '2026-04-22',
+		keyVocabIds: ['空き家', '古民家', '再生', '補助金', '地域活性化'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[人口]{じんこう}[減少]{げんしょう}が[進]{すす}む[日本]{にほん}の[地方]{ちほう}では、[所有者]{しょゆうしゃ}の[高齢化]{こうれいか}などに[伴]{ともな}い、[使]{つか}われなくなった「[空]{あ}き[家]{や}」の[増加]{ぞうか}が[深刻]{しんこく}な[社会]{しゃかい}[課題]{かだい}となっている。',
+				viText: "Tại các vùng nông thôn Nhật Bản nơi dân số đang suy giảm, đi kèm quá trình già hóa của chủ sở hữu, tình trạng gia tăng những ngôi 'nhà bỏ trống' (Akiya) đã trở thành vấn đề xã hội nan giải."
+			},
+			{
+				index: 1,
+				jpRuby: 'こうした[中]{なか}、[築]{ちく}[数十年]{すうじゅうねん}の[木造]{もくぞう}[古民家]{こみんか}を[解体]{かいたい}せず、[太]{ふと}い[梁]{はり}や[建具]{たてぐ}を[活]{い}かしてカフェやコワーキングスペースへと[再生]{さいせい}する[動]{うご}きが[各地]{かくち}で[注目]{ちゅうもく}を[集]{あつ}めている。',
+				viText: 'Trong bối cảnh đó, phong trào không phá bỏ những ngôi nhà cổ bằng gỗ hàng chục năm tuổi mà tận dụng lại hệ xà gỗ lớn và cửa trượt truyền thống để cải tạo thành quán cà phê hay không gian làm việc chung đang thu hút sự chú ý khắp nơi.'
+			},
+			{
+				index: 2,
+				jpRuby: '[自治体]{じちたい}も[改修]{かいしゅう}[費用]{ひよう}の[補助金]{ほじょきん}や[移住]{いじゅう}[相談]{そうだん}[窓口]{まどぐち}を[整備]{せいび}し、[都市部]{としぶ}の[若]{わか}い[起業家]{きぎょうか}やリモートワーカーの[誘致]{ゆうち}に[力]{ちから}を[入]{い}れている。',
+				viText: 'Chính quyền địa phương cũng thiết lập các khoản trợ cấp chi phí cải tạo cùng quầy tư vấn di cư, dồn lực thu hút các nhà khởi nghiệp trẻ và người làm việc từ xa từ khu vực đô thị.'
+			},
+			{
+				index: 3,
+				jpRuby: '[老朽化]{ろうきゅうか}した[断熱]{だんねつ}[性能]{せいのう}や[耐震]{たいしん}[補強]{ほきょう}には[相応]{そうおう}のコストがかかるものの、[地域]{ちいき}[住民]{じゅうみん}と[移住者]{いじゅうしゃ}が[交流]{こうりゅう}する[拠点]{きょてん}が[生]{う}まれたことで、[周辺]{しゅうへん}の[商店街]{しょうてんがい}にも[活気]{かっき}が[戻]{もど}りつつある。',
+				viText: 'Dù việc nâng cấp khả năng cách nhiệt đã xuống cấp và gia cố chống động đất đòi hỏi chi phí đáng kể, nhưng nhờ hình thành điểm giao lưu giữa cư dân bản địa và người mới chuyển đến mà sức sống đang dần trở lại với các khu phố xung quanh.'
+			},
+			{
+				index: 4,
+				jpRuby: '[古]{ふる}い[建物]{たてもの}を「[負]{ふ}の[遺産]{いさん}」ではなく[未来]{みらい}の[資源]{しげん}として[捉]{とら}え[直]{なお}す[視点]{してん}が、[持続]{じぞく}[可能]{かのう}な[地域活性化]{ちいきかっせいか}の[鍵]{かぎ}を[握]{にぎ}っている。',
+				viText: "Góc nhìn đánh giá lại những công trình cũ không phải là 'di sản gánh nặng' mà là nguồn tài nguyên cho tương lai chính là chìa khóa cho công cuộc hồi sinh địa phương bền vững."
+			}
+		]
+	},
+	{
+		id: 'duro-news-12',
+		slug: 'duro-hard-disaster-prep-bousai-n2',
+		difficultyTier: 'hard',
+		jlptLevel: 'N2',
+		categoryVi: 'An toàn & Xã hội',
+		titleRuby: '[日常]{にちじょう}に[根付]{ねづ}く[防災]{ぼうさい}[文化]{ぶんか}と[早期]{そうき}[警報]{けいほう}アプリの[役割]{やくわり}',
+		titleVi: 'Văn hóa phòng chống thiên tai (Bousai) và ứng dụng cảnh báo sớm tại Nhật Bản',
+		summaryVi:
+			'Bài đọc Duro Hard News cấp độ N2 giới thiệu thói quen chuẩn bị ứng phó thiên tai thường nhật, bản đồ vùng nguy hiểm và ứng dụng cảnh báo đa ngôn ngữ tại Nhật.',
+		imageUrl: '/images/news/duro-hard-disaster-prep-bousai-n2.webp',
+		imageAltVi:
+			'Các gia đình và cư dân địa phương Nhật Bản quây quần bên bản đồ phòng chống thiên tai Hazard Map cùng ba lô cứu hộ, nước uống và đèn pin radio quay tay tại nhà văn hóa khu phố',
+		imageCaptionJp:
+			'写真：[地域]{ちいき}の[公民館]{こうみんかん}でハザードマップを[広]{ひろ}げ、[避難]{ひなん}[経路]{けいろ}や[非常用]{ひじょうよう}[持]{も}ち[出]{だ}し[袋]{ぶくろ}の[中身]{なかみ}を[確認]{かくにん}し[合]{あ}う[住民]{じゅうみん}たち',
+		imageCaptionVi:
+			'Ảnh: Cư dân khu phố cùng trải bản đồ phòng chống thiên tai Hazard Map kiểm tra tuyến đường sơ tán và vật dụng trong ba lô khẩn cấp tại nhà văn hóa địa phương.',
+		estimatedMinutes: 7,
+		publishedAt: '2026-04-24',
+		keyVocabIds: ['防災', '避難', '備蓄', '警報', '確認'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[地震]{じしん}や[台風]{たいふう}が[多]{おお}い[日本]{にほん}では、[災害]{さいがい}が[起]{お}きてから[慌]{あわ}てるのではなく、[普段]{ふだん}の[暮]{く}らしの[中]{なか}で[備]{そな}える「[防災]{ぼうさい}[文化]{ぶんか}」が[根付]{ねづ}いている。',
+				viText: "Tại Nhật Bản — quốc gia thường xuyên chịu động đất và bão lớn — thay vì hoảng loạn sau khi thiên tai xảy ra, 'văn hóa phòng chống thiên tai' (Bousai) chủ động chuẩn bị ngay trong đời sống thường ngày đã bén rễ sâu sắc."
+			},
+			{
+				index: 1,
+				jpRuby: '[各家庭]{かくかてい}では[非常用]{ひじょうよう}[持]{も}ち[出]{だ}し[袋]{ぶくろ}を[用意]{ようい}するほか、[普段]{ふだん}[食]{た}べる[保存食]{ほぞんしょく}を[多]{おお}めに[買]{か}って[消費]{しょうひ}しながら[補充]{ほじゅう}する「ローリングストック」という[備蓄]{びちく}[方法]{ほうほう}が[広]{ひろ}く[実践]{じっせん}されている。',
+				viText: "Bên cạnh việc chuẩn bị sẵn ba lô thoát hiểm khẩn cấp, mỗi gia đình còn áp dụng rộng rãi phương pháp dự trữ 'Rolling Stock' — mua dư thực phẩm bảo quản ăn thường ngày rồi vừa dùng vừa bổ sung mới."
+			},
+			{
+				index: 2,
+				jpRuby: 'さらに、[自治体]{じちたい}が[配布]{はいふ}するハザードマップで[自宅]{じたく}[周辺]{しゅうへん}の[浸水]{しんすい}[想定]{そうてい}[区域]{くいき}や[最寄]{もよ}りの[避難場所]{ひなんばしょ}を[事前]{じぜん}に[確認]{かくにん}しておくことが[推奨]{すいしょう}されている。',
+				viText: 'Hơn nữa, người dân được khuyến nghị kiểm tra trước khu vực dự báo ngập lụt quanh nhà và điểm sơ tán gần nhất thông qua bản đồ rủi ro thiên tai (Hazard Map) do chính quyền địa phương phát hành.'
+			},
+			{
+				index: 3,
+				jpRuby: '[近年]{きんねん}では、[緊急]{きんきゅう}[地震]{じしん}[速報]{そくほう}や[避難]{ひなん}[指示]{しじ}を[多言語]{たげんご}で[即座]{そくざ}に[通知]{つうち}する[防災]{ぼうさい}アプリが[進化]{しんか}し、[日本]{にほん}で[暮]{く}らす[外国人]{がいこくじん}にとっても[心強]{こころづよ}い[命綱]{いのちづな}となっている。',
+				viText: 'Những năm gần đây, các ứng dụng phòng chống thiên tai gửi thông báo tức thời cảnh báo động đất khẩn cấp và lệnh sơ tán bằng nhiều ngôn ngữ đã phát triển vượt bậc, trở thành phao cứu sinh đáng tin cậy cả với người nước ngoài sống tại Nhật.'
+			},
+			{
+				index: 4,
+				jpRuby: '[最新]{さいしん}のデジタル[警報]{けいほう}と[近所]{きんじょ}[同士]{どうし}の[顔]{かお}の[見]{み}える[助]{たす}け[合]{あ}いを[両立]{りょうりつ}させることこそが、[被害]{ひがい}を[最小限]{さいしょうげん}に[抑]{おさ}える[確実]{かくじつ}な[道]{みち}なのである。',
+				viText: 'Chính sự kết hợp hài hòa giữa hệ thống cảnh báo số hiện đại và tinh thần tương trợ gắn kết giữa hàng xóm láng giềng mới là con đường chắc chắn nhất để giảm thiểu tối đa thiệt hại.'
+			}
+		]
+	},
+	{
+		id: 'duro-news-13',
+		slug: 'duro-hard-renewable-microgrid-n1',
+		difficultyTier: 'hard',
+		jlptLevel: 'N1',
+		categoryVi: 'Năng lượng & Chính sách',
+		titleRuby: '[地域]{ちいき}[分散型]{ぶんさんがた}マイクログリッドと2050[年]{ねん}カーボンニュートラルへの[展望]{てんぼう}',
+		titleVi: 'Mạng lưới năng lượng tái tạo cộng đồng và chiến lược trung hòa carbon 2050 của Nhật Bản',
+		summaryVi:
+			'Bài đọc học thuật Duro Hard News cấp độ N1 phân tích vai trò của lưới điện siêu nhỏ năng lượng tái tạo địa phương, pin lưu trữ và quản trị chính sách hướng tới trung hòa carbon 2050.',
+		imageUrl: '/images/news/duro-hard-renewable-microgrid-n1.webp',
+		imageAltVi:
+			'Thị trấn ven đồi Nhật Bản trong ánh nắng chiều với tấm pin mặt trời trên mái ngói truyền thống, trạm lưu trữ điện cộng đồng và tua-bin gió trên đỉnh núi xa',
+		imageCaptionJp:
+			'写真：[住宅]{じゅうたく}の[太陽光]{たいようこう}[発電]{はつでん}・[大型]{おおがた}[蓄電池]{ちくでんち}・[風力]{ふうりょく}を[統合]{とうごう}[制御]{せいぎょ}し、[電力]{でんりょく}の[地産地消]{ちさんちしょう}を[目指]{めざ}す[地域]{ちいき}マイクログリッドの[景観]{けいかん}',
+		imageCaptionVi:
+			'Ảnh: Toàn cảnh mô hình lưới điện siêu nhỏ địa phương tích hợp điện mặt trời áp mái, trạm pin lưu trữ công suất lớn và điện gió hướng tới tự chủ năng lượng sạch tại chỗ.',
+		estimatedMinutes: 9,
+		publishedAt: '2026-04-26',
+		keyVocabIds: ['再生可能', '蓄電池', '脱炭素', '合意形成', '不可欠'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '2050[年]{ねん}までのカーボンニュートラル[実現]{じつげん}を[掲]{かか}げる[日本]{にほん}において、[大規模]{だいきぼ}[発電所]{はつでんしょ}に[一極]{いっきょく}[依存]{いぞん}する[従来型]{じゅうらいがた}[電力網]{でんりょくもう}から、[地域]{ちいき}[分散型]{ぶんさんがた}マイクログリッドへの[転換]{てんかん}が[模索]{もさく}されている。',
+				viText: 'Tại Nhật Bản — quốc gia đặt mục tiêu đạt trung hòa carbon vào năm 2050 — tiến trình chuyển đổi từ lưới điện tập trung truyền thống phụ thuộc vào các nhà máy điện quy mô lớn sang mô hình lưới điện siêu nhỏ phân tán tại địa phương đang được tích cực tìm tòi triển khai.'
+			},
+			{
+				index: 1,
+				jpRuby: '[太陽光]{たいようこう}や[風力]{ふうりょく}といった[再生可能]{さいせいかのう}エネルギーは[天候]{てんこう}による[出力]{しゅつりょく}[変動]{へんどう}が[避]{さ}けられないものの、ＡＩによる[需給]{じゅきゅう}[予測]{よそく}と[大型]{おおがた}[蓄電池]{ちくでんち}の[協調]{きょうちょう}[制御]{せいぎょ}によって[安定]{あんてい}[供給]{きょうきゅう}の[精度]{せいど}は[着実]{ちゃくじつ}に[高]{たか}まっている。',
+				viText: 'Mặc dù các nguồn năng lượng tái tạo như điện mặt trời hay điện gió khó tránh khỏi dao động công suất theo thời tiết, song nhờ dự báo cung cầu bằng AI kết hợp điều khiển phối hợp trạm pin lưu trữ cỡ lớn, độ chính xác của nguồn cung ổn định đang không ngừng được nâng cao.'
+			},
+			{
+				index: 2,
+				jpRuby: 'とりわけ、[大規模]{だいきぼ}[災害時]{さいがいじ}に[基幹]{きかん}[送電網]{そうでんもう}が[寸断]{すんだん}された[際]{さい}にも、[地域内]{ちいきない}の[医療機関]{いりょうきかん}や[避難所]{ひなんじょ}へ[自立的]{じりつてき}に[電力]{でんりょく}を[供給]{きょうきゅう}し[続]{つづ}けられる[点]{てん}は、[防災]{ぼうさい}[面]{めん}のレジリエンス[強化]{きょうか}に[直結]{ちょっけつ}する。',
+				viText: 'Đặc biệt, khả năng tiếp tục tự chủ cấp điện cho các cơ sở y tế và điểm sơ tán trong nội khu ngay cả khi đường dây truyền tải trục chính bị chia cắt lúc thiên tai lớn gắn liền trực tiếp với việc nâng cao sức chống chịu trước thảm họa.'
+			},
+			{
+				index: 3,
+				jpRuby: '[反面]{はんめん}、[初期]{しょき}[投資]{とうし}の[回収]{かいしゅう}スキームや[送配電]{そうはいでん}[設備]{せつび}の[維持管理費]{いじかんりひ}、さらには[景観]{けいかん}[保全]{ほぜん}をめぐる[住民]{じゅうみん}[間]{かん}の[合意形成]{ごういけいせい}など、[制度面]{せいどめん}で[解決]{かいけつ}を[要]{よう}する[論点]{ろんてん}も[山積]{さんせき}している。',
+				viText: 'Ở chiều ngược lại, các vấn đề thể chế cần tháo gỡ vẫn còn chồng chất, từ cơ chế thu hồi vốn đầu tư ban đầu, chi phí vận hành bảo trì hạ tầng truyền tải cho tới việc tạo đồng thuận giữa cư dân về bảo tồn cảnh quan.'
+			},
+			{
+				index: 4,
+				jpRuby: '[脱炭素]{だつたんそ}[社会]{しゃかい}への[移行]{いこう}を[絵空事]{えそらごと}に[終]{お}わらせないためには、[技術革新]{ぎじゅつかくしん}にとどまらず、[自治体]{じちたい}・[企業]{きぎょう}・[住民]{じゅうみん}が[便益]{べんえき}と[責任]{せきにん}を[分かち合]{わかちあ}う[持続的]{じぞくてき}なガバナンス[設計]{せっけい}が[不可欠]{ふかけつ}である。',
+				viText: 'Để tiến trình chuyển dịch sang xã hội khử carbon không dừng lại ở viễn cảnh trên giấy, không chỉ dừng ở đổi mới công nghệ, việc kiến tạo một cơ chế quản trị bền vững nơi chính quyền địa phương, doanh nghiệp và người dân cùng chia sẻ lợi ích lẫn trách nhiệm là điều thiết yếu không thể thiếu.'
+			}
+		]
+	},
+	{
+		id: 'read-sakura-hanami-n5',
+		slug: 'mua-hoa-anh-dao-va-van-hoa-hanami',
+		difficultyTier: 'easy',
+		jlptLevel: 'N5',
+		categoryVi: 'Đời sống Tokyo',
+		titleRuby: '[春]{はる}の[桜]{さくら}と[花見]{はなみ}の[楽]{たの}しみ[方]{かた}',
+		titleVi: 'Hoa anh đào mùa xuân và nét đẹp thưởng hoa Hanami',
+		summaryVi:
+			'Bài đọc sơ cấp N5 giúp làm quen với từ vựng mùa xuân, thời gian, địa điểm và mẫu câu điều kiện tự nhiên 〜と.',
+		imageUrl: '/images/news/mua-hoa-anh-dao-va-van-hoa-hanami.webp',
+		imageAltVi:
+			'Gia đình và bạn bè quây quần thưởng trà xanh và cơm hộp Bento dưới tán hoa anh đào mùa xuân bên bờ sông Nhật Bản',
+		imageCaptionJp:
+			'写真：[満開]{まんかい}の[桜]{さくら}の[下]{した}でお[弁当]{べんとう}とお[茶]{ちゃ}を[囲]{かこ}み、[春]{はる}のひとときを[大切]{たいせつ}に[楽]{たの}しむ[家族]{かぞく}や[友達]{ともだち}',
+		imageCaptionVi:
+			'Ảnh: Gia đình và bạn bè quây quần bên hộp cơm Bento và ấm trà nóng, trân trọng khoảnh khắc mùa hoa anh đào nở rộ.',
+		estimatedMinutes: 3,
+		publishedAt: '2026-03-28',
+		keyVocabIds: ['公園', '花見', '季節', '弁当', '家族'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[日本]{にほん}では、[三月]{さんがつ}の[終]{お}わりごろに[春]{はる}が[来]{き}ます。',
+				viText: 'Ở Nhật Bản, vào khoảng cuối tháng Ba thì mùa xuân tới.'
+			},
+			{
+				index: 1,
+				jpRuby: '[暖]{あたた}かくなると、[公園]{こうえん}や[学校]{がっこう}の[桜]{さくら}がきれいに[咲]{さ}きます。',
+				viText: 'Hễ trời ấm lên là hoa anh đào ở công viên và trường học lại nở rộ tuyệt đẹp.'
+			},
+			{
+				index: 2,
+				jpRuby: '[休]{やす}みの[日]{ひ}に、[家族]{かぞく}や[友達]{ともだち}と[桜]{さくら}の[下]{した}へ[行]{い}きます。',
+				viText: 'Vào ngày nghỉ, mọi người cùng gia đình và bạn bè đi đến dưới những tán hoa anh đào.'
+			},
+			{
+				index: 3,
+				jpRuby: 'みんなでお[弁当]{べんとう}を[食]{た}べたり、お[茶]{ちゃ}を[飲]{の}んだりして、たくさん[話]{はな}します。',
+				viText: 'Mọi người cùng nhau ăn cơm hộp Bento, uống trà và trò chuyện thật nhiều.'
+			},
+			{
+				index: 4,
+				jpRuby: '[桜]{さくら}の[季節]{きせつ}は[短]{みじか}いから、[日本]{にほん}の[人]{ひと}はこの[時間]{じかん}をとても[大切]{たいせつ}にしています。',
+				viText: 'Vì mùa hoa anh đào rất ngắn ngủi nên người Nhật vô cùng trân trọng khoảng thời gian này.'
+			}
+		]
+	},
+	{
+		id: 'read-garbage-sorting-n4',
+		slug: 'meo-phan-loai-rac-sinh-hoat-tai-nhat',
+		difficultyTier: 'easy',
+		jlptLevel: 'N4',
+		categoryVi: 'Môi trường',
+		titleRuby: '[日本]{にほん}で[暮]{く}らすためのごみの[分]{わ}け[方]{かた}ルール',
+		titleVi: 'Quy tắc phân loại rác sinh hoạt cần nhớ khi sống tại Nhật',
+		summaryVi:
+			'Bài đọc thực tế trình độ N4 hướng dẫn cách xem lịch đổ rác tại địa phương, phân biệt rác cháy được và chai nhựa tái chế.',
+		imageUrl: '/images/news/meo-phan-loai-rac-sinh-hoat-tai-nhat.webp',
+		imageAltVi:
+			'Du học sinh tại Nhật xem lịch thu gom rác của quận và phân loại chai nhựa PET, báo cũ, rác cháy được trước 8 giờ sáng',
+		imageCaptionJp:
+			'写真：[市役所]{しやくしょ}のカレンダーを[確認]{かくにん}しながら、[燃]{も}えるごみとペットボトルを[丁寧]{ていねい}に[分別]{ぶんべつ}する[留学生]{りゅうがくせい}',
+		imageCaptionVi:
+			'Ảnh: Du học sinh kiểm tra lịch thu gom của địa phương và phân loại riêng chai nhựa PET, giấy báo cũ cùng rác cháy được.',
+		estimatedMinutes: 4,
+		publishedAt: '2026-04-05',
+		keyVocabIds: ['分別', '確認', '相談', '習慣'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[日本]{にほん}に[来]{き}たばかりの[留学生]{りゅうがくせい}が[最初]{さいしょ}に[驚]{おどろ}くのは、ごみの[細]{こま}かいルールです。',
+				viText: 'Điều đầu tiên khiến du học sinh vừa mới sang Nhật bất ngờ chính là quy định phân loại rác rất chi tiết.'
+			},
+			{
+				index: 1,
+				jpRuby: '[燃]{も}えるごみとペットボトルと[古]{ふる}い[紙]{かみ}は、[別々]{べつべつ}の[袋]{ふくろ}に[入]{い}れなければなりません。',
+				viText: 'Rác cháy được, chai nhựa PET và giấy cũ bắt buộc phải bỏ vào các túi riêng biệt.'
+			},
+			{
+				index: 2,
+				jpRuby: '[出]{だ}す[曜日]{ようび}も[決]{き}まっているので、[朝]{あさ}[八時]{はちじ}までに[指定]{してい}の[場所]{ばしょ}へ[持]{も}って[行]{い}きます。',
+				viText: 'Do ngày thu gom trong tuần cũng đã được ấn định nên bạn cần mang ra đúng điểm tập kết trước 8 giờ sáng.'
+			},
+			{
+				index: 3,
+				jpRuby: '[間]{ま}[違]{ちが}えないように、[市役所]{しやくしょ}でもらったカレンダーをよく[確認]{かくにん}しておきましょう。',
+				viText: 'Để không bị nhầm lẫn, hãy kiểm tra thật kỹ tờ lịch thu gom nhận được ở tòa thị chính nhé.'
+			},
+			{
+				index: 4,
+				jpRuby: 'もし[分]{わ}け[方]{かた}がわからなかったら、[近所]{きんじょ}の[人]{ひと}や[先生]{せんせい}に[相談]{そうだん}すると[優]{やさ}しく[教]{おし}えてくれます。',
+				viText: 'Nếu chưa rõ cách phân loại, khi trao đổi với hàng xóm hoặc thầy cô thì mọi người sẽ chỉ dẫn rất tận tình.'
+			}
+		]
+	},
+	{
+		id: 'read-digital-library-n4',
+		slug: 'thu-vien-so-mien-phi-cho-nguoi-hoc-tieng-nhat',
+		difficultyTier: 'easy',
+		jlptLevel: 'N4',
+		categoryVi: 'Giáo dục',
+		titleRuby: '[夜]{よる}でも[本]{ほん}が[読]{よ}めるデジタル[図書館]{としょかん}が[人気]{にんき}',
+		titleVi: 'Thư viện số đọc sách ban đêm thu hút đông đảo người học',
+		summaryVi:
+			'Khám phá cách các thư viện thành phố tại Nhật mở dịch vụ mượn sách điện tử miễn phí có gắn sẵn Furigana và giọng đọc.',
+		imageUrl: '/images/news/thu-vien-so-mien-phi-cho-nguoi-hoc-tieng-nhat.webp',
+		imageAltVi:
+			'Người học tiếng Nhật đeo tai nghe đọc sách điện tử có gắn Furigana từ thư viện số thành phố dưới ánh đèn bàn ấm áp buổi tối',
+		imageCaptionJp:
+			'写真：[夜]{よる}の[自宅]{じたく}でふりがなと[音声]{おんせい}つきのデジタル[図書]{としょ}を[楽]{たの}しむ[日本語]{にほんご}[学習者]{がくしゅうしゃ}',
+		imageCaptionVi:
+			'Ảnh: Người học tiếng Nhật thong thả đọc sách điện tử có sẵn Furigana và giọng đọc từ thư viện số ngay tại nhà vào buổi tối.',
+		estimatedMinutes: 4,
+		publishedAt: '2026-04-12',
+		keyVocabIds: ['図書館', '便利', '習慣'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[最近]{さいきん}、スマートフォンやパソコンで[本]{ほん}を[借]{か}りられる[市立図書館]{しりつとしょかん}が[増]{ふ}えています。',
+				viText: 'Gần đây, ngày càng có nhiều thư viện thành phố cho phép mượn sách ngay trên điện thoại thông minh và máy tính.'
+			},
+			{
+				index: 1,
+				jpRuby: '[仕事]{しごと}や[学校]{がっこう}で[忙]{いそが}しい[人]{ひと}でも、[夜遅]{よるおそ}く[家]{いえ}でゆっくり[読書]{どくしょ}ができるようになりました。',
+				viText: 'Ngay cả những người bận rộn vì công việc hay trường lớp nay cũng đã có thể thong thả đọc sách tại nhà vào đêm muộn.'
+			},
+			{
+				index: 2,
+				jpRuby: '[特]{とく}に、ふりがなや[音声]{おんせい}がついている[本]{ほん}は、[日本語]{にほんご}を[勉強]{べんきょう}する[外国人]{がいこくじん}にとても[便利]{べんり}です。',
+				viText: 'Đặc biệt, những cuốn sách có gắn sẵn Furigana và âm thanh vô cùng tiện lợi đối với người nước ngoài đang học tiếng Nhật.'
+			},
+			{
+				index: 3,
+				jpRuby: 'このサービスのおかげで、[毎日]{まいにち}[新]{あたら}しい[言葉]{ことば}や[漢字]{かんじ}を[楽]{たの}しく[覚]{おぼ}える[人]{ひと}が[多]{おお}くなっています。',
+				viText: 'Nhờ có dịch vụ này mà ngày càng nhiều người ghi nhớ từ vựng và chữ Hán mới mỗi ngày một cách hứng thú.'
+			}
+		]
+	},
+	{
+		id: 'read-ai-it-workplace-n3',
+		slug: 'ung-dung-ai-trong-doanh-nghiep-cong-nghe-nhat-ban',
+		difficultyTier: 'hard',
+		jlptLevel: 'N3',
+		categoryVi: 'Công nghệ & IT',
+		titleRuby: '[日本]{にほん}のIT[企業]{きぎょう}で[広]{ひろ}がるAI[活用]{かつよう}と[情報確認]{じょうほうかくにん}の[重要性]{じゅうようせい}',
+		titleVi: 'Xu hướng ứng dụng AI tại doanh nghiệp IT Nhật và tầm quan trọng của kiểm chứng thông tin',
+		summaryVi:
+			'Bài đọc trung cấp N3 luyện từ vựng chuyên ngành công sở – IT, kỹ năng kiểm chứng dữ liệu và các mẫu câu 〜に関して, 〜べきだ.',
+		imageUrl: '/images/news/ung-dung-ai-trong-doanh-nghiep-cong-nghe-nhat-ban.webp',
+		imageAltVi:
+			'Kỹ sư IT và BrSE tại doanh nghiệp Nhật Bản đối chiếu kiểm chứng kỹ tài liệu do AI tổng hợp trước khi gửi đề xuất cho khách hàng',
+		imageCaptionJp:
+			'写真：[顧客]{こきゃく}への[提案]{ていあん}[前]{まえ}に、AIが[作成]{さくせい}した[技術]{ぎじゅつ}[資料]{しりょう}を[人間]{にんげん}の[目]{め}で[正確]{せいかく}に[確認]{かくにん}するエンジニアチーム',
+		imageCaptionVi:
+			'Ảnh: Đội ngũ kỹ sư trực tiếp rà soát và kiểm chứng độ chính xác của tài liệu kỹ thuật do AI hỗ trợ soạn thảo trước khi trình khách hàng.',
+		estimatedMinutes: 6,
+		publishedAt: '2026-04-18',
+		keyVocabIds: ['企業', '正確', '確認', '効率'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[日本]{にほん}の[多]{おお}くのIT[企業]{きぎょう}では、[会議]{かいぎ}の[記録]{きろく}やプログラムの[調査]{ちょうさ}にAIを[使]{つか}うチームが[急増]{きゅうぞう}しているらしい。',
+				viText: 'Nghe nói tại nhiều doanh nghiệp CNTT Nhật Bản, số lượng nhóm sử dụng AI để ghi biên bản họp và tra cứu lập trình đang tăng mạnh.'
+			},
+			{
+				index: 1,
+				jpRuby: '[資料]{しりょう}を[準備]{じゅんび}する[時間]{じかん}が[半分以下]{はんぶんいか}になったおかげで、エンジニアは[設計]{せっけい}に[集中]{しゅうちゅう}できるようになった。',
+				viText: 'Nhờ thời gian chuẩn bị tài liệu giảm xuống dưới một nửa, các kỹ sư đã có thể tập trung sâu hơn vào việc thiết kế hệ thống.'
+			},
+			{
+				index: 2,
+				jpRuby: 'しかし、AIが[作]{つく}った[文章]{ぶんしょう}の[中]{なか}には、[事実]{じじつ}と[違]{ちが}う[情報]{じょうほう}が[含]{ふく}まれていることもある。',
+				viText: 'Tuy nhiên, trong văn bản do AI tạo ra đôi khi vẫn lẫn những thông tin sai lệch so với thực tế.'
+			},
+			{
+				index: 3,
+				jpRuby: 'そのため、[顧客]{こきゃく}に[提案]{ていあん}する[前]{まえ}に、[必]{かなら}ず[人間]{にんげん}の[目]{め}で[内容]{ないよう}を[正確]{せいかく}に[確認]{かくにん}するべきだ。',
+				viText: 'Chính vì vậy, trước khi đề xuất tới khách hàng, con người đương nhiên phải trực tiếp kiểm chứng lại nội dung cho thật chính xác.'
+			},
+			{
+				index: 4,
+				jpRuby: '[技術]{ぎじゅつ}がどれほど[進歩]{しんぽ}しても、[相手]{あいて}が[納得]{なっとく}できるように[丁寧]{ていねい}に[説明]{せつめい}する[力]{ちから}はこれからも[大切]{たいせつ}であり[続]{つづ}けるだろう。',
+				viText: 'Cho dù công nghệ tiến bộ đến đâu, năng lực giải thích tận tình để đối tác thấu hiểu và đồng thuận chắc chắn vẫn luôn giữ vai trò cốt lõi.'
+			}
+		]
+	},
+	{
+		id: 'read-hourensou-business-n2',
+		slug: 'nghe-thuat-giao-tiep-hou-ren-sou-noi-cong-so-nhat',
+		difficultyTier: 'hard',
+		jlptLevel: 'N2',
+		categoryVi: 'Xã hội',
+		titleRuby: '[信頼]{しんらい}を[築]{きず}く「[報連相]{ほうれんそう}」——[問題]{もんだい}が[起]{お}きたときこそ[早]{はや}めの[相談]{そうだん}を',
+		titleVi: 'Xây dựng chữ Tín qua quy tắc Hou-Ren-Sou: Càng gặp sự cố càng phải trao đổi sớm',
+		summaryVi:
+			'Bài đọc N2 phân tích sâu văn hóa Báo cáo – Liên lạc – Thảo luận (報・連・相) trong môi trường làm việc chuyên nghiệp tại Nhật Bản.',
+		imageUrl: '/images/news/nghe-thuat-giao-tiep-hou-ren-sou-noi-cong-so-nhat.webp',
+		imageAltVi:
+			'Nhân viên trẻ chủ động báo cáo sớm tiến độ dự án và tham vấn ý kiến người quản lý tại văn phòng Nhật Bản theo nguyên tắc Hou-Ren-Sou',
+		imageCaptionJp:
+			'写真：[予定]{よてい}の[遅]{おく}れに[気]{き}づいた[段階]{だんかい}で[上司]{じょうし}へ[早]{はや}めに[現状]{げんじょう}を[報告]{ほうこく}・[相談]{そうだん}する[職場]{しょくば}の[様子]{ようす}',
+		imageCaptionVi:
+			'Ảnh: Nhân viên chủ động báo cáo hiện trạng và trao đổi sớm với cấp trên ngay khi phát hiện nguy cơ chậm tiến độ theo văn hóa Hou-Ren-Sou.',
+		estimatedMinutes: 7,
+		publishedAt: '2026-04-22',
+		keyVocabIds: ['報告', '連絡', '相談', '信頼', '習慣'],
+		sentences: [
+			{
+				index: 0,
+				jpRuby: '[日本]{にほん}の[職場]{しょくば}において、「[報告]{ほうこく}・[連絡]{れんらく}・[相談]{そうだん}」はチーム[全体]{ぜんたい}の[仕事]{しごと}を[円滑]{えんかつ}に[進]{すす}めるための[基本]{きほん}とされている。',
+				viText: "Tại môi trường công sở Nhật Bản, 'Báo cáo – Liên lạc – Thảo luận' được xem là nền tảng cốt lõi giúp công việc của cả tập thể vận hành trôi chảy."
+			},
+			{
+				index: 1,
+				jpRuby: '[計画]{けいかく}どおりに[進]{すす}んでいるときは[誰]{だれ}でも[報告]{ほうこく}しやすいが、[予定]{よてい}より[遅]{おく}れているときに[黙]{だま}ってしまう[人]{ひと}は[少]{すく}なくない。',
+				viText: 'Khi mọi việc tiến triển đúng kế hoạch thì ai cũng dễ báo cáo, nhưng không ít người lại im lặng chịu đựng khi tiến độ bị chậm hơn dự kiến.'
+			},
+			{
+				index: 2,
+				jpRuby: '[自分]{じぶん}だけで[解決]{かいけつ}しようとしたのに、かえって[問題]{もんだい}が[複雑]{ふくざつ}になってしまったケースも[多]{おお}い。',
+				viText: 'Có rất nhiều trường hợp mặc dù cá nhân cố tự mình giải quyết, thế mà ngược lại càng khiến sự cố trở nên phức tạp hơn.'
+			},
+			{
+				index: 3,
+				jpRuby: 'トラブルに[関]{かん}しては、[原因]{げんいん}がすべてわかる[前]{まえ}であっても、まず[現状]{げんじょう}の[事実]{じじつ}を[正確]{せいかく}に[上司]{じょうし}へ[伝]{つた}えることが[求]{もと}められる。',
+				viText: 'Liên quan đến sự cố phát sinh, ngay cả khi chưa rõ toàn bộ nguyên nhân, điều được đòi hỏi trước tiên là truyền đạt chính xác hiện trạng thực tế cho cấp trên.'
+			},
+			{
+				index: 4,
+				jpRuby: '[早]{はや}めに[相談]{そうだん}する[習慣]{しゅうかん}を[身]{み}につければ、[精神的]{せいしんてき}な[負担]{ふたん}も[軽]{かる}くなり、[周囲]{しゅうい}からの[信頼]{しんらい}もいっそう[深]{ふか}まるに[違]{ちが}いない。',
+				viText: 'Chỉ cần rèn luyện thói quen trao đổi sớm, gánh nặng tinh thần sẽ nhẹ đi và sự tin cậy từ đồng nghiệp xung quanh chắc chắn càng thêm bền chặt.'
 			}
 		]
 	}

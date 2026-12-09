@@ -1175,6 +1175,269 @@ export const KAIWA_SCENARIOS: KaiwaScenario[] = [
 				]
 			}
 		]
+	},
+	{
+		id: 'fudousan-n3',
+		jlptLevel: 'N3',
+		categoryVi: 'Nhà ở & Hợp đồng',
+		titleVi: 'Thuê nhà & Hỏi chi phí hợp đồng tại Công ty Bất động sản (Fudousanya)',
+		aiPersonaVi: 'Nhân viên tư vấn bất động sản Nhật Bản (nhiệt tình, giải thích rõ điều khoản)',
+		guardrailVi: 'Từ vựng thuê nhà N3: 家賃 (tiền nhà), 徒歩〜分, 敷金・礼金 (tiền cọc/lễ), 共益費, 初期費用, 内見 (xem phòng).',
+		openingRuby:
+			'いらっしゃいませ！お[部屋]{へや}[探]{さが}しですね。ご[希望]{きぼう}のエリアや[家賃]{やちん}、こだわり[条件]{じょうけん}を[教]{おし}えていただけますか？',
+		openingVi: 'Xin kính chào quý khách! Anh/chị đang tìm thuê phòng phải không ạ? Anh/chị có thể cho biết khu vực mong muốn, mức tiền nhà và điều kiện ưu tiên không ạ?',
+		keyVocab: [
+			{
+				word: '家賃',
+				reading: 'やちん',
+				rubyNotation: '[家賃]{やちん}',
+				sinoVi: 'GIA NHẪM',
+				meaningVi: 'Tiền thuê nhà hằng tháng'
+			},
+			{
+				word: '敷金・礼金',
+				reading: 'しききん・れいきん',
+				rubyNotation: '[敷金]{しききん}・[礼金]{れいきん}',
+				sinoVi: 'PHU KIM / LỄ KIM',
+				meaningVi: 'Tiền đặt cọc và tiền lễ cho chủ nhà'
+			},
+			{
+				word: '初期費用',
+				reading: 'しょきひよう',
+				rubyNotation: '[初期費用]{しょきひよう}',
+				sinoVi: 'SƠ KỲ PHÍ DỤNG',
+				meaningVi: 'Tổng chi phí đầu vào khi ký hợp đồng'
+			},
+			{
+				word: '内見',
+				reading: 'ないけん',
+				rubyNotation: '[内見]{ないけん}',
+				sinoVi: 'NỘI KIẾN',
+				meaningVi: 'Đi xem trực tiếp bên trong căn hộ'
+			}
+		],
+		initialSuggestions: [
+			{
+				level: 'basic',
+				labelVi: 'Mức 1 (Ngắn gọn)',
+				japaneseRubyText: '[家賃]{やちん}は[七万円]{ななまんえん}[以内]{いない}で、[駅]{えき}から[近]{ちか}い[部屋]{へや}がいいです。'
+			},
+			{
+				level: 'standard',
+				labelVi: 'Mức 2 (Chuẩn N3)',
+				japaneseRubyText: '[共益費]{きょうえきひ}[込]{こ}みで[七万円]{ななまんえん}[以内]{いない}、[駅]{えき}から[徒歩]{とほ}[十分]{じゅっぷん}[以内]{いない}の[部屋]{へや}を[探]{さが}しています。'
+			},
+			{
+				level: 'native',
+				labelVi: 'Mức 3 (Tự nhiên)',
+				japaneseRubyText: '[通勤]{つうきん}しやすい[路線]{ろせん}で、[家賃]{やちん}は[共益費]{きょうえきひ}[込]{こ}み[七万円]{ななまんえん}[以下]{いか}、[二階以上]{にかいいじょう}の[物件]{ぶっけん}を[希望]{きぼう}しています。'
+			}
+		],
+		missions: [
+			{
+				id: 'fudousan-m1',
+				labelVi: '1. Nêu ngân sách tiền nhà (家賃) và điều kiện khoảng cách tới ga (徒歩)',
+				matchKeywords: ['家賃', 'やちん', '万円', '駅', '徒歩', 'とほ', '共益費', '探して', '希望'],
+				nextAiReplyRuby:
+					'かしこまりました！それでしたら、[駅]{えき}[徒歩]{とほ}[八分]{はっぷん}、[家賃]{やちん}[六万五千円]{ろくまんごせんえん}・[共益費]{きょうえきひ}[三千円]{さんぜんえん}の[明]{あか}るい1Kの[物件]{ぶっけん}がございます。ご[質問]{しつもん}はありますか？',
+				nextAiReplyVi: 'Vâng ạ! Nếu vậy chúng tôi có căn hộ 1K sáng sủa cách ga 8 phút đi bộ, tiền nhà 65.000 yên và phí quản lý 3.000 yên. Anh/chị có thắc mắc gì không ạ?',
+				nextSuggestions: [
+					{
+						level: 'basic',
+						labelVi: 'Mức 1 (Ngắn gọn)',
+						japaneseRubyText: '[敷金]{しききん}と[礼金]{れいきん}はかかりますか？'
+					},
+					{
+						level: 'standard',
+						labelVi: 'Mức 2 (Chuẩn N3)',
+						japaneseRubyText: '[敷金]{しききん}・[礼金]{れいきん}や[初期費用]{しょきひよう}は[全部]{ぜんぶ}でいくらぐらいかかりますか？'
+					},
+					{
+						level: 'native',
+						labelVi: 'Mức 3 (Tự nhiên)',
+						japaneseRubyText: 'その[物件]{ぶっけん}は[敷金]{しききん}・[礼金]{れいきん}ありでしょうか。[初期費用]{しょきひよう}の[目安]{めやす}と[外国人]{がいこくじん}[契約]{けいやく}が[可能]{かのう}か[教]{おし}えていただけますか？'
+					}
+				]
+			},
+			{
+				id: 'fudousan-m2',
+				labelVi: '2. Hỏi rõ tiền cọc/lễ (敷金・礼金), chi phí đầu vào (初期費用) & điều kiện hợp đồng',
+				matchKeywords: ['敷金', 'しききん', '礼金', 'れいきん', '初期費用', '契約', '外国人', 'いくら'],
+				nextAiReplyRuby:
+					'[敷金]{しききん}は[一か月分]{いっかげつぶん}、[礼金]{れいきん}はゼロで、[初期費用]{しょきひよう}は[合計]{ごうけい}[二十二万円]{にじゅうにまんえん}ほどです。[外国人]{がいこくじん}の[方]{かた}も[保証会社]{ほしょうがいしゃ}[利用]{りよう}でご[契約]{けいやく}[可能]{かのう}ですよ。よろしければ[内見]{ないけん}してみませんか？',
+				nextAiReplyVi: 'Tiền cọc 1 tháng, miễn tiền lễ, tổng chi phí đầu vào khoảng 220.000 yên ạ. Người nước ngoài có thể ký hợp đồng thông qua công ty bảo lãnh. Nếu ưng ý, anh/chị có muốn đi xem phòng trực tiếp không ạ?',
+				nextSuggestions: [
+					{
+						level: 'basic',
+						labelVi: 'Mức 1 (Ngắn gọn)',
+						japaneseRubyText: 'はい、[土曜日]{どようび}に[内見]{ないけん}したいです。'
+					},
+					{
+						level: 'standard',
+						labelVi: 'Mức 2 (Chuẩn N3)',
+						japaneseRubyText: 'ぜひお[願]{ねが}いします。[今度]{こんど}の[土曜日]{どようび}の[午前]{ごぜん}[十時]{じゅうじ}に[内見]{ないけん}の[予約]{よやく}はできますか？'
+					},
+					{
+						level: 'native',
+						labelVi: 'Mức 3 (Tự nhiên)',
+						japaneseRubyText: '[条件]{じょうけん}がすごく[合]{あ}いそうなので、ぜひ[内見]{ないけん}させてください。[土曜日]{どようび}の[午前中]{ごぜんちゅう}で[空]{あ}いているお[時間]{じかん}はございますか？'
+					}
+				]
+			},
+			{
+				id: 'fudousan-m3',
+				labelVi: '3. Hẹn lịch đi xem phòng trực tiếp (内見) vào cuối tuần',
+				matchKeywords: ['内見', 'ないけん', '予約', '土曜', '日曜', '午前', '午後', '見たい', 'お願い'],
+				nextAiReplyRuby:
+					'ありがとうございます！では[土曜日]{どようび}[午前]{ごぜん}[十時]{じゅうじ}に[当店]{とうてん}にてお[待]{ま}ちしております。[当日]{とうじつ}は[在留]{ざいりゅう}カードがあると[手続]{てつづ}きのご[相談]{そうだん}もスムーズです！',
+				nextAiReplyVi: 'Cảm ơn anh/chị rất nhiều! Vậy chúng tôi xin hẹn đón anh/chị lúc 10 giờ sáng thứ Bảy tại văn phòng. Hôm đó mang theo Thẻ cư trú thì việc tư vấn thủ tục sẽ rất thuận tiện ạ!',
+				nextSuggestions: [
+					{
+						level: 'basic',
+						labelVi: 'Xác nhận lịch hẹn',
+						japaneseRubyText: 'わかりました。[土曜日]{どようび}よろしくお[願]{ねが}いします。'
+					},
+					{
+						level: 'standard',
+						labelVi: 'Chuẩn N3',
+						japaneseRubyText: '承知しました。[在留]{ざいりゅう}カードを[持]{も}って[伺]{うかが}います。ありがとうございます。'
+					},
+					{
+						level: 'native',
+						labelVi: 'Tự nhiên lịch sự',
+						japaneseRubyText: 'ご[丁寧]{ていねい}なご[案内]{あんない}をありがとうございます。[土曜日]{どようび}の[十時]{じゅうじ}に[伺]{うかが}いますので、よろしくお[願]{ねが}いいたします。'
+					}
+				]
+			}
+		]
+	},
+	{
+		id: 'kaigi-proposal-n1',
+		jlptLevel: 'N1',
+		categoryVi: 'Đàm phán & Chiến lược N1',
+		titleVi: 'Thuyết trình Đề xuất Cải tiến & Bảo vệ Ngân sách trước Ban Giám đốc (Keigo N1)',
+		aiPersonaVi: 'Giám đốc Điều hành Nhật Bản (sắc sảo về chi phí, ROI và rủi ro vận hành)',
+		guardrailVi: 'Kính ngữ thương mại N1: 提案申し上げます, 費用対効果 (ROI), 段階的導入, ご決裁 (phê duyệt).',
+		openingRuby:
+			'[本日]{ほんじつ}の[議題]{ぎだい}である[業務]{ぎょうむ}[自動化]{じどうか}プロジェクトの[予算]{よさん}[申請]{しんせい}について、まずは[導入]{どうにゅう}の[背景]{はいけい}と[狙]{ねら}いを[簡潔]{かんけつ}にご[説明]{せつめい}いただけますか。',
+		openingVi: 'Về hồ sơ xin phê duyệt ngân sách dự án tự động hóa nghiệp vụ trong chương trình họp hôm nay, trước tiên bạn có thể trình bày ngắn gọn bối cảnh và mục tiêu triển khai không?',
+		keyVocab: [
+			{
+				word: '費用対効果',
+				reading: 'ひようたいこうか',
+				rubyNotation: '[費用対効果]{ひようたいこうか}',
+				sinoVi: 'PHÍ DỤNG ĐỐI HIỆU QUẢ',
+				meaningVi: 'Hiệu quả đầu tư so với chi phí (ROI)'
+			},
+			{
+				word: '段階的導入',
+				reading: 'だんかいてきどうにゅう',
+				rubyNotation: '[段階的導入]{だんかいてきどうにゅう}',
+				sinoVi: 'GIAI ĐOẠN ĐÍCH ĐẠO NHẬP',
+				meaningVi: 'Triển khai từng giai đoạn để kiểm soát rủi ro'
+			},
+			{
+				word: 'ご決裁',
+				reading: 'ごけっさい',
+				rubyNotation: 'ご[決裁]{けっさい}',
+				sinoVi: 'QUYẾT TÀI',
+				meaningVi: 'Sự phê duyệt chính thức của lãnh đạo'
+			}
+		],
+		initialSuggestions: [
+			{
+				level: 'basic',
+				labelVi: 'Mức 1 (Rõ trọng tâm)',
+				japaneseRubyText: '[手作業]{てさぎょう}の[集計]{しゅうけい}[業務]{ぎょうむ}を[自動化]{じどうか}し、[月間]{げっかん}[百時間]{ひゃくじかん}の[工数]{こうすう}を[削減]{さくげん}することが[狙]{ねら}いです。'
+			},
+			{
+				level: 'standard',
+				labelVi: 'Mức 2 (Chuẩn N1)',
+				japaneseRubyText: '[現在]{げんざい}[毎月]{まいつき}[百二十時間]{ひゃくにじゅうじかん}を[要]{よう}している[請求]{せいきゅう}[突合]{とつごう}[業務]{ぎょうむ}を[自動化]{じどうか}し、[人的]{じんてき}ミス[防止]{ぼうし}と[生産性]{せいさんせい}[向上]{こうじょう}を[図]{はか}る[提案]{ていあん}でございます。'
+			},
+			{
+				level: 'native',
+				labelVi: 'Mức 3 (Hội đồng quản trị)',
+				japaneseRubyText: '[事業]{じぎょう}[拡大]{かくだい}に[伴]{ともな}い[経理]{けいり}[部門]{ぶもん}の[手作業]{てさぎょう}[負荷]{ふか}が[限界]{げんかい}に[達]{たっ}しております。[自動化]{じどうか}[基盤]{きばん}の[導入]{どうにゅう}により、[工数]{こうすう}を[七割]{ななわり}[削減]{さくげん}しつつ[監査]{かんさ}[品質]{ひんしつ}を[底上]{そこあ}げする[所存]{しょぞん}でございます。'
+			}
+		],
+		missions: [
+			{
+				id: 'kaigi-m1',
+				labelVi: '1. Trình bày ngắn gọn nút thắt hiện tại & mục tiêu định lượng của đề xuất',
+				matchKeywords: ['自動化', 'じどうか', '削減', 'さくげん', '工数', '負荷', '生産性', '提案', '時間'],
+				nextAiReplyRuby:
+					'[課題認識]{かだいにんしき}は[妥当]{だとう}ですね。ただ、[初期]{しょき}[投資]{とうし}[三百万円]{さんびゃくまんえん}に[見合]{みあ}う[費用対効果]{ひようたいこうか}は[何]{なん}か月で[回収]{かいしゅう}できる[見込]{みこ}みでしょうか？また、[現場]{げんば}の[混乱]{こんらん}リスクはどう[抑]{おさ}えますか？',
+				nextAiReplyVi: 'Nhận diện vấn đề khá xác đáng. Tuy nhiên, hiệu quả đầu tư tương xứng với khoản chi ban đầu 3 triệu yên dự kiến thu hồi trong bao nhiêu tháng? Ngoài ra, bạn kiểm soát rủi ro xáo trộn ở bộ phận vận hành ra sao?',
+				nextSuggestions: [
+					{
+						level: 'basic',
+						labelVi: 'Mức 1 (Rõ số liệu)',
+						japaneseRubyText: '[費用対効果]{ひようたいこうか}は[八か月]{はちかげつ}で[回収]{かいしゅう}[見込]{みこ}みです。まず[一部]{いちぶ}[部署]{ぶしょ}で[試験]{しけん}[導入]{どうにゅう}します。'
+					},
+					{
+						level: 'standard',
+						labelVi: 'Mức 2 (Chuẩn N1)',
+						japaneseRubyText: '[工数]{こうすう}[削減]{さくげん}[効果]{こうか}により[約]{やく}[九か月]{きゅうかげつ}で[投資]{とうし}[回収]{かいしゅう}できる[試算]{しさん}です。リスク[軽減]{けいげん}のため、[一部署]{いちぶしょ}での[試験]{しけん}[運用]{うんよう}から[段階的導入]{だんかいてきどうにゅう}を[進]{すす}めます。'
+					},
+					{
+						level: 'native',
+						labelVi: 'Mức 3 (Thuyết phục cao)',
+						japaneseRubyText: '[保守的]{ほしゅてき}な[試算]{しさん}でも[九か月以内]{きゅうかげついない}に[費用対効果]{ひようたいこうか}が[黒字化]{くろじか}する[見通]{みとお}しでございます。[現場]{げんば}[混乱]{こんらん}を[防]{ふせ}ぐべく、[一か月間]{いっかげつかん}の[並行稼働]{へいこうかどう}を[設]{もう}けた[段階的導入]{だんかいてきどうにゅう}を[計画]{けいかく}しております。'
+					}
+				]
+			},
+			{
+				id: 'kaigi-m2',
+				labelVi: '2. Trả lời phản biện về thời gian thu hồi vốn (費用対効果) & lộ trình kiểm soát rủi ro (段階的導入)',
+				matchKeywords: ['費用対効果', '回収', 'かいしゅう', '段階的', '試験', '試算', '並行', 'リスク', 'か月'],
+				nextAiReplyRuby:
+					'[並行稼働]{へいこうかどう}[期間]{きかん}を[設]{もう}けている[点]{てん}と[保守的]{ほしゅてき}な[回収]{かいしゅう}[試算]{しさん}は[評価]{ひょうか}できます。では、[最終的]{さいしゅうてき}に[本日]{ほんじつ}この[場]{ば}で[私]{わたし}どもに[求]{もと}める[意思決定]{いしけってい}を[明確]{めいかく}にしてください。',
+				nextAiReplyVi: 'Tôi đánh giá cao việc có giai đoạn chạy song song và bài toán thu hồi vốn thận trọng. Vậy cuối cùng, xin hãy nêu rõ quyết định cụ thể bạn mong muốn Ban Giám đốc phê duyệt ngay tại buổi họp hôm nay.',
+				nextSuggestions: [
+					{
+						level: 'basic',
+						labelVi: 'Mức 1 (Trực diện)',
+						japaneseRubyText: '[第一段階]{だいいちだんかい}の[予算]{よさん}と[来月]{らいげつ}からの[着手]{ちゃくしゅ}をご[承認]{しょうにん}いただけますでしょうか。'
+					},
+					{
+						level: 'standard',
+						labelVi: 'Mức 2 (Chuẩn N1)',
+						japaneseRubyText: '[本日]{ほんじつ}は[試験]{しけん}[運用]{うんよう}フェーズの[予算]{よさん}[執行]{しっこう}につきご[決裁]{けっさい}を[賜]{たまわ}れますでしょうか。[一か月後]{いっかげつご}に[効果]{こうか}[検証]{けんしょう}をご[報告]{ほうこく}いたします。'
+					},
+					{
+						level: 'native',
+						labelVi: 'Mức 3 (Chốt nghị quyết)',
+						japaneseRubyText: '[初期]{しょき}[構築費]{こうちくひ}[三百万円]{さんびゃくまんえん}のご[決裁]{けっさい}および[来月]{らいげつ}[一日]{ついたち}からの[試験]{しけん}[運用]{うんよう}[開始]{かいし}をご[承認]{しょうにん}いただけますと[幸]{さいわ}いです。[四半期末]{しはんきまつ}にKPI[達成度]{たっせいど}を[役員会]{やくいんかい}へご[報告]{ほうこく}[申]{もう}し[上]{あ}げます。'
+					}
+				]
+			},
+			{
+				id: 'kaigi-m3',
+				labelVi: '3. Đề nghị Ban Giám đốc phê duyệt ngân sách & cam kết mốc báo cáo KPI (ご決裁 / ご承認)',
+				matchKeywords: ['決裁', 'けっさい', '承認', 'しょうにん', '予算', '着手', '報告', 'KPI', '開始'],
+				nextAiReplyRuby:
+					'[承知]{しょうち}しました。[段階的導入]{だんかいてきどうにゅう}と[四半期末]{しはんきまつ}のKPI[検証]{けんしょう}を[条件]{じょうけん}に、[本案]{ほんあん}を[決裁]{けっさい}いたします。[着実]{ちゃくじつ}な[推進]{すいしん}を[期待]{きたい}していますよ。',
+				nextAiReplyVi: 'Nhất trí. Với điều kiện triển khai từng giai đoạn và kiểm chứng KPI cuối quý, tôi chính thức phê duyệt đề xuất này. Rất kỳ vọng vào quá trình triển khai vững chắc của bạn.',
+				nextSuggestions: [
+					{
+						level: 'basic',
+						labelVi: 'Cảm ơn lãnh đạo',
+						japaneseRubyText: 'ご[承認]{しょうにん}ありがとうございます。[早速]{さっそく}[進]{すす}めます。'
+					},
+					{
+						level: 'standard',
+						labelVi: 'Chuẩn N1',
+						japaneseRubyText: 'ご[決裁]{けっさい}いただきありがとうございます。[関係]{かんけい}[部署]{ぶしょ}と[連携]{れんけい}し、[着実]{ちゃくじつ}に[遂行]{すいこう}いたします。'
+					},
+					{
+						level: 'native',
+						labelVi: 'Trang trọng',
+						japaneseRubyText: 'ご[決裁]{けっさい}を[賜]{たまわ}り[厚]{あつ}く[御礼]{おんれい}[申]{もう}し[上]{あ}げます。ご[期待]{きたい}に[沿]{そ}えるよう[全社]{ぜんしゃ}[横断]{おうだん}で[推進]{すいしん}してまいります。'
+					}
+				]
+			}
+		]
 	}
 ];
 
@@ -1204,6 +1467,46 @@ export const REGISTER_SAMPLE_SENTENCES: RegisterSampleItem[] = [
 		id: 'reg-soudan-particle',
 		labelVi: 'Sai trợ từ với 相談する',
 		sentenceJp: '将来のことについて先生を相談したいです。'
+	},
+	{
+		id: 'reg-transitivity-door',
+		labelVi: 'Nhầm tự/tha động từ (開ける vs 開く)',
+		sentenceJp: '風が強いので、窓が急に開けました。'
+	},
+	{
+		id: 'reg-okagede-seide',
+		labelVi: 'Nhầm sắc thái おかげで vs せいで',
+		sentenceJp: '電車が遅れたおかげで、面接に遅刻しました。'
+	},
+	{
+		id: 'reg-keigo-confirm',
+		labelVi: 'Nhờ khách hàng kiểm tra file đính kèm',
+		sentenceJp: '添付の資料を確認して、返事をください。'
+	},
+	{
+		id: 'reg-keigo-visit',
+		labelVi: 'Báo lịch đến thăm công ty đối tác',
+		sentenceJp: '来週の火曜日にそちらの会社へ行きます。'
+	},
+	{
+		id: 'reg-invite-lunch',
+		labelVi: 'Chuyển đổi lời mời ăn trưa (Bạn bè → Sếp)',
+		sentenceJp: '今度、一緒にランチを食べに行かない？'
+	},
+	{
+		id: 'reg-apology-delay',
+		labelVi: 'Xin lỗi vì phản hồi email muộn',
+		sentenceJp: 'メールの返事が遅くなってごめんなさい。'
+	},
+	{
+		id: 'reg-decline-polite',
+		labelVi: 'Từ chối khéo yêu cầu vượt ngân sách',
+		sentenceJp: 'その条件は予算が合わないので無理です。'
+	},
+	{
+		id: 'reg-report-done',
+		labelVi: 'Báo cáo xong việc & hỏi chỉ thị kế tiếp',
+		sentenceJp: 'さっき頼まれた作業が終わったよ。次は何をすればいい？'
 	}
 ];
 
@@ -1278,6 +1581,117 @@ export const FALLBACK_SRS_TARGETS: SrsRecallTargetCard[] = [
 		isDue: true,
 		matched: false,
 		socraticHintVi: 'Đặt câu diễn tả mặc dù bận đi làm/đi học nhưng vẫn duy trì ôn tiếng Nhật'
+	},
+	{
+		cardId: 'demo-srs-benri',
+		targetId: 'vocab:benri',
+		targetType: 'vocab',
+		headword: '便利',
+		reading: 'べんり',
+		sinoVi: 'TIỆN LỢI',
+		meaningVi: 'Tiện lợi, thuận tiện',
+		jlptLevel: 'N5',
+		isLeech: false,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Kể về một dịch vụ ở Konbini hoặc ứng dụng học tập mà bạn thấy rất tiện lợi'
+	},
+	{
+		cardId: 'demo-srs-nareru',
+		targetId: 'vocab:nareru',
+		targetType: 'vocab',
+		headword: '慣れる',
+		reading: 'なれる',
+		sinoVi: 'QUÁN',
+		meaningVi: 'Quen dần với (đi với trợ từ に)',
+		jlptLevel: 'N4',
+		isLeech: true,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Kể xem bạn đã quen dần với cuộc sống mới hay thói quen học mỗi ngày chưa'
+	},
+	{
+		cardId: 'demo-srs-junbi',
+		targetId: 'vocab:junbi',
+		targetType: 'vocab',
+		headword: '準備する',
+		reading: 'じゅんびする',
+		sinoVi: 'CHUẨN BỊ',
+		meaningVi: 'Chuẩn bị sẵn sàng',
+		jlptLevel: 'N4',
+		isLeech: false,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Nói về việc chuẩn bị tài liệu trước buổi họp hoặc chuẩn bị cho kỳ thi JLPT'
+	},
+	{
+		cardId: 'demo-srs-youninaru',
+		targetId: 'grammar:youninaru',
+		targetType: 'grammar',
+		headword: '〜ようになる',
+		reading: 'ようになる',
+		meaningVi: 'Trở nên có thể / Dần hình thành thói quen mới',
+		jlptLevel: 'N4',
+		isLeech: false,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Chia sẻ một kỹ năng tiếng Nhật mà gần đây bạn đã làm được nhờ luyện tập'
+	},
+	{
+		cardId: 'demo-srs-eikyou',
+		targetId: 'vocab:eikyou',
+		targetType: 'vocab',
+		headword: '影響',
+		reading: 'えいきょう',
+		sinoVi: 'ẢNH HƯỞNG',
+		meaningVi: 'Sự ảnh hưởng, tác động',
+		jlptLevel: 'N3',
+		isLeech: false,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Đặt câu nói về ảnh hưởng của thời tiết đến lịch trình hoặc AI đến công việc'
+	},
+	{
+		cardId: 'demo-srs-kaizen',
+		targetId: 'vocab:kaizen',
+		targetType: 'vocab',
+		headword: '改善する',
+		reading: 'かいぜんする',
+		sinoVi: 'CẢI THIỆN',
+		meaningVi: 'Cải thiện, khắc phục cho tốt hơn',
+		jlptLevel: 'N3',
+		isLeech: false,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Nêu một điểm trong phương pháp học hoặc quy trình làm việc bạn muốn cải thiện'
+	},
+	{
+		cardId: 'demo-srs-dounyuu',
+		targetId: 'vocab:dounyuu',
+		targetType: 'vocab',
+		headword: '導入する',
+		reading: 'どうにゅうする',
+		sinoVi: 'ĐẠO NHẬP',
+		meaningVi: 'Đưa vào triển khai, áp dụng hệ thống mới',
+		jlptLevel: 'N2',
+		isLeech: false,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Nói về việc công ty hoặc trường học đưa một công cụ số mới vào áp dụng'
+	},
+	{
+		cardId: 'demo-srs-fukaketsu',
+		targetId: 'vocab:fukaketsu',
+		targetType: 'vocab',
+		headword: '不可欠',
+		reading: 'ふかけつ',
+		sinoVi: 'BẤT KHẢ KHUYẾT',
+		meaningVi: 'Thiết yếu, không thể thiếu được',
+		jlptLevel: 'N1',
+		isLeech: true,
+		isDue: true,
+		matched: false,
+		socraticHintVi: 'Nêu một yếu tố không thể thiếu để xây dựng lòng tin hoặc đạt JLPT N1'
 	}
 ];
 
@@ -1310,5 +1724,27 @@ export const INLINE_WORD_GLOSSARY: Record<string, QuickGlossaryEntry> = {
 	諦める: { word: '諦める', reading: 'あきらめる', sinoVi: 'ĐẾ', jlpt: 'N3', meaningVi: 'Từ bỏ, bỏ cuộc' },
 	相談: { word: '相談', reading: 'そうだん', sinoVi: 'TƯƠNG ĐÀM', jlpt: 'N4', meaningVi: 'Thảo luận, hỏi ý kiến' },
 	確認: { word: '確認', reading: 'かくにん', sinoVi: 'XÁC NHẬN', jlpt: 'N3', meaningVi: 'Kiểm tra, xác nhận' },
-	勉強: { word: '勉強', reading: 'べんきょう', sinoVi: 'MIỄN CƯỜNG', jlpt: 'N5', meaningVi: 'Học tập, nghiên cứu' }
+	勉強: { word: '勉強', reading: 'べんきょう', sinoVi: 'MIỄN CƯỜNG', jlpt: 'N5', meaningVi: 'Học tập, nghiên cứu' },
+	家賃: { word: '家賃', reading: 'やちん', sinoVi: 'GIA NHẪM', jlpt: 'N3', meaningVi: 'Tiền thuê nhà hằng tháng' },
+	敷金: { word: '敷金', reading: 'しききん', sinoVi: 'PHU KIM', jlpt: 'N3', meaningVi: 'Tiền đặt cọc khi thuê nhà' },
+	礼金: { word: '礼金', reading: 'れいきん', sinoVi: 'LỄ KIM', jlpt: 'N3', meaningVi: 'Tiền lễ cảm ơn chủ nhà (không hoàn lại)' },
+	共益費: { word: '共益費', reading: 'きょうえきひ', sinoVi: 'CỘNG ÍCH PHÍ', jlpt: 'N3', meaningVi: 'Phí quản lý chung cư hằng tháng' },
+	初期費用: { word: '初期費用', reading: 'しょきひよう', sinoVi: 'SƠ KỲ PHÍ DỤNG', jlpt: 'N3', meaningVi: 'Tổng chi phí đầu vào khi thuê nhà' },
+	内見: { word: '内見', reading: 'ないけん', sinoVi: 'NỘI KIẾN', jlpt: 'N3', meaningVi: 'Xem trực tiếp bên trong căn hộ' },
+	契約: { word: '契約', reading: 'けいやく', sinoVi: 'KHẾ ƯỚC', jlpt: 'N3', meaningVi: 'Hợp đồng' },
+	徒歩: { word: '徒歩', reading: 'とほ', sinoVi: 'ĐỒ BỘ', jlpt: 'N3', meaningVi: 'Đi bộ' },
+	物件: { word: '物件', reading: 'ぶっけん', sinoVi: 'VẬT KIỆN', jlpt: 'N2', meaningVi: 'Bất động sản, căn hộ cho thuê' },
+	提案: { word: '提案', reading: 'ていあん', sinoVi: 'ĐỀ ÁN', jlpt: 'N3', meaningVi: 'Đề xuất, kiến nghị' },
+	予算: { word: '予算', reading: 'よさん', sinoVi: 'DỰ TOÁN', jlpt: 'N3', meaningVi: 'Ngân sách dự kiến' },
+	費用対効果: { word: '費用対効果', reading: 'ひようたいこうか', sinoVi: 'PHÍ DỤNG ĐỐI HIỆU QUẢ', jlpt: 'N1', meaningVi: 'Hiệu quả đầu tư (ROI)' },
+	段階的導入: { word: '段階的導入', reading: 'だんかいてきどうにゅう', sinoVi: 'GIAI ĐOẠN ĐÍCH ĐẠO NHẬP', jlpt: 'N1', meaningVi: 'Triển khai từng giai đoạn' },
+	決裁: { word: '決裁', reading: 'けっさい', sinoVi: 'QUYẾT TÀI', jlpt: 'N1', meaningVi: 'Phê duyệt chính thức từ ban lãnh đạo' },
+	承認: { word: '承認', reading: 'しょうにん', sinoVi: 'THỪA NHẬN', jlpt: 'N2', meaningVi: 'Phê duyệt, chấp thuận' },
+	導入: { word: '導入', reading: 'どうにゅう', sinoVi: 'ĐẠO NHẬP', jlpt: 'N2', meaningVi: 'Đưa vào áp dụng, triển khai' },
+	改善: { word: '改善', reading: 'かいぜん', sinoVi: 'CẢI THIỆN', jlpt: 'N3', meaningVi: 'Cải thiện, tối ưu' },
+	影響: { word: '影響', reading: 'えいきょう', sinoVi: 'ẢNH HƯỞNG', jlpt: 'N3', meaningVi: 'Ảnh hưởng, tác động' },
+	不可欠: { word: '不可欠', reading: 'ふかけつ', sinoVi: 'BẤT KHẢ KHUYẾT', jlpt: 'N1', meaningVi: 'Thiết yếu, không thể thiếu' },
+	便利: { word: '便利', reading: 'べんり', sinoVi: 'TIỆN LỢI', jlpt: 'N5', meaningVi: 'Tiện lợi, thuận tiện' },
+	慣れる: { word: '慣れる', reading: 'なれる', sinoVi: 'QUÁN', jlpt: 'N4', meaningVi: 'Quen dần với môi trường/việc gì' },
+	準備: { word: '準備', reading: 'じゅんび', sinoVi: 'CHUẨN BỊ', jlpt: 'N4', meaningVi: 'Sự chuẩn bị' }
 };

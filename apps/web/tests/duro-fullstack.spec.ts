@@ -1735,4 +1735,189 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 
 		monitor.assertCleanRuntime();
 	});
+
+	test('Luồng 10: Kiểm Chứng Kho Dữ Liệu Mở Rộng (1.200+ Từ vựng, 360+ KanjiVG, 214 Bộ thủ, 12 Trục Ngữ pháp, 18 Báo Minh Họa, Đủ Đề Thi N5–N1/A2 & Credits)', async ({
+		page
+	}) => {
+		test.setTimeout(120_000);
+		const monitor = attachRuntimeMonitors(page);
+
+		// 1. Live Go KanjiVG API for newly added N5/N4/N3 Kanji (電, 駅, 静) -> 32-point vectors
+		for (const expected of [
+			{ char: '電', strokes: 13 },
+			{ char: '駅', strokes: 14 },
+			{ char: '静', strokes: 14 }
+		]) {
+			const res = await page.request.get(`/api/v1/kanji/${encodeURIComponent(expected.char)}/vg`);
+			expect(res.status(), `KanjiVG API for ${expected.char} must return 200`).toBe(200);
+			const body = (await res.json()) as {
+				strokes: Array<{ svgPath: string; points32: Array<{ x: number; y: number }> }>;
+			};
+			expect(body.strokes.length).toBe(expected.strokes);
+			expect(body.strokes[0]?.points32.length).toBe(32);
+		}
+
+		// 2. Expanded Kanji & Vocab & Grammar search UI
+		await page.goto('/search?tab=kanji&q=%E9%9B%BB%E9%A7%85%E9%9D%99', { waitUntil: 'networkidle' });
+		await expect(page.locator('main').getByText('ĐIỆN', { exact: true }).first()).toBeVisible();
+		await expect(page.locator('main').getByText('DỊCH', { exact: true }).first()).toBeVisible();
+		await expect(page.locator('main').getByText('TĨNH', { exact: true }).first()).toBeVisible();
+
+		await page.goto('/search?tab=vocab&q=%E6%96%B0%E5%B9%B9%E7%B7%9A', { waitUntil: 'networkidle' });
+		await expect(page.locator('main').getByText('新幹線').first()).toBeVisible();
+		await expect(page.locator('main').getByText('TÂN CÁN TUYẾN').first()).toBeVisible();
+
+		await page.goto(
+			'/search?tab=grammar&q=%E3%81%AB%E3%82%82%E3%81%8B%E3%81%8B%E3%82%8F%E3%82%89%E3%81%9A',
+			{ waitUntil: 'networkidle' }
+		);
+		await expect(page.locator('main').getByText(/にもかかわらず/).first()).toBeVisible();
+
+		// 3. Radical Picker displays all 214/214 Kangxi Radicals (1 一 -> 214 龠 DƯỢC)
+		const radicalTrigger = page.locator('[data-radical-trigger]').first();
+		await radicalTrigger.click();
+		const radicalPicker = page.locator('[data-radical-picker]');
+		await expect(radicalPicker).toBeVisible();
+		await expect
+			.poll(async () => radicalPicker.locator('.grid button[aria-pressed]').count(), {
+				timeout: 10_000
+			})
+			.toBe(214);
+
+		await radicalPicker
+			.getByLabel('Tìm bộ thủ theo Hán Việt hoặc ký tự')
+			.fill('DƯỢC');
+		await expect(radicalPicker.getByText('龠').first()).toBeVisible();
+		await radicalPicker.getByRole('button', { name: 'Đóng bảng bộ thủ' }).click();
+		await expect(radicalPicker).toBeHidden();
+
+		// 4. Knowledge Graph 12/12 Grammar Axes Contrast Matrix
+		await page.goto('/study/knowledge-graph', { waitUntil: 'networkidle' });
+		await page.getByRole('button', { name: /Ma trận Đối chiếu 12 Trục Ngữ pháp/i }).click();
+		await expect(page.getByRole('button', { name: /Tất cả 12 trục \(12 bàn cân\)/i })).toBeVisible();
+		await expect(page.locator('main table')).toHaveCount(12);
+		await assertWarmCreamHoneyPaletteOnly(page, 'Expanded 12-Axis Grammar Matrix');
+		await assertZeroRawEmojiInUiControls(page, 'Expanded 12-Axis Grammar Matrix');
+
+		// 5. Reading Hub displays all 18 illustrated articles with HTTP 200 images & new article loads cleanly
+		await page.goto('/reading', { waitUntil: 'networkidle' });
+		await expect
+			.poll(async () => page.locator('main article img').count(), { timeout: 10_000 })
+			.toBe(18);
+		await assertIllustratedNewsImagesLoaded(
+			page,
+			'main article img',
+			18,
+			'Expanded 18 Illustrated News /reading'
+		);
+
+		await page.goto('/reading/duro-easy-konbini-autumn-n5', { waitUntil: 'networkidle' });
+		await assertIllustratedNewsImagesLoaded(
+			page,
+			'main img',
+			1,
+			'New Reading Article /reading/duro-easy-konbini-autumn-n5'
+		);
+		await expect(page.locator('#reading-sentence-0')).toBeVisible();
+		await assertZeroRawEmojiInUiControls(page, 'New Reading Article');
+
+		// 6. JLPT Hub covers all 6 exam tiers (N5, N4, N3, N2, N1 & JFT-Basic A2)
+		await page.goto('/jlpt', { waitUntil: 'networkidle' });
+		for (const tabLabel of ['JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2', 'JLPT N1', 'JFT-Basic A2']) {
+			await page.getByRole('tab', { name: tabLabel, exact: true }).click();
+			const examCount = await page.locator('main a[href*="/jlpt/"]').count();
+			expect(
+				examCount,
+				`Expected at least 1 exam card under tab ${tabLabel}`
+			).toBeGreaterThanOrEqual(1);
+		}
+		await assertZeroRawEmojiInUiControls(page, 'Expanded JLPT Hub /jlpt');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Expanded JLPT Hub /jlpt');
+
+		// 7. Open-Data Credits attribution page
+		await page.goto('/about/credits', { waitUntil: 'networkidle' });
+		await expect(page.getByText(/KanjiVG/i).first()).toBeVisible();
+		await expect(page.getByText(/JMdict/i).first()).toBeVisible();
+		await assertZeroRawEmojiInUiControls(page, 'Open-Data Credits /about/credits');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Open-Data Credits /about/credits');
+
+		monitor.assertCleanRuntime();
+	});
+
+	test('Luồng 11: Chế Độ Static SPA Offline (Chặn /api/v1/dict/* -> Tra Cứu Toàn Kho core-seed.json: Từ Mới N2, Kanji Mới, Ngữ Pháp & 214 Bộ Thủ)', async ({
+		page
+	}) => {
+		test.setTimeout(90_000);
+		const pageErrors: string[] = [];
+		page.on('pageerror', (err) => {
+			pageErrors.push(err.message);
+		});
+
+		let blockedDictApiCalls = 0;
+		let coreSeedHttp200 = false;
+
+		page.on('response', (res) => {
+			if (res.url().includes('/data/core-seed.json') && res.status() === 200) {
+				coreSeedHttp200 = true;
+			}
+		});
+
+		// Navigate to empty /search first, then block ALL /api/v1/dict/* traffic to force Static SPA offline fallback
+		await page.goto('/search', { waitUntil: 'networkidle' });
+		await page.route('**/api/v1/dict/**', async (route) => {
+			blockedDictApiCalls += 1;
+			await route.abort('failed');
+		});
+
+		// 1. Search expanded N2 vocab "解決" (NOT in legacy 6-word FALLBACK_VOCAB) via client-side Omni-Search
+		const searchCombobox = page.getByRole('combobox', {
+			name: /Ô tìm kiếm từ điển đa năng Mazii Omni-Search/i
+		});
+		await searchCombobox.fill('解決');
+		await searchCombobox.press('Enter');
+
+		await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('解決');
+		await expect(page.locator('main').getByText('解決').first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('main').getByText('GIẢI QUYẾT').first()).toBeVisible();
+		expect(coreSeedHttp200, 'Expected browser to fetch /data/core-seed.json with HTTP 200').toBe(true);
+		expect(blockedDictApiCalls, 'Expected /api/v1/dict/* requests to be intercepted').toBeGreaterThan(
+			0
+		);
+
+		// 2. Switch to Hán tự tab & look up newly added N3 Kanji "静" (TĨNH) offline from core-seed.json
+		await searchCombobox.fill('静');
+		await searchCombobox.press('Enter');
+		await page
+			.getByRole('tablist', { name: /5 chế độ tra cứu từ điển/i })
+			.getByRole('tab', { name: /Hán tự/i })
+			.click();
+		await expect(page.locator('main').getByText('TĨNH', { exact: true }).first()).toBeVisible({
+			timeout: 15_000
+		});
+
+		// 3. Switch to Ngữ pháp tab & look up newly added N2 grammar "にもかかわらず" offline
+		await searchCombobox.fill('にもかかわらず');
+		await searchCombobox.press('Enter');
+		await page
+			.getByRole('tablist', { name: /5 chế độ tra cứu từ điển/i })
+			.getByRole('tab', { name: /Ngữ pháp/i })
+			.click();
+		await expect(page.getByText(/にもかかわらず/).first()).toBeVisible({ timeout: 15_000 });
+
+		// 4. Radical Picker still loads all 214/214 radicals offline from core-seed.json
+		await page.locator('[data-radical-trigger]').first().click();
+		const radicalPicker = page.locator('[data-radical-picker]');
+		await expect(radicalPicker).toBeVisible();
+		await expect
+			.poll(async () => radicalPicker.locator('.grid button[aria-pressed]').count(), {
+				timeout: 10_000
+			})
+			.toBe(214);
+		await radicalPicker.getByRole('button', { name: 'Đóng bảng bộ thủ' }).click();
+
+		await assertZeroRawEmojiInUiControls(page, 'Static SPA Offline /search');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Static SPA Offline /search');
+		expect(pageErrors, `Uncaught page errors offline: ${pageErrors.join(' | ')}`).toHaveLength(0);
+	});
 });
+

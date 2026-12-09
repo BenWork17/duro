@@ -12,13 +12,17 @@ import type {
 interface IndexedCoreRecord {
 	item: OmniSuggestItem;
 	headwordLower: string;
-	readingHira: string;
-	romajiLower: string;
+	headwordCleanLower: string;
+	readingsHira: string[];
+	readingsHiraPacked: string;
+	readingsRomajiPacked: string;
 	hanVietFolded: string;
-	meaningFolded: string;
+	primaryMeaningFolded: string;
+	allMeaningsFolded: string;
+	freqBonus: number;
 }
 
-interface WorkerQueryMessage {
+export interface WorkerQueryMessage {
 	seq: number;
 	query: string;
 	tab?: SearchTab;
@@ -34,7 +38,8 @@ export interface WorkerSearchReply {
 	hits: OmniSuggestItem[];
 }
 
-interface CoreSeedBundle {
+export interface CoreSeedBundle {
+	version?: string;
 	vocab?: VocabEntry[];
 	vocabItems?: VocabEntry[];
 	kanji?: KanjiEntry[];
@@ -45,6 +50,20 @@ interface CoreSeedBundle {
 	items?: OmniSuggestItem[];
 }
 
+interface RawRecordInput {
+	item: OmniSuggestItem;
+	extraReadings?: string[];
+	extraRomaji?: string[];
+	extraMeaningsVi?: string[];
+	freqRank?: number;
+}
+
+const VIETNAMESE_DIACRITIC_RE =
+	/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+const ASCII_ROMAJI_RE = /^[a-zA-Z\s'-]+$/;
+const GRAMMAR_PREFIX_RE = /^[〜～~-]+/;
+const PACK_SEP = '\u0001';
+
 function foldVi(input: string): string {
 	return input
 		.normalize('NFD')
@@ -53,6 +72,10 @@ function foldVi(input: string): string {
 		.replace(/Đ/g, 'D')
 		.toLowerCase()
 		.trim();
+}
+
+function cleanReadingSegment(raw: string): string {
+	return raw.trim().replace(/[.\-\s]/g, '');
 }
 
 // Instant zero-wait bootstrap seed (< 0.1ms ready before /data/core-seed.json finishes loading)
@@ -164,190 +187,497 @@ const BOOTSTRAP_ITEMS: OmniSuggestItem[] = [
 	}
 ];
 
-function indexItem(item: OmniSuggestItem): IndexedCoreRecord {
-	const cleanReading = item.reading.split('・')[0]?.replace(/\./g, '') ?? '';
-	const readingHira = wanakana.isJapanese(cleanReading)
-		? wanakana.toHiragana(cleanReading)
-		: cleanReading.toLowerCase();
-	const romajiLower = wanakana.isJapanese(readingHira)
-		? wanakana.toRomaji(readingHira).toLowerCase()
-		: '';
+function indexRecord(input: RawRecordInput): IndexedCoreRecord {
+	const { item } = input;
+	const headwordLower = item.headword.toLowerCase();
+	const headwordCleanLower = headwordLower.replace(GRAMMAR_PREFIX_RE, '').trim();
+
+	const hiraSet = new Set<string>();
+	const romajiSet = new Set<string>();
+
+	const addReadingToken = (raw: string) => {
+		const cleaned = cleanReadingSegment(raw);
+		if (!cleaned) return;
+		if (wanakana.isJapanese(cleaned)) {
+			const hira = wanakana.toHiragana(cleaned);
+			if (hira) {
+				hiraSet.add(hira);
+				const rom = wanakana.toRomaji(hira).toLowerCase();
+				if (rom) romajiSet.add(rom);
+			}
+		} else if (ASCII_ROMAJI_RE.test(cleaned)) {
+			romajiSet.add(cleaned.toLowerCase());
+		}
+	};
+
+	for (const seg of (item.reading ?? '').split(/[・、,/\s]+/)) {
+		addReadingToken(seg);
+	}
+	for (const extra of input.extraReadings ?? []) {
+		addReadingToken(extra);
+	}
+	for (const rom of input.extraRomaji ?? []) {
+		const cleanRom = rom.trim().toLowerCase();
+		if (cleanRom) romajiSet.add(cleanRom);
+	}
+	if (item.type === 'grammar' && wanakana.isJapanese(headwordCleanLower)) {
+		addReadingToken(headwordCleanLower);
+	}
+
+	const readingsHira = Array.from(hiraSet);
+	const readingsRomaji = Array.from(romajiSet);
+
+	const primaryMeaningFolded = foldVi(item.shortMeaningVi ?? '');
+	const allMeaningParts = [item.shortMeaningVi ?? '', ...(input.extraMeaningsVi ?? [])].filter(
+		Boolean
+	);
+	const allMeaningsFolded = foldVi(allMeaningParts.join(' ; '));
+	const freqRank = input.freqRank && input.freqRank > 0 ? input.freqRank : 5000;
+
 	return {
 		item,
-		headwordLower: item.headword.toLowerCase(),
-		readingHira,
-		romajiLower,
+		headwordLower,
+		headwordCleanLower,
+		readingsHira,
+		readingsHiraPacked:
+			readingsHira.length > 0 ? `${PACK_SEP}${readingsHira.join(PACK_SEP)}${PACK_SEP}` : '',
+		readingsRomajiPacked:
+			readingsRomaji.length > 0 ? `${PACK_SEP}${readingsRomaji.join(PACK_SEP)}${PACK_SEP}` : '',
 		hanVietFolded: foldVi(item.sinoVietnamese ?? ''),
-		meaningFolded: foldVi(item.shortMeaningVi)
+		primaryMeaningFolded,
+		allMeaningsFolded,
+		freqBonus: 2 / (Math.log10(freqRank + 10) + 1)
 	};
 }
 
-let records: IndexedCoreRecord[] = BOOTSTRAP_ITEMS.map(indexItem);
+let records: IndexedCoreRecord[] = [];
+let exactLookupMap = new Map<string, IndexedCoreRecord[]>();
 let seedLoaded = false;
 let seedLoadingPromise: Promise<void> | null = null;
 
-async function ensureCoreSeedLoaded(): Promise<void> {
+function commitIndexedRecords(nextRecords: IndexedCoreRecord[]): void {
+	const nextExact = new Map<string, IndexedCoreRecord[]>();
+	const registerKey = (key: string, rec: IndexedCoreRecord) => {
+		if (!key) return;
+		const list = nextExact.get(key);
+		if (list) {
+			list.push(rec);
+		} else {
+			nextExact.set(key, [rec]);
+		}
+	};
+
+	for (const rec of nextRecords) {
+		registerKey(rec.headwordCleanLower, rec);
+		if (rec.headwordLower !== rec.headwordCleanLower) {
+			registerKey(rec.headwordLower, rec);
+		}
+		for (const hira of rec.readingsHira) {
+			registerKey(hira, rec);
+		}
+	}
+
+	records = nextRecords;
+	exactLookupMap = nextExact;
+}
+
+// Initialize bootstrap index immediately (< 0.1ms)
+commitIndexedRecords(BOOTSTRAP_ITEMS.map((item, idx) => indexRecord({ item, freqRank: 100 + idx })));
+
+/**
+ * Resolves `/data/core-seed.json` safely across GitHub Pages subpath builds (`BASE_PATH=/duro`),
+ * root production builds, Vite dev server, and test environments (0 HTTP 404s).
+ */
+function resolveWorkerCoreSeedUrl(): string {
+	const candidates = [
+		typeof self !== 'undefined' && self.location ? self.location.href : '',
+		typeof import.meta !== 'undefined' && import.meta.url ? import.meta.url : ''
+	];
+	for (const rawUrl of candidates) {
+		if (!rawUrl || rawUrl.startsWith('blob:') || rawUrl.startsWith('data:') || rawUrl.startsWith('file:')) {
+			continue;
+		}
+		try {
+			const parsed = new URL(rawUrl);
+			const appIdx = parsed.pathname.indexOf('/_app/');
+			if (appIdx >= 0) {
+				const prefix = parsed.pathname.slice(0, appIdx).replace(/\/$/, '');
+				return `${prefix}/data/core-seed.json`;
+			}
+		} catch {
+			// Ignore malformed URL
+		}
+	}
+
+	const rawBase = (import.meta.env?.BASE_URL || '/').trim();
+	if (rawBase.startsWith('/')) {
+		return `${rawBase.replace(/\/$/, '')}/data/core-seed.json`;
+	}
+	return '/data/core-seed.json';
+}
+
+/**
+ * Indexes a full `core-seed.json` bundle (1,500+ vocab, 360+ kanji, 120+ grammar)
+ * alongside bootstrap records with deduplication and precomputed multi-field search keys.
+ */
+export function indexCoreSeedBundle(json: CoreSeedBundle | OmniSuggestItem[]): number {
+	const nextInputs: RawRecordInput[] = [];
+	const seen = new Set<string>();
+
+	const pushUnique = (input: RawRecordInput) => {
+		const normHw = input.item.headword
+			.trim()
+			.replace(GRAMMAR_PREFIX_RE, '')
+			.replace(/(?:（ですか）|\(ですか\))$/, '')
+			.toLowerCase();
+		const k = `${input.item.type}:${normHw}`;
+		if (seen.has(k)) return;
+		seen.add(k);
+		nextInputs.push(input);
+	};
+
+	if (Array.isArray(json)) {
+		for (const it of json) pushUnique({ item: it });
+	} else {
+		// 1. Ingest rich full collections FIRST so ALL senses, ALL readings, explicit romaji & freqRank are indexed
+		const vocabList = json.vocab ?? json.vocabItems ?? [];
+		for (let i = 0; i < vocabList.length; i++) {
+			const v = vocabList[i]!;
+			if (!v?.kanjiHeadword) continue;
+			const shortMeaningVi = v.sensesVi?.[0]?.glossesVi?.join('; ') ?? '';
+			const extraMeaningsVi: string[] = [];
+			for (const s of v.sensesVi ?? []) {
+				for (const g of s.glossesVi ?? []) extraMeaningsVi.push(g);
+				if (s.usageNoteVi) extraMeaningsVi.push(s.usageNoteVi);
+			}
+			pushUnique({
+				item: {
+					id: v.id,
+					type: 'vocab',
+					headword: v.kanjiHeadword,
+					reading: v.kanaReading,
+					sinoVietnamese: v.sinoVietnamese,
+					jlptLevel: v.jlptLevel,
+					shortMeaningVi
+				},
+				extraReadings: [v.kanaReading],
+				extraRomaji: v.romaji ? [v.romaji] : [],
+				extraMeaningsVi,
+				freqRank: v.freqRank && v.freqRank > 0 ? v.freqRank : 500 + i
+			});
+		}
+
+		const kanjiList = json.kanji ?? json.kanjiItems ?? [];
+		for (let i = 0; i < kanjiList.length; i++) {
+			const k = kanjiList[i]!;
+			if (!k?.char) continue;
+			const allReadings = [...(k.onyomi ?? []), ...(k.kunyomi ?? [])];
+			pushUnique({
+				item: {
+					id: k.char,
+					type: 'kanji',
+					headword: k.char,
+					reading: allReadings.slice(0, 3).join('・'),
+					sinoVietnamese: k.sinoVietnamese,
+					jlptLevel: k.jlptLevel,
+					shortMeaningVi: k.meaningVi
+				},
+				extraReadings: allReadings,
+				freqRank: k.freqRank && k.freqRank > 0 ? k.freqRank : 300 + i
+			});
+		}
+
+		const grammarList = json.grammar ?? json.grammarItems ?? [];
+		for (let i = 0; i < grammarList.length; i++) {
+			const g = grammarList[i]!;
+			if (!g?.title) continue;
+			const cleanTitle = g.title.trim().replace(GRAMMAR_PREFIX_RE, '').trim();
+			pushUnique({
+				item: {
+					id: g.id,
+					type: 'grammar',
+					headword: g.title,
+					reading: g.functionLabelVi ?? cleanTitle,
+					jlptLevel: g.jlptLevel,
+					shortMeaningVi: g.meaningVi
+				},
+				extraReadings: [cleanTitle],
+				extraMeaningsVi: [g.functionLabelVi ?? '', g.explanationVi ?? ''],
+				freqRank: 400 + i
+			});
+		}
+
+		// 2. Merge any extra prebuilt hits not already covered
+		for (const it of json.hits ?? json.items ?? []) {
+			if (!it?.headword) continue;
+			pushUnique({ item: it });
+		}
+	}
+
+	// 3. Ensure bootstrap items are never lost
+	for (const boot of BOOTSTRAP_ITEMS) {
+		pushUnique({ item: boot, freqRank: 150 });
+	}
+
+	commitIndexedRecords(nextInputs.map(indexRecord));
+	seedLoaded = true;
+	return records.length;
+}
+
+export async function ensureCoreSeedLoaded(fetchFn?: typeof fetch): Promise<void> {
 	if (seedLoaded) return;
 	if (seedLoadingPromise) return seedLoadingPromise;
 
 	seedLoadingPromise = (async () => {
-		try {
-			const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
-			const res = await fetch(`${baseUrl}/data/core-seed.json`, { cache: 'force-cache' });
-			if (!res.ok) return;
-			const json = (await res.json()) as CoreSeedBundle | OmniSuggestItem[];
-
-			const nextItems: OmniSuggestItem[] = [];
-			const seen = new Set<string>();
-			const pushUnique = (it: OmniSuggestItem) => {
-				const k = `${it.type}:${it.headword}`;
-				if (!seen.has(k)) {
-					seen.add(k);
-					nextItems.push(it);
-				}
-			};
-
-			if (Array.isArray(json)) {
-				for (const it of json) pushUnique(it);
-			} else {
-				const prebuiltHits = json.hits ?? json.items ?? [];
-				for (const it of prebuiltHits) pushUnique(it);
-
-				if (prebuiltHits.length === 0) {
-					for (const v of json.vocab ?? json.vocabItems ?? []) {
-						pushUnique({
-							id: v.id,
-							type: 'vocab',
-							headword: v.kanjiHeadword,
-							reading: v.kanaReading,
-							sinoVietnamese: v.sinoVietnamese,
-							jlptLevel: v.jlptLevel,
-							shortMeaningVi: v.sensesVi?.[0]?.glossesVi?.[0] ?? ''
-						});
-					}
-
-					for (const k of json.kanji ?? json.kanjiItems ?? []) {
-						pushUnique({
-							id: k.char,
-							type: 'kanji',
-							headword: k.char,
-							reading: [...(k.onyomi ?? []), ...(k.kunyomi ?? [])].slice(0, 2).join('・'),
-							sinoVietnamese: k.sinoVietnamese,
-							jlptLevel: k.jlptLevel,
-							shortMeaningVi: k.meaningVi
-						});
-					}
-
-					for (const g of json.grammar ?? json.grammarItems ?? []) {
-						pushUnique({
-							id: g.id,
-							type: 'grammar',
-							headword: g.title,
-							reading: g.functionLabelVi ?? 'Ngữ pháp',
-							jlptLevel: g.jlptLevel,
-							shortMeaningVi: g.meaningVi
-						});
-					}
-				}
-			}
-
-			for (const boot of BOOTSTRAP_ITEMS) pushUnique(boot);
-			records = nextItems.map(indexItem);
-			seedLoaded = true;
-		} catch {
-			// Keep bootstrap index smoothly if offline or /data/core-seed.json not yet built
+		const f = fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+		if (!f) return;
+		const res = await f(resolveWorkerCoreSeedUrl(), {
+			headers: { Accept: 'application/json' }
+		});
+		if (!res.ok) {
+			throw new Error(`HTTP ${res.status}`);
 		}
-	})();
+		const json = (await res.json()) as CoreSeedBundle | OmniSuggestItem[];
+		indexCoreSeedBundle(json);
+	})().catch(() => {
+		// Keep bootstrap index smoothly if offline; allow retry on future query
+		seedLoadingPromise = null;
+	});
 
 	return seedLoadingPromise;
 }
 
-// Kick off background load immediately upon Worker initialization
-void ensureCoreSeedLoaded();
+export function getIndexedCoreCount(): number {
+	return records.length;
+}
 
-const DEINFLECT_SUFFIXES: Array<{ suffix: string; replace: string; label: string }> = [
-	{ suffix: 'させられなかった', replace: 'る', label: 'Bị động sai khiến phủ định QK → Nguyên mẫu' },
-	{ suffix: 'られなかった', replace: 'る', label: 'Khả năng/Bị động phủ định QK → Nguyên mẫu' },
-	{ suffix: 'させられる', replace: 'る', label: 'Bị động sai khiến → Nguyên mẫu' },
-	{ suffix: 'ませんでした', replace: 'る', label: 'Lịch sự QK phủ định → Nguyên mẫu' },
-	{ suffix: 'ています', replace: 'る', label: 'Đang diễn ra → Nguyên mẫu' },
-	{ suffix: 'ていました', replace: 'る', label: 'Đang diễn ra QK → Nguyên mẫu' },
-	{ suffix: 'なかった', replace: 'る', label: 'Quá khứ phủ định → Nguyên mẫu' },
-	{ suffix: 'ないで', replace: 'る', label: 'Phủ định 〜ないで → Nguyên mẫu' },
-	{ suffix: 'ます', replace: 'る', label: 'Thể lịch sự 〜ます → Nguyên mẫu' },
-	{ suffix: 'ない', replace: 'る', label: 'Thể phủ định 〜ない → Nguyên mẫu' },
-	{ suffix: 'かった', replace: 'い', label: 'Tính từ quá khứ → Nguyên mẫu' }
+const DEINFLECT_SUFFIXES: ReadonlyArray<{ suffix: string; replacements: string[]; label: string }> = [
+	{ suffix: 'させられなかった', replacements: ['る', 'する'], label: 'Bị động sai khiến phủ định QK → Nguyên mẫu' },
+	{ suffix: 'られなかった', replacements: ['る'], label: 'Khả năng/Bị động phủ định QK → Nguyên mẫu' },
+	{ suffix: 'させられる', replacements: ['る', 'する'], label: 'Bị động sai khiến → Nguyên mẫu' },
+	{ suffix: 'ませんでした', replacements: ['る', 'する'], label: 'Lịch sự QK phủ định → Nguyên mẫu' },
+	{ suffix: 'なければなりません', replacements: ['る', 'する'], label: 'Nghĩa vụ bắt buộc → Nguyên mẫu' },
+	{ suffix: 'なければならない', replacements: ['る', 'する'], label: 'Nghĩa vụ bắt buộc → Nguyên mẫu' },
+	{ suffix: 'じゃなかった', replacements: [''], label: 'Phủ định QK tính từ -na → Nguyên mẫu' },
+	{ suffix: 'くなかった', replacements: ['い'], label: 'Phủ định QK tính từ -i → Nguyên mẫu' },
+	{ suffix: 'ていました', replacements: ['る', 'する'], label: 'Đang diễn ra QK → Nguyên mẫu' },
+	{ suffix: 'てしまった', replacements: ['る', 'する'], label: 'Đã hoàn tất → Nguyên mẫu' },
+	{ suffix: 'ています', replacements: ['る', 'する'], label: 'Đang diễn ra → Nguyên mẫu' },
+	{ suffix: 'ている', replacements: ['る', 'する'], label: 'Tiếp diễn / Trạng thái → Nguyên mẫu' },
+	{ suffix: 'なかった', replacements: ['る', 'する'], label: 'Quá khứ phủ định → Nguyên mẫu' },
+	{ suffix: 'ました', replacements: ['る', 'する'], label: 'Lịch sự quá khứ → Nguyên mẫu' },
+	{ suffix: 'ません', replacements: ['る', 'する'], label: 'Lịch sự phủ định → Nguyên mẫu' },
+	{ suffix: 'ないで', replacements: ['る', 'する'], label: 'Phủ định 〜ないで → Nguyên mẫu' },
+	{ suffix: 'じゃない', replacements: [''], label: 'Phủ định tính từ -na → Nguyên mẫu' },
+	{ suffix: 'くない', replacements: ['い'], label: 'Phủ định tính từ -i → Nguyên mẫu' },
+	{ suffix: 'かった', replacements: ['い'], label: 'Quá khứ tính từ -i → Nguyên mẫu' },
+	{ suffix: 'ます', replacements: ['る', 'する'], label: 'Thể lịch sự 〜ます → Nguyên mẫu' },
+	{ suffix: 'ない', replacements: ['る', 'する'], label: 'Thể phủ định 〜ない → Nguyên mẫu' },
+	{ suffix: 'って', replacements: ['う', 'つ', 'る', 'く'], label: 'Thể て biến âm → Nguyên mẫu' },
+	{ suffix: 'った', replacements: ['う', 'つ', 'る', 'く'], label: 'Thể quá khứ biến âm → Nguyên mẫu' },
+	{ suffix: 'んで', replacements: ['ぬ', 'ぶ', 'む'], label: 'Thể て biến âm → Nguyên mẫu' },
+	{ suffix: 'んだ', replacements: ['ぬ', 'ぶ', 'む'], label: 'Thể quá khứ biến âm → Nguyên mẫu' },
+	{ suffix: 'いて', replacements: ['く'], label: 'Thể て → Nguyên mẫu' },
+	{ suffix: 'いた', replacements: ['く'], label: 'Thể quá khứ → Nguyên mẫu' },
+	{ suffix: 'して', replacements: ['す', 'する'], label: 'Thể て → Nguyên mẫu' },
+	{ suffix: 'した', replacements: ['す', 'する'], label: 'Thể quá khứ → Nguyên mẫu' }
 ];
 
-function searchLocalIndex(msg: WorkerQueryMessage): WorkerSearchReply {
+// Godan negative/polite row reverse maps (e.g. 行かない -> 行く, 読みます -> 読む)
+const GODAN_A_TO_U: Record<string, string> = {
+	わ: 'う',
+	か: 'く',
+	が: 'ぐ',
+	さ: 'す',
+	た: 'つ',
+	な: 'ぬ',
+	ば: 'ぶ',
+	ま: 'む',
+	ら: 'る'
+};
+const GODAN_I_TO_U: Record<string, string> = {
+	い: 'う',
+	き: 'く',
+	ぎ: 'ぐ',
+	し: 'す',
+	ち: 'つ',
+	に: 'ぬ',
+	び: 'ぶ',
+	み: 'む',
+	り: 'る'
+};
+
+function collectDeinflectHits(
+	probe: string
+): Array<{ rec: IndexedCoreRecord; label: string }> {
+	const found: Array<{ rec: IndexedCoreRecord; label: string }> = [];
+	const seenIds = new Set<string>();
+
+	const tryCandidate = (base: string, label: string) => {
+		if (!base) return;
+		const hits = exactLookupMap.get(base.toLowerCase());
+		if (!hits) return;
+		for (const rec of hits) {
+			if (rec.item.type !== 'vocab') continue;
+			if (!seenIds.has(rec.item.id)) {
+				seenIds.add(rec.item.id);
+				found.push({ rec, label });
+			}
+		}
+	};
+
+	for (const rule of DEINFLECT_SUFFIXES) {
+		if (probe.length <= rule.suffix.length || !probe.endsWith(rule.suffix)) continue;
+		const stem = probe.slice(0, probe.length - rule.suffix.length);
+		for (const rep of rule.replacements) {
+			tryCandidate(`${stem}${rep}`, rule.label);
+		}
+		// Suru noun stem (e.g. 勉強しています -> 勉強)
+		const suruStem = stem.replace(/し$/, '');
+		if (suruStem && suruStem !== stem) {
+			tryCandidate(suruStem, rule.label);
+		}
+		// Godan a-row / i-row stems (e.g. 行かなかった -> 行く, 読みませんでした -> 読む)
+		const lastStemChar = stem.slice(-1);
+		const prefixStem = stem.slice(0, -1);
+		if (
+			prefixStem &&
+			(rule.suffix === 'ない' ||
+				rule.suffix === 'なかった' ||
+				rule.suffix === 'ないで' ||
+				rule.suffix === 'られる' ||
+				rule.suffix === 'られなかった' ||
+				rule.suffix === 'させる' ||
+				rule.suffix === 'させられる' ||
+				rule.suffix === 'させられなかった')
+		) {
+			const godanEnd = GODAN_A_TO_U[lastStemChar];
+			if (godanEnd) tryCandidate(`${prefixStem}${godanEnd}`, rule.label);
+		}
+		if (
+			prefixStem &&
+			(rule.suffix === 'ます' ||
+				rule.suffix === 'ました' ||
+				rule.suffix === 'ません' ||
+				rule.suffix === 'ませんでした')
+		) {
+			const godanEnd = GODAN_I_TO_U[lastStemChar];
+			if (godanEnd) tryCandidate(`${prefixStem}${godanEnd}`, rule.label);
+		}
+	}
+
+	return found;
+}
+
+export function searchLocalIndex(msg: WorkerQueryMessage): WorkerSearchReply {
 	const t0 = performance.now();
 	const raw = msg.query.trim();
 	if (!raw) {
 		return { seq: msg.seq, query: raw, kanaConverted: null, tookMs: 0, hits: [] };
 	}
 
-	const isRomajiInput = /^[a-zA-Z\s'-]+$/.test(raw) && wanakana.isRomaji(raw);
+	const hasViDiacritics = VIETNAMESE_DIACRITIC_RE.test(raw);
+	const isRomajiInput = !hasViDiacritics && ASCII_ROMAJI_RE.test(raw) && wanakana.isRomaji(raw);
 	const kanaConverted = isRomajiInput ? wanakana.toHiragana(raw, { IMEMode: true }) : null;
 	const qHira = kanaConverted
 		? kanaConverted
 		: wanakana.isJapanese(raw)
 			? wanakana.toHiragana(raw)
-			: raw.toLowerCase();
+			: '';
 	const qFolded = foldVi(raw);
-	const qLower = raw.toLowerCase().replace(/^[〜～~]/, '');
+	const qFoldedLen = qFolded.length;
+	const qTokens = qFoldedLen >= 2 && qFolded.includes(' ') ? qFolded.split(/\s+/).filter(Boolean) : [];
+	const qLower = raw.toLowerCase().replace(GRAMMAR_PREFIX_RE, '').trim();
+	const qLowerLen = qLower.length;
 
-	// Check quick suffix de-inflection candidates
-	const deinflectCandidates: Array<{ base: string; label: string }> = [];
-	for (const rule of DEINFLECT_SUFFIXES) {
-		if (raw.length > rule.suffix.length && raw.endsWith(rule.suffix)) {
-			deinflectCandidates.push({
-				base: raw.slice(0, raw.length - rule.suffix.length) + rule.replace,
-				label: rule.label
-			});
-			// Also check suru noun stem (e.g. 勉強しています -> 勉強)
-			const bareStem = raw.slice(0, raw.length - rule.suffix.length).replace(/し$/, '');
-			if (bareStem) {
-				deinflectCandidates.push({ base: bareStem, label: rule.label });
+	// Precomputed sentinel-delimited search probes -> zero per-record closure allocations
+	const qHiraExact = qHira ? `${PACK_SEP}${qHira}${PACK_SEP}` : '';
+	const qHiraPrefix = qHira ? `${PACK_SEP}${qHira}` : '';
+	const qRomExact = isRomajiInput && qLower ? `${PACK_SEP}${qLower}${PACK_SEP}` : '';
+	const qRomPrefix = isRomajiInput && qLower ? `${PACK_SEP}${qLower}` : '';
+	const qFoldedSemi = qFoldedLen >= 2 ? `${qFolded};` : '';
+	const qFoldedComma = qFoldedLen >= 2 ? `${qFolded},` : '';
+
+	// Fast O(1) de-inflection candidates pre-lookup (outside main loop!)
+	const deinflectProbe = isRomajiInput && qHira ? qHira : wanakana.isKatakana(raw) ? qHira : raw;
+	let deinflectById: Map<string, string> | null = null;
+	if (deinflectProbe.length >= 2 && !exactLookupMap.has(qLower)) {
+		const dhList = collectDeinflectHits(deinflectProbe);
+		if (dhList.length > 0) {
+			deinflectById = new Map<string, string>();
+			for (const dh of dhList) {
+				deinflectById.set(dh.rec.item.id, dh.label);
 			}
 		}
 	}
 
 	const scored: Array<{ score: number; hit: OmniSuggestItem }> = [];
+	const activeTab = msg.tab;
+	const isViJa = msg.dir === 'vija';
 
-	for (const rec of records) {
+	for (let i = 0; i < records.length; i++) {
+		const rec = records[i]!;
 		let score = 0;
-		let deinflectedLabel: string | undefined;
+		const deinflectedLabel = deinflectById ? deinflectById.get(rec.item.id) : undefined;
 
-		if (rec.headwordLower === qLower || rec.readingHira === qHira) {
-			score = 100;
-		} else if (rec.hanVietFolded === qFolded && qFolded.length >= 2) {
+		if (deinflectedLabel) {
 			score = 94;
-		} else if (rec.headwordLower.startsWith(qLower) || rec.readingHira.startsWith(qHira)) {
+		} else if (
+			rec.headwordCleanLower === qLower ||
+			rec.headwordLower === qLower ||
+			(qHiraExact !== '' && rec.readingsHiraPacked.includes(qHiraExact)) ||
+			(qRomExact !== '' && rec.readingsRomajiPacked.includes(qRomExact))
+		) {
+			score = 100;
+		} else if (qFoldedLen >= 2 && rec.hanVietFolded === qFolded) {
+			score = 95;
+		} else if (
+			rec.headwordCleanLower.startsWith(qLower) ||
+			(qHiraPrefix !== '' && rec.readingsHiraPacked.includes(qHiraPrefix))
+		) {
+			score = 88;
+		} else if (qRomPrefix !== '' && rec.readingsRomajiPacked.includes(qRomPrefix)) {
 			score = 86;
-		} else if (isRomajiInput && rec.romajiLower.startsWith(qLower)) {
+		} else if (
+			qFoldedLen >= 2 &&
+			(rec.primaryMeaningFolded === qFolded ||
+				rec.primaryMeaningFolded.startsWith(qFoldedSemi) ||
+				rec.primaryMeaningFolded.startsWith(qFoldedComma))
+		) {
 			score = 84;
-		} else if (rec.hanVietFolded.includes(qFolded) && qFolded.length >= 2) {
+		} else if (qFoldedLen >= 2 && rec.hanVietFolded.startsWith(qFolded)) {
+			score = 82;
+		} else if (qFoldedLen >= 2 && rec.hanVietFolded.includes(qFolded)) {
 			score = 78;
-		} else if (rec.meaningFolded.includes(qFolded) && qFolded.length >= 2) {
-			score = 74;
-		} else if (rec.headwordLower.includes(qLower) || rec.readingHira.includes(qHira)) {
+		} else if (qFoldedLen >= 2 && rec.primaryMeaningFolded.includes(qFolded)) {
+			score = 76;
+		} else if (qFoldedLen >= 2 && rec.allMeaningsFolded.includes(qFolded)) {
+			score = 72;
+		} else if (
+			rec.headwordCleanLower.includes(qLower) ||
+			(qHira !== '' && rec.readingsHiraPacked.includes(qHira)) ||
+			(isRomajiInput && qLowerLen >= 2 && rec.readingsRomajiPacked.includes(qLower))
+		) {
 			score = 68;
-		}
-
-		if (score === 0 && deinflectCandidates.length > 0) {
-			for (const cand of deinflectCandidates) {
-				if (rec.item.headword === cand.base || rec.readingHira === wanakana.toHiragana(cand.base)) {
-					score = 92;
-					deinflectedLabel = cand.label;
+		} else if (qTokens.length >= 2) {
+			let allInMeaning = true;
+			for (let t = 0; t < qTokens.length; t++) {
+				if (!rec.allMeaningsFolded.includes(qTokens[t]!)) {
+					allInMeaning = false;
 					break;
 				}
+			}
+			if (allInMeaning) {
+				score = 66;
 			}
 		}
 
 		if (score > 0) {
-			// Boost active tab slightly while keeping cross-group Omni-Search visibility
-			if (msg.tab && rec.item.type === msg.tab) score += 3;
-			if (msg.dir === 'vija' && rec.meaningFolded.includes(qFolded)) score += 5;
+			score += rec.freqBonus;
+			if (activeTab && rec.item.type === activeTab) score += 3;
+			if (isViJa && qFoldedLen >= 2 && rec.allMeaningsFolded.includes(qFolded)) {
+				score += 6;
+			}
 
 			scored.push({
 				score,
@@ -357,7 +687,7 @@ function searchLocalIndex(msg: WorkerQueryMessage): WorkerSearchReply {
 	}
 
 	scored.sort((a, b) => b.score - a.score);
-	const limit = msg.limit ?? 14;
+	const limit = Math.min(24, Math.max(1, msg.limit ?? 12));
 	const hits = scored.slice(0, limit).map((s) => s.hit);
 	const tookMs = Math.round((performance.now() - t0) * 100) / 100;
 
@@ -370,7 +700,21 @@ function searchLocalIndex(msg: WorkerQueryMessage): WorkerSearchReply {
 	};
 }
 
-self.onmessage = (ev: MessageEvent<WorkerQueryMessage>) => {
-	const reply = searchLocalIndex(ev.data);
-	self.postMessage(reply);
-};
+// Attach Web Worker message handler only when executing inside a dedicated Worker global scope
+const isDedicatedWorker =
+	typeof self !== 'undefined' &&
+	typeof window === 'undefined' &&
+	typeof (self as unknown as { postMessage?: unknown }).postMessage === 'function';
+
+if (isDedicatedWorker) {
+	// Kick off background load immediately upon Worker initialization
+	void ensureCoreSeedLoaded();
+
+	self.onmessage = (ev: MessageEvent<WorkerQueryMessage>) => {
+		if (!seedLoaded && !seedLoadingPromise) {
+			void ensureCoreSeedLoaded();
+		}
+		const reply = searchLocalIndex(ev.data);
+		self.postMessage(reply);
+	};
+}

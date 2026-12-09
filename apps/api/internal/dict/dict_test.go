@@ -455,3 +455,131 @@ func TestDictHTTPHandlers(t *testing.T) {
 		t.Errorf("expected 404 for unknown vocab entry, got %d", rec404.Code)
 	}
 }
+
+func TestExpandedOpenDataCorpusIntegrity(t *testing.T) {
+	repo, roDB := setupTestDictRepo(t)
+	ctx := context.Background()
+
+	countTable := func(table string) int {
+		t.Helper()
+		var n int
+		if err := roDB.QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&n); err != nil {
+			t.Fatalf("count %s: %v", table, err)
+		}
+		return n
+	}
+
+	vocabCount := countTable("vocab_entries")
+	kanjiCount := countTable("kanji_entries")
+	radicalCount := countTable("radicals")
+	grammarCount := countTable("grammar_entries")
+	clusterCount := countTable("grammar_clusters")
+	exampleCount := countTable("example_sentences")
+	readingCount := countTable("reading_articles")
+	examCount := countTable("jlpt_exams")
+
+	if vocabCount < 1200 {
+		t.Errorf("expected vocab >= 1200, got %d", vocabCount)
+	}
+	if kanjiCount < 360 {
+		t.Errorf("expected kanji >= 360, got %d", kanjiCount)
+	}
+	if radicalCount != 214 {
+		t.Errorf("expected radicals == 214, got %d", radicalCount)
+	}
+	if grammarCount < 120 {
+		t.Errorf("expected grammar >= 120, got %d", grammarCount)
+	}
+	if clusterCount != 12 {
+		t.Errorf("expected grammar_clusters == 12, got %d", clusterCount)
+	}
+	if exampleCount < 400 {
+		t.Errorf("expected examples >= 400, got %d", exampleCount)
+	}
+	if readingCount < 12 {
+		t.Errorf("expected reading >= 12, got %d", readingCount)
+	}
+	if examCount < 6 {
+		t.Errorf("expected jlpt_exams >= 6, got %d", examCount)
+	}
+
+	// Verify 214 Kangxi radicals cover 1..214 without gaps
+	radicals, err := repo.ListRadicals(ctx)
+	if err != nil {
+		t.Fatalf("ListRadicals: %v", err)
+	}
+	if len(radicals) != 214 {
+		t.Fatalf("ListRadicals returned %d, want 214", len(radicals))
+	}
+
+	// Verify 12/12 grammar contrast clusters
+	clusters, err := repo.ListContrastClusters(ctx)
+	if err != nil {
+		t.Fatalf("ListContrastClusters: %v", err)
+	}
+	if len(clusters) != 12 {
+		t.Fatalf("ListContrastClusters returned %d, want 12", len(clusters))
+	}
+
+	// Verify JLPT exams cover all 6 levels (N5, N4, N3, N2, N1, A2)
+	exams, err := repo.ListJlptExams(ctx)
+	if err != nil {
+		t.Fatalf("ListJlptExams: %v", err)
+	}
+	levelsSeen := make(map[string]bool)
+	for _, ex := range exams {
+		levelsSeen[ex.Level] = true
+	}
+	for _, lvl := range []string{"N5", "N4", "N3", "N2", "N1", "A2"} {
+		if !levelsSeen[lvl] {
+			t.Errorf("missing JLPT/JFT exam level %q in jlpt_exams", lvl)
+		}
+	}
+
+	// Verify expanded vocab lookup (new entries across N5/N3/N2)
+	for _, headword := range []string{"新幹線", "解決", "効率", "温泉"} {
+		res, err := repo.Search(ctx, "vocab", headword, "auto", "", "", nil, 10)
+		if err != nil {
+			t.Fatalf("Search(vocab, %q) failed: %v", headword, err)
+		}
+		found := false
+		for _, item := range res.VocabItems {
+			if item.KanjiHeadword == headword {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected expanded vocab %q in search results", headword)
+		}
+	}
+
+	// Verify expanded KanjiVG 32-point vectors for new Kanji (電, 駅, 静, 銀, 薬)
+	for _, ch := range []string{"電", "駅", "静", "銀", "薬"} {
+		k, err := repo.GetKanjiByChar(ctx, ch)
+		if err != nil || k == nil {
+			t.Fatalf("GetKanjiByChar(%q) failed: err=%v", ch, err)
+		}
+		if k.KanjiVG == nil || len(k.KanjiVG.Strokes) != k.StrokeCount || k.StrokeCount == 0 {
+			t.Errorf("kanji %q missing valid KanjiVG strokes (strokeCount=%d)", ch, k.StrokeCount)
+			continue
+		}
+		for _, st := range k.KanjiVG.Strokes {
+			if len(st.Points32) != 32 {
+				t.Errorf("kanji %q stroke %d has %d points, want 32", ch, st.Index, len(st.Points32))
+			}
+		}
+	}
+
+	// Verify expanded N2/N1 grammar search
+	for _, gramQ := range []string{"にもかかわらず", "ならでは"} {
+		res, err := repo.Search(ctx, "grammar", gramQ, "auto", "", "", nil, 10)
+		if err != nil {
+			t.Fatalf("Search(grammar, %q) failed: %v", gramQ, err)
+		}
+		if len(res.GrammarItems) == 0 {
+			t.Errorf("expected expanded grammar hits for %q, got 0", gramQ)
+		}
+	}
+}
+

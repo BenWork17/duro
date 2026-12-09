@@ -935,11 +935,28 @@ func ExportWebStaticBundles(corpus *SeedCorpus, webStaticDataDir string) error {
 		})
 	}
 
+	// Keep SVG paths & partGroup in core-seed.json for instant KanjiDetailCard previews,
+	// while avoiding 3.2MB duplication of pre-interpolated 32-point vectors already shipped in kanjivg-bundle.json.
+	coreKanji := make([]contracts.KanjiEntry, len(corpus.Kanji))
+	for i, k := range corpus.Kanji {
+		kCopy := k
+		if k.KanjiVG != nil {
+			vgCopy := *k.KanjiVG
+			vgCopy.Strokes = make([]contracts.KanjiStrokeVector, len(k.KanjiVG.Strokes))
+			for si, st := range k.KanjiVG.Strokes {
+				st.Points32 = []contracts.Point2D{}
+				vgCopy.Strokes[si] = st
+			}
+			kCopy.KanjiVG = &vgCopy
+		}
+		coreKanji[i] = kCopy
+	}
+
 	coreBundle := CoreSeedWebBundle{
-		Version:  "1.0.0-m1",
+		Version:  "1.1.0-expanded",
 		Hits:     hits,
 		Vocab:    corpus.Vocab,
-		Kanji:    corpus.Kanji,
+		Kanji:    coreKanji,
 		Grammar:  corpus.Grammar,
 		Examples: corpus.Examples,
 		Radicals: corpus.Radicals,
