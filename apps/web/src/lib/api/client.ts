@@ -1,9 +1,11 @@
+import { base as appBase } from '$app/paths';
 import { env } from '$env/dynamic/public';
 import type {
 	ConjugateRequest,
 	ConjugateResponse,
 	ConjugationForm,
 	DeinflectionChain,
+	DeinflectionStep,
 	ExampleSentence,
 	GrammarEntry,
 	HealthStatusResponse,
@@ -42,6 +44,42 @@ export function setApiDeviceIdGetter(getter: (() => string | null) | null): void
 
 export function getApiOrigin(): string {
 	return API_ORIGIN;
+}
+
+/**
+ * Returns true when running on a static-only host (`*.github.io` without a configured
+ * `PUBLIC_API_BASE_URL`), enabling 0-404 direct lookups against `/data/core-seed.json`.
+ */
+export function isStaticOnlyHost(): boolean {
+	if (API_ORIGIN !== '') return false;
+	if (typeof window !== 'undefined') {
+		const host = (window.location?.hostname ?? '').toLowerCase();
+		if (host.endsWith('.github.io')) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function resolveStaticBasePath(): string {
+	if (typeof appBase === 'string' && appBase.startsWith('/')) {
+		return appBase.replace(/\/$/, '');
+	}
+	const viteBase = (import.meta.env?.BASE_URL ?? '').trim();
+	if (viteBase.startsWith('/') && viteBase !== '/') {
+		return viteBase.replace(/\/$/, '');
+	}
+	return '';
+}
+
+/**
+ * Resolves a static asset path (e.g. `/data/core-seed.json`) safely across root builds,
+ * GitHub Pages subpath builds (`BASE_PATH=/duro`), SSR, and Vitest.
+ */
+export function resolveStaticDataUrl(assetPath: string): string {
+	const basePath = resolveStaticBasePath();
+	const normalized = assetPath.startsWith('/') ? assetPath : `/${assetPath}`;
+	return `${basePath}${normalized}`;
 }
 
 export type QueryParams = Record<string, string | number | boolean | string[] | undefined>;
@@ -1273,44 +1311,1027 @@ export function generate15ConjugationsLocal(
 	return [];
 }
 
-function detectLocalDeinflection(query: string): DeinflectionChain | undefined {
-	const q = query.trim();
-	if (q === '食べさせられなかった' || q === 'たべさせられなかった') {
-		return {
-			surface: q,
-			matchedBaseForm: '食べる',
-			kanaReading: 'たべる',
-			dictEntryId: 'vocab:taberu',
-			posGroup: 'ichidan',
-			chainVi: [
-				'Quá khứ (〜かった)',
-				'Phủ định (〜ない)',
-				'Bị động sai khiến (〜させられる)',
-				'Nguyên mẫu động từ nhóm II: 食べる (Ăn)'
-			]
+// =============================================================================
+// Static Core-Seed Singleton Loader, Merged Pools & Sub-5ms Local Search Index
+// =============================================================================
+
+export interface StaticCoreSeedBundle {
+	version?: string;
+	hits?: OmniSuggestItem[];
+	vocab?: VocabEntry[];
+	vocabItems?: VocabEntry[];
+	kanji?: KanjiEntry[];
+	kanjiItems?: KanjiEntry[];
+	grammar?: GrammarEntry[];
+	grammarItems?: GrammarEntry[];
+	examples?: ExampleSentence[];
+	exampleItems?: ExampleSentence[];
+	radicals?: Radical214[];
+}
+
+interface IndexedVocabRecord {
+	entry: VocabEntry;
+	headwordLower: string;
+	kanaHira: string;
+	romajiLower: string;
+	sinoFolded: string;
+	primaryGlossFolded: string;
+	glossesFolded: string;
+	sensesJaText: string;
+	hasJaJa: boolean;
+	jlptUpper: string;
+	freqRank: number;
+}
+
+interface IndexedKanjiRecord {
+	entry: KanjiEntry;
+	sinoFolded: string;
+	meaningFolded: string;
+	readingsHiraPacked: string;
+	readingsRomajiPacked: string;
+	radicalSet: Set<string>;
+	jlptUpper: string;
+	freqRank: number;
+}
+
+interface IndexedGrammarRecord {
+	entry: GrammarEntry;
+	titleClean: string;
+	titleCleanHira: string;
+	titleRomaji: string;
+	meaningFolded: string;
+	explanationFolded: string;
+	functionAxisLower: string;
+	jlptUpper: string;
+	sortOrder: number;
+}
+
+interface IndexedExampleRecord {
+	entry: ExampleSentence;
+	jpText: string;
+	jpRuby: string;
+	viFolded: string;
+	romajiLower: string;
+	jlptUpper: string;
+	sortOrder: number;
+}
+
+const VIETNAMESE_DIACRITIC_RE =
+	/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+const KANJI_CHAR_RE = /[\u4e00-\u9fff\u3400-\u4dbf\u3005]/;
+const ASCII_ROMAJI_RE = /^[a-zA-Z0-9\s'-]+$/;
+
+function stripRubyNotationLocal(rubyText: string): string {
+	return rubyText.replace(/\[([^\]]+)\]\{[^}]+\}/g, '$1');
+}
+
+function cleanGrammarTitleLocal(title: string): string {
+	return title
+		.trim()
+		.replace(/^[〜～~-]+/, '')
+		.trim();
+}
+
+function normalizeGrammarDedupeKey(title: string): string {
+	return cleanGrammarTitleLocal(title)
+		.replace(/(?:（ですか）|\(ですか\))$/, '')
+		.trim()
+		.toLowerCase();
+}
+
+function extractKanjiCharsLocal(input: string): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const ch of Array.from(input)) {
+		if (KANJI_CHAR_RE.test(ch) && !seen.has(ch)) {
+			seen.add(ch);
+			out.push(ch);
+		}
+	}
+	return out;
+}
+
+function inferPosGroupFromEntry(v: VocabEntry): PosGroup {
+	if (v.posGroup) return v.posGroup;
+	for (const rawTag of v.posTags ?? []) {
+		const t = rawTag.toLowerCase().trim();
+		if (t === 'v1' || t.startsWith('v1-')) return 'ichidan';
+		if (t.startsWith('v5')) return 'godan';
+		if (t === 'vs' || t.startsWith('vs-')) return 'suru';
+		if (t === 'vk') return 'kuru';
+		if (t === 'adj-i' || t === 'adj-ix') return 'adj-i';
+		if (t === 'adj-na') return 'adj-na';
+	}
+	return '';
+}
+
+function isAbortError(err: unknown): boolean {
+	return err instanceof Error && err.name === 'AbortError';
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+	if (signal?.aborted) {
+		const err = new Error('The operation was aborted.');
+		err.name = 'AbortError';
+		throw err;
+	}
+}
+
+let coreSeedLoaded = false;
+let coreSeedLoadPromise: Promise<boolean> | null = null;
+
+let mergedVocabPool: VocabEntry[] = [...FALLBACK_VOCAB];
+let mergedKanjiPool: KanjiEntry[] = [...FALLBACK_KANJI];
+let mergedGrammarPool: GrammarEntry[] = [...FALLBACK_GRAMMAR];
+let mergedExamplesPool: ExampleSentence[] = [...FALLBACK_EXAMPLES];
+let mergedRadicalsPool: Radical214[] = [...FALLBACK_RADICALS].sort((a, b) => a.number - b.number);
+
+let indexedVocab: IndexedVocabRecord[] = [];
+let indexedKanji: IndexedKanjiRecord[] = [];
+let indexedGrammar: IndexedGrammarRecord[] = [];
+let indexedExamples: IndexedExampleRecord[] = [];
+
+let vocabByExactKey = new Map<string, VocabEntry>();
+let vocabByFirstChar = new Map<string, VocabEntry[]>();
+let kanjiByChar = new Map<string, KanjiEntry>();
+
+function rebuildLocalSearchIndex(): void {
+	// 1. Build radical canonical/variant lookup maps & sampleKanji reverse map
+	const radicalVariantsMap = new Map<string, string[]>();
+	const kanjiExtraRadicals = new Map<string, string[]>();
+
+	for (const rad of mergedRadicalsPool) {
+		const allForms = [rad.char, ...(rad.variants ?? [])].filter(Boolean);
+		for (const form of allForms) {
+			radicalVariantsMap.set(form, allForms);
+		}
+		for (const sample of rad.sampleKanji ?? []) {
+			for (const ch of Array.from(sample)) {
+				if (!KANJI_CHAR_RE.test(ch)) continue;
+				const prev = kanjiExtraRadicals.get(ch);
+				if (prev) {
+					prev.push(...allForms);
+				} else {
+					kanjiExtraRadicals.set(ch, [...allForms]);
+				}
+			}
+		}
+	}
+
+	// 2. Index Kanji + O(1) lookup map
+	const nextKanjiMap = new Map<string, KanjiEntry>();
+	const nextIndexedKanji: IndexedKanjiRecord[] = new Array(mergedKanjiPool.length);
+
+	for (let i = 0; i < mergedKanjiPool.length; i++) {
+		const k = mergedKanjiPool[i]!;
+		nextKanjiMap.set(k.char, k);
+
+		const readingsHira: string[] = [];
+		const readingsRomaji: string[] = [];
+
+		for (const on of k.onyomi ?? []) {
+			const clean = wanakana.toHiragana(on).replace(/[.\-\s]/g, '');
+			if (clean) {
+				readingsHira.push(clean);
+				readingsRomaji.push(wanakana.toRomaji(clean).toLowerCase());
+			}
+		}
+		for (const kun of k.kunyomi ?? []) {
+			const clean = wanakana.toHiragana(kun).replace(/[.\-\s]/g, '');
+			if (clean) {
+				readingsHira.push(clean);
+				readingsRomaji.push(wanakana.toRomaji(clean).toLowerCase());
+			}
+		}
+
+		const radicalSet = new Set<string>();
+		const addRad = (rawToken?: string) => {
+			if (!rawToken) return;
+			const parts = rawToken.split('/').map((s) => s.trim()).filter(Boolean);
+			for (const tok of parts) {
+				radicalSet.add(tok);
+				for (const variant of radicalVariantsMap.get(tok) ?? []) {
+					radicalSet.add(variant);
+				}
+			}
+		};
+		addRad(k.radical);
+		addRad(k.char);
+		for (const comp of k.components ?? []) {
+			addRad(comp.part);
+		}
+		for (const extra of kanjiExtraRadicals.get(k.char) ?? []) {
+			addRad(extra);
+		}
+
+		nextIndexedKanji[i] = {
+			entry: k,
+			sinoFolded: foldVietnamese(k.sinoVietnamese ?? ''),
+			meaningFolded: foldVietnamese(k.meaningVi ?? ''),
+			readingsHiraPacked:
+				readingsHira.length > 0 ? `\u0001${readingsHira.join('\u0001')}\u0001` : '',
+			readingsRomajiPacked:
+				readingsRomaji.length > 0 ? `\u0001${readingsRomaji.join('\u0001')}\u0001` : '',
+			radicalSet,
+			jlptUpper: (k.jlptLevel ?? '').toUpperCase(),
+			freqRank: k.freqRank && k.freqRank > 0 ? k.freqRank : i + 1
 		};
 	}
-	if (q === '食べられなかった' || q === 'たべられなかった') {
-		return {
-			surface: q,
-			matchedBaseForm: '食べる',
-			kanaReading: 'たべる',
-			dictEntryId: 'vocab:taberu',
-			posGroup: 'ichidan',
-			chainVi: ['Quá khứ (〜かった)', 'Phủ định (〜ない)', 'Khả năng / Bị động (〜られる)', 'Nguyên mẫu: 食べる']
+
+	// 3. Index Vocab + O(1) exact lookup + first-char longest-first buckets for tokenizer
+	const nextVocabExact = new Map<string, VocabEntry>();
+	const nextVocabBuckets = new Map<string, VocabEntry[]>();
+	const nextIndexedVocab: IndexedVocabRecord[] = new Array(mergedVocabPool.length);
+
+	for (let i = 0; i < mergedVocabPool.length; i++) {
+		const v = mergedVocabPool[i]!;
+		const freqRank = v.freqRank && v.freqRank > 0 ? v.freqRank : 5000 + i;
+		const kanaHira = wanakana.toHiragana((v.kanaReading ?? '').trim());
+		const romajiLower = (v.romaji?.trim() || wanakana.toRomaji(kanaHira)).toLowerCase();
+		const primaryGlossFolded = foldVietnamese((v.sensesVi?.[0]?.glossesVi ?? []).join('; '));
+
+		const allGlossParts: string[] = [];
+		for (const s of v.sensesVi ?? []) {
+			for (const g of s.glossesVi ?? []) {
+				if (g) allGlossParts.push(g);
+			}
+			if (s.usageNoteVi) allGlossParts.push(s.usageNoteVi);
+		}
+		const glossesFolded = foldVietnamese(allGlossParts.join(' ; '));
+		const sensesJaText = (v.sensesJa ?? []).join(' ');
+
+		nextIndexedVocab[i] = {
+			entry: v,
+			headwordLower: v.kanjiHeadword.toLowerCase(),
+			kanaHira,
+			romajiLower,
+			sinoFolded: foldVietnamese(v.sinoVietnamese ?? ''),
+			primaryGlossFolded,
+			glossesFolded,
+			sensesJaText,
+			hasJaJa: (v.sensesJa?.length ?? 0) > 0,
+			jlptUpper: (v.jlptLevel ?? '').toUpperCase(),
+			freqRank
 		};
-	}
-	if (q === '諦めないで' || q === '諦めない') {
-		return {
-			surface: q,
-			matchedBaseForm: '諦める',
-			kanaReading: 'あきらめる',
-			dictEntryId: 'vocab:akirameru',
-			posGroup: 'ichidan',
-			chainVi: ['Phủ định (〜ない)', 'Nguyên mẫu động từ nhóm II: 諦める (Từ bỏ)']
+
+		const registerExact = (key: string, preferHeadword: boolean) => {
+			if (!key) return;
+			const cur = nextVocabExact.get(key);
+			if (!cur) {
+				nextVocabExact.set(key, v);
+				return;
+			}
+			const curExactHw = cur.kanjiHeadword === key;
+			const curFreq = cur.freqRank && cur.freqRank > 0 ? cur.freqRank : 999999;
+			if ((preferHeadword && !curExactHw) || (preferHeadword === curExactHw && freqRank < curFreq)) {
+				nextVocabExact.set(key, v);
+			}
 		};
+		registerExact(v.kanjiHeadword, true);
+		if (kanaHira && kanaHira !== v.kanjiHeadword) {
+			registerExact(kanaHira, false);
+		}
+
+		const firstChar = v.kanjiHeadword[0];
+		if (firstChar) {
+			const bucket = nextVocabBuckets.get(firstChar);
+			if (bucket) {
+				bucket.push(v);
+			} else {
+				nextVocabBuckets.set(firstChar, [v]);
+			}
+		}
 	}
+
+	for (const bucket of nextVocabBuckets.values()) {
+		bucket.sort((a, b) => {
+			if (b.kanjiHeadword.length !== a.kanjiHeadword.length) {
+				return b.kanjiHeadword.length - a.kanjiHeadword.length;
+			}
+			return (a.freqRank ?? 99999) - (b.freqRank ?? 99999);
+		});
+	}
+
+	// 4. Index Grammar
+	const nextIndexedGrammar: IndexedGrammarRecord[] = mergedGrammarPool.map((g, idx) => {
+		const titleClean = cleanGrammarTitleLocal(g.title);
+		const titleCleanHira = wanakana.toHiragana(titleClean).toLowerCase();
+		const titleRomaji = wanakana.toRomaji(titleCleanHira).toLowerCase();
+		return {
+			entry: g,
+			titleClean,
+			titleCleanHira,
+			titleRomaji,
+			meaningFolded: foldVietnamese(g.meaningVi ?? ''),
+			explanationFolded: foldVietnamese(`${g.explanationVi ?? ''} ${g.functionLabelVi ?? ''}`),
+			functionAxisLower: (g.functionAxis ?? '').toLowerCase(),
+			jlptUpper: (g.jlptLevel ?? '').toUpperCase(),
+			sortOrder: idx
+		};
+	});
+
+	// 5. Index Examples
+	const nextIndexedExamples: IndexedExampleRecord[] = mergedExamplesPool.map((ex, idx) => {
+		const jpText = ex.jpText || stripRubyNotationLocal(ex.jpRuby ?? '');
+		const jpRuby = ex.jpRuby || jpText;
+		return {
+			entry: ex.jpText ? ex : { ...ex, jpText, jpRuby },
+			jpText,
+			jpRuby,
+			viFolded: foldVietnamese(ex.viText ?? ''),
+			romajiLower: (ex.romaji ?? '').toLowerCase(),
+			jlptUpper: (ex.jlptLevel ?? '').toUpperCase(),
+			sortOrder: idx
+		};
+	});
+
+	kanjiByChar = nextKanjiMap;
+	vocabByExactKey = nextVocabExact;
+	vocabByFirstChar = nextVocabBuckets;
+	indexedKanji = nextIndexedKanji;
+	indexedVocab = nextIndexedVocab;
+	indexedGrammar = nextIndexedGrammar;
+	indexedExamples = nextIndexedExamples;
+}
+
+// Build initial index over FALLBACK_* immediately at module boot (< 0.5ms)
+rebuildLocalSearchIndex();
+
+/**
+ * Merges a parsed `/data/core-seed.json` payload with all built-in `FALLBACK_*` records
+ * (deduplicated so fallback entries are never lost and never duplicated) and rebuilds
+ * the sub-5ms in-memory search index.
+ */
+export function registerStaticCoreSeed(payload: StaticCoreSeedBundle): void {
+	// 1. Merge Radicals (prefer seed entries, merge unique variants & sampleKanji from fallback)
+	const radMap = new Map<number, Radical214>();
+	for (const rad of payload.radicals ?? []) {
+		if (!rad || typeof rad.number !== 'number' || !rad.char) continue;
+		radMap.set(rad.number, rad);
+	}
+	for (const fb of FALLBACK_RADICALS) {
+		const existing = radMap.get(fb.number);
+		if (!existing) {
+			radMap.set(fb.number, fb);
+		} else {
+			const mergedVariants = Array.from(
+				new Set([...(existing.variants ?? []), ...(fb.variants ?? [])])
+			);
+			const mergedSamples = Array.from(
+				new Set([...(existing.sampleKanji ?? []), ...(fb.sampleKanji ?? [])])
+			);
+			radMap.set(fb.number, {
+				...existing,
+				variants: mergedVariants.length > 0 ? mergedVariants : existing.variants,
+				sampleKanji: mergedSamples.length > 0 ? mergedSamples : existing.sampleKanji
+			});
+		}
+	}
+	mergedRadicalsPool = Array.from(radMap.values()).sort((a, b) => a.number - b.number);
+
+	// 2. Merge Kanji (dedupe by char, backfill missing optional fields from fallback)
+	const kMap = new Map<string, KanjiEntry>();
+	for (const k of payload.kanji ?? payload.kanjiItems ?? []) {
+		if (!k?.char) continue;
+		kMap.set(k.char, k);
+	}
+	for (const fb of FALLBACK_KANJI) {
+		const existing = kMap.get(fb.char);
+		if (!existing) {
+			kMap.set(fb.char, fb);
+		} else {
+			kMap.set(fb.char, {
+				...existing,
+				phoneticFamily: existing.phoneticFamily ?? fb.phoneticFamily,
+				confusableTwins:
+					existing.confusableTwins && existing.confusableTwins.length > 0
+						? existing.confusableTwins
+						: fb.confusableTwins,
+				compoundsByReading:
+					existing.compoundsByReading && existing.compoundsByReading.length > 0
+						? existing.compoundsByReading
+						: fb.compoundsByReading,
+				components:
+					existing.components && existing.components.length > 0
+						? existing.components
+						: fb.components,
+				mnemonicVi: existing.mnemonicVi || fb.mnemonicVi,
+				radicalNameVi: existing.radicalNameVi || fb.radicalNameVi
+			});
+		}
+	}
+	mergedKanjiPool = Array.from(kMap.values());
+
+	// 3. Merge Vocab (dedupe by id AND kanjiHeadword|kanaHira so fallback & seed never duplicate)
+	const nextVocab: VocabEntry[] = [];
+	const seenVocabId = new Set<string>();
+	const vocabPairIndex = new Map<string, number>();
+
+	const vocabPairKey = (v: VocabEntry): string =>
+		`${v.kanjiHeadword.trim()}|${wanakana.toHiragana((v.kanaReading ?? '').trim())}`;
+
+	for (const v of payload.vocab ?? payload.vocabItems ?? []) {
+		if (!v?.kanjiHeadword) continue;
+		const pKey = vocabPairKey(v);
+		if ((v.id && seenVocabId.has(v.id)) || vocabPairIndex.has(pKey)) continue;
+		if (v.id) seenVocabId.add(v.id);
+		vocabPairIndex.set(pKey, nextVocab.length);
+		nextVocab.push(v);
+	}
+	for (const fb of FALLBACK_VOCAB) {
+		const pKey = vocabPairKey(fb);
+		const existingIdx = vocabPairIndex.get(pKey);
+		if (existingIdx !== undefined) {
+			const ex = nextVocab[existingIdx]!;
+			nextVocab[existingIdx] = {
+				...ex,
+				sinoVietnamese: ex.sinoVietnamese || fb.sinoVietnamese,
+				pitchAccents: ex.pitchAccents?.length ? ex.pitchAccents : fb.pitchAccents,
+				sensesJa: ex.sensesJa?.length ? ex.sensesJa : fb.sensesJa,
+				kanjiBreakdown: ex.kanjiBreakdown?.length ? ex.kanjiBreakdown : fb.kanjiBreakdown,
+				transitivityPair: ex.transitivityPair ?? fb.transitivityPair,
+				synonyms: ex.synonyms?.length ? ex.synonyms : fb.synonyms,
+				antonyms: ex.antonyms?.length ? ex.antonyms : fb.antonyms,
+				collocations: ex.collocations?.length ? ex.collocations : fb.collocations
+			};
+		} else if (!seenVocabId.has(fb.id)) {
+			seenVocabId.add(fb.id);
+			vocabPairIndex.set(pKey, nextVocab.length);
+			nextVocab.push(fb);
+		}
+	}
+	mergedVocabPool = nextVocab;
+
+	// 4. Merge Grammar (dedupe by id and cleaned title)
+	const nextGrammar: GrammarEntry[] = [];
+	const seenGrammarId = new Set<string>();
+	const seenGrammarTitle = new Set<string>();
+
+	const pushGrammar = (g: GrammarEntry) => {
+		if (!g?.title) return;
+		const normKey = normalizeGrammarDedupeKey(g.title);
+		if ((g.id && seenGrammarId.has(g.id)) || seenGrammarTitle.has(normKey)) return;
+		if (g.id) seenGrammarId.add(g.id);
+		seenGrammarTitle.add(normKey);
+		nextGrammar.push(g);
+	};
+	for (const g of payload.grammar ?? payload.grammarItems ?? []) pushGrammar(g);
+	for (const fb of FALLBACK_GRAMMAR) pushGrammar(fb);
+	mergedGrammarPool = nextGrammar;
+
+	// 5. Merge Examples (dedupe by id and plain Japanese text)
+	const nextExamples: ExampleSentence[] = [];
+	const seenExId = new Set<string>();
+	const seenExText = new Set<string>();
+
+	const pushExample = (ex: ExampleSentence) => {
+		if (!ex) return;
+		const jpText = (ex.jpText || stripRubyNotationLocal(ex.jpRuby ?? '')).trim();
+		if (!jpText) return;
+		if ((ex.id && seenExId.has(ex.id)) || seenExText.has(jpText)) return;
+		if (ex.id) seenExId.add(ex.id);
+		seenExText.add(jpText);
+		nextExamples.push(ex.jpText ? ex : { ...ex, jpText });
+	};
+	for (const ex of payload.examples ?? payload.exampleItems ?? []) pushExample(ex);
+	for (const fb of FALLBACK_EXAMPLES) pushExample(fb);
+	mergedExamplesPool = nextExamples;
+
+	rebuildLocalSearchIndex();
+	coreSeedLoaded = true;
+}
+
+/**
+ * Lazily loads `${base}/data/core-seed.json` once (singleton promise), merges it with all
+ * built-in fallback datasets, and builds the in-memory sub-5ms index for Static SPA & Offline modes.
+ */
+export async function ensureStaticCoreSeedLoaded(fetchFn?: typeof fetch): Promise<boolean> {
+	if (coreSeedLoaded) return true;
+	if (typeof window === 'undefined' && !fetchFn) return false;
+	if (coreSeedLoadPromise) return coreSeedLoadPromise;
+
+	coreSeedLoadPromise = (async () => {
+		const f = fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+		if (!f) return false;
+		const res = await f(resolveStaticDataUrl('/data/core-seed.json'), {
+			headers: { Accept: 'application/json' }
+		});
+		if (!res.ok) {
+			throw new Error(`HTTP ${res.status}`);
+		}
+		const payload = (await res.json()) as StaticCoreSeedBundle;
+		registerStaticCoreSeed(payload);
+		return true;
+	})().catch(() => {
+		coreSeedLoadPromise = null;
+		return false;
+	});
+
+	return coreSeedLoadPromise;
+}
+
+export function isStaticCoreSeedLoaded(): boolean {
+	return coreSeedLoaded;
+}
+
+export function getMergedVocabPool(): VocabEntry[] {
+	return mergedVocabPool;
+}
+
+export function getMergedKanjiPool(): KanjiEntry[] {
+	return mergedKanjiPool;
+}
+
+export function getMergedGrammarPool(): GrammarEntry[] {
+	return mergedGrammarPool;
+}
+
+export function getMergedExamplesPool(): ExampleSentence[] {
+	return mergedExamplesPool;
+}
+
+export function getMergedRadicalsPool(): Radical214[] {
+	return mergedRadicalsPool;
+}
+
+// =============================================================================
+// Client-Side 4-Layer BFS De-inflector (Validates Against Full Merged Vocab Pool)
+// =============================================================================
+
+const MASK_ICHIDAN = 1 << 0;
+const MASK_GODAN_U = 1 << 1;
+const MASK_GODAN_KU = 1 << 2;
+const MASK_GODAN_GU = 1 << 3;
+const MASK_GODAN_SU = 1 << 4;
+const MASK_GODAN_TSU = 1 << 5;
+const MASK_GODAN_NU = 1 << 6;
+const MASK_GODAN_BU = 1 << 7;
+const MASK_GODAN_MU = 1 << 8;
+const MASK_GODAN_RU = 1 << 9;
+const MASK_GODAN_IKU = 1 << 10;
+const MASK_SURU = 1 << 11;
+const MASK_KURU = 1 << 12;
+const MASK_ADJ_I = 1 << 13;
+const MASK_ADJ_II = 1 << 14;
+const MASK_ADJ_NA = 1 << 15;
+const MASK_SURFACE_START = 1 << 16;
+
+const MASK_ALL_GODAN =
+	MASK_GODAN_U |
+	MASK_GODAN_KU |
+	MASK_GODAN_GU |
+	MASK_GODAN_SU |
+	MASK_GODAN_TSU |
+	MASK_GODAN_NU |
+	MASK_GODAN_BU |
+	MASK_GODAN_MU |
+	MASK_GODAN_RU |
+	MASK_GODAN_IKU;
+const MASK_ALL_VERBS = MASK_ICHIDAN | MASK_ALL_GODAN | MASK_SURU | MASK_KURU;
+const MASK_ANY_OUTER = MASK_SURFACE_START | MASK_ICHIDAN | MASK_ADJ_I;
+
+interface LocalDeinflectRule {
+	suffix: string;
+	replacement: string;
+	ruleKey: string;
+	labelVi: string;
+	fromMask: number;
+	toMask: number;
+}
+
+function buildLocalDeinflectRules(): LocalDeinflectRule[] {
+	const rules: LocalDeinflectRule[] = [];
+	const add = (
+		suffix: string,
+		replacement: string,
+		ruleKey: string,
+		labelVi: string,
+		fromMask: number,
+		toMask: number
+	) => {
+		rules.push({ suffix, replacement, ruleKey, labelVi, fromMask, toMask });
+	};
+
+	// Layer A: Outer polite, obligation, adj-i & adj-na endings
+	add('ませんでした', 'ます', 'polite_past_neg', 'Quá khứ phủ định lịch sự (〜ませんでした)', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('ませんでした', 'る', 'ichidan_masendeshita', 'Quá khứ phủ định lịch sự (〜ませんでした)', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('ました', 'ます', 'polite_past', 'Quá khứ lịch sự (〜ました)', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('ません', 'ます', 'polite_neg', 'Phủ định lịch sự (〜ません)', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('ましょう', 'ます', 'polite_volitional', 'Rủ rê lịch sự (〜ましょう)', MASK_SURFACE_START, MASK_ICHIDAN);
+
+	add('なければなりません', 'ない', 'must_polite', 'Nghĩa vụ bắt buộc (〜なければなりません)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('なければならない', 'ない', 'must_plain', 'Nghĩa vụ bắt buộc (〜なければならない)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('なきゃいけない', 'ない', 'must_colloq_full', 'Nghĩa vụ khẩu ngữ (〜なきゃいけない)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('なくちゃ', 'ない', 'must_nakucha', 'Nghĩa vụ khẩu ngữ (〜なくちゃ)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('なきゃ', 'ない', 'must_nakya', 'Nghĩa vụ khẩu ngữ (〜なきゃ)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('なければ', 'ない', 'neg_cond_ba', 'Điều kiện phủ định (〜なければ)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('なかったら', 'ない', 'neg_cond_tara', 'Điều kiện quá khứ phủ định (〜なかったら)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('ないでください', 'ない', 'neg_request', 'Yêu cầu đừng làm (〜ないでください)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('ないで', 'ない', 'neg_te_naide', 'Phủ định (〜ないで)', MASK_SURFACE_START, MASK_ADJ_I);
+
+	add('くありませんでした', 'い', 'adji_polite_past_neg_formal', 'Quá khứ phủ định lịch sự (〜くありませんでした)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('くありません', 'い', 'adji_polite_neg_formal', 'Phủ định lịch sự (〜くありません)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('くなかったです', 'い', 'adji_polite_past_neg', 'Quá khứ phủ định lịch sự (〜くなかったです)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('かったです', 'い', 'adji_polite_past', 'Quá khứ lịch sự (〜かったです)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('くないです', 'い', 'adji_polite_neg', 'Phủ định lịch sự (〜くないです)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('いです', 'い', 'adji_polite', 'Thể lịch sự tính từ -i (〜いです)', MASK_SURFACE_START, MASK_ADJ_I | MASK_ADJ_II);
+	add('くなかった', 'い', 'adji_past_neg', 'Quá khứ phủ định (〜くなかった)', MASK_ANY_OUTER, MASK_ADJ_I);
+	add('かったら', 'い', 'adji_cond_tara', 'Điều kiện (〜かったら)', MASK_ANY_OUTER, MASK_ADJ_I);
+	add('かった', 'い', 'adji_past', 'Quá khứ (〜かった)', MASK_ANY_OUTER, MASK_ADJ_I);
+	add('くない', 'い', 'adji_neg', 'Phủ định (〜くない)', MASK_ANY_OUTER, MASK_ADJ_I);
+	add('ければ', 'い', 'adji_cond_ba', 'Điều kiện giả định (〜ければ)', MASK_ANY_OUTER, MASK_ADJ_I);
+	add('くて', 'い', 'adji_te', 'Thể nối tiếp (〜くて)', MASK_ANY_OUTER, MASK_ADJ_I);
+	add('くなる', 'い', 'adji_become', 'Biến đổi trạng thái (〜くなる)', MASK_ANY_OUTER, MASK_ICHIDAN | MASK_GODAN_RU | MASK_ADJ_I);
+	add('さそう', 'い', 'adji_appearance_sa', 'Trông có vẻ (〜さそう)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('そう', 'い', 'adji_appearance', 'Trông có vẻ (〜そう)', MASK_SURFACE_START, MASK_ADJ_I);
+	add('く', 'い', 'adji_adverbial', 'Phó từ hóa tính từ -i (〜く)', MASK_SURFACE_START, MASK_ADJ_I);
+
+	// Irregular いい / よい stems
+	add('よくなかったです', 'いい', 'ii_polite_past_neg', 'Quá khứ phủ định lịch sự của いい', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よくないです', 'いい', 'ii_polite_neg', 'Phủ định lịch sự của いい', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よかったです', 'いい', 'ii_polite_past', 'Quá khứ lịch sự của いい', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よかった', 'いい', 'ii_past', 'Quá khứ bất quy tắc của いい (〜よかった)', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よくなかった', 'いい', 'ii_past_neg', 'Quá khứ phủ định của いい (〜よくなかった)', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よくない', 'いい', 'ii_neg', 'Phủ định của いい (〜よくない)', MASK_ANY_OUTER, MASK_ADJ_II | MASK_ADJ_I);
+	add('よければ', 'いい', 'ii_cond_ba', 'Điều kiện của いい (〜よければ)', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よかったら', 'いい', 'ii_cond_tara', 'Điều kiện của いい (〜よかったら)', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よくて', 'いい', 'ii_te', 'Thể nối tiếp của いい (〜よくて)', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+	add('よさそう', 'いい', 'ii_appearance', 'Trông có vẻ (〜よさそう)', MASK_SURFACE_START, MASK_ADJ_II | MASK_ADJ_I);
+
+	add('だろう', '', 'presumptive_darou', 'Thể suy đoán (〜だろう)', MASK_SURFACE_START, MASK_ADJ_I | MASK_ADJ_II | MASK_ADJ_NA | MASK_ALL_VERBS);
+	add('でしょう', '', 'presumptive_deshou', 'Thể suy đoán lịch sự (〜でしょう)', MASK_SURFACE_START, MASK_ADJ_I | MASK_ADJ_II | MASK_ADJ_NA | MASK_ALL_VERBS);
+
+	// Adj-na endings
+	add('じゃありませんでした', '', 'adjna_polite_past_neg', 'Quá khứ phủ định lịch sự tính từ -na', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('ではありませんでした', '', 'adjna_polite_past_neg_formal', 'Quá khứ phủ định lịch sự tính từ -na', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('ではありません', '', 'adjna_polite_neg_formal', 'Phủ định lịch sự tính từ -na', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('じゃありません', '', 'adjna_polite_neg', 'Phủ định lịch sự tính từ -na', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('じゃなかったです', '', 'adjna_past_neg_polite', 'Quá khứ phủ định lịch sự tính từ -na', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('じゃないです', '', 'adjna_neg_polite', 'Phủ định lịch sự tính từ -na', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('じゃなかった', '', 'adjna_past_neg', 'Quá khứ phủ định tính từ -na (〜じゃなかった)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('ではなかった', '', 'adjna_past_neg_formal', 'Quá khứ phủ định tính từ -na', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('じゃない', '', 'adjna_neg', 'Phủ định tính từ -na (〜じゃない)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('ではない', '', 'adjna_neg_formal', 'Phủ định tính từ -na (〜ではない)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('だったら', '', 'adjna_cond_tara', 'Điều kiện tính từ -na (〜だったら)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('だった', '', 'adjna_past', 'Quá khứ tính từ -na (〜だった)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('でした', '', 'adjna_polite_past', 'Quá khứ lịch sự tính từ -na (〜でした)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('です', '', 'adjna_polite', 'Thể lịch sự tính từ -na (〜です)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('だ', '', 'adjna_dict', 'Thể từ điển tính từ -na (〜だ)', MASK_SURFACE_START, MASK_ADJ_NA);
+	add('な', '', 'adjna_attributive', 'Định ngữ tính từ -na (〜な)', MASK_SURFACE_START, MASK_ADJ_NA);
+
+	// Layer B: Progressive, completion, preparation & colloquial te-auxiliaries
+	add('ています', 'て', 'te_imasu', 'Tiếp diễn lịch sự (〜ています)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でいます', 'で', 'de_imasu', 'Tiếp diễn lịch sự (〜でいます)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('ている', 'て', 'te_iru', 'Tiếp diễn / Trạng thái (〜ている)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でいる', 'で', 'de_iru', 'Tiếp diễn / Trạng thái (〜でいる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('ていない', 'て', 'te_inai', 'Phủ định tiếp diễn (〜ていない)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でいない', 'で', 'de_inai', 'Phủ định tiếp diễn (〜でいない)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('ていた', 'て', 'te_ita', 'Quá khứ tiếp diễn (〜ていた)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でいた', 'で', 'de_ita', 'Quá khứ tiếp diễn (〜でいた)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('てる', 'て', 'teru_colloq', 'Tiếp diễn rút gọn khẩu ngữ (〜てる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でる', 'で', 'deru_colloq', 'Tiếp diễn rút gọn khẩu ngữ (〜でる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('てた', 'て', 'teta_colloq', 'Quá khứ tiếp diễn rút gọn (〜てた)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でた', 'で', 'deta_colloq', 'Quá khứ tiếp diễn rút gọn (〜でた)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('てしまう', 'て', 'te_shimau', 'Hoàn tất / Lỡ làm (〜てしまう)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でしまう', 'で', 'de_shimau', 'Hoàn tất / Lỡ làm (〜でしまう)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('てしまった', 'て', 'te_shimatta', 'Đã hoàn tất / Lỡ làm (〜てしまった)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でしまった', 'で', 'de_shimatta', 'Đã hoàn tất / Lỡ làm (〜でしまった)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('ちゃった', 'て', 'chatta_colloq', 'Khẩu ngữ rút gọn của 〜てしまった', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('じゃった', 'で', 'jatta_colloq', 'Khẩu ngữ rút gọn của 〜でしまった', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('ちゃう', 'て', 'chau_colloq', 'Khẩu ngữ rút gọn của 〜てしまう', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('じゃう', 'で', 'jau_colloq', 'Khẩu ngữ rút gọn của 〜でしまう', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('ておく', 'て', 'te_oku', 'Làm sẵn trước (〜ておく)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でおく', 'で', 'de_oku', 'Làm sẵn trước (〜でおく)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('てみる', 'て', 'te_miru', 'Thử làm (〜てみる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('でみる', 'で', 'de_miru', 'Thử làm (〜でみる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('てください', 'て', 'te_kudasai', 'Yêu cầu lịch sự (〜てください)', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('でください', 'で', 'de_kudasai', 'Yêu cầu lịch sự (〜でください)', MASK_SURFACE_START, MASK_ICHIDAN);
+
+	// Layer C: Ichidan & auxiliary stems
+	add('ない', 'る', 'ichidan_neg', 'Phủ định (〜ない)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('ます', 'る', 'ichidan_polite', 'Thể lịch sự (〜ます)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('たい', 'る', 'ichidan_tai', 'Mong muốn (〜たい)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('すぎる', 'る', 'ichidan_sugiru', 'Quá mức (〜すぎる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('すぎ', 'る', 'ichidan_sugi', 'Quá mức (〜すぎ)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('た', 'る', 'ichidan_past', 'Quá khứ (〜た)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('て', 'る', 'ichidan_te', 'Thể nối tiếp (〜て)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('たら', 'る', 'ichidan_tara', 'Điều kiện (〜たら)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('れば', 'る', 'ichidan_ba', 'Điều kiện giả định (〜れば)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('よう', 'る', 'ichidan_volitional', 'Ý chí (〜よう)', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('ろ', 'る', 'ichidan_imperative', 'Mệnh lệnh (〜ろ)', MASK_SURFACE_START, MASK_ICHIDAN);
+	add('るな', 'る', 'verb_prohibitive_ru', 'Thể cấm chỉ (〜るな)', MASK_SURFACE_START, MASK_ICHIDAN | MASK_GODAN_RU | MASK_SURU | MASK_KURU);
+
+	add('させられる', 'る', 'ichidan_caus_pass', 'Bị động sai khiến (〜させられる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('られる', 'る', 'ichidan_pass_pot', 'Bị động / Khả năng (〜られる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('れる', 'る', 'ichidan_ranuki', 'Khả năng rút gọn Ra-nuki (〜れる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('させる', 'る', 'ichidan_causative', 'Sai khiến (〜させる)', MASK_ANY_OUTER, MASK_ICHIDAN);
+	add('すぎる', 'い', 'adji_sugiru', 'Quá mức tính từ -i (〜すぎる)', MASK_ANY_OUTER, MASK_ADJ_I);
+	add('すぎる', '', 'adjna_sugiru', 'Quá mức tính từ -na (〜すぎる)', MASK_ANY_OUTER, MASK_ADJ_NA);
+
+	// Layer D: Suru & Kuru irregular verbs
+	add('させられる', 'する', 'suru_caus_pass', 'Bị động sai khiến (する → させられる)', MASK_ANY_OUTER, MASK_SURU);
+	add('される', 'する', 'suru_passive', 'Bị động (する → される)', MASK_ANY_OUTER, MASK_SURU);
+	add('させる', 'する', 'suru_causative', 'Sai khiến (する → させる)', MASK_ANY_OUTER, MASK_SURU);
+	add('できる', 'する', 'suru_potential', 'Khả năng (する → できる)', MASK_ANY_OUTER, MASK_SURU);
+	add('します', 'する', 'suru_polite', 'Lịch sự (する → します)', MASK_ANY_OUTER, MASK_SURU);
+	add('しない', 'する', 'suru_neg', 'Phủ định (する → しない)', MASK_ANY_OUTER, MASK_SURU);
+	add('したい', 'する', 'suru_tai', 'Mong muốn (する → したい)', MASK_ANY_OUTER, MASK_SURU);
+	add('しすぎる', 'する', 'suru_sugiru', 'Quá mức (する → しすぎる)', MASK_ANY_OUTER, MASK_SURU);
+	add('した', 'する', 'suru_past', 'Quá khứ (する → した)', MASK_ANY_OUTER, MASK_SURU);
+	add('して', 'する', 'suru_te', 'Thể nối tiếp (する → して)', MASK_ANY_OUTER, MASK_SURU);
+	add('したら', 'する', 'suru_tara', 'Điều kiện (する → したら)', MASK_ANY_OUTER, MASK_SURU);
+	add('すれば', 'する', 'suru_ba', 'Điều kiện giả định (する → すれば)', MASK_ANY_OUTER, MASK_SURU);
+	add('しよう', 'する', 'suru_volitional', 'Ý chí (する → しよう)', MASK_SURFACE_START, MASK_SURU);
+	add('しろ', 'する', 'suru_imperative', 'Mệnh lệnh (する → しろ)', MASK_SURFACE_START, MASK_SURU);
+
+	for (const [prefix, base] of [
+		['来', '来る'],
+		['', 'くる']
+	] as const) {
+		const kPre = (hira: string) => (prefix ? prefix : hira);
+		add(`${kPre('こ')}させられる`, base, 'kuru_caus_pass', 'Bị động sai khiến của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('こ')}られる`, base, 'kuru_pass_pot', 'Bị động / Khả năng của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('こ')}れる`, base, 'kuru_ranuki', 'Khả năng rút gọn của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('こ')}させる`, base, 'kuru_causative', 'Sai khiến của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('き')}ます`, base, 'kuru_polite', 'Lịch sự của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('こ')}ない`, base, 'kuru_neg', 'Phủ định của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('き')}たい`, base, 'kuru_tai', 'Mong muốn của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('き')}た`, base, 'kuru_past', 'Quá khứ của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('き')}て`, base, 'kuru_te', 'Thể nối tiếp của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('き')}たら`, base, 'kuru_tara', 'Điều kiện của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('く')}れば`, base, 'kuru_ba', 'Điều kiện giả định của 来る', MASK_ANY_OUTER, MASK_KURU);
+		add(`${kPre('こ')}よう`, base, 'kuru_volitional', 'Ý chí của 来る', MASK_SURFACE_START, MASK_KURU);
+		add(`${kPre('こ')}い`, base, 'kuru_imperative', 'Mệnh lệnh của 来る', MASK_SURFACE_START, MASK_KURU);
+	}
+
+	// Layer E: All 9 Godan verb rows + 行く / honorific -aru exceptions
+	const godanSpecs: Array<{
+		base: string;
+		a: string;
+		i: string;
+		e: string;
+		o: string;
+		te: string;
+		ta: string;
+		mask: number;
+	}> = [
+		{ base: 'う', a: 'わ', i: 'い', e: 'え', o: 'おう', te: 'って', ta: 'った', mask: MASK_GODAN_U },
+		{ base: 'く', a: 'か', i: 'き', e: 'け', o: 'こう', te: 'いて', ta: 'いた', mask: MASK_GODAN_KU },
+		{ base: 'ぐ', a: 'が', i: 'ぎ', e: 'げ', o: 'ごう', te: 'いで', ta: 'いだ', mask: MASK_GODAN_GU },
+		{ base: 'す', a: 'さ', i: 'し', e: 'せ', o: 'そう', te: 'して', ta: 'した', mask: MASK_GODAN_SU },
+		{ base: 'つ', a: 'た', i: 'ち', e: 'て', o: 'とう', te: 'って', ta: 'った', mask: MASK_GODAN_TSU },
+		{ base: 'ぬ', a: 'な', i: 'に', e: 'ね', o: 'のう', te: 'んで', ta: 'んだ', mask: MASK_GODAN_NU },
+		{ base: 'ぶ', a: 'ば', i: 'び', e: 'べ', o: 'ぼう', te: 'んで', ta: 'んだ', mask: MASK_GODAN_BU },
+		{ base: 'む', a: 'ま', i: 'み', e: 'め', o: 'もう', te: 'んで', ta: 'んだ', mask: MASK_GODAN_MU },
+		{ base: 'る', a: 'ら', i: 'り', e: 'れ', o: 'ろう', te: 'って', ta: 'った', mask: MASK_GODAN_RU }
+	];
+
+	for (const gs of godanSpecs) {
+		add(`${gs.a}せられる`, gs.base, 'godan_caus_pass', `Bị động sai khiến (〜${gs.a}せられる → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		if (gs.base !== 'す') {
+			add(`${gs.a}される`, gs.base, 'godan_caus_pass_short', `Bị động sai khiến rút gọn (〜${gs.a}される → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		}
+		add(`${gs.a}れる`, gs.base, 'godan_passive', `Thể bị động (〜${gs.a}れる → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.a}せる`, gs.base, 'godan_causative', `Thể sai khiến (〜${gs.a}せる → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.a}ない`, gs.base, 'godan_neg', `Thể phủ định (〜${gs.a}ない → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.i}ます`, gs.base, 'godan_polite', `Thể lịch sự (〜${gs.i}ます → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.i}たい`, gs.base, 'godan_tai', `Thể mong muốn (〜${gs.i}たい → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.i}すぎる`, gs.base, 'godan_sugiru', `Quá mức (〜${gs.i}すぎる → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.e}る`, gs.base, 'godan_potential', `Thể khả năng (〜${gs.e}る → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.e}ば`, gs.base, 'godan_ba', `Điều kiện giả định (〜${gs.e}ば → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(gs.e, gs.base, 'godan_imperative', `Thể mệnh lệnh (〜${gs.e} → 〜${gs.base})`, MASK_SURFACE_START, gs.mask);
+		if (gs.base !== 'る') {
+			add(`${gs.base}な`, gs.base, 'godan_prohibitive', `Thể cấm chỉ (〜${gs.base}な → 〜${gs.base})`, MASK_SURFACE_START, gs.mask);
+		}
+		add(gs.o, gs.base, 'godan_volitional', `Thể ý chí (〜${gs.o} → 〜${gs.base})`, MASK_SURFACE_START, gs.mask);
+		add(gs.te, gs.base, 'godan_te', `Thể て biến âm (〜${gs.te} → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(`${gs.ta}ら`, gs.base, 'godan_tara', `Điều kiện (〜${gs.ta}ら → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+		add(gs.ta, gs.base, 'godan_past', `Thể quá khứ biến âm (〜${gs.ta} → 〜${gs.base})`, MASK_ANY_OUTER, gs.mask);
+	}
+
+	add('います', 'る', 'honorific_aru_polite', 'Thể lịch sự kính ngữ nhóm -aru', MASK_ANY_OUTER, MASK_GODAN_RU);
+	add('いたい', 'る', 'honorific_aru_tai', 'Thể mong muốn kính ngữ nhóm -aru', MASK_ANY_OUTER, MASK_GODAN_RU);
+	for (const stem of ['くださ', '下さ', 'なさ', 'いらっしゃ', 'おっしゃ', 'ござ']) {
+		add(`${stem}い`, `${stem}る`, 'honorific_aru_imperative', `Thể mệnh lệnh kính ngữ (${stem}い → ${stem}る)`, MASK_SURFACE_START, MASK_GODAN_RU);
+	}
+
+	for (const [stem, base] of [
+		['行', '行く'],
+		['い', 'いく'],
+		['ゆ', 'ゆく']
+	] as const) {
+		add(`${stem}って`, base, 'iku_te', 'Thể て âm tiện đặc biệt của 行く', MASK_ANY_OUTER, MASK_GODAN_IKU | MASK_GODAN_KU);
+		add(`${stem}った`, base, 'iku_past', 'Thể quá khứ âm tiện đặc biệt của 行く', MASK_ANY_OUTER, MASK_GODAN_IKU | MASK_GODAN_KU);
+		add(`${stem}ったら`, base, 'iku_tara', 'Điều kiện âm tiện đặc biệt của 行く', MASK_ANY_OUTER, MASK_GODAN_IKU | MASK_GODAN_KU);
+	}
+
+	return rules;
+}
+
+const LOCAL_DEINFLECT_RULES = buildLocalDeinflectRules();
+
+function isEntrySuruCapableLocal(entry: VocabEntry): boolean {
+	if (entry.posGroup === 'suru') return true;
+	return (entry.posTags ?? []).some((t) => {
+		const lower = t.toLowerCase();
+		return lower === 'vs' || lower.startsWith('vs-');
+	});
+}
+
+function isVocabCompatibleWithMask(entry: VocabEntry, candidate: string, mask: number): boolean {
+	if (isEntrySuruCapableLocal(entry) && (mask & MASK_SURU) !== 0) {
+		return true;
+	}
+	const pg = inferPosGroupFromEntry(entry);
+	switch (pg) {
+		case 'ichidan':
+			return (mask & MASK_ICHIDAN) !== 0;
+		case 'suru':
+			return (mask & MASK_SURU) !== 0;
+		case 'kuru':
+			return (mask & MASK_KURU) !== 0;
+		case 'adj-i':
+			return (mask & (MASK_ADJ_I | MASK_ADJ_II)) !== 0;
+		case 'adj-na':
+			return (mask & MASK_ADJ_NA) !== 0;
+		case 'godan': {
+			if ((mask & MASK_ALL_GODAN) === 0) return false;
+			const checkWord = wanakana.toHiragana(entry.kanaReading || candidate);
+			const last = checkWord.slice(-1);
+			switch (last) {
+				case 'う':
+					return (mask & MASK_GODAN_U) !== 0;
+				case 'く':
+					return (mask & (MASK_GODAN_KU | MASK_GODAN_IKU)) !== 0;
+				case 'ぐ':
+					return (mask & MASK_GODAN_GU) !== 0;
+				case 'す':
+					return (mask & MASK_GODAN_SU) !== 0;
+				case 'つ':
+					return (mask & MASK_GODAN_TSU) !== 0;
+				case 'ぬ':
+					return (mask & MASK_GODAN_NU) !== 0;
+				case 'ぶ':
+					return (mask & MASK_GODAN_BU) !== 0;
+				case 'む':
+					return (mask & MASK_GODAN_MU) !== 0;
+				case 'る':
+					return (mask & MASK_GODAN_RU) !== 0;
+				default:
+					return false;
+			}
+		}
+		default:
+			return false;
+	}
+}
+
+function matchLocalDeinflectCandidate(
+	originalSurface: string,
+	candidate: string,
+	allowedMask: number,
+	steps: DeinflectionStep[]
+): DeinflectionChain | undefined {
+	let entry = vocabByExactKey.get(candidate);
+
+	// Support Suru nouns stored without trailing する (e.g. 勉強しています -> 勉強)
+	if (!entry && (allowedMask & MASK_SURU) !== 0 && candidate.endsWith('する')) {
+		const nounBase = candidate.slice(0, -2);
+		if (nounBase) {
+			const e2 = vocabByExactKey.get(nounBase);
+			if (e2 && isEntrySuruCapableLocal(e2)) {
+				entry = e2;
+			}
+		}
+	}
+
+	// Support いい <-> よい / 良い dictionary storage
+	if (!entry && (allowedMask & MASK_ADJ_II) !== 0 && candidate.endsWith('いい')) {
+		const yoi = `${candidate.slice(0, -2)}よい`;
+		entry = vocabByExactKey.get(yoi) ?? vocabByExactKey.get(`${candidate.slice(0, -2)}良い`);
+	}
+
+	if (!entry || !isVocabCompatibleWithMask(entry, candidate, allowedMask)) {
+		return undefined;
+	}
+
+	const chainVi = steps.map((s) => s.ruleLabelVi);
+	chainVi.push(`Nguyên mẫu: ${entry.kanjiHeadword}`);
+
+	return {
+		surface: originalSurface,
+		matchedBaseForm: entry.kanjiHeadword,
+		kanaReading: entry.kanaReading,
+		dictEntryId: entry.id,
+		posGroup: inferPosGroupFromEntry(entry),
+		chainVi,
+		steps
+	};
+}
+
+export function detectLocalDeinflection(query: string): DeinflectionChain | undefined {
+	const raw = query.trim();
+	if (!raw) return undefined;
+
+	const q =
+		ASCII_ROMAJI_RE.test(raw) && !VIETNAMESE_DIACRITIC_RE.test(raw) && wanakana.isRomaji(raw)
+			? wanakana.toHiragana(raw)
+			: wanakana.isKatakana(raw)
+				? wanakana.toHiragana(raw)
+				: raw;
+
+	const charLen = Array.from(q).length;
+	if (charLen < 2 || charLen > 32) return undefined;
+
+	// If already an exact dictionary headword or reading, no de-inflection banner needed
+	const exact = vocabByExactKey.get(q);
+	if (exact && (exact.kanjiHeadword === q || wanakana.toHiragana(exact.kanaReading) === q)) {
+		return undefined;
+	}
+
+	const maxDepth = 4;
+	const queue: Array<{
+		surface: string;
+		mask: number;
+		depth: number;
+		steps: DeinflectionStep[];
+	}> = [{ surface: q, mask: MASK_SURFACE_START, depth: 0, steps: [] }];
+	const visited = new Map<string, number>([[q, MASK_SURFACE_START]]);
+
+	for (let head = 0; head < queue.length; head++) {
+		const cur = queue[head]!;
+		if (cur.depth >= maxDepth) continue;
+
+		for (const rule of LOCAL_DEINFLECT_RULES) {
+			if ((cur.mask & rule.fromMask) === 0) continue;
+			if (!cur.surface.endsWith(rule.suffix)) continue;
+
+			const stem = cur.surface.slice(0, cur.surface.length - rule.suffix.length);
+			const candidate = `${stem}${rule.replacement}`;
+			if (!candidate || candidate === cur.surface) continue;
+			if (candidate.length === 1 && !KANJI_CHAR_RE.test(candidate)) continue;
+
+			const nextSteps: DeinflectionStep[] = [
+				...cur.steps,
+				{
+					fromSurface: cur.surface,
+					toSurface: candidate,
+					ruleKey: rule.ruleKey,
+					ruleLabelVi: rule.labelVi
+				}
+			];
+
+			const matched = matchLocalDeinflectCandidate(raw, candidate, rule.toMask, nextSteps);
+			if (matched) return matched;
+
+			const nextFromMask = rule.toMask & (MASK_ICHIDAN | MASK_ADJ_I);
+			if (nextFromMask !== 0 && cur.depth + 1 < maxDepth) {
+				const prevMask = visited.get(candidate) ?? 0;
+				if ((prevMask & nextFromMask) !== nextFromMask) {
+					visited.set(candidate, prevMask | nextFromMask);
+					queue.push({
+						surface: candidate,
+						mask: nextFromMask,
+						depth: cur.depth + 1,
+						steps: nextSteps
+					});
+				}
+			}
+		}
+	}
+
 	return undefined;
+}
+
+function enrichVocabConjugationsLocal(v: VocabEntry): VocabEntry {
+	if (v.conjugations && v.conjugations.length > 0) return v;
+	const pg = inferPosGroupFromEntry(v);
+	return {
+		...v,
+		posGroup: pg || v.posGroup,
+		conjugations: pg ? generate15ConjugationsLocal(v.kanjiHeadword, v.kanaReading, pg) : []
+	};
+}
+
+function detectQueryScript(raw: string): string {
+	if (!raw) return 'empty';
+	if (VIETNAMESE_DIACRITIC_RE.test(raw)) return 'vietnamese';
+	const hasKanji = KANJI_CHAR_RE.test(raw);
+	const hasKana = /[\u3040-\u30ff]/.test(raw);
+	if (hasKanji && hasKana) return 'kanji_kana';
+	if (hasKanji) return 'kanji';
+	if (wanakana.isHiragana(raw)) return 'hiragana';
+	if (wanakana.isKatakana(raw)) return 'katakana';
+	if (ASCII_ROMAJI_RE.test(raw) && wanakana.isRomaji(raw)) return 'romaji';
+	return 'ja_vi';
+}
+
+function allTokensContained(haystack: string, tokens: string[]): boolean {
+	if (tokens.length === 0) return false;
+	for (const tok of tokens) {
+		if (!haystack.includes(tok)) return false;
+	}
+	return true;
 }
 
 function localFallbackSearch(params: {
@@ -1319,93 +2340,296 @@ function localFallbackSearch(params: {
 	dir: SearchDirection;
 	jlpt?: string;
 	radicals?: string[];
+	limit?: number;
 }): SearchResponse {
+	const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
 	const rawQ = params.q.trim();
-	const deinflectionHint = detectLocalDeinflection(rawQ);
+	const limit = Math.min(100, Math.max(1, params.limit ?? 24));
+	const jlptNorm = (params.jlpt ?? '').trim().toUpperCase();
+	const cleanRadicals = (params.radicals ?? []).map((r) => r.trim()).filter(Boolean);
+
+	const script = detectQueryScript(rawQ);
+	const isRomajiCandidate =
+		rawQ.length > 0 &&
+		!VIETNAMESE_DIACRITIC_RE.test(rawQ) &&
+		ASCII_ROMAJI_RE.test(rawQ) &&
+		wanakana.isRomaji(rawQ);
+	const romajiConverted = isRomajiCandidate ? wanakana.toHiragana(rawQ) : undefined;
+
+	const deinflectionHint = params.dir !== 'vija' ? detectLocalDeinflection(rawQ) : undefined;
 	const effectiveQ = deinflectionHint?.matchedBaseForm ?? rawQ;
+	const effectiveLower = effectiveQ.toLowerCase();
 	const folded = foldVietnamese(effectiveQ);
-	const hira = wanakana.isRomaji(effectiveQ) ? wanakana.toHiragana(effectiveQ) : effectiveQ;
+	const foldedTokens = folded.split(/\s+/).filter((t) => t.length > 0);
+	const hira =
+		deinflectionHint?.kanaReading
+			? wanakana.toHiragana(deinflectionHint.kanaReading)
+			: romajiConverted
+				? romajiConverted
+				: wanakana.isJapanese(effectiveQ)
+					? wanakana.toHiragana(effectiveQ)
+					: effectiveLower;
+	const cleanGrammarQ = cleanGrammarTitleLocal(effectiveQ);
+	const cleanGrammarHira =
+		romajiConverted && !KANJI_CHAR_RE.test(cleanGrammarQ)
+			? romajiConverted
+			: wanakana.toHiragana(cleanGrammarQ).toLowerCase();
+	const isPureJapanese =
+		script === 'kanji' || script === 'hiragana' || script === 'katakana' || script === 'kanji_kana';
+	const isPureVi = script === 'vietnamese' || rawQ.includes(' ');
+	const requireJaJa = params.tab === 'jaja';
 
-	const matchVocab = (v: VocabEntry): boolean => {
-		if (params.jlpt && v.jlptLevel !== params.jlpt) return false;
-		if (!effectiveQ) return true;
-		return (
-			v.kanjiHeadword.includes(effectiveQ) ||
-			v.kanaReading.includes(hira) ||
-			(v.romaji ?? '').toLowerCase().includes(folded) ||
-			foldVietnamese(v.sinoVietnamese ?? '').includes(folded) ||
-			v.sensesVi.some((s) => s.glossesVi.some((g) => foldVietnamese(g).includes(folded)))
-		);
-	};
+	// 1. Score Vocab / Ja-Ja pool
+	const scoredVocab: Array<{ score: number; freq: number; entry: VocabEntry }> = [];
+	for (const rec of indexedVocab) {
+		if (jlptNorm && rec.jlptUpper !== jlptNorm) continue;
+		if (requireJaJa && !rec.hasJaJa) continue;
 
-	const matchKanji = (k: KanjiEntry): boolean => {
-		if (params.jlpt && k.jlptLevel !== params.jlpt) return false;
-		if (params.radicals && params.radicals.length > 0) {
-			const hasRad = params.radicals.every(
-				(r) => k.radical === r || k.components?.some((c) => c.part.includes(r))
-			);
-			if (!hasRad) return false;
+		if (!effectiveQ) {
+			scoredVocab.push({ score: 100, freq: rec.freqRank, entry: rec.entry });
+			continue;
 		}
-		if (!effectiveQ) return true;
-		return (
-			effectiveQ.includes(k.char) ||
-			k.char === effectiveQ ||
-			foldVietnamese(k.sinoVietnamese).includes(folded) ||
-			foldVietnamese(k.meaningVi).includes(folded) ||
-			(k.onyomi ?? []).some((o) => wanakana.toHiragana(o).includes(hira)) ||
-			(k.kunyomi ?? []).some((ku) => ku.replace('.', '').includes(hira))
-		);
-	};
 
-	const matchGrammar = (g: GrammarEntry): boolean => {
-		if (params.jlpt && g.jlptLevel !== params.jlpt) return false;
-		if (!effectiveQ) return true;
-		const cleanQ = effectiveQ.replace(/^[〜～~]/, '');
-		return (
-			g.title.includes(cleanQ) ||
-			foldVietnamese(g.meaningVi).includes(folded) ||
-			foldVietnamese(g.explanationVi).includes(folded)
-		);
-	};
+		let score = 0;
 
-	const matchExample = (e: ExampleSentence): boolean => {
-		if (!effectiveQ) return true;
-		return (
-			e.jpText.includes(effectiveQ) ||
-			e.jpRuby.includes(hira) ||
-			foldVietnamese(e.viText).includes(folded)
-		);
-	};
+		if (deinflectionHint && (rec.entry.id === deinflectionHint.dictEntryId || rec.entry.kanjiHeadword === deinflectionHint.matchedBaseForm)) {
+			score = 960;
+		}
 
-	const vocabItems = FALLBACK_VOCAB.filter(matchVocab).map((v) => ({
-		...v,
-		conjugations:
-			v.conjugations && v.conjugations.length > 0
-				? v.conjugations
-				: v.posGroup
-					? generate15ConjugationsLocal(v.kanjiHeadword, v.kanaReading, v.posGroup)
-					: []
-	}));
-	const kanjiItems = FALLBACK_KANJI.filter(matchKanji);
-	const grammarItems = FALLBACK_GRAMMAR.filter(matchGrammar);
-	const exampleItems = FALLBACK_EXAMPLES.filter(matchExample);
+		if (params.dir !== 'vija' && !isPureVi) {
+			if (
+				rec.entry.kanjiHeadword === effectiveQ ||
+				rec.kanaHira === hira ||
+				(isRomajiCandidate && rec.romajiLower === effectiveLower)
+			) {
+				score = Math.max(score, 1000);
+			} else if (
+				rec.headwordLower.startsWith(effectiveLower) ||
+				rec.kanaHira.startsWith(hira) ||
+				(isRomajiCandidate && rec.romajiLower.startsWith(effectiveLower))
+			) {
+				score = Math.max(score, 760);
+			} else if (
+				rec.headwordLower.includes(effectiveLower) ||
+				rec.kanaHira.includes(hira) ||
+				(isRomajiCandidate && rec.romajiLower.includes(effectiveLower))
+			) {
+				score = Math.max(score, 480);
+			}
+			if (requireJaJa && rec.sensesJaText.includes(effectiveQ)) {
+				score = Math.max(score, 520);
+			}
+		}
+
+		if (params.dir !== 'javi' && !isPureJapanese && folded.length > 0) {
+			const viBoost = params.dir === 'vija' ? 120 : 0;
+			if (rec.sinoFolded === folded) {
+				score = Math.max(score, 950 + viBoost);
+			} else if (
+				rec.primaryGlossFolded === folded ||
+				rec.primaryGlossFolded.startsWith(`${folded};`) ||
+				rec.primaryGlossFolded.startsWith(`${folded},`)
+			) {
+				score = Math.max(score, 900 + viBoost);
+			} else if (rec.sinoFolded.startsWith(folded) && folded.length >= 2) {
+				score = Math.max(score, 700 + viBoost);
+			} else if (rec.primaryGlossFolded.includes(folded) && folded.length >= 2) {
+				score = Math.max(score, 620 + viBoost);
+			} else if (rec.sinoFolded.includes(folded) && folded.length >= 2) {
+				score = Math.max(score, 580 + viBoost);
+			} else if (rec.glossesFolded.includes(folded) && folded.length >= 2) {
+				score = Math.max(score, 520 + viBoost);
+			} else if (
+				foldedTokens.length >= 2 &&
+				(allTokensContained(rec.glossesFolded, foldedTokens) ||
+					allTokensContained(rec.sinoFolded, foldedTokens))
+			) {
+				score = Math.max(score, 450 + viBoost);
+			}
+		}
+
+		if (score > 0) {
+			scoredVocab.push({
+				score: score + 100 / (rec.freqRank + 10),
+				freq: rec.freqRank,
+				entry: rec.entry
+			});
+		}
+	}
+	scoredVocab.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.freq - b.freq));
+	const vocabItems = scoredVocab.slice(0, limit).map((s) => enrichVocabConjugationsLocal(s.entry));
+
+	// 2. Score Kanji pool (with radical intersection & multi-Kanji extraction)
+	const extractedKanji = extractKanjiCharsLocal(effectiveQ);
+	const extractedOrderMap = new Map<string, number>();
+	extractedKanji.forEach((ch, idx) => extractedOrderMap.set(ch, idx));
+
+	const hiraExact = hira ? `\u0001${hira}\u0001` : '';
+	const hiraPrefix = hira ? `\u0001${hira}` : '';
+	const romExact = isRomajiCandidate && effectiveLower ? `\u0001${effectiveLower}\u0001` : '';
+	const romPrefix = isRomajiCandidate && effectiveLower ? `\u0001${effectiveLower}` : '';
+
+	const scoredKanji: Array<{ score: number; strokes: number; freq: number; entry: KanjiEntry }> = [];
+	for (const rec of indexedKanji) {
+		if (jlptNorm && rec.jlptUpper !== jlptNorm) continue;
+		if (cleanRadicals.length > 0) {
+			let matchesAll = true;
+			for (const r of cleanRadicals) {
+				if (!rec.radicalSet.has(r)) {
+					matchesAll = false;
+					break;
+				}
+			}
+			if (!matchesAll) continue;
+		}
+
+		if (!effectiveQ) {
+			scoredKanji.push({
+				score: 100,
+				strokes: rec.entry.strokeCount ?? 99,
+				freq: rec.freqRank,
+				entry: rec.entry
+			});
+			continue;
+		}
+
+		let score = 0;
+		const extractedIdx = extractedOrderMap.get(rec.entry.char);
+		if (extractedIdx !== undefined) {
+			score = 1000 - extractedIdx * 5;
+		} else if (folded.length > 0 && rec.sinoFolded === folded) {
+			score = 960;
+		} else if (hiraExact !== '' && rec.readingsHiraPacked.includes(hiraExact)) {
+			score = 860;
+		} else if (romExact !== '' && rec.readingsRomajiPacked.includes(romExact)) {
+			score = 840;
+		} else if (folded.length >= 2 && rec.sinoFolded.startsWith(folded)) {
+			score = 720;
+		} else if (hiraPrefix !== '' && rec.readingsHiraPacked.includes(hiraPrefix)) {
+			score = 680;
+		} else if (romPrefix !== '' && rec.readingsRomajiPacked.includes(romPrefix)) {
+			score = 650;
+		} else if (folded.length >= 2 && rec.meaningFolded.includes(folded)) {
+			score = 560;
+		} else if (folded.length >= 2 && rec.sinoFolded.includes(folded)) {
+			score = 520;
+		} else if (foldedTokens.length >= 2 && allTokensContained(rec.meaningFolded, foldedTokens)) {
+			score = 460;
+		}
+
+		if (score > 0) {
+			scoredKanji.push({
+				score: score + 50 / (rec.freqRank + 5),
+				strokes: rec.entry.strokeCount ?? 99,
+				freq: rec.freqRank,
+				entry: rec.entry
+			});
+		}
+	}
+	scoredKanji.sort((a, b) => {
+		if (!effectiveQ) {
+			if (a.strokes !== b.strokes) return a.strokes - b.strokes;
+			return a.freq - b.freq;
+		}
+		if (b.score !== a.score) return b.score - a.score;
+		return a.freq - b.freq;
+	});
+	const kanjiItems = scoredKanji.slice(0, limit).map((s) => s.entry);
+
+	// 3. Score Grammar pool
+	const scoredGrammar: Array<{ score: number; sortOrder: number; entry: GrammarEntry }> = [];
+	for (const rec of indexedGrammar) {
+		if (jlptNorm && rec.jlptUpper !== jlptNorm) continue;
+		if (!cleanGrammarQ) {
+			scoredGrammar.push({ score: 100, sortOrder: rec.sortOrder, entry: rec.entry });
+			continue;
+		}
+
+		let score = 0;
+		if (rec.titleClean === cleanGrammarQ || rec.titleCleanHira === cleanGrammarHira) {
+			score = 1000;
+		} else if (
+			rec.titleClean.startsWith(cleanGrammarQ) ||
+			rec.titleCleanHira.startsWith(cleanGrammarHira) ||
+			(isRomajiCandidate && rec.titleRomaji.startsWith(effectiveLower))
+		) {
+			score = 820;
+		} else if (
+			rec.entry.title.includes(cleanGrammarQ) ||
+			rec.titleCleanHira.includes(cleanGrammarHira) ||
+			(isRomajiCandidate && rec.titleRomaji.includes(effectiveLower))
+		) {
+			score = 680;
+		} else if (folded.length >= 2 && rec.meaningFolded.includes(folded)) {
+			score = 640;
+		} else if (folded.length >= 2 && rec.explanationFolded.includes(folded)) {
+			score = 520;
+		} else if (
+			foldedTokens.length >= 2 &&
+			(allTokensContained(rec.meaningFolded, foldedTokens) ||
+				allTokensContained(rec.explanationFolded, foldedTokens))
+		) {
+			score = 480;
+		}
+
+		if (score > 0) {
+			scoredGrammar.push({ score, sortOrder: rec.sortOrder, entry: rec.entry });
+		}
+	}
+	scoredGrammar.sort((a, b) =>
+		b.score !== a.score ? b.score - a.score : a.sortOrder - b.sortOrder
+	);
+	const grammarItems = scoredGrammar.slice(0, limit).map((s) => s.entry);
+
+	// 4. Score Examples pool
+	const scoredExamples: Array<{ score: number; sortOrder: number; entry: ExampleSentence }> = [];
+	for (const rec of indexedExamples) {
+		if (jlptNorm && rec.jlptUpper !== jlptNorm) continue;
+		if (!effectiveQ) {
+			scoredExamples.push({ score: 100, sortOrder: rec.sortOrder, entry: rec.entry });
+			continue;
+		}
+
+		let score = 0;
+		if (rec.jpText.includes(effectiveQ)) {
+			score = 900;
+		} else if (hira.length >= 1 && rec.jpRuby.includes(hira)) {
+			score = 780;
+		} else if (isRomajiCandidate && rec.romajiLower.includes(effectiveLower)) {
+			score = 700;
+		} else if (folded.length >= 2 && rec.viFolded.includes(folded)) {
+			score = 640;
+		} else if (foldedTokens.length >= 2 && allTokensContained(rec.viFolded, foldedTokens)) {
+			score = 520;
+		}
+
+		if (score > 0) {
+			scoredExamples.push({ score, sortOrder: rec.sortOrder, entry: rec.entry });
+		}
+	}
+	scoredExamples.sort((a, b) =>
+		b.score !== a.score ? b.score - a.score : a.sortOrder - b.sortOrder
+	);
+	const exampleItems = scoredExamples.slice(0, limit).map((s) => s.entry);
 
 	const totalByTab: Record<SearchTab, number> = {
-		vocab: vocabItems.length,
-		kanji: kanjiItems.length,
-		grammar: grammarItems.length,
-		examples: exampleItems.length,
-		jaja: vocabItems.length
+		vocab: scoredVocab.length,
+		kanji: scoredKanji.length,
+		grammar: scoredGrammar.length,
+		examples: scoredExamples.length,
+		jaja: scoredVocab.length
 	};
+
+	const elapsedMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
 
 	return {
 		query: rawQ,
 		tab: params.tab,
 		direction: params.dir,
-		detectedScript: wanakana.isRomaji(rawQ) ? 'romaji' : 'ja_vi',
-		romajiConverted: wanakana.isRomaji(rawQ) ? hira : undefined,
+		detectedScript: script,
+		romajiConverted,
 		deinflectionHint,
-		tookMicroseconds: 780,
+		tookMicroseconds: Math.max(1, Math.round(elapsedMs * 1000)),
 		total: totalByTab[params.tab],
 		vocabItems,
 		kanjiItems,
@@ -1414,8 +2638,96 @@ function localFallbackSearch(params: {
 	};
 }
 
+function localFallbackSuggest(params: { q: string; limit?: number }): SuggestResponse {
+	const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+	const rawQ = params.q.trim();
+	const limit = Math.min(30, Math.max(1, params.limit ?? 12));
+	if (!rawQ) {
+		return { query: rawQ, tookMicroseconds: 1, hits: [] };
+	}
+
+	const vocabBudget = Math.max(4, limit - 4);
+	const search = localFallbackSearch({
+		q: rawQ,
+		tab: 'vocab',
+		dir: 'auto',
+		limit: Math.max(limit, 12)
+	});
+
+	const hits: OmniSuggestItem[] = [];
+	const seen = new Set<string>();
+	const pushUnique = (item: OmniSuggestItem) => {
+		const key = `${item.type}:${item.headword}`;
+		if (seen.has(key) || hits.length >= limit) return;
+		seen.add(key);
+		hits.push(item);
+	};
+
+	for (const v of (search.vocabItems ?? []).slice(0, vocabBudget)) {
+		pushUnique({
+			id: v.id,
+			type: 'vocab',
+			headword: v.kanjiHeadword,
+			reading: v.kanaReading,
+			sinoVietnamese: v.sinoVietnamese,
+			jlptLevel: v.jlptLevel,
+			shortMeaningVi: v.sensesVi?.[0]?.glossesVi?.join('; ') ?? '',
+			deinflectedLabel:
+				search.deinflectionHint &&
+				(search.deinflectionHint.dictEntryId === v.id ||
+					search.deinflectionHint.matchedBaseForm === v.kanjiHeadword)
+					? search.deinflectionHint.chainVi.join(' ← ')
+					: undefined
+		});
+	}
+
+	for (const k of (search.kanjiItems ?? []).slice(0, 4)) {
+		pushUnique({
+			id: k.char,
+			type: 'kanji',
+			headword: k.char,
+			reading: [...(k.onyomi ?? []), ...(k.kunyomi ?? [])].slice(0, 2).join('・'),
+			sinoVietnamese: k.sinoVietnamese,
+			jlptLevel: k.jlptLevel,
+			shortMeaningVi: k.meaningVi
+		});
+	}
+
+	for (const g of (search.grammarItems ?? []).slice(0, 3)) {
+		pushUnique({
+			id: g.id,
+			type: 'grammar',
+			headword: g.title,
+			reading: g.functionLabelVi ?? cleanGrammarTitleLocal(g.title),
+			jlptLevel: g.jlptLevel,
+			shortMeaningVi: g.meaningVi
+		});
+	}
+
+	// Fill any remaining slots with additional vocab hits
+	for (const v of (search.vocabItems ?? []).slice(vocabBudget)) {
+		if (hits.length >= limit) break;
+		pushUnique({
+			id: v.id,
+			type: 'vocab',
+			headword: v.kanjiHeadword,
+			reading: v.kanaReading,
+			sinoVietnamese: v.sinoVietnamese,
+			jlptLevel: v.jlptLevel,
+			shortMeaningVi: v.sensesVi?.[0]?.glossesVi?.join('; ') ?? ''
+		});
+	}
+
+	const elapsedMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+	return {
+		query: rawQ,
+		tookMicroseconds: Math.max(1, Math.round(elapsedMs * 1000)),
+		hits
+	};
+}
+
 // =============================================================================
-// High-Level Typed Domain API Functions (Go API Primary + Resilient Fallback)
+// High-Level Typed Domain API Functions (Go API Primary + Static Core-Seed Fallback)
 // =============================================================================
 
 export async function searchDictionary(params: {
@@ -1430,6 +2742,21 @@ export async function searchDictionary(params: {
 }): Promise<SearchResponse> {
 	const tab = params.tab ?? 'vocab';
 	const dir = params.dir ?? 'auto';
+	const limit = params.limit ?? 24;
+
+	if (isStaticOnlyHost()) {
+		await ensureStaticCoreSeedLoaded(params.fetchFn);
+		throwIfAborted(params.signal);
+		return localFallbackSearch({
+			q: params.q,
+			tab,
+			dir,
+			jlpt: params.jlpt,
+			radicals: params.radicals,
+			limit
+		});
+	}
+
 	try {
 		const res = await apiGet<SearchResponse>('/api/v1/dict/search', {
 			params: {
@@ -1438,31 +2765,26 @@ export async function searchDictionary(params: {
 				dir,
 				jlpt: params.jlpt,
 				radicals: params.radicals,
-				limit: params.limit ?? 24
+				limit
 			},
 			fetchFn: params.fetchFn,
 			signal: params.signal
 		});
 		return {
 			...res,
-			vocabItems: (res.vocabItems ?? []).map((v) => ({
-				...v,
-				conjugations:
-					v.conjugations && v.conjugations.length > 0
-						? v.conjugations
-						: v.posGroup
-							? generate15ConjugationsLocal(v.kanjiHeadword, v.kanaReading, v.posGroup)
-							: []
-			}))
+			vocabItems: (res.vocabItems ?? []).map(enrichVocabConjugationsLocal)
 		};
 	} catch (err) {
-		if ((err as Error).name === 'AbortError') throw err;
+		if (isAbortError(err)) throw err;
+		await ensureStaticCoreSeedLoaded(params.fetchFn);
+		throwIfAborted(params.signal);
 		return localFallbackSearch({
 			q: params.q,
 			tab,
 			dir,
 			jlpt: params.jlpt,
-			radicals: params.radicals
+			radicals: params.radicals,
+			limit
 		});
 	}
 }
@@ -1473,81 +2795,87 @@ export async function suggestDictionary(params: {
 	fetchFn?: typeof fetch;
 	signal?: AbortSignal;
 }): Promise<SuggestResponse> {
+	const limit = params.limit ?? 12;
+
+	if (isStaticOnlyHost()) {
+		await ensureStaticCoreSeedLoaded(params.fetchFn);
+		throwIfAborted(params.signal);
+		return localFallbackSuggest({ q: params.q, limit });
+	}
+
 	try {
 		return await apiGet<SuggestResponse>('/api/v1/dict/suggest', {
-			params: { q: params.q, limit: params.limit ?? 12 },
+			params: { q: params.q, limit },
 			fetchFn: params.fetchFn,
 			signal: params.signal
 		});
 	} catch (err) {
-		if ((err as Error).name === 'AbortError') throw err;
-		const fallback = localFallbackSearch({ q: params.q, tab: 'vocab', dir: 'auto' });
-		const hits: OmniSuggestItem[] = [
-			...(fallback.vocabItems ?? []).map((v) => ({
-				id: v.id,
-				type: 'vocab' as const,
-				headword: v.kanjiHeadword,
-				reading: v.kanaReading,
-				sinoVietnamese: v.sinoVietnamese,
-				jlptLevel: v.jlptLevel,
-				shortMeaningVi: v.sensesVi[0]?.glossesVi[0] ?? '',
-				deinflectedLabel:
-					fallback.deinflectionHint?.matchedBaseForm === v.kanjiHeadword
-						? fallback.deinflectionHint.chainVi[0]
-						: undefined
-			})),
-			...(fallback.kanjiItems ?? []).map((k) => ({
-				id: `kanji:${k.char}`,
-				type: 'kanji' as const,
-				headword: k.char,
-				reading: [...(k.onyomi ?? []), ...(k.kunyomi ?? [])].slice(0, 2).join('・'),
-				sinoVietnamese: k.sinoVietnamese,
-				jlptLevel: k.jlptLevel,
-				shortMeaningVi: k.meaningVi
-			})),
-			...(fallback.grammarItems ?? []).map((g) => ({
-				id: g.id,
-				type: 'grammar' as const,
-				headword: g.title,
-				reading: g.functionLabelVi ?? 'Ngữ pháp',
-				jlptLevel: g.jlptLevel,
-				shortMeaningVi: g.meaningVi
-			}))
-		];
-		return {
-			query: params.q,
-			tookMicroseconds: 420,
-			hits: hits.slice(0, params.limit ?? 12)
-		};
+		if (isAbortError(err)) throw err;
+		await ensureStaticCoreSeedLoaded(params.fetchFn);
+		throwIfAborted(params.signal);
+		return localFallbackSuggest({ q: params.q, limit });
 	}
 }
+
+export const fetchSuggest = suggestDictionary;
 
 export async function getKanjiDetail(
 	char: string,
 	fetchFn?: typeof fetch
 ): Promise<KanjiEntry | null> {
+	const target = Array.from(char.trim())[0];
+	if (!target) return null;
+
+	if (isStaticOnlyHost()) {
+		await ensureStaticCoreSeedLoaded(fetchFn);
+		return kanjiByChar.get(target) ?? null;
+	}
+
 	try {
-		return await apiGet<KanjiEntry>(`/api/v1/kanji/${encodeURIComponent(char)}`, { fetchFn });
+		return await apiGet<KanjiEntry>(`/api/v1/kanji/${encodeURIComponent(target)}`, { fetchFn });
 	} catch {
-		return FALLBACK_KANJI.find((k) => k.char === char) ?? null;
+		await ensureStaticCoreSeedLoaded(fetchFn);
+		return kanjiByChar.get(target) ?? null;
 	}
 }
 
+export const fetchKanjiDetail = getKanjiDetail;
+
 export async function listRadicals(fetchFn?: typeof fetch): Promise<Radical214[]> {
+	if (isStaticOnlyHost()) {
+		await ensureStaticCoreSeedLoaded(fetchFn);
+		return getMergedRadicalsPool();
+	}
+
 	try {
 		const res = await apiGet<Radical214[] | { radicals: Radical214[] }>('/api/v1/dict/radicals', {
 			fetchFn
 		});
-		return Array.isArray(res) ? res : (res.radicals ?? FALLBACK_RADICALS);
+		const list = Array.isArray(res) ? res : (res.radicals ?? []);
+		if (list.length > 0) return list;
+		await ensureStaticCoreSeedLoaded(fetchFn);
+		return getMergedRadicalsPool();
 	} catch {
-		return FALLBACK_RADICALS;
+		await ensureStaticCoreSeedLoaded(fetchFn);
+		return getMergedRadicalsPool();
 	}
 }
+
+export const fetchRadicals = listRadicals;
 
 export async function conjugateWord(
 	req: ConjugateRequest,
 	fetchFn?: typeof fetch
 ): Promise<ConjugateResponse> {
+	if (isStaticOnlyHost()) {
+		return {
+			headword: req.headword,
+			readingHira: req.readingHira,
+			posGroup: req.posGroup,
+			forms: generate15ConjugationsLocal(req.headword, req.readingHira, req.posGroup)
+		};
+	}
+
 	try {
 		return await apiPost<ConjugateResponse>('/api/v1/nlp/conjugate', req, { fetchFn });
 	} catch {
@@ -1568,53 +2896,147 @@ export async function tokenizeJapaneseText(
 	req: TokenizeRequest,
 	options: { signal?: AbortSignal; fetchFn?: typeof fetch } = {}
 ): Promise<TokenizeResponse> {
+	if (isStaticOnlyHost()) {
+		await ensureStaticCoreSeedLoaded(options.fetchFn);
+		throwIfAborted(options.signal);
+		return fallbackLocalTokenize(req.text);
+	}
+
 	try {
 		return await apiPost<TokenizeResponse>('/api/v1/nlp/tokenize', req, options);
 	} catch (err) {
-		if ((err as Error).name === 'AbortError') throw err;
+		if (isAbortError(err)) throw err;
+		await ensureStaticCoreSeedLoaded(options.fetchFn);
+		throwIfAborted(options.signal);
 		return fallbackLocalTokenize(req.text);
 	}
 }
 
+export const tokenizeText = tokenizeJapaneseText;
+
+const LOCAL_TOKEN_PARTICLES = new Set([
+	'は',
+	'が',
+	'を',
+	'に',
+	'で',
+	'と',
+	'へ',
+	'も',
+	'の',
+	'や',
+	'か',
+	'ね',
+	'よ'
+]);
+const LOCAL_TOKEN_PUNCT_RE = /[\s。、！？「」（）・…\n]/;
+
 function fallbackLocalTokenize(text: string): TokenizeResponse {
+	const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
 	const tokens: TokenInfo[] = [];
 	let i = 0;
-	const sortedVocab = [...FALLBACK_VOCAB].sort(
-		(a, b) => b.kanjiHeadword.length - a.kanjiHeadword.length
-	);
-	const particles = new Set(['は', 'が', 'を', 'に', 'で', 'と', 'へ', 'から', 'まで', 'も', 'の', 'や']);
 
 	while (i < text.length) {
 		const rest = text.slice(i);
-		const matchedVocab = sortedVocab.find((v) => rest.startsWith(v.kanjiHeadword));
+		const ch = text[i]!;
+
+		// 1. O(1) first-char bucket longest-first match over entire 1,200+ merged vocab pool
+		const bucket = vocabByFirstChar.get(ch);
+		let matchedVocab: VocabEntry | undefined;
+		if (bucket) {
+			for (const candidate of bucket) {
+				if (rest.startsWith(candidate.kanjiHeadword)) {
+					matchedVocab = candidate;
+					break;
+				}
+			}
+		}
+
 		if (matchedVocab) {
 			const surface = matchedVocab.kanjiHeadword;
-			const segs: RubySegment[] = matchedVocab.rubySegments ?? [
-				{ t: surface, f: matchedVocab.kanaReading }
-			];
+			const readingHira = wanakana.toHiragana(matchedVocab.kanaReading || surface);
+			const segs: RubySegment[] =
+				matchedVocab.rubySegments && matchedVocab.rubySegments.length > 0
+					? matchedVocab.rubySegments
+					: KANJI_CHAR_RE.test(surface)
+						? [{ t: surface, f: readingHira }]
+						: [{ t: surface }];
 			tokens.push({
 				surface,
 				baseForm: matchedVocab.kanjiHeadword,
-				readingHira: matchedVocab.kanaReading,
-				romaji: matchedVocab.romaji ?? wanakana.toRomaji(matchedVocab.kanaReading),
+				readingHira,
+				romaji: matchedVocab.romaji ?? wanakana.toRomaji(readingHira),
 				pos: matchedVocab.posLabelsVi?.[0] ?? 'Từ vựng',
-				rubyNotation: matchedVocab.rubyNotation,
+				rubyNotation: matchedVocab.rubyNotation || buildAlignedRuby(surface, readingHira),
 				rubySegments: segs,
 				dictEntryId: matchedVocab.id,
 				sinoVi: matchedVocab.sinoVietnamese,
-				shortGlossVi: matchedVocab.sensesVi[0]?.glossesVi[0]
+				shortGlossVi: matchedVocab.sensesVi?.[0]?.glossesVi?.[0]
 			});
 			i += surface.length;
 			continue;
 		}
 
-		const ch = text[i];
-		if (particles.has(ch)) {
+		// 2. Try matching an inflected verb/adj starting with Kanji (e.g. 食べました, 行かなかった)
+		if (KANJI_CHAR_RE.test(ch)) {
+			let spanEnd = i + 1;
+			while (
+				spanEnd < text.length &&
+				spanEnd - i < 12 &&
+				wanakana.isHiragana(text[spanEnd]!) &&
+				!LOCAL_TOKEN_PARTICLES.has(text[spanEnd]!)
+			) {
+				spanEnd++;
+			}
+			if (spanEnd > i + 1) {
+				let deinflectedMatch: { surface: string; chain: DeinflectionChain } | undefined;
+				for (let endTry = spanEnd; endTry > i + 1; endTry--) {
+					const probe = text.slice(i, endTry);
+					const chain = detectLocalDeinflection(probe);
+					if (chain) {
+						deinflectedMatch = { surface: probe, chain };
+						break;
+					}
+				}
+				if (deinflectedMatch) {
+					const { surface, chain } = deinflectedMatch;
+					const baseEntry = vocabByExactKey.get(chain.matchedBaseForm);
+					const baseKana = wanakana.toHiragana(baseEntry?.kanaReading ?? chain.kanaReading ?? surface);
+					const okurigana = surface.slice(1);
+					const stemKanji = surface[0]!;
+					const baseStemReading =
+						baseEntry && baseEntry.kanjiHeadword.startsWith(stemKanji)
+							? baseKana.slice(
+									0,
+									Math.max(1, baseKana.length - (baseEntry.kanjiHeadword.length - 1))
+								)
+							: baseKana;
+					const surfaceReading = `${baseStemReading}${okurigana}`;
+					tokens.push({
+						surface,
+						baseForm: chain.matchedBaseForm,
+						readingHira: surfaceReading,
+						romaji: wanakana.toRomaji(surfaceReading),
+						pos: baseEntry?.posLabelsVi?.[0] ?? 'Động từ / Tính từ',
+						rubyNotation: buildAlignedRuby(surface, surfaceReading),
+						rubySegments: [{ t: stemKanji, f: baseStemReading }, { t: okurigana }],
+						dictEntryId: baseEntry?.id ?? chain.dictEntryId,
+						sinoVi: baseEntry?.sinoVietnamese,
+						shortGlossVi: baseEntry?.sensesVi?.[0]?.glossesVi?.[0]
+					});
+					i += surface.length;
+					continue;
+				}
+			}
+		}
+
+		if (LOCAL_TOKEN_PARTICLES.has(ch)) {
 			tokens.push({
 				surface: ch,
 				baseForm: ch,
 				readingHira: ch,
-				romaji: ch === 'は' ? 'wa' : ch === 'を' ? 'o' : ch === 'へ' ? 'e' : wanakana.toRomaji(ch),
+				romaji:
+					ch === 'は' ? 'wa' : ch === 'を' ? 'o' : ch === 'へ' ? 'e' : wanakana.toRomaji(ch),
 				pos: 'Trợ từ',
 				rubyNotation: ch,
 				rubySegments: [{ t: ch }]
@@ -1623,7 +3045,7 @@ function fallbackLocalTokenize(text: string): TokenizeResponse {
 			continue;
 		}
 
-		if (/[\s。、！？「」（）・\n]/.test(ch)) {
+		if (LOCAL_TOKEN_PUNCT_RE.test(ch)) {
 			tokens.push({
 				surface: ch,
 				baseForm: ch,
@@ -1637,25 +3059,32 @@ function fallbackLocalTokenize(text: string): TokenizeResponse {
 			continue;
 		}
 
-		// Group contiguous Hiragana or Katakana or single Kanji
+		// Group contiguous Hiragana or Katakana or single Kanji (enriched via O(1) 360+ Kanji map)
 		let end = i + 1;
 		if (wanakana.isHiragana(ch)) {
-			while (end < text.length && wanakana.isHiragana(text[end]) && !particles.has(text[end])) {
+			while (
+				end < text.length &&
+				wanakana.isHiragana(text[end]!) &&
+				!LOCAL_TOKEN_PARTICLES.has(text[end]!) &&
+				!vocabByFirstChar.has(text[end]!)
+			) {
 				end++;
 			}
 		} else if (wanakana.isKatakana(ch)) {
-			while (end < text.length && (wanakana.isKatakana(text[end]) || text[end] === 'ー')) {
+			while (end < text.length && (wanakana.isKatakana(text[end]!) || text[end] === 'ー')) {
 				end++;
 			}
 		}
 		const chunk = text.slice(i, end);
-		const knownKanji = chunk.length === 1 ? FALLBACK_KANJI.find((k) => k.char === chunk) : undefined;
+		const knownKanji = chunk.length === 1 ? kanjiByChar.get(chunk) : undefined;
 		const readingHira = knownKanji
-			? wanakana.toHiragana(knownKanji.onyomi?.[0] ?? knownKanji.kunyomi?.[0] ?? chunk)
+			? wanakana
+					.toHiragana(knownKanji.onyomi?.[0] ?? knownKanji.kunyomi?.[0] ?? chunk)
+					.replace(/[.-]/g, '')
 			: wanakana.isKatakana(chunk)
 				? wanakana.toHiragana(chunk)
 				: chunk;
-		const hasKanji = /[\u4e00-\u9faf]/.test(chunk);
+		const hasKanji = KANJI_CHAR_RE.test(chunk);
 		tokens.push({
 			surface: chunk,
 			baseForm: chunk,
@@ -1671,9 +3100,11 @@ function fallbackLocalTokenize(text: string): TokenizeResponse {
 		i = end;
 	}
 
+	const elapsedMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+
 	return {
 		charCount: text.length,
-		tookMicroseconds: 890,
+		tookMicroseconds: Math.max(1, Math.round(elapsedMs * 1000)),
 		fullRubyNotation: tokens.map((t) => t.rubyNotation).join(''),
 		fullRomaji: tokens
 			.map((t) => t.romaji)
@@ -1965,6 +3396,10 @@ export async function convertVietnameseNameApi(
 	fullName: string,
 	options: { signal?: AbortSignal; fetchFn?: typeof fetch } = {}
 ): Promise<NameConvertResponse> {
+	if (isStaticOnlyHost()) {
+		return convertVietnameseNameLocal(fullName);
+	}
+
 	try {
 		return await apiPost<NameConvertResponse>(
 			'/api/v1/dict/convert-name',
@@ -1972,12 +3407,22 @@ export async function convertVietnameseNameApi(
 			options
 		);
 	} catch (err) {
-		if ((err as Error).name === 'AbortError') throw err;
+		if (isAbortError(err)) throw err;
 		return convertVietnameseNameLocal(fullName);
 	}
 }
 
 export async function getHealthStatus(fetchFn?: typeof fetch): Promise<HealthStatusResponse> {
+	if (isStaticOnlyHost()) {
+		return {
+			status: 'offline_local_first',
+			version: '0.1.0-m1',
+			aiBackendMode: 'local_demo',
+			dictReady: true,
+			tokenizerReady: true
+		};
+	}
+
 	try {
 		return await apiGet<HealthStatusResponse>('/readyz', { fetchFn });
 	} catch {
@@ -1997,9 +3442,20 @@ export interface DailyFeaturedResponse {
 	kanji?: KanjiEntry | null;
 }
 
-export function getDailyFeaturedWord(): VocabEntry {
+function pickDailyFeaturedWordFromPool(jlpt?: string): VocabEntry {
+	const pool = getMergedVocabPool();
+	const jlptNorm = (jlpt ?? '').trim().toUpperCase();
+	const filtered = jlptNorm
+		? pool.filter((v) => (v.jlptLevel ?? '').toUpperCase() === jlptNorm)
+		: pool;
+	const candidates = filtered.length > 0 ? filtered : pool;
 	const dayOfYear = Math.floor(Date.now() / 86_400_000);
-	return FALLBACK_VOCAB[dayOfYear % FALLBACK_VOCAB.length] ?? FALLBACK_VOCAB[0];
+	const chosen = candidates[dayOfYear % candidates.length] ?? FALLBACK_VOCAB[0]!;
+	return enrichVocabConjugationsLocal(chosen);
+}
+
+export function getDailyFeaturedWord(jlpt?: string): VocabEntry {
+	return pickDailyFeaturedWordFromPool(jlpt);
 }
 
 export async function fetchDailyFeaturedWord(
@@ -2009,6 +3465,12 @@ export async function fetchDailyFeaturedWord(
 		signal?: AbortSignal;
 	} = {}
 ): Promise<VocabEntry> {
+	if (isStaticOnlyHost()) {
+		await ensureStaticCoreSeedLoaded(params.fetchFn);
+		throwIfAborted(params.signal);
+		return pickDailyFeaturedWordFromPool(params.jlpt);
+	}
+
 	try {
 		const res = await apiGet<DailyFeaturedResponse>('/api/v1/dict/daily', {
 			params: { jlpt: params.jlpt },
@@ -2016,23 +3478,17 @@ export async function fetchDailyFeaturedWord(
 			signal: params.signal
 		});
 		if (res.vocab) {
-			return {
-				...res.vocab,
-				conjugations:
-					res.vocab.conjugations && res.vocab.conjugations.length > 0
-						? res.vocab.conjugations
-						: res.vocab.posGroup
-							? generate15ConjugationsLocal(
-									res.vocab.kanjiHeadword,
-									res.vocab.kanaReading,
-									res.vocab.posGroup
-								)
-							: []
-			};
+			return enrichVocabConjugationsLocal(res.vocab);
 		}
-		return getDailyFeaturedWord();
+		await ensureStaticCoreSeedLoaded(params.fetchFn);
+		throwIfAborted(params.signal);
+		return pickDailyFeaturedWordFromPool(params.jlpt);
 	} catch (err) {
-		if ((err as Error).name === 'AbortError') throw err;
-		return getDailyFeaturedWord();
+		if (isAbortError(err)) throw err;
+		await ensureStaticCoreSeedLoaded(params.fetchFn);
+		throwIfAborted(params.signal);
+		return pickDailyFeaturedWordFromPool(params.jlpt);
 	}
 }
+
+export const getWordOfTheDay = fetchDailyFeaturedWord;
