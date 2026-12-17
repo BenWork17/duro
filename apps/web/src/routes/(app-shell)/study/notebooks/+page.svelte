@@ -56,7 +56,8 @@
 	$effect(() => {
 		if (guideHydrated || workspace.isLoading) return;
 		guideHydrated = true;
-		if (snap.cards.length === 0 && !wasGuideDismissed()) {
+		const realCardsCount = snap.cards.filter((c) => !c.isDemoSeed).length;
+		if (realCardsCount === 0 && !wasGuideDismissed()) {
 			isGuideOpen = true;
 		}
 	});

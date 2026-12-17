@@ -441,13 +441,19 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				await page.keyboard.press('Escape');
 				await expect(popover).toHaveCount(0);
 
-				// Verify backend Go RBAC middleware rejects learner Bearer token on /api/v1/admin/overview with 403 ADMIN_FORBIDDEN
-				const learnerToken = await page.evaluate(() =>
+				// Verify same-origin cloud_api relies on HttpOnly cookie (never leaking session token to localStorage)
+				// and Go RBAC middleware rejects learner session on /api/v1/admin/overview with 403 ADMIN_FORBIDDEN
+				const leakedLocalStorageToken = await page.evaluate(() =>
 					window.localStorage.getItem('duro:auth-token:cloud_api:v1')
 				);
-				expect(learnerToken).toBeTruthy();
+				expect(leakedLocalStorageToken).toBeNull();
+				const learnerSessionCookie = (await page.context().cookies()).find(
+					(c) => c.name === 'duro_session'
+				);
+				expect(learnerSessionCookie?.httpOnly).toBe(true);
+				expect(learnerSessionCookie?.value).toBeTruthy();
 				const rbacApiRes = await isolatedApi.get('/api/v1/admin/overview', {
-					headers: { Authorization: `Bearer ${learnerToken}` }
+					headers: { Authorization: `Bearer ${learnerSessionCookie!.value}` }
 				});
 				expect(rbacApiRes.status()).toBe(403);
 				const rbacProblem = (await rbacApiRes.json()) as { code?: string };
@@ -578,20 +584,26 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				await expect(selfEntry.getByRole('button', { name: /^Khóa tài khoản/i })).toBeDisabled();
 				await expect(selfEntry.getByRole('button', { name: /^Xóa tài khoản/i })).toBeDisabled();
 
-				// Verify Go backend transactional self-lock guard (409 ADMIN_SELF_LOCK_FORBIDDEN)
-				const adminToken = await page.evaluate(() =>
+				// Verify same-origin admin session uses HttpOnly cookie (not localStorage)
+				// and Go backend transactional self-lock guard returns 409 ADMIN_SELF_LOCK_FORBIDDEN
+				const leakedAdminToken = await page.evaluate(() =>
 					window.localStorage.getItem('duro:auth-token:cloud_api:v1')
 				);
-				expect(adminToken).toBeTruthy();
+				expect(leakedAdminToken).toBeNull();
+				const adminSessionCookie = (await page.context().cookies()).find(
+					(c) => c.name === 'duro_session'
+				);
+				expect(adminSessionCookie?.httpOnly).toBe(true);
+				expect(adminSessionCookie?.value).toBeTruthy();
 				const meRes = await isolatedApi.get('/api/v1/auth/me', {
-					headers: { Authorization: `Bearer ${adminToken}` }
+					headers: { Authorization: `Bearer ${adminSessionCookie!.value}` }
 				});
 				expect(meRes.status()).toBe(200);
 				const meJson = (await meRes.json()) as { user: { id: string } };
 				const selfLockApiRes = await isolatedApi.patch(
 					`/api/v1/admin/users/${meJson.user.id}/status`,
 					{
-						headers: { Authorization: `Bearer ${adminToken}` },
+						headers: { Authorization: `Bearer ${adminSessionCookie!.value}` },
 						data: { status: 'suspended', reasonVi: 'Kiểm thử tự khóa' }
 					}
 				);
