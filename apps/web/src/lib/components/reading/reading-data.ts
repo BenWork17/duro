@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { buildApiUrl, getApiOrigin, isStaticOnlyHost } from '$api/client';
 import { parseRubyNotation } from '$japanese/ruby-parser';
 import { authStore } from '$runes/auth-sync.svelte';
@@ -1385,7 +1386,10 @@ function extractArticlesFromJson(payload: unknown): ReadingArticle[] | null {
 
 function shouldPreferLiveReadingApi(): boolean {
 	if (isStaticOnlyHost()) return false;
-	return getApiOrigin() !== '' || (authStore.status !== 'initializing' && authStore.mode === 'cloud_api');
+	return (
+		getApiOrigin() !== '' ||
+		untrack(() => authStore.status !== 'initializing' && authStore.mode === 'cloud_api')
+	);
 }
 
 /**

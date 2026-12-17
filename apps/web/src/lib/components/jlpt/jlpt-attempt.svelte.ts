@@ -266,62 +266,64 @@ export async function loadOrCreateExamAttempt(
 	}
 
 	const table = getAttemptsTable();
-	let matching: JlptAttemptRecord[] = [];
-	try {
-		matching = await table.where('examId').equals(exam.id).toArray();
-	} catch {
-		const all = await table.toArray();
-		matching = all.filter((r) => r.examId === exam.id);
-	}
+	return duroDb.transaction('rw', duroDb.jlptExamAttempts, async () => {
+		let matching: JlptAttemptRecord[] = [];
+		try {
+			matching = await table.where('examId').equals(exam.id).toArray();
+		} catch {
+			const all = await table.toArray();
+			matching = all.filter((r) => r.examId === exam.id);
+		}
 
-	const activeList = matching
-		.filter((r) => !r.deletedAt && r.activeNum !== 0)
-		.map(normalizeAttemptRecord)
-		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+		const activeList = matching
+			.filter((r) => !r.deletedAt && r.activeNum !== 0)
+			.map(normalizeAttemptRecord)
+			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
-	const existingInProgress = activeList.find((r) => r.status === 'in_progress');
-	const latestCompleted = activeList.find((r) => r.status === 'completed');
+		const existingInProgress = activeList.find((r) => r.status === 'in_progress');
+		const latestCompleted = activeList.find((r) => r.status === 'completed');
 
-	if (preferReviewCompleted && latestCompleted) {
-		return { attempt: latestCompleted, restoredFromInProgress: false };
-	}
+		if (preferReviewCompleted && latestCompleted) {
+			return { attempt: latestCompleted, restoredFromInProgress: false };
+		}
 
-	if (existingInProgress) {
-		return {
-			attempt: {
-				...existingInProgress,
-				currentQuestionId: existingInProgress.currentQuestionId || firstQ
-			},
-			restoredFromInProgress: true
+		if (existingInProgress) {
+			return {
+				attempt: {
+					...existingInProgress,
+					currentQuestionId: existingInProgress.currentQuestionId || firstQ
+				},
+				restoredFromInProgress: true
+			};
+		}
+
+		const fresh: JlptAttemptRecord = {
+			id: makeUuid(),
+			userId: null,
+			examId: exam.id,
+			examTitleVi: exam.titleVi,
+			jlptLevel: exam.level,
+			status: 'in_progress',
+			remainingSeconds: exam.durationMinutes * 60,
+			answersMap: {},
+			flaggedQuestionIds: [],
+			currentQuestionId: firstQ,
+			isPaused: false,
+			maxScore: exam.totalMaxScore,
+			sectionScores: {},
+			submittedAt: null,
+			createdAt: nowIso,
+			updatedAt: nowIso,
+			syncedAt: null,
+			deletedAt: null,
+			version: 1,
+			activeNum: 1,
+			syncPending: 1
 		};
-	}
 
-	const fresh: JlptAttemptRecord = {
-		id: makeUuid(),
-		userId: null,
-		examId: exam.id,
-		examTitleVi: exam.titleVi,
-		jlptLevel: exam.level,
-		status: 'in_progress',
-		remainingSeconds: exam.durationMinutes * 60,
-		answersMap: {},
-		flaggedQuestionIds: [],
-		currentQuestionId: firstQ,
-		isPaused: false,
-		maxScore: exam.totalMaxScore,
-		sectionScores: {},
-		submittedAt: null,
-		createdAt: nowIso,
-		updatedAt: nowIso,
-		syncedAt: null,
-		deletedAt: null,
-		version: 1,
-		activeNum: 1,
-		syncPending: 1
-	};
-
-	await table.put(fresh);
-	return { attempt: fresh, restoredFromInProgress: false };
+		await table.put(fresh);
+		return { attempt: fresh, restoredFromInProgress: false };
+	});
 }
 
 /**

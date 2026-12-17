@@ -151,7 +151,7 @@
 				isFetchingExam = false;
 				void initForExam(cachedRemote);
 			} else {
-				void fetchJlptExamById(targetExamId, fetch, ctrl.signal).then((fetched) => {
+				void untrack(() => fetchJlptExamById(targetExamId, fetch, ctrl.signal)).then((fetched) => {
 					if (ctrl.signal.aborted) return;
 					isFetchingExam = false;
 					if (fetched) {
@@ -166,6 +166,7 @@
 	});
 
 	// Đồng hồ đếm ngược neo theo Date.now() (chống trôi giờ khi tab ẩn) + Auto-save chuẩn xác mỗi >= 3.000ms
+	const activeExamId = $derived(activeExam?.id ?? null);
 	const activeAttemptId = $derived(attempt?.id ?? null);
 	const activeAttemptStatus = $derived(attempt?.status ?? null);
 	const activeAttemptPaused = $derived(Boolean(attempt?.isPaused));
@@ -173,7 +174,7 @@
 	$effect(() => {
 		if (
 			!browser ||
-			!activeExam ||
+			!activeExamId ||
 			isLockedProExam ||
 			!activeAttemptId ||
 			activeAttemptStatus !== 'in_progress' ||

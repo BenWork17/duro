@@ -43,7 +43,7 @@
 	const workspace = useStudyWorkspaceLive();
 	const snap = $derived(workspace.current);
 
-	// Collapsed by default when user already has cards; auto-opens only for brand-new empty decks
+	// Collapsed by default when user already created custom notebooks or dismissed; auto-opens on first notebook visit
 	let isGuideOpen = $state(false);
 	let guideHydrated = $state(false);
 	let searchQuery = $state('');
@@ -56,8 +56,10 @@
 	$effect(() => {
 		if (guideHydrated || workspace.isLoading) return;
 		guideHydrated = true;
-		const realCardsCount = snap.cards.filter((c) => !c.isDemoSeed).length;
-		if (realCardsCount === 0 && !wasGuideDismissed()) {
+		const userCustomFoldersCount = snap.folders.filter(
+			(f) => !f.isSystemDefault && !f.isDemoSeed
+		).length;
+		if (userCustomFoldersCount === 0 && !wasGuideDismissed()) {
 			isGuideOpen = true;
 		}
 	});

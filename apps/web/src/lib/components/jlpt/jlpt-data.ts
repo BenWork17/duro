@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { buildApiUrl, getApiOrigin, isStaticOnlyHost } from '$api/client';
 import { authStore } from '$runes/auth-sync.svelte';
 import type { JlptExam, JlptQuestion, JlptSection } from '$types/contracts';
@@ -4182,7 +4183,10 @@ export function getFreeSampleJlptExamIds(list: readonly JlptExam[]): Set<string>
 
 function shouldPreferLiveJlptApi(): boolean {
 	if (isStaticOnlyHost()) return false;
-	return getApiOrigin() !== '' || (authStore.status !== 'initializing' && authStore.mode === 'cloud_api');
+	return (
+		getApiOrigin() !== '' ||
+		untrack(() => authStore.status !== 'initializing' && authStore.mode === 'cloud_api')
+	);
 }
 
 function extractExamsFromJson(payload: unknown): JlptExam[] | null {

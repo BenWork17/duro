@@ -222,6 +222,10 @@ class AiSenseiDrawerController {
 			// Ignore IndexedDB lookup failure
 		}
 
+		if (seq !== this.#requestSeq || historyEpoch !== this.#historyEpoch || ctrl.signal.aborted) {
+			return;
+		}
+
 		try {
 			await streamAiExplain(
 				req,

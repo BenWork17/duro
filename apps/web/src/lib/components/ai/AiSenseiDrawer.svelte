@@ -539,6 +539,20 @@
 						aria-busy="true"
 						aria-label="Đang phân tích câu trả lời"
 					>
+						<div class="mb-1 flex items-center justify-between gap-2">
+							<span class="text-xs font-bold text-text-secondary">
+								Duro Sensei đang phân tích…
+							</span>
+							<button
+								type="button"
+								onclick={aiDrawer.stopStreaming}
+								aria-label="Dừng phản hồi AI"
+								class="inline-flex items-center gap-1 rounded-lg bg-bg-subtle px-2 py-0.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
+							>
+								<Square class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+								<span>Dừng</span>
+							</button>
+						</div>
 						<div class="h-4 w-2/3 animate-pulse rounded-lg bg-bg-subtle"></div>
 						<div class="h-4 w-full animate-pulse rounded-lg bg-bg-subtle"></div>
 						<div class="h-4 w-5/6 animate-pulse rounded-lg bg-bg-subtle"></div>
