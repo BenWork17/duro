@@ -13,6 +13,7 @@
 	type SafeInternalRoute =
 		| '/'
 		| '/admin'
+		| '/pricing'
 		| '/study'
 		| '/study/notebooks'
 		| '/settings'
@@ -28,6 +29,7 @@
 		const clean = stripBasePath(raw.split('?')[0] ?? '/', base);
 		switch (clean) {
 			case '/admin':
+			case '/pricing':
 			case '/study':
 			case '/study/notebooks':
 			case '/settings':
@@ -44,6 +46,7 @@
 	}
 
 	const safeReturnTo = $derived(normalizeReturnRoute(page.url.searchParams.get('returnTo')));
+	const showDemoQuickCard = $derived(page.url.searchParams.get('demo') === '1');
 
 	let email = $state('');
 	let password = $state('');
@@ -136,7 +139,7 @@
 	<!-- Main Login Card -->
 	<section class="space-y-5 rounded-2xl border border-border-default bg-bg-surface p-6 shadow-[var(--shadow-card)]">
 		<div class="flex items-start gap-3.5">
-			<DuroPenguinLogo size={48} class="shrink-0 shadow-xs rounded-2xl" />
+			<DuroPenguinLogo size={48} class="shrink-0 rounded-2xl shadow-xs" />
 			<div>
 				<h1 class="text-xl font-extrabold text-text-primary">Đăng nhập tài khoản Duro</h1>
 				<p class="mt-1 text-xs leading-relaxed text-text-secondary">
@@ -229,25 +232,14 @@
 			</button>
 		</form>
 
-		<div class="relative py-1">
-			<div class="absolute inset-0 flex items-center" aria-hidden="true">
-				<div class="w-full border-t border-border-default"></div>
-			</div>
-			<div class="relative flex justify-center">
-				<span class="bg-bg-surface px-3 text-[11px] font-bold text-text-muted uppercase">
-					Hoặc đăng nhập liên kết
-				</span>
-			</div>
-		</div>
-
-		<GoogleOAuthButton returnTo={safeReturnTo} />
+		<GoogleOAuthButton returnTo={safeReturnTo} dividerLabel="Hoặc đăng nhập liên kết" />
 
 		<p class="border-t border-border-default pt-4 text-center text-xs text-text-secondary">
 			Chưa có tài khoản học viên?
 			<a
-				href={resolve(
-					safeReturnTo === '/admin' ? '/auth/register?returnTo=%2Fadmin' : '/auth/register'
-				)}
+				href={safeReturnTo !== '/'
+					? resolve(`/auth/register?returnTo=${encodeURIComponent(safeReturnTo)}`)
+					: resolve('/auth/register')}
 				data-testid="login-to-register-link"
 				class="ml-1 font-extrabold text-brand-yellow-text hover:underline"
 			>
@@ -256,11 +248,13 @@
 		</p>
 	</section>
 
-	<!-- 1-Tap Demo Admin Card (Static SPA local_vault & Dev mode only) -->
-	<DemoAdminQuickCard
-		onSuccess={(dest) => {
-			const target: SafeInternalRoute = safeReturnTo === '/admin' ? '/admin' : dest;
-			void goto(resolve(target));
-		}}
-	/>
+	<!-- Demo Quick Card: hidden from public Login unless ?demo=1 query param is explicitly present -->
+	{#if showDemoQuickCard}
+		<DemoAdminQuickCard
+			onSuccess={(dest) => {
+				const target: SafeInternalRoute = safeReturnTo !== '/' ? safeReturnTo : dest;
+				void goto(resolve(target));
+			}}
+		/>
+	{/if}
 </div>

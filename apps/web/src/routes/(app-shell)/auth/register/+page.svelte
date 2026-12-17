@@ -1,5 +1,16 @@
 <script lang="ts">
-	import { ArrowRight, Eye, EyeOff, KeyRound, Mail, Target, User } from '@lucide/svelte';
+	import {
+		AlertTriangle,
+		ArrowRight,
+		CheckCircle2,
+		Eye,
+		EyeOff,
+		KeyRound,
+		Mail,
+		ShieldCheck,
+		Target,
+		User
+	} from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { base, resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -9,12 +20,14 @@
 	import DuroPenguinLogo from '$components/brand/DuroPenguinLogo.svelte';
 	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { JlptLevel } from '$types/contracts';
 
 	type SafeInternalRoute =
 		| '/'
 		| '/admin'
+		| '/pricing'
 		| '/study'
 		| '/study/notebooks'
 		| '/settings'
@@ -30,6 +43,7 @@
 		const clean = stripBasePath(raw.split('?')[0] ?? '/', base);
 		switch (clean) {
 			case '/admin':
+			case '/pricing':
 			case '/study':
 			case '/study/notebooks':
 			case '/settings':
@@ -46,6 +60,10 @@
 	}
 
 	const safeReturnTo = $derived(normalizeReturnRoute(page.url.searchParams.get('returnTo')));
+	const isRegistrationPaused = $derived(
+		authStore.publicConfig?.registrationEnabled === false ||
+			(entitlements.ready && entitlements.data.registrationEnabled === false)
+	);
 
 	const JLPT_OPTIONS: ReadonlyArray<{ level: JlptLevel; hintVi: string }> = [
 		{ level: 'N5', hintVi: 'Nhập môn' },
@@ -65,14 +83,14 @@
 
 	async function handleRegisterSubmit(e: SubmitEvent) {
 		e.preventDefault();
-		if (submitting) return;
+		if (submitting || isRegistrationPaused) return;
 		errorVi = null;
 
 		const cleanName = displayName.trim();
 		const cleanEmail = email.trim().toLowerCase();
 
-		if (!cleanName) {
-			errorVi = 'Vui lòng nhập họ và tên hiển thị của bạn.';
+		if (cleanName.length < 2) {
+			errorVi = 'Họ và tên hiển thị cần có tối thiểu 2 ký tự.';
 			return;
 		}
 		if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -110,6 +128,44 @@
 </svelte:head>
 
 <div class="mx-auto max-w-lg space-y-5 py-2">
+	<!-- Active Session Notice if user visits /auth/register while already signed in -->
+	{#if authStore.status === 'authenticated' && authStore.user}
+		<div
+			data-testid="register-active-session-banner"
+			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-yellow bg-bg-yellow-soft p-4 text-xs text-text-on-yellow"
+		>
+			<div class="flex items-center gap-2.5">
+				<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+				<div>
+					<p class="font-extrabold">
+						Bạn đang đăng nhập: {authStore.user.displayName} ({authStore.user.email})
+					</p>
+					<p class="mt-0.5 font-medium">
+						Tạo tài khoản mới bên dưới sẽ chuyển sang phiên mới và giữ nguyên cách ly dữ liệu tài khoản cũ.
+					</p>
+				</div>
+			</div>
+
+			<div class="flex items-center gap-2">
+				{#if authStore.isAdmin}
+					<a
+						href={resolve('/admin')}
+						class="inline-flex items-center gap-1 rounded-xl bg-brand-yellow px-3 py-1.5 font-extrabold text-text-on-yellow"
+					>
+						<ShieldCheck class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+						<span>Vào /admin</span>
+					</a>
+				{/if}
+				<a
+					href={resolve('/')}
+					class="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-3 py-1.5 font-bold text-text-primary"
+				>
+					<span>Bảng học tập</span>
+				</a>
+			</div>
+		</div>
+	{/if}
+
 	<section class="space-y-5 rounded-2xl border border-border-default bg-bg-surface p-6 shadow-[var(--shadow-card)]">
 		<div class="flex items-start gap-3.5">
 			<DuroPenguinLogo size={48} class="shrink-0 rounded-2xl shadow-xs" />
@@ -120,6 +176,18 @@
 				</p>
 			</div>
 		</div>
+
+		{#if isRegistrationPaused}
+			<div
+				role="alert"
+				class="flex items-start gap-2.5 rounded-2xl border border-warning-fg/30 bg-warning-bg p-4 text-xs font-semibold text-warning-fg"
+			>
+				<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+				<p>
+					Hệ thống hiện đang tạm đóng đăng ký tài khoản mới. Nếu bạn đã có tài khoản, vui lòng đăng nhập hoặc quay lại sau.
+				</p>
+			</div>
+		{/if}
 
 		<GuestMergeNoticeCard />
 
@@ -149,6 +217,7 @@
 						data-testid="register-name-input"
 						type="text"
 						required
+						minlength={2}
 						autocomplete="name"
 						bind:value={displayName}
 						placeholder="VD: Nguyễn Minh Anh"
@@ -245,35 +314,24 @@
 			<button
 				type="submit"
 				data-testid="register-submit-btn"
-				disabled={submitting}
+				disabled={submitting || isRegistrationPaused}
 				class="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-extrabold text-text-on-yellow shadow-2xs transition-colors hover:bg-brand-yellow-hover active:bg-brand-yellow-active disabled:cursor-not-allowed disabled:border disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
 			>
 				<span>
-					{submitting ? 'Đang tạo tài khoản & gộp tiến độ...' : 'Tạo tài khoản & Gộp tiến độ'}
+					{submitting ? 'Đang tạo tài khoản & đồng bộ...' : 'Tạo tài khoản & Lưu tiến độ'}
 				</span>
 				<ArrowRight class="h-4 w-4 shrink-0" aria-hidden="true" />
 			</button>
 		</form>
 
-		<div class="relative py-1">
-			<div class="absolute inset-0 flex items-center" aria-hidden="true">
-				<div class="w-full border-t border-border-default"></div>
-			</div>
-			<div class="relative flex justify-center">
-				<span class="bg-bg-surface px-3 text-[11px] font-bold text-text-muted uppercase">
-					Hoặc đăng ký nhanh
-				</span>
-			</div>
-		</div>
-
-		<GoogleOAuthButton returnTo={safeReturnTo} />
+		<GoogleOAuthButton returnTo={safeReturnTo} dividerLabel="Hoặc đăng ký nhanh" />
 
 		<p class="border-t border-border-default pt-4 text-center text-xs text-text-secondary">
 			Đã có tài khoản Duro?
 			<a
-				href={resolve(
-					safeReturnTo === '/admin' ? '/auth/login?returnTo=%2Fadmin' : '/auth/login'
-				)}
+				href={safeReturnTo !== '/'
+					? resolve(`/auth/login?returnTo=${encodeURIComponent(safeReturnTo)}`)
+					: resolve('/auth/login')}
 				data-testid="register-to-login-link"
 				class="ml-1 font-extrabold text-brand-yellow-text hover:underline"
 			>

@@ -31,12 +31,14 @@
 	} from '$db/fsrs-scheduler';
 	import { buildSmartMcqOptions } from '$db/phonetic-graph';
 	import { useStudyWorkspaceLive } from '$runes/dexie-live.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { MasteryVisualState } from '$types/contracts';
 	import {
 		ArrowLeft,
 		BookOpen,
 		CheckCircle2,
+		Crown,
 		EyeOff,
 		FileSpreadsheet,
 		Grid2x2,
@@ -55,12 +57,12 @@
 
 	const NOTEBOOK_GUIDE_STORAGE_KEY = 'duro:notebook-guide-dismissed:v1';
 
-	function readInitialGuideOpen(): boolean {
-		if (!browser) return true;
+	function wasGuideDismissed(): boolean {
+		if (!browser) return false;
 		try {
-			return window.localStorage.getItem(NOTEBOOK_GUIDE_STORAGE_KEY) !== '1';
+			return window.localStorage.getItem(NOTEBOOK_GUIDE_STORAGE_KEY) === '1';
 		} catch {
-			return true;
+			return false;
 		}
 	}
 
@@ -82,11 +84,41 @@
 		return snap.cards.filter((c) => c.folderIds.some((fid) => validIds.has(fid)));
 	});
 
-	let isGuideOpen = $state(readInitialGuideOpen());
+	let isGuideOpen = $state(false);
+	let guideHydrated = $state(false);
 	let activePracticeTab = $state<'list' | 'flashcard' | 'quiz' | 'matching'>('list');
 	let stateFilter = $state<'all' | MasteryVisualState>('all');
 	let showAddCardForm = $state(false);
 	let showByodModal = $state(false);
+	let confirmDeleteCardId = $state<string | null>(null);
+
+	$effect(() => {
+		if (guideHydrated || workspace.isLoading) return;
+		guideHydrated = true;
+		if (folderCards.length === 0 && snap.cards.length === 0 && !wasGuideDismissed()) {
+			isGuideOpen = true;
+		}
+	});
+
+	const cardLimitCheck = $derived(entitlements.checkLimit('srsCards', snap.cards.length));
+	const cardLimitReached = $derived(entitlements.showBillingUI && !cardLimitCheck.allowed);
+
+	function openAddCardPanel() {
+		if (cardLimitReached) {
+			entitlements.openUpgradeModal({
+				feature: 'unlimitedSrs',
+				titleVi: 'Lưu trữ thẻ SRS không giới hạn',
+				descVi: `Gói hiện tại giới hạn ${cardLimitCheck.limit} thẻ SRS. Nâng cấp Pro để lưu và ôn tập không giới hạn cùng thuật toán FSRS v5.`
+			});
+			return;
+		}
+		showAddCardForm = !showAddCardForm;
+	}
+
+	async function handleConfirmDeleteCard(cardId: string) {
+		confirmDeleteCardId = null;
+		await deleteSrsCard(cardId);
+	}
 
 	function dismissGuide() {
 		isGuideOpen = false;
@@ -270,6 +302,14 @@
 	async function handleQuickAddCard(e: SubmitEvent) {
 		e.preventDefault();
 		if (!addHeadword.trim() || !addMeaningVi.trim()) return;
+		if (cardLimitReached) {
+			entitlements.openUpgradeModal({
+				feature: 'unlimitedSrs',
+				titleVi: 'Lưu trữ thẻ SRS không giới hạn',
+				descVi: `Bạn đã đạt giới hạn ${cardLimitCheck.limit} thẻ SRS của gói hiện tại. Nâng cấp Pro để lưu và ôn tập không giới hạn.`
+			});
+			return;
+		}
 		await saveItemToSrs({
 			targetType: addType,
 			targetId:
@@ -310,7 +350,7 @@
 		folderName={currentFolder?.name ?? 'Sổ tay Học tập'}
 		open={isGuideOpen}
 		onDismiss={dismissGuide}
-		onOpenCreateAction={() => (showAddCardForm = true)}
+		onOpenCreateAction={openAddCardPanel}
 		onOpenByodModal={() => (showByodModal = true)}
 	/>
 
@@ -356,11 +396,16 @@
 				</button>
 				<button
 					type="button"
-					onclick={() => (showAddCardForm = !showAddCardForm)}
+					onclick={openAddCardPanel}
 					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 				>
-					<Plus class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-					Thêm mục mới
+					{#if cardLimitReached}
+						<Crown class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						<span>Thêm mục ({snap.cards.length}/{cardLimitCheck.limit} · PRO)</span>
+					{:else}
+						<Plus class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						<span>Thêm mục mới</span>
+					{/if}
 				</button>
 			</div>
 		</div>
@@ -635,13 +680,13 @@
 							Sổ tay này đang trống — Hãy thêm những thẻ đầu tiên!
 						</h3>
 						<p class="mx-auto mt-1 max-w-lg text-xs leading-relaxed text-text-secondary">
-							Bạn có thể tự thêm từ vựng/ngữ pháp thủ công, tải file CSV / Excel / Anki có sẵn lên,
+							Bạn có thể tự thêm từ vựng/ngữ pháp thủ công, nhập CSV/TSV xuất từ Excel hoặc Anki,
 							hoặc mở Từ điển tra từ rồi bấm <strong class="text-text-primary">Lưu vào Sổ tay</strong> chỉ với 1 chạm.
 						</p>
 						<div class="mt-4 flex flex-wrap items-center justify-center gap-2">
 							<button
 								type="button"
-								onclick={() => (showAddCardForm = true)}
+								onclick={openAddCardPanel}
 								class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
 							>
 								<Plus class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -653,7 +698,7 @@
 								class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-4 py-2 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 							>
 								<Upload class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-								<span>Tải file CSV / Anki</span>
+								<span>Nhập CSV/TSV xuất từ Excel hoặc Anki</span>
 							</button>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 							<a href="{resolve('/search')}?q=%E5%8B%89%E5%BC%B7"
@@ -726,7 +771,7 @@
 								</button>
 								{#if KANJI_CHAR_RE.test(card.headword)}
 									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-									<a href="/kanji-studio?kanji={encodeURIComponent(card.headword)}"
+									<a href="{resolve('/kanji-studio')}?kanji={encodeURIComponent(card.headword)}"
 										class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-secondary hover:bg-bg-yellow-tint hover:text-text-primary"
 										title="Đưa vào Vở Tập Chép Kanji"
 									>
@@ -742,14 +787,35 @@
 								>
 									<EyeOff class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 								</button>
-								<button
-									type="button"
-									onclick={() => deleteSrsCard(card.id)}
-									class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-muted hover:bg-error-bg hover:text-error-fg"
-									title="Xóa thẻ khỏi Sổ tay"
-								>
-									<Trash2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-								</button>
+								{#if confirmDeleteCardId === card.id}
+									<div class="flex items-center gap-1 rounded-xl border border-error-fg/40 bg-error-bg px-2 py-1 text-[11px] font-bold">
+										<span class="text-error-fg">Xóa?</span>
+										<button
+											type="button"
+											onclick={() => handleConfirmDeleteCard(card.id)}
+											class="rounded-md bg-error-fg px-2 py-0.5 text-white hover:opacity-90"
+										>
+											Xóa
+										</button>
+										<button
+											type="button"
+											onclick={() => (confirmDeleteCardId = null)}
+											class="rounded-md bg-bg-surface px-2 py-0.5 text-text-primary hover:bg-bg-subtle"
+										>
+											Hủy
+										</button>
+									</div>
+								{:else}
+									<button
+										type="button"
+										onclick={() => (confirmDeleteCardId = card.id)}
+										class="rounded-xl border border-border-default bg-bg-surface p-2 text-text-muted hover:bg-error-bg hover:text-error-fg"
+										title="Xóa thẻ khỏi Sổ tay"
+										aria-label="Xóa thẻ {card.headword}"
+									>
+										<Trash2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+									</button>
+								{/if}
 							</div>
 						</article>
 					{/each}

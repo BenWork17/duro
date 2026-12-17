@@ -16,6 +16,7 @@
 		EyeOff,
 		Languages,
 		Lightbulb,
+		Lock,
 		MessageSquare,
 		Mic,
 		MicOff,
@@ -30,6 +31,7 @@
 		X,
 		Zap
 	} from '@lucide/svelte';
+	import { searchDictionary } from '$api/client';
 	import {
 		deleteAiConversationThread,
 		duroDb,
@@ -54,6 +56,7 @@
 	import { stripRubyToPlain } from '$japanese/ruby-parser';
 	import { cancelJapaneseSpeech, speakJapaneseText } from '$japanese/tts';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type {
 		AIBackendMode,
@@ -121,20 +124,28 @@
 	let backendMode = $state<AIBackendMode>('local_demo');
 	let lastCacheHit = $state(false);
 	let ttsRate = $state<0.75 | 1.0>(1.0);
-	let autoSpeakAi = $state(false);
+	let autoSpeakAi = $state(true);
+
+	// Chat scroll containers for smooth auto-scroll on Tab 1 & Tab 3
+	let roleplayChatEl = $state<HTMLDivElement | null>(null);
+	let srsChatEl = $state<HTMLDivElement | null>(null);
 
 	// Push-to-talk STT state separated per tab (`M-P3-13`)
 	let listeningTarget = $state<SttTargetTab | null>(null);
 	let sttNoticeVi = $state<string | null>(null);
 	let activeRecognizer: BrowserSpeechRecognition | null = null;
 
-	// Stream controllers & monotonic sequence guards (`M-P1-27`)
+	// Stream controllers, lookup abort & timers with full unmount cleanup
 	let roleplayAbort: AbortController | null = null;
 	let registerAbort: AbortController | null = null;
 	let srsAbort: AbortController | null = null;
+	let inlineLookupAbort: AbortController | null = null;
+	let savedWordToastTimer: ReturnType<typeof setTimeout> | null = null;
+	let sttNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 	let roleplaySeq = 0;
 	let registerSeq = 0;
 	let srsSeq = 0;
+	let inlineLookupSeq = 0;
 
 	const resolvedCardsQuery = $derived(
 		(requestedCardsCsv ?? page.url?.searchParams?.get('cards') ?? '').trim()
@@ -152,8 +163,9 @@
 			})
 			.filter(Boolean);
 	});
+	let ignoreUrlCardFilter = $state(false);
 	const srsContextKey = $derived(
-		requestedCardTokens.length > 0
+		!ignoreUrlCardFilter && requestedCardTokens.length > 0
 			? `srs:cards:${requestedCardTokens.join(',')}`
 			: 'srs:active_recall'
 	);
@@ -178,15 +190,27 @@
 		roleplaySeq += 1;
 		registerSeq += 1;
 		srsSeq += 1;
+		inlineLookupSeq += 1;
 		roleplayAbort?.abort();
 		roleplayAbort = null;
 		registerAbort?.abort();
 		registerAbort = null;
 		srsAbort?.abort();
 		srsAbort = null;
+		inlineLookupAbort?.abort();
+		inlineLookupAbort = null;
+		if (savedWordToastTimer !== null) {
+			clearTimeout(savedWordToastTimer);
+			savedWordToastTimer = null;
+		}
+		if (sttNoticeTimer !== null) {
+			clearTimeout(sttNoticeTimer);
+			sttNoticeTimer = null;
+		}
 		roleplayStreaming = false;
 		registerStreaming = false;
 		srsStreaming = false;
+		inlineLookupLoading = false;
 		stopActiveSpeechRecognition();
 		cancelJapaneseSpeech();
 	}
@@ -198,7 +222,7 @@
 		activeTab = nextTab;
 	}
 
-	// Cleanup toàn diện TTS, Micro SpeechRecognition & 3 AbortController khi rời trang
+	// Cleanup toàn diện TTS, Micro SpeechRecognition, Timers & AbortControllers khi rời trang
 	beforeNavigate(() => {
 		cleanupAllStudioStreamsAndAudio();
 	});
@@ -226,7 +250,7 @@
 			resolved = initialTab;
 		}
 		if (resolved && untrack(() => activeTab) !== resolved) {
-			switchStudioTab(resolved);
+			untrack(() => switchStudioTab(resolved!));
 		}
 	});
 
@@ -296,8 +320,17 @@
 		KAIWA_SCENARIOS[0].initialSuggestions
 	);
 	let inlineLookupEntry = $state<QuickGlossaryEntry | null>(null);
+	let inlineLookupLoading = $state(false);
 	let savedWordToast = $state<string | null>(null);
 	let hydratedScenarioId = '';
+
+	const shouldGateScenarios = $derived(
+		entitlements.showBillingUI && !entitlements.can('aiAllScenarios')
+	);
+
+	function isScenarioLocked(sc: KaiwaScenario): boolean {
+		return shouldGateScenarios && !sc.isFreeSample;
+	}
 
 	const filteredScenarios = $derived.by<KaiwaScenario[]>(() => {
 		if (levelFilter === 'ALL') return KAIWA_SCENARIOS;
@@ -309,6 +342,20 @@
 	);
 
 	const completedMissionsCount = $derived(completedMissionSet.length);
+
+	function setLevelFilter(lvl: 'ALL' | JlptLevel) {
+		levelFilter = lvl;
+		const matching =
+			lvl === 'ALL' ? KAIWA_SCENARIOS : KAIWA_SCENARIOS.filter((s) => s.jlptLevel === lvl);
+		if (matching.length === 0) return;
+		const currentStillVisible = matching.some((s) => s.id === selectedScenarioId);
+		if (!currentStillVisible) {
+			const preferred = matching.find((s) => !isScenarioLocked(s)) ?? matching[0];
+			if (preferred && !isScenarioLocked(preferred)) {
+				selectScenario(preferred.id);
+			}
+		}
+	}
 
 	function buildDefaultRoleplayOpening(scenario: KaiwaScenario): StudioChatBubble[] {
 		return [
@@ -381,6 +428,7 @@
 		completedMissionSet = [];
 		currentSuggestions = scenario.initialSuggestions;
 		inlineLookupEntry = null;
+		inlineLookupLoading = false;
 		roleplayMessages = buildDefaultRoleplayOpening(scenario);
 		hydratedScenarioId = scenario.id;
 
@@ -417,17 +465,41 @@
 		const sc = activeScenario;
 		if (!browser) return;
 		if (hydratedScenarioId !== sc.id) {
-			void hydrateRoleplayScenario(sc, false);
+			untrack(() => {
+				void hydrateRoleplayScenario(sc, false);
+			});
 		}
 	});
 
+	// Auto-scroll mượt Tab 1 (Kaiwa) khi có tin nhắn mới hoặc đang stream
+	$effect(() => {
+		const count = roleplayMessages.length;
+		const lastLen = roleplayMessages[count - 1]?.contentRuby.length ?? 0;
+		const streaming = roleplayStreaming;
+		void count;
+		void lastLen;
+		if (!browser || !roleplayChatEl || activeTab !== 'roleplay') return;
+		const el = roleplayChatEl;
+		const rafId = requestAnimationFrame(() => {
+			el.scrollTo({ top: el.scrollHeight, behavior: streaming ? 'auto' : 'smooth' });
+		});
+		return () => cancelAnimationFrame(rafId);
+	});
+
 	function selectScenario(id: string) {
+		const sc = KAIWA_SCENARIOS.find((s) => s.id === id);
+		if (!sc) return;
+		if (isScenarioLocked(sc)) {
+			entitlements.openUpgradeModal({
+				feature: 'aiAllScenarios',
+				titleVi: 'Mở khóa toàn bộ kịch bản Kaiwa N5–N1',
+				descVi: `Kịch bản "${sc.titleVi}" (${sc.jlptLevel}) thuộc kho tình huống mở rộng Duro Pro. Nâng cấp để nhập vai không giới hạn mọi tình huống thực tế.`
+			});
+			return;
+		}
 		if (id === selectedScenarioId) return;
 		selectedScenarioId = id;
-		const sc = KAIWA_SCENARIOS.find((s) => s.id === id);
-		if (sc) {
-			void hydrateRoleplayScenario(sc, false);
-		}
+		void hydrateRoleplayScenario(sc, false);
 	}
 
 	function toggleBubbleFurigana(msgId: string) {
@@ -442,9 +514,106 @@
 		);
 	}
 
+	function showSavedWordToast(msg: string) {
+		if (savedWordToastTimer !== null) {
+			clearTimeout(savedWordToastTimer);
+			savedWordToastTimer = null;
+		}
+		savedWordToast = msg;
+		savedWordToastTimer = setTimeout(() => {
+			savedWordToastTimer = null;
+			savedWordToast = null;
+		}, 2600);
+	}
+
+	function showSttNotice(msg: string) {
+		if (sttNoticeTimer !== null) {
+			clearTimeout(sttNoticeTimer);
+			sttNoticeTimer = null;
+		}
+		sttNoticeVi = msg;
+		sttNoticeTimer = setTimeout(() => {
+			sttNoticeTimer = null;
+			sttNoticeVi = null;
+		}, 3500);
+	}
+
+	function toJlptLevel(raw: string | undefined, fallback: JlptLevel): JlptLevel {
+		if (raw === 'N5' || raw === 'N4' || raw === 'N3' || raw === 'N2' || raw === 'N1') {
+			return raw;
+		}
+		return fallback;
+	}
+
+	async function lookupInlineWordInDictionary(
+		word: string,
+		signal: AbortSignal
+	): Promise<QuickGlossaryEntry | null> {
+		try {
+			const vocabRes = await searchDictionary({
+				q: word,
+				tab: 'vocab',
+				dir: 'auto',
+				limit: 5,
+				signal
+			});
+			const vList = vocabRes.vocabItems ?? [];
+			const exact =
+				vList.find((v) => v.kanjiHeadword === word || v.kanaReading === word) ??
+				vList.find((v) => v.kanjiHeadword.includes(word)) ??
+				vList[0];
+			if (exact) {
+				const gloss = exact.sensesVi
+					?.flatMap((s) => s.glossesVi ?? [])
+					.filter(Boolean)
+					.slice(0, 3)
+					.join('; ');
+				if (gloss) {
+					return {
+						word: exact.kanjiHeadword || word,
+						reading: exact.kanaReading || word,
+						sinoVi: exact.sinoVietnamese,
+						jlpt: toJlptLevel(exact.jlptLevel, activeScenario.jlptLevel),
+						meaningVi: gloss
+					};
+				}
+			}
+
+			if ([...word].length === 1) {
+				const kanjiRes = await searchDictionary({
+					q: word,
+					tab: 'kanji',
+					dir: 'auto',
+					limit: 3,
+					signal
+				});
+				const kList = kanjiRes.kanjiItems ?? [];
+				const exactK = kList.find((k) => k.char === word) ?? kList[0];
+				if (exactK && exactK.meaningVi) {
+					return {
+						word: exactK.char,
+						reading: exactK.kunyomi?.[0] || exactK.onyomi?.[0] || word,
+						sinoVi: exactK.sinoVietnamese,
+						jlpt: toJlptLevel(exactK.jlptLevel, activeScenario.jlptLevel),
+						meaningVi: exactK.meaningVi
+					};
+				}
+			}
+		} catch {
+			// Ignore abort or offline error
+		}
+		return null;
+	}
+
 	function handleInlineWordSelect(word: string) {
 		const clean = word.trim();
 		if (!clean) return;
+
+		inlineLookupAbort?.abort();
+		inlineLookupAbort = null;
+		const seq = ++inlineLookupSeq;
+		inlineLookupLoading = false;
+
 		const fromScenario = activeScenario.keyVocab.find(
 			(v) => v.word === clean || v.word.includes(clean) || clean.includes(v.word)
 		);
@@ -463,12 +632,24 @@
 			inlineLookupEntry = fromGlossary;
 			return;
 		}
+
+		inlineLookupLoading = true;
 		inlineLookupEntry = {
 			word: clean,
 			reading: clean,
 			jlpt: activeScenario.jlptLevel,
-			meaningVi: 'Bấm "Hỏi sâu AI Sensei" hoặc "Lưu Sổ tay" để ghi nhớ từ này trong ngữ cảnh.'
+			meaningVi: ''
 		};
+
+		const ctrl = new AbortController();
+		inlineLookupAbort = ctrl;
+		void lookupInlineWordInDictionary(clean, ctrl.signal).then((resolved) => {
+			if (seq !== inlineLookupSeq || ctrl.signal.aborted) return;
+			inlineLookupLoading = false;
+			if (resolved) {
+				inlineLookupEntry = resolved;
+			}
+		});
 	}
 
 	async function saveWordToNotebook(item: {
@@ -478,35 +659,49 @@
 		jlpt?: string;
 		meaningVi: string;
 	}) {
+		let resolvedItem = item;
+		if (!resolvedItem.meaningVi.trim()) {
+			const ctrl = new AbortController();
+			const dictHit = await lookupInlineWordInDictionary(resolvedItem.word, ctrl.signal);
+			if (dictHit) {
+				resolvedItem = dictHit;
+				if (inlineLookupEntry?.word === item.word) {
+					inlineLookupEntry = dictHit;
+				}
+			}
+		}
+
+		if (!resolvedItem.meaningVi.trim()) {
+			showSavedWordToast(
+				`Chưa có nghĩa từ điển cho 「${resolvedItem.word}」 — bấm "Hỏi sâu AI Sensei" để xem giải thích trước.`
+			);
+			return;
+		}
+
 		if (hasIndexedDb()) {
 			try {
 				await saveItemToSrs({
 					targetType: 'vocab',
-					targetId: `vocab:${item.word}`,
-					headword: item.word,
-					reading: item.reading,
-					meaningVi: item.meaningVi,
-					sinoVi: item.sinoVi,
-					jlptLevel: item.jlpt ?? activeScenario.jlptLevel
+					targetId: `vocab:${resolvedItem.word}`,
+					headword: resolvedItem.word,
+					reading: resolvedItem.reading,
+					meaningVi: resolvedItem.meaningVi,
+					sinoVi: resolvedItem.sinoVi,
+					jlptLevel: resolvedItem.jlpt ?? activeScenario.jlptLevel
 				});
 			} catch {
 				// Fallback local toast even if IndexedDB is locked
 			}
 		}
-		savedWordToast = `Đã lưu 「${item.word}」 vào Sổ tay FSRS!`;
-		setTimeout(() => {
-			savedWordToast = null;
-		}, 2400);
+		showSavedWordToast(`Đã lưu 「${resolvedItem.word}」 vào Sổ tay FSRS!`);
 	}
 
 	function togglePushToTalk(target: SttTargetTab) {
 		const Ctor = getSpeechRecognitionCtor();
 		if (!Ctor) {
-			sttNoticeVi =
-				'Trình duyệt hiện tại chưa bật Web Speech Recognition (ja-JP). Bạn có thể dùng gợi ý hoặc gõ trực tiếp.';
-			setTimeout(() => {
-				sttNoticeVi = null;
-			}, 3500);
+			showSttNotice(
+				'Trình duyệt hiện tại chưa bật Web Speech Recognition (ja-JP). Bạn có thể dùng gợi ý hoặc gõ trực tiếp.'
+			);
 			return;
 		}
 
@@ -803,13 +998,6 @@
 		}
 	}
 
-	// Automatically run initial sample check the first time Tab 2 is opened
-	$effect(() => {
-		if (activeTab === 'register' && !registerAnalyzedSource && !registerStreaming) {
-			void runRegisterAnalysis(registerInput);
-		}
-	});
-
 	// =========================================================================
 	// TAB 3: MEMORY-LINKED SRS ACTIVE RECALL CHAT (duroDb.srsCards Integration)
 	// =========================================================================
@@ -823,6 +1011,7 @@
 	let srsStreaming = $state(false);
 	let srsSuggestions = $state.raw<AISuggestedReply[]>([]);
 	let hydratedSrsContextKey = '';
+	let srsBatchRotationIndex = 0;
 
 	const srsMatchedCount = $derived(srsTargets.filter((t) => t.matched).length);
 
@@ -865,25 +1054,59 @@
 		}
 	}
 
-	async function hydrateSrsTargetsFromDexie(forceFresh = false) {
+	async function hydrateSrsTargetsFromDexie(options: {
+		forceFresh?: boolean;
+		drawNewBatch?: boolean;
+	} = {}) {
+		const { forceFresh = false, drawNewBatch = false } = options;
 		const seq = ++srsSeq;
 		srsAbort?.abort();
 		srsAbort = null;
 		srsStreaming = false;
-		if (forceFresh) {
+		if (forceFresh || drawNewBatch) {
 			cancelJapaneseSpeech();
 		}
 
-		const targetTokens = requestedCardTokens;
-		const contextKey = srsContextKey;
+		const previousIds = new Set(srsTargets.map((t) => t.cardId));
+		const previousHeadwords = new Set(srsTargets.map((t) => t.headword));
+
+		if (drawNewBatch) {
+			ignoreUrlCardFilter = true;
+		}
+
+		const targetTokens = ignoreUrlCardFilter ? [] : requestedCardTokens;
+		const contextKey = ignoreUrlCardFilter ? 'srs:active_recall' : srsContextKey;
 		hydratedSrsContextKey = contextKey;
 
-		if (forceFresh && hasIndexedDb()) {
+		if ((forceFresh || drawNewBatch) && hasIndexedDb()) {
 			try {
 				await deleteAiConversationThread(contextKey);
 			} catch {
 				// Ignore delete error
 			}
+		}
+
+		// "Làm lại": giữ nguyên bộ 4 từ hiện tại, chỉ xóa luồng chat & reset trạng thái Đã đạt
+		if (forceFresh && !drawNewBatch && srsTargets.length > 0) {
+			const resetCards = srsTargets.map((c) => ({
+				...c,
+				matched: false,
+				usedHiraganaOnly: false
+			}));
+			srsTargets = resetCards;
+			const opening = buildSocraticOpening(resetCards);
+			srsMessages = [
+				{
+					id: `srs-open-${Date.now()}`,
+					role: 'assistant',
+					contentRuby: opening.ruby,
+					translationVi: opening.vi,
+					showFurigana: true,
+					translationRevealed: false
+				}
+			];
+			srsSuggestions = [];
+			return;
 		}
 
 		let loadedCards: SrsRecallTargetCard[] = [];
@@ -975,7 +1198,39 @@
 						return (a.stability ?? 0) - (b.stability ?? 0);
 					});
 
-					loadedCards = active.slice(0, 4).map(toRecallCard);
+					if (drawNewBatch && active.length > 0) {
+						const unseen = active.filter(
+							(c) => !previousIds.has(c.id) && !previousHeadwords.has(c.headword)
+						);
+						if (unseen.length >= 4) {
+							srsBatchRotationIndex = (srsBatchRotationIndex + 4) % unseen.length;
+							const rotated = [
+								...unseen.slice(srsBatchRotationIndex),
+								...unseen.slice(0, srsBatchRotationIndex)
+							];
+							loadedCards = rotated.slice(0, 4).map(toRecallCard);
+						} else if (unseen.length > 0) {
+							const picked = [...unseen];
+							for (const c of active) {
+								if (picked.length >= 4) break;
+								if (!picked.some((existing) => existing.id === c.id)) {
+									picked.push(c);
+								}
+							}
+							loadedCards = picked.slice(0, 4).map(toRecallCard);
+						} else if (active.length > 1) {
+							srsBatchRotationIndex = (srsBatchRotationIndex + 1) % active.length;
+							const rotated = [
+								...active.slice(srsBatchRotationIndex),
+								...active.slice(0, srsBatchRotationIndex)
+							];
+							loadedCards = rotated.slice(0, 4).map(toRecallCard);
+						} else {
+							loadedCards = active.slice(0, 4).map(toRecallCard);
+						}
+					} else {
+						loadedCards = active.slice(0, 4).map(toRecallCard);
+					}
 				}
 			} catch {
 				loadedCards = [];
@@ -989,11 +1244,20 @@
 			resolvedTargets = loadedCards;
 			srsSourceLabel = 'dexie';
 		} else {
-			resolvedTargets = FALLBACK_SRS_TARGETS.map((c) => ({ ...c, matched: false }));
+			if (drawNewBatch && FALLBACK_SRS_TARGETS.length > 1) {
+				srsBatchRotationIndex = (srsBatchRotationIndex + 1) % FALLBACK_SRS_TARGETS.length;
+				const rotated = [
+					...FALLBACK_SRS_TARGETS.slice(srsBatchRotationIndex),
+					...FALLBACK_SRS_TARGETS.slice(0, srsBatchRotationIndex)
+				];
+				resolvedTargets = rotated.slice(0, 4).map((c) => ({ ...c, matched: false }));
+			} else {
+				resolvedTargets = FALLBACK_SRS_TARGETS.map((c) => ({ ...c, matched: false }));
+			}
 			srsSourceLabel = 'fallback';
 		}
 
-		if (!forceFresh && hasIndexedDb()) {
+		if (!forceFresh && !drawNewBatch && hasIndexedDb()) {
 			try {
 				const savedThread = await getAiConversationThread(contextKey);
 				if (seq === srsSeq && savedThread && savedThread.messages.length > 0) {
@@ -1029,7 +1293,11 @@
 	}
 
 	function resetSrsRecallSession() {
-		void hydrateSrsTargetsFromDexie(true);
+		void hydrateSrsTargetsFromDexie({ forceFresh: true, drawNewBatch: false });
+	}
+
+	function drawFreshSrsBatch() {
+		void hydrateSrsTargetsFromDexie({ forceFresh: true, drawNewBatch: true });
 	}
 
 	// Hydrate SRS cards and persisted thread on mount or whenever `?cards=...` query changes
@@ -1037,8 +1305,25 @@
 		const targetKey = srsContextKey;
 		if (!browser) return;
 		if (hydratedSrsContextKey !== targetKey || untrack(() => srsMessages.length === 0)) {
-			void hydrateSrsTargetsFromDexie(false);
+			untrack(() => {
+				void hydrateSrsTargetsFromDexie({ forceFresh: false, drawNewBatch: false });
+			});
 		}
+	});
+
+	// Auto-scroll mượt Tab 3 (SRS Active Recall) khi có tin nhắn mới hoặc đang stream
+	$effect(() => {
+		const count = srsMessages.length;
+		const lastLen = srsMessages[count - 1]?.contentRuby.length ?? 0;
+		const streaming = srsStreaming;
+		void count;
+		void lastLen;
+		if (!browser || !srsChatEl || activeTab !== 'srs_recall') return;
+		const el = srsChatEl;
+		const rafId = requestAnimationFrame(() => {
+			el.scrollTo({ top: el.scrollHeight, behavior: streaming ? 'auto' : 'smooth' });
+		});
+		return () => cancelAnimationFrame(rafId);
 	});
 
 	function extractKanjiChars(str: string): string {
@@ -1395,7 +1680,7 @@
 						{#each ['ALL', 'N5', 'N4', 'N3', 'N2', 'N1'] as const as lvl (lvl)}
 							<button
 								type="button"
-								onclick={() => (levelFilter = lvl)}
+								onclick={() => setLevelFilter(lvl)}
 								class="rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors {levelFilter ===
 								lvl
 									? 'border-brand-yellow bg-brand-yellow text-text-on-yellow'
@@ -1410,6 +1695,7 @@
 					<div class="max-h-[360px] space-y-2 overflow-y-auto pr-1">
 						{#each filteredScenarios as sc (sc.id)}
 							{@const isSelected = sc.id === activeScenario.id}
+							{@const isLocked = isScenarioLocked(sc)}
 							<button
 								type="button"
 								onclick={() => selectScenario(sc.id)}
@@ -1418,11 +1704,21 @@
 									: 'border-border-default bg-bg-canvas text-text-primary hover:border-brand-yellow/60 hover:bg-bg-subtle'}"
 							>
 								<div class="mb-1 flex items-center justify-between gap-2">
-									<span
-										class="inline-flex items-center rounded-md bg-brand-yellow px-2 py-0.5 text-[11px] font-bold text-text-on-yellow"
-									>
-										{sc.jlptLevel}
-									</span>
+									<div class="flex items-center gap-1.5">
+										<span
+											class="inline-flex items-center rounded-md bg-brand-yellow px-2 py-0.5 text-[11px] font-bold text-text-on-yellow"
+										>
+											{sc.jlptLevel}
+										</span>
+										{#if isLocked}
+											<span
+												class="inline-flex items-center gap-0.5 rounded-full border border-brand-yellow bg-brand-yellow px-1.5 py-0.5 text-[10px] font-extrabold text-text-on-yellow"
+											>
+												<Lock class="h-2.5 w-2.5 text-text-on-yellow" strokeWidth={2.2} aria-hidden="true" />
+												<span>PRO</span>
+											</span>
+										{/if}
+									</div>
 									<span class="truncate text-[11px] font-medium text-text-secondary">
 										{sc.categoryVi}
 									</span>
@@ -1568,7 +1864,10 @@
 				</div>
 
 				<!-- MESSAGE STREAM -->
-				<div class="max-h-[470px] min-h-[320px] flex-1 space-y-4 overflow-y-auto bg-bg-canvas p-4">
+				<div
+					bind:this={roleplayChatEl}
+					class="max-h-[470px] min-h-[320px] flex-1 space-y-4 overflow-y-auto bg-bg-canvas p-4"
+				>
 					{#each roleplayMessages as msg (msg.id)}
 						{#if msg.role === 'assistant'}
 							<div class="flex flex-col items-start">
@@ -1704,7 +2003,15 @@
 											</span>
 										{/if}
 									</div>
-									<p class="mt-1 text-xs text-text-secondary">{inlineLookupEntry.meaningVi}</p>
+									{#if inlineLookupLoading}
+										<p class="mt-1 text-xs font-medium text-text-muted">Đang tra nghĩa từ điển...</p>
+									{:else if inlineLookupEntry.meaningVi}
+										<p class="mt-1 text-xs text-text-secondary">{inlineLookupEntry.meaningVi}</p>
+									{:else}
+										<p class="mt-1 text-xs text-text-secondary">
+											Chưa có nghĩa sẵn trong từ điển cục bộ — bấm <strong>Hỏi sâu AI Sensei</strong> để xem phân tích sắc thái & cách dùng.
+										</p>
+									{/if}
 								</div>
 								<button
 									type="button"
@@ -1726,10 +2033,11 @@
 								</button>
 								<button
 									type="button"
+									disabled={inlineLookupLoading}
 									onclick={() => {
 										if (inlineLookupEntry) void saveWordToNotebook(inlineLookupEntry);
 									}}
-									class="inline-flex items-center gap-1 rounded-lg bg-brand-yellow px-2.5 py-1 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
+									class="inline-flex items-center gap-1 rounded-lg bg-brand-yellow px-2.5 py-1 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-50"
 								>
 									<BookmarkPlus class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 									<span>Lưu Sổ tay</span>
@@ -2030,6 +2338,31 @@
 							{/each}
 						</div>
 					{/if}
+				{:else}
+					<div
+						class="flex flex-col items-center justify-center rounded-3xl border border-border-default bg-bg-surface p-8 text-center shadow-card space-y-3"
+					>
+						<span
+							class="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow"
+						>
+							<Scale class="h-6 w-6 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+						</span>
+						<h3 class="text-base font-bold text-text-primary">
+							Sẵn sàng chấm văn phong 3 thanh ghi
+						</h3>
+						<p class="max-w-md text-xs leading-relaxed text-text-secondary sm:text-sm">
+							Nhập câu tiếng Nhật ở khung bên trái (hoặc chọn 1 mẫu lỗi phổ biến), rồi bấm <strong>Chấm & Chuẩn hóa 3 Thanh ghi</strong> để xem sửa lỗi ngữ pháp, điểm tự nhiên bản xứ và phiên bản Tameguchi / Teineigo / Business Keigo.
+						</p>
+						<button
+							type="button"
+							disabled={!registerInput.trim() || registerStreaming}
+							onclick={() => void runRegisterAnalysis()}
+							class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-50 sm:text-sm"
+						>
+							<Sparkles class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+							<span>Chấm thử câu mẫu hiện tại</span>
+						</button>
+					</div>
 				{/if}
 			</section>
 		</div>
@@ -2053,7 +2386,7 @@
 								Đã vận dụng: {srsMatchedCount}/{srsTargets.length}
 							</span>
 							<span class="rounded-md border border-border-default bg-bg-surface px-2 py-0.5 text-[11px] font-medium text-text-secondary">
-								{srsSourceLabel === 'dexie' ? 'Đồng bộ từ Sổ tay duroDb.srsCards' : 'Bộ từ mẫu N4–N2'}
+								{srsSourceLabel === 'dexie' ? 'Đồng bộ từ Sổ tay FSRS' : 'Bộ từ mẫu N4–N2'}
 							</span>
 						</div>
 						<p class="mt-0.5 text-xs text-text-secondary">
@@ -2082,6 +2415,7 @@
 						<button
 							type="button"
 							onclick={resetSrsRecallSession}
+							title="Làm lại phiên hội thoại với cùng 4 từ hiện tại"
 							class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 						>
 							<RotateCcw class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -2090,7 +2424,8 @@
 
 						<button
 							type="button"
-							onclick={resetSrsRecallSession}
+							onclick={drawFreshSrsBatch}
+							title="Rút 4 thẻ SRS khác để luyện tập mới"
 							class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
 						>
 							<RefreshCw class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -2171,7 +2506,10 @@
 			</div>
 
 			<!-- SOCRATIC ACTIVE RECALL CONVERSATION -->
-			<div class="max-h-[430px] min-h-[280px] space-y-4 overflow-y-auto bg-bg-canvas p-4 sm:p-5">
+			<div
+				bind:this={srsChatEl}
+				class="max-h-[430px] min-h-[280px] space-y-4 overflow-y-auto bg-bg-canvas p-4 sm:p-5"
+			>
 				{#each srsMessages as msg (msg.id)}
 					{#if msg.role === 'assistant'}
 						<div class="flex flex-col items-start">

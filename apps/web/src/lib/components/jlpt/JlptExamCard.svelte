@@ -10,20 +10,29 @@
 		ShieldCheck,
 		Headphones,
 		Columns2,
-		FileText
+		FileText,
+		Lock,
+		Zap
 	} from '@lucide/svelte';
 	import type { JlptExam } from '$types/contracts';
-	import { flattenExamQuestions, getJlptBadgeStyle } from './jlpt-data';
+	import {
+		flattenExamQuestions,
+		getJlptBadgeStyle,
+		getJlptExamFormatInfo
+	} from './jlpt-data';
 	import type { ExamAttemptSummary } from './jlpt-attempt.svelte';
 
 	interface Props {
 		exam: JlptExam;
 		summary?: ExamAttemptSummary;
+		lockedPro?: boolean;
+		onLockedClick?: (exam: JlptExam) => void;
 	}
 
-	let { exam, summary }: Props = $props();
+	let { exam, summary, lockedPro = false, onLockedClick }: Props = $props();
 
 	const totalQuestions = $derived(flattenExamQuestions(exam).length);
+	const formatInfo = $derived(getJlptExamFormatInfo(exam));
 	const status = $derived(summary?.listingStatus ?? 'unstarted');
 	const inProg = $derived(summary?.inProgressAttempt ?? null);
 	const answeredInProg = $derived(
@@ -41,9 +50,9 @@
 	class="flex flex-col justify-between rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)] transition-all hover:border-brand-yellow hover:shadow-[var(--shadow-card-hover)]"
 >
 	<div class="space-y-3.5">
-		<!-- Top Row: Exam Type, Level & Attempt Status -->
+		<!-- Top Row: Exam Type, Level, Format Tier & Attempt Status -->
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="flex flex-wrap items-center gap-1.5">
 				<span
 					class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold border {exam.examType ===
 					'JFT_BASIC'
@@ -53,9 +62,26 @@
 					{exam.examType === 'JFT_BASIC' ? 'JFT-Basic A2' : `JLPT ${exam.level}`}
 				</span>
 
-				<span class="rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-medium text-text-secondary border border-border-default">
-					{exam.sections.length} phần thi CBT
+				<span
+					class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border {formatInfo.tier ===
+					'quick'
+						? 'bg-bg-subtle text-text-secondary border-border-default'
+						: 'bg-bg-yellow-tint text-text-on-yellow border-brand-yellow/60'}"
+				>
+					{#if formatInfo.tier === 'quick'}
+						<Zap class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					{/if}
+					<span>{formatInfo.badgeLabelVi}</span>
 				</span>
+
+				{#if lockedPro}
+					<span
+						class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-brand-yellow px-2 py-0.5 text-[10px] font-extrabold text-text-on-yellow"
+					>
+						<Lock class="h-2.5 w-2.5 text-text-on-yellow" strokeWidth={2.2} aria-hidden="true" />
+						<span>PRO</span>
+					</span>
+				{/if}
 			</div>
 
 			<!-- Trạng thái: Chưa làm / Đang làm dở / Đã nộp — Đạt / Chưa đạt -->
@@ -150,7 +176,17 @@
 
 	<!-- Footer Action Buttons -->
 	<div class="mt-4 pt-3.5 border-t border-border-default flex flex-wrap items-center justify-between gap-2">
-		{#if status === 'in_progress' && inProg}
+		{#if lockedPro}
+			<span class="text-xs text-text-secondary">Thuộc kho đề mở rộng Duro Pro</span>
+			<button
+				type="button"
+				onclick={() => onLockedClick?.(exam)}
+				class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow transition-colors"
+			>
+				<Lock class="h-3.5 w-3.5 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+				<span>Mở khóa đề Pro</span>
+			</button>
+		{:else if status === 'in_progress' && inProg}
 			<span class="text-xs font-medium text-text-secondary">
 				Đã lưu tự động: <strong class="text-text-primary">{answeredInProg}/{totalQuestions} câu</strong>
 			</span>

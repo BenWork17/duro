@@ -181,54 +181,27 @@ function computeActiveFreezeOffsetMs(settings: UserUnifiedSettings, nowMs: numbe
 
 export const INITIAL_DASHBOARD_STATS: DashboardLearningStats = {
 	targetJlpt: 'N3',
-	jlptProgressPct: 38,
-	streakDays: 6,
-	retentionPct: 91,
-	dueCount: 4,
-	ghostCount: 2,
-	leechCount: 2,
-	blindKanjiDueCount: 2,
-	vocabMasteredCount: 2,
-	vocabTotalTarget: 80,
-	kanjiPracticedCount: 3,
-	kanjiTotalTarget: 45,
+	jlptProgressPct: 0,
+	streakDays: 0,
+	retentionPct: 0,
+	dueCount: 0,
+	ghostCount: 0,
+	leechCount: 0,
+	blindKanjiDueCount: 0,
+	vocabMasteredCount: 0,
+	vocabTotalTarget: JLPT_TARGETS.N3!.vocab,
+	kanjiPracticedCount: 0,
+	kanjiTotalTarget: JLPT_TARGETS.N3!.kanji,
 	weeklyBars: [
-		{ dayLabel: 'T2', completed: 18, target: 24 },
-		{ dayLabel: 'T3', completed: 24, target: 24 },
-		{ dayLabel: 'T4', completed: 21, target: 24 },
-		{ dayLabel: 'T5', completed: 25, target: 24 },
-		{ dayLabel: 'T6', completed: 19, target: 24 },
-		{ dayLabel: 'T7', completed: 26, target: 24 },
-		{ dayLabel: 'CN', completed: 8, target: 24 }
+		{ dayLabel: 'T2', completed: 0, target: 24 },
+		{ dayLabel: 'T3', completed: 0, target: 24 },
+		{ dayLabel: 'T4', completed: 0, target: 24 },
+		{ dayLabel: 'T5', completed: 0, target: 24 },
+		{ dayLabel: 'T6', completed: 0, target: 24 },
+		{ dayLabel: 'T7', completed: 0, target: 24 },
+		{ dayLabel: 'CN', completed: 0, target: 24 }
 	],
-	recentItems: [
-		{
-			targetType: 'vocab',
-			targetId: 'vocab_seisan',
-			headword: '精算',
-			reading: 'せいさん',
-			sinoVi: 'TINH TOÁN',
-			jlptLevel: 'N3',
-			meaningVi: 'Quyết toán, thanh toán chi phí'
-		},
-		{
-			targetType: 'grammar',
-			targetId: 'gram_okagede',
-			headword: '〜おかげで',
-			reading: 'おかげで',
-			jlptLevel: 'N3',
-			meaningVi: 'Nhờ có / Nhờ ơn... (kết quả tích cực)'
-		},
-		{
-			targetType: 'vocab',
-			targetId: 'vocab_seiten',
-			headword: '晴天',
-			reading: 'せいてん',
-			sinoVi: 'TÌNH THIÊN',
-			jlptLevel: 'N4',
-			meaningVi: 'Trời quang mây tạnh, nắng đẹp'
-		}
-	]
+	recentItems: []
 };
 
 let sharedDashboardStats: LiveDexieResult<DashboardLearningStats> | null = null;
@@ -291,7 +264,7 @@ export function useDashboardLearningStats(): LiveDexieResult<DashboardLearningSt
 							learnedCards.length) *
 							100
 					)
-				: 90;
+				: 0;
 
 		const vocabAndGrammarLearned = learnedCards.filter(
 			(c) => c.targetType === 'vocab' || c.targetType === 'grammar'
@@ -299,7 +272,7 @@ export function useDashboardLearningStats(): LiveDexieResult<DashboardLearningSt
 
 		const practicedKanjiSet = new SvelteSet<string>();
 		for (const cb of copybooks) {
-			if (cb.completedCells > 0) practicedKanjiSet.add(cb.kanji);
+			if (!cb.deletedAt && cb.completedCells > 0) practicedKanjiSet.add(cb.kanji);
 		}
 		for (const c of learnedCards) {
 			if (c.targetType === 'kanji' && c.kanjiWriteMasteryScore >= 70) {
@@ -308,18 +281,21 @@ export function useDashboardLearningStats(): LiveDexieResult<DashboardLearningSt
 		}
 
 		const targetMeta = JLPT_TARGETS[settings.targetJlptLevel] ?? JLPT_TARGETS.N3!;
-		const mvpVocabTarget = Math.max(80, activeCards.length * 4);
-		const mvpKanjiTarget = 45;
+		const vocabTarget = targetMeta.vocab;
+		const kanjiTarget = targetMeta.kanji;
 
-		const progressRatio = Math.min(
-			1,
-			0.55 * (learnedCards.length / Math.max(12, activeCards.length)) +
-				0.25 * (practicedKanjiSet.size / Math.max(8, mvpKanjiTarget / 3)) +
-				0.2 * (retentionPct / 100)
+		const hasAnyProgress = learnedCards.length > 0 || practicedKanjiSet.size > 0;
+		const vocabRatio = Math.min(1, vocabAndGrammarLearned / Math.max(1, vocabTarget));
+		const kanjiRatio = Math.min(1, practicedKanjiSet.size / Math.max(1, kanjiTarget));
+		const jlptProgressPct = hasAnyProgress
+			? Math.min(100, Math.round((0.65 * vocabRatio + 0.35 * kanjiRatio) * 100))
+			: 0;
+
+		const sessionByDate = new SvelteMap(
+			sessions
+				.filter((s) => !s.deletedAt && s.sessionMode === 'daily_15min')
+				.map((s) => [s.studyDateLocal, s])
 		);
-		const jlptProgressPct = Math.max(12, Math.min(98, Math.round(progressRatio * 100)));
-
-		const sessionByDate = new SvelteMap(sessions.map((s) => [s.studyDateLocal, s]));
 		const dailyTarget = settings.dailyCardTarget || 24;
 		const weeklyBars: DashboardWeeklyBar[] = [];
 		for (let i = 6; i >= 0; i--) {
@@ -374,8 +350,6 @@ export function useDashboardLearningStats(): LiveDexieResult<DashboardLearningSt
 			});
 		}
 
-		void targetMeta;
-
 		return {
 			targetJlpt: settings.targetJlptLevel,
 			jlptProgressPct,
@@ -386,9 +360,9 @@ export function useDashboardLearningStats(): LiveDexieResult<DashboardLearningSt
 			leechCount: leechIds.size,
 			blindKanjiDueCount,
 			vocabMasteredCount: vocabAndGrammarLearned,
-			vocabTotalTarget: mvpVocabTarget,
+			vocabTotalTarget: vocabTarget,
 			kanjiPracticedCount: practicedKanjiSet.size,
-			kanjiTotalTarget: mvpKanjiTarget,
+			kanjiTotalTarget: kanjiTarget,
 			weeklyBars,
 			recentItems
 		};

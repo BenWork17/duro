@@ -14,12 +14,14 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/BenWork17/duro/apps/api/internal/admin"
 	"github.com/BenWork17/duro/apps/api/internal/ai"
 	"github.com/BenWork17/duro/apps/api/internal/auth"
+	"github.com/BenWork17/duro/apps/api/internal/billing"
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/BenWork17/duro/apps/api/internal/dict"
 	"github.com/BenWork17/duro/apps/api/internal/kanji"
@@ -32,6 +34,12 @@ import (
 const duroAPIVersion = "3.0.0-m1"
 
 func main() {
+	if code := runServer(); code != 0 {
+		os.Exit(code)
+	}
+}
+
+func runServer() int {
 	loadDotEnvLocal()
 
 	envMode := strings.ToLower(strings.TrimSpace(envOrDefault("DURO_ENV", "development")))
@@ -55,11 +63,11 @@ func main() {
 
 	if err := os.MkdirAll(filepath.Dir(dictDBPath), 0o755); err != nil {
 		logger.Error("failed to create dictionary DB directory", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
 	}
 	if err := os.MkdirAll(filepath.Dir(runtimeDBPath), 0o755); err != nil {
 		logger.Error("failed to create runtime DB directory", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
 	}
 
 	// 1. Ensure duro_dict.db exists (auto-builds from open seed JSON if missing)
@@ -68,41 +76,48 @@ func main() {
 			slog.String("dict_db_path", dictDBPath),
 			slog.String("error", err.Error()),
 		)
-		os.Exit(1)
+		return 1
 	}
 
 	// 2. Open Read-Only mmap dictionary pool & WAL 1-writer/N-readers runtime pool
 	roDB, err := sqlitepool.OpenDictRO(dictDBPath)
 	if err != nil {
 		logger.Error("failed to open duro_dict.db RO pool", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
 	}
 	defer roDB.Close()
 
 	rtWriter, rtReader, err := sqlitepool.OpenRuntimeWAL(runtimeDBPath)
 	if err != nil {
 		logger.Error("failed to open duro_runtime.db WAL pools", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
 	}
-	defer rtReader.Close()
+	// LIFO defer ordering: close rtReader BEFORE rtWriter so WAL checkpoints cleanly on shutdown.
 	defer rtWriter.Close()
+	defer rtReader.Close()
 
-	// 3. Ensure Auth, 2-Way Sync & Admin SQLite schema + safe Admin Bootstrap
+	// 3. Ensure Auth, Billing, 2-Way Sync & Admin SQLite schema + safe Admin Bootstrap
 	if err := auth.EnsureRuntimeSchema(ctx, rtWriter); err != nil {
 		logger.Error("failed to initialize runtime auth/sync/admin schema", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
 	}
 	bootAdmin, err := auth.BootstrapAdmin(ctx, rtWriter, envMode, logger)
 	if err != nil {
 		logger.Error("failed to bootstrap admin account", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
+	}
+
+	billingStore, err := billing.NewStore(ctx, rtWriter, rtReader)
+	if err != nil {
+		logger.Error("failed to initialize billing & system settings store", slog.String("error", err.Error()))
+		return 1
 	}
 
 	// 4. Initialize Kagome v2 IPADIC singleton tokenizer
 	tok, err := nlp.GetTokenizer()
 	if err != nil {
 		logger.Error("failed to initialize Kagome v2 IPADIC tokenizer", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
 	}
 
 	// 5. Wire Dictionary Repository <-> 4-Layer BFS De-inflector & 15-Form Conjugator
@@ -115,13 +130,17 @@ func main() {
 	aiCache, err := ai.NewCacheStore(rtWriter, rtReader)
 	if err != nil {
 		logger.Error("failed to initialize AI SQLite cache schema", slog.String("error", err.Error()))
-		os.Exit(1)
+		return 1
 	}
 	aiClients := ai.NewClientManagerFromEnv(ctx, logger)
 
-	// 7. Wire Auth, 2-Way Cloud Sync & RBAC Admin Handlers
+	// 7. Wire Auth, Billing, 2-Way Cloud Sync & RBAC Admin Handlers
 	allowedOrigins := parseCSVEnv("ALLOWED_ORIGINS")
+	trustedProxies := parseCSVEnv("DURO_TRUSTED_PROXIES")
 	isProd := envMode == "production"
+
+	googleOAuthCfg := auth.GoogleOAuthConfigFromEnv(allowedOrigins)
+	googleOAuthCfg.AllowLocalOrigins = !isProd
 
 	authStore := auth.NewStore(rtWriter, rtReader)
 	authMW := auth.NewMiddleware(authStore, isProd)
@@ -133,7 +152,17 @@ func main() {
 			ForceSecureCookies: isProd,
 			DemoAdminEnabled:   bootAdmin.DemoAdminEnabled,
 			DemoAdminEmail:     bootAdmin.DemoAdminEmail,
-			GoogleOAuth:        auth.GoogleOAuthConfigFromEnv(allowedOrigins),
+			GoogleOAuth:        googleOAuthCfg,
+			Entitlements:       billingStore,
+		},
+		logger,
+	)
+
+	billingHandler := billing.NewHandler(
+		billingStore,
+		authMW,
+		billing.HandlerConfig{
+			AllowLocalOrigins: !isProd,
 		},
 		logger,
 	)
@@ -146,7 +175,10 @@ func main() {
 	syncHandler := durosync.NewHandler(
 		syncStore,
 		authMW,
-		durosync.HandlerConfig{RatePerMinute: syncRate},
+		durosync.HandlerConfig{
+			RatePerMinute: syncRate,
+			Billing:       billingStore,
+		},
 		logger,
 	)
 
@@ -159,33 +191,42 @@ func main() {
 	adminHandler := admin.NewHandler(
 		adminSvc,
 		authMW,
-		admin.HandlerConfig{RatePerMinute: adminRate},
+		admin.HandlerConfig{
+			RatePerMinute: adminRate,
+			Billing:       billingStore,
+			AICache:       aiCache,
+			AIBackendMode: string(aiClients.Mode()),
+		},
 		logger,
 	)
 
 	// 8. Mount HTTP handlers onto Chi v5.5.0 router
 	dictHandler := dict.NewHandler(repo)
 	kanjiHandler := kanji.NewHandler(repo)
-	nlpHandler := nlp.NewHandler(tok, deinflector, repo, dict.ConvertVietnameseName)
-	aiHandler := ai.NewHandler(aiClients, aiCache, repo, tok, deinflector, logger)
+	nlpHandler := nlp.NewHandler(tok, deinflector, repo, dict.ConvertVietnameseName).SetAuthBilling(authMW, billingStore)
+	aiHandler := ai.NewHandler(aiClients, aiCache, repo, tok, deinflector, logger).SetAuthBilling(authMW, billingStore)
 
 	router := httpx.NewRouter(
 		httpx.RouterConfig{
-			AllowedOrigins:    allowedOrigins,
-			AllowLocalOrigins: !isProd,
-			ProxyMode:         os.Getenv("DURO_PROXY_MODE"),
-			Version:           duroAPIVersion,
+			AllowedOrigins:          allowedOrigins,
+			AllowLocalOrigins:       !isProd,
+			ProxyMode:               os.Getenv("DURO_PROXY_MODE"),
+			TrustedProxies:          trustedProxies,
+			Version:                 duroAPIVersion,
+			ConfigVersionMiddleware: billing.AttachConfigVersionHeader(billingStore),
 		},
 		logger,
 		httpx.Handlers{
-			Dict:        dictHandler.Routes(),
-			Kanji:       kanjiHandler.Routes(),
-			NLP:         nlpHandler.Routes(),
-			AI:          aiHandler.Routes(),
-			Auth:        authHandler.Routes(),
-			Sync:        syncHandler.Routes(),
-			Admin:       adminHandler.Routes(),
-			ConvertName: dictHandler.HandleConvertName,
+			Dict:         dictHandler.Routes(),
+			Kanji:        kanjiHandler.Routes(),
+			NLP:          nlpHandler.Routes(),
+			AI:           aiHandler.Routes(),
+			Auth:         authHandler.Routes(),
+			Entitlements: billingHandler.EntitlementsRoutes(),
+			Billing:      billingHandler.BillingRoutes(),
+			Sync:         syncHandler.Routes(),
+			Admin:        adminHandler.Routes(),
+			ConvertName:  dictHandler.HandleConvertName,
 			HealthCheck: func(checkCtx context.Context) contracts.HealthStatusResponse {
 				roOK := roDB.PingContext(checkCtx) == nil
 				rtOK := rtReader.PingContext(checkCtx) == nil && rtWriter.PingContext(checkCtx) == nil
@@ -201,36 +242,81 @@ func main() {
 		},
 	)
 
+	// 9. Start graceful background retention cleanup worker (expired sessions/OAuth, old quotas/usage/cache)
+	var cleanupWG sync.WaitGroup
+	cleanupWG.Add(1)
+	go func() {
+		defer cleanupWG.Done()
+		runRetentionCleanup := func() {
+			cleanCtx, cancelClean := context.WithTimeout(ctx, 15*time.Second)
+			defer cancelClean()
+			now := time.Now().UTC()
+			if err := authStore.CleanupExpired(cleanCtx, now); err != nil && cleanCtx.Err() == nil {
+				logger.Warn("runtime cleanup: auth expired prune failed", slog.String("error", err.Error()))
+			}
+			if err := billingStore.CleanupOldUsage(cleanCtx, now); err != nil && cleanCtx.Err() == nil {
+				logger.Warn("runtime cleanup: usage counters prune failed", slog.String("error", err.Error()))
+			}
+			if err := aiCache.CleanupOld(cleanCtx, now); err != nil && cleanCtx.Err() == nil {
+				logger.Warn("runtime cleanup: ai cache/quotas prune failed", slog.String("error", err.Error()))
+			}
+		}
+
+		ticker := time.NewTicker(30 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				runRetentionCleanup()
+			}
+		}
+	}()
+
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
+		ReadTimeout:       45 * time.Second,
 		WriteTimeout:      90 * time.Second, // Extended by ResponseController.SetWriteDeadline per stream chunk
 		IdleTimeout:       120 * time.Second,
 	}
 
+	listenErrCh := make(chan error, 1)
 	go func() {
 		logger.Info("Duro Go 1.24 API server listening",
 			slog.String("addr", srv.Addr),
 			slog.String("env", envMode),
 			slog.String("ai_backend_mode", string(aiClients.Mode())),
+			slog.Bool("billing_enabled", billingStore.Snapshot().Settings.BillingEnabled),
 			slog.Int64("boot_ms", time.Since(bootStart).Milliseconds()),
 		)
 		if listenErr := srv.ListenAndServe(); listenErr != nil && !errors.Is(listenErr, http.ErrServerClosed) {
-			logger.Error("HTTP server stopped unexpectedly", slog.String("error", listenErr.Error()))
-			os.Exit(1)
+			listenErrCh <- listenErr
 		}
+		close(listenErrCh)
 	}()
 
-	<-ctx.Done()
-	logger.Info("shutting down Duro API server gracefully...")
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		logger.Warn("graceful HTTP shutdown timed out", slog.String("error", err.Error()))
+	exitCode := 0
+	select {
+	case listenErr := <-listenErrCh:
+		if listenErr != nil {
+			logger.Error("HTTP server stopped unexpectedly", slog.String("error", listenErr.Error()))
+			exitCode = 1
+		}
+		stop()
+	case <-ctx.Done():
+		logger.Info("shutting down Duro API server gracefully...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			logger.Warn("graceful HTTP shutdown timed out", slog.String("error", err.Error()))
+		}
 	}
+
+	cleanupWG.Wait()
+	return exitCode
 }
 
 // loadDotEnvLocal loads key-value pairs from the first existing .env.local (or .env)

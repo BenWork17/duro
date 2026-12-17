@@ -9,6 +9,8 @@ vi.mock('$env/dynamic/public', () => ({
 import { adminClient } from '$api/admin-client';
 import { ApiClientError } from '$api/client';
 import { authStore } from '$runes/auth-sync.svelte';
+import { entitlements } from '$runes/entitlements.svelte';
+import { escapeCsvField, serializeCardsToCsv } from './csv-import-export';
 import {
 	captureActiveWorkspaceSnapshot,
 	clearAllStudyDataForTesting,
@@ -25,6 +27,9 @@ import {
 import { createInitialFsrsFields } from './fsrs-scheduler';
 import {
 	DEMO_ADMIN_EMAIL,
+	DEMO_LEARNER_2_EMAIL,
+	DEMO_LEARNER_EMAIL,
+	DEMO_LEARNER_PASSWORD,
 	ensureLocalVaultSeeded,
 	hashPasswordPbkdf2,
 	LOCAL_VAULT_PBKDF2_ITERATIONS,
@@ -38,20 +43,24 @@ import {
 	hasMeaningfulGuestActivity,
 	mergeStudyDatasets,
 	mergeStudyDatasetsWithReport,
+	stripUntouchedDemoSeed,
 	syncPayloadToDataset
 } from './study-sync-merger';
 
-describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mode Admin Portal', () => {
+describe('Duro v3.1 Local Auth Vault, Dexie v4 Schema, 2-Way CRDT Sync, Billing & Dual-Mode Admin Portal', () => {
 	beforeEach(async () => {
 		await clearAllStudyDataForTesting();
 		if (typeof localStorage !== 'undefined') {
 			localStorage.clear();
 		}
+		if (typeof sessionStorage !== 'undefined') {
+			sessionStorage.clear();
+		}
 		await authStore.setRuntimeModeForTesting('local_vault');
 	});
 
-	it('upgrades Dexie version(1) -> version(2) -> version(3) seamlessly with 17 tables and W3C-valid keys', async () => {
-		const migName = `DuroV1ToV3Upgrade_${Date.now()}`;
+	it('upgrades Dexie version(1) -> version(2) -> version(3) -> version(4) seamlessly with 20 tables and W3C-valid keys', async () => {
+		const migName = `DuroV1ToV4Upgrade_${Date.now()}`;
 		await Dexie.delete(migName);
 		const nowIso = '2026-06-10T08:00:00.000Z';
 
@@ -87,15 +96,15 @@ describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mo
 		});
 		v1.close();
 
-		const v3 = new DuroDatabase(migName);
+		const v4 = new DuroDatabase(migName);
 		try {
-			await v3.open();
-			expect(v3.tables.length).toBe(17);
-			expect(await v3.readingProgress.where('isBookmarked').equals(1).count()).toBe(1);
+			await v4.open();
+			expect(v4.tables.length).toBe(20);
+			expect(await v4.readingProgress.where('isBookmarked').equals(1).count()).toBe(1);
 
 			const pw = await hashPasswordPbkdf2('TestUpgrade!2026');
-			await v3.localAccounts.add({
-				id: 'usr_v3_test',
+			await v4.localAccounts.add({
+				id: 'usr_v4_test',
 				email: 'Upgrade@Duro.Local',
 				emailNormalized: 'upgrade@duro.local',
 				displayName: 'Học viên Nâng cấp',
@@ -116,16 +125,49 @@ describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mo
 			});
 
 			expect(
-				await v3.localAccounts.where('[role+status]').equals(['admin', 'active']).count()
+				await v4.localAccounts.where('[role+status]').equals(['admin', 'active']).count()
 			).toBe(1);
 			expect(
-				await v3.localAccounts
+				await v4.localAccounts
 					.where('emailNormalized')
 					.equals('upgrade@duro.local')
 					.count()
 			).toBe(1);
+
+			// Verify Dexie v4 billing tables with W3C numeric/string index keys
+			await v4.localSystemSettings.put({
+				key: 'billing_config',
+				valueJson: JSON.stringify({ billingEnabled: false }),
+				configVersion: 1,
+				updatedBy: 'system',
+				updatedAt: nowIso
+			});
+			await v4.localRedemptionCodes.put({
+				code: 'DURO-PRO-TEST-0001',
+				planTier: 'pro',
+				durationDays: 30,
+				maxUses: 5,
+				usedCount: 0,
+				expiresAt: null,
+				revokedAt: null,
+				createdAt: nowIso,
+				isActiveNum: 1
+			});
+			await v4.localBillingEvents.put({
+				id: 'bevt_v4_1',
+				userId: 'usr_v4_test',
+				userEmail: 'upgrade@duro.local',
+				eventType: 'admin_plan_change',
+				fromTier: 'free',
+				toTier: 'ultra',
+				provider: 'admin',
+				amountVnd: 0,
+				createdAt: nowIso
+			});
+			expect(await v4.localRedemptionCodes.where('isActiveNum').equals(1).count()).toBe(1);
+			expect(await v4.localBillingEvents.where('userId').equals('usr_v4_test').count()).toBe(1);
 		} finally {
-			v3.close();
+			v4.close();
 			await Dexie.delete(migName);
 		}
 	});
@@ -437,9 +479,15 @@ describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mo
 		expect(summary.retentionPct).toBeGreaterThanOrEqual(90);
 	});
 
-	it('enforces strict multi-account isolation: Guest (13+1 cards) -> Register User A -> Logout (clean 0-card Guest) -> Register User B (0% leakage from User A)', async () => {
-		// 1. Boot Guest workspace with 13 demo cards + 5 folders, then save 1 extra Guest vocab card
+	it('excludes untouched demo seed from Guest merge and enforces strict multi-account isolation: Guest (13 demo + 1 real) -> Register User A (1 real card) -> Logout (clean 0-card Guest) -> Register User B (0% leakage)', async () => {
+		// 1. Boot Guest workspace with 13 untouched demo cards + fake 6-day streak -> NOT meaningful guest activity!
 		await ensureInitialDemoStudyData();
+		const demoOnlySnap = await captureActiveWorkspaceSnapshot();
+		expect(demoOnlySnap.srsCards.length).toBe(13);
+		expect(hasMeaningfulGuestActivity(demoOnlySnap)).toBe(false);
+		expect(stripUntouchedDemoSeed(demoOnlySnap).srsCards.length).toBe(0);
+
+		// Now learner saves 1 real custom vocab card
 		await saveItemToSrs({
 			targetType: 'vocab',
 			targetId: 'vocab_guest_custom_only',
@@ -453,7 +501,7 @@ describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mo
 		expect(hasMeaningfulGuestActivity(guestSnapBefore)).toBe(true);
 		expect(guestSnapBefore.srsCards.length).toBe(14);
 
-		// 2. Register User A -> inherits all 14 Guest cards and 5 notebooks
+		// 2. Register User A -> inherits ONLY the 1 real custom card (13 untouched demo cards & fake 6-day streak are excluded!)
 		const userA = await authStore.register({
 			email: 'user.a@duro.test',
 			password: 'UserAPassword!2026',
@@ -461,8 +509,10 @@ describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mo
 			targetJlptLevel: 'N3'
 		});
 		expect(authStore.status).toBe('authenticated');
-		expect(await duroDb.srsCards.count()).toBe(14);
+		expect(await duroDb.srsCards.count()).toBe(1);
+		expect((await duroDb.srsCards.toArray())[0]?.targetId).toBe('vocab_guest_custom_only');
 		expect((await duroDb.userSettings.get('default'))?.userId).toBe(userA.id);
+		expect((await duroDb.userSettings.get('default'))?.streakDays).toBe(0);
 
 		// 3. User A logs out -> snapshot isolated in localAccountSnapshots[User A], active workspace wiped to clean 0-card Guest
 		await authStore.logout();
@@ -496,13 +546,13 @@ describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mo
 		});
 		expect(await duroDb.srsCards.count()).toBe(1);
 
-		// 5. Direct switch back to User A -> User B's 1 card stays isolated, User A's 14 cards restore intact!
+		// 5. Direct switch back to User A -> User B's 1 card stays isolated, User A's 1 real card restores intact!
 		await authStore.login({
 			email: 'user.a@duro.test',
 			password: 'UserAPassword!2026'
 		});
 		const userACards = await duroDb.srsCards.toArray();
-		expect(userACards.length).toBe(14);
+		expect(userACards.length).toBe(1);
 		expect(userACards.some((c) => c.targetId === 'vocab_only_for_user_b')).toBe(false);
 		expect(userACards.some((c) => c.targetId === 'vocab_guest_custom_only')).toBe(true);
 
@@ -801,5 +851,161 @@ describe('Duro v3.1 Local Auth Vault, Dexie v3 Schema, 2-Way CRDT Sync & Dual-Mo
 			await authStore.setRuntimeModeForTesting('local_vault');
 		}
 	});
+
+	it('Neutralizes CSV formula injection payloads in escapeCsvField and serializeCardsToCsv', () => {
+		expect(escapeCsvField('=SUM(A1:A2)')).toBe("'=SUM(A1:A2)");
+		expect(escapeCsvField("+cmd|' /C calc'!A0")).toBe("'+cmd|' /C calc'!A0");
+		expect(escapeCsvField('-2+3')).toBe("'-2+3");
+		expect(escapeCsvField('@SUM(1,2)')).toBe(`"'@SUM(1,2)"`);
+		expect(escapeCsvField('\t=1+1')).toBe("'\t=1+1");
+		expect(escapeCsvField('勉強')).toBe('勉強');
+		expect(escapeCsvField('học, "tập"')).toBe('"học, ""tập"""');
+
+		const nowIso = new Date().toISOString();
+		const maliciousCard: SrsCard = {
+			id: 'card-formula-test',
+			userId: null,
+			targetType: 'vocab',
+			targetId: 'vocab:formula',
+			headword: '=HYPERLINK("http://evil.example","Click")',
+			reading: 'テスト',
+			meaningVi: '+2+5',
+			jlptLevel: 'N5',
+			folderIds: [SYSTEM_DEFAULT_FOLDER_ID],
+			tags: ['@evil', 'N5'],
+			exampleVi: '-10+20',
+			...createInitialFsrsFields(new Date(nowIso)),
+			lastModality: null,
+			lastExampleSentenceIndex: 0,
+			kanjiWriteMasteryScore: 0,
+			aiUsageVerifiedCount: 0,
+			totalWrongCount: 0,
+			isLeech: false,
+			leechNum: 0,
+			leechFlaggedAt: null,
+			leechResolvedCount: 0,
+			confusedWithIds: [],
+			personalMnemonicVi: null,
+			isSuspended: false,
+			suspendedNum: 0,
+			createdAt: nowIso,
+			updatedAt: nowIso,
+			syncedAt: null,
+			deletedAt: null,
+			version: 1,
+			activeNum: 1,
+			syncPending: 1
+		};
+
+		const csv = serializeCardsToCsv([maliciousCard], false);
+		const [, dataRow] = csv.split('\n');
+		expect(dataRow).toContain(`"'=HYPERLINK(""http://evil.example"",""Click"")"`);
+		expect(dataRow).toContain("'+2+5");
+		expect(dataRow).toContain("'-10+20");
+		expect(dataRow).toContain("'@evil;N5");
+	});
+
+	it('Billing kill-switch defaults to All-Access Mode, enforces tier limits & redemption when enabled, and preserves plans non-destructively across toggles', async () => {
+		await ensureLocalVaultSeeded();
+
+		// 1. Default billingEnabled = false -> Free account gets full All-Access Mode, zero billing chrome, no-op upgrade modal
+		await authStore.login({ email: DEMO_LEARNER_2_EMAIL, password: DEMO_LEARNER_PASSWORD });
+		expect(authStore.user?.email).toBe(DEMO_LEARNER_2_EMAIL);
+		expect(entitlements.ready).toBe(true);
+		expect(entitlements.billingEnabled).toBe(false);
+		expect(entitlements.allAccessMode).toBe(true);
+		expect(entitlements.showBillingUI).toBe(false);
+		expect(entitlements.effectiveTier).toBe('ultra');
+		expect(entitlements.storedTier).toBe('free');
+		expect(entitlements.can('cloudSync')).toBe(true);
+		expect(entitlements.can('byokAi')).toBe(true);
+		expect(entitlements.checkLimit('maxSrsCards', 9999)).toMatchObject({
+			allowed: true,
+			limit: -1
+		});
+		entitlements.openUpgradeModal({ feature: 'cloudSync' });
+		expect(entitlements.upgradePrompt.open).toBe(false);
+
+		// 2. Admin enables billing and creates a 1-use Ultra redemption code
+		await authStore.logout();
+		await authStore.loginDemoAdmin();
+		expect(authStore.user?.email).toBe(DEMO_ADMIN_EMAIL);
+		expect(entitlements.storedTier).toBe('ultra');
+
+		const initialBilling = await adminClient.getBillingSettings();
+		expect(initialBilling.settings.billingEnabled).toBe(false);
+
+		const enabledBilling = await adminClient.updateBillingSettings({ billingEnabled: true });
+		expect(enabledBilling.settings.billingEnabled).toBe(true);
+		expect(enabledBilling.configVersion).toBeGreaterThan(initialBilling.configVersion);
+
+		const createdCode = await adminClient.createRedeemCode({
+			planTier: 'ultra',
+			maxUses: 1,
+			noteVi: 'Vitest Ultra upgrade verification'
+		});
+		expect(createdCode.code).toMatch(/^DURO-ULT-/);
+		expect(createdCode.planTier).toBe('ultra');
+		expect(createdCode.usedCount).toBe(0);
+
+		// 3. Seeded Pro learner (hocvien@duro.local) gets Pro features but not Ultra-only BYOK
+		await authStore.logout();
+		await authStore.login({ email: DEMO_LEARNER_EMAIL, password: DEMO_LEARNER_PASSWORD });
+		expect(entitlements.billingEnabled).toBe(true);
+		expect(entitlements.showBillingUI).toBe(true);
+		expect(entitlements.effectiveTier).toBe('pro');
+		expect(entitlements.storedTier).toBe('pro');
+		expect(entitlements.can('cloudSync')).toBe(true);
+		expect(entitlements.can('byokAi')).toBe(false);
+
+		// 4. Free learner (hoang.nam@duro.local) is enforced on Free tier limits & upgrade modal works
+		await authStore.logout();
+		await authStore.login({ email: DEMO_LEARNER_2_EMAIL, password: DEMO_LEARNER_PASSWORD });
+		expect(entitlements.billingEnabled).toBe(true);
+		expect(entitlements.effectiveTier).toBe('free');
+		expect(entitlements.storedTier).toBe('free');
+		expect(entitlements.can('cloudSync')).toBe(false);
+		expect(entitlements.can('byokAi')).toBe(false);
+		expect(entitlements.checkLimit('maxSrsCards', 350)).toMatchObject({
+			allowed: false,
+			limit: 300
+		});
+		entitlements.openUpgradeModal({ feature: 'cloudSync' });
+		expect(entitlements.upgradePrompt.open).toBe(true);
+		expect(entitlements.upgradePrompt.requiredTier).toBe('pro');
+		entitlements.closeUpgradeModal();
+		expect(entitlements.upgradePrompt.open).toBe(false);
+
+		// 5. Free learner redeems the Ultra code -> immediately upgraded to Ultra
+		const redeemRes = await entitlements.redeemCode(createdCode.code);
+		expect(redeemRes.ok).toBe(true);
+		expect(redeemRes.user.planTier).toBe('ultra');
+		expect(entitlements.effectiveTier).toBe('ultra');
+		expect(entitlements.storedTier).toBe('ultra');
+		expect(entitlements.can('byokAi')).toBe(true);
+		expect(authStore.user?.planTier).toBe('ultra');
+
+		// 6. Admin toggles billingEnabled OFF -> ON and confirms all stored plans remain 100% intact
+		await authStore.logout();
+		await authStore.loginDemoAdmin();
+		const disabledAgain = await adminClient.updateBillingSettings({ billingEnabled: false });
+		expect(disabledAgain.settings.billingEnabled).toBe(false);
+		const reEnabled = await adminClient.updateBillingSettings({ billingEnabled: true });
+		expect(reEnabled.settings.billingEnabled).toBe(true);
+
+		const ultraUsers = await adminClient.listUsers({ plan: 'ultra' });
+		expect(ultraUsers.items.map((u) => u.email).sort()).toEqual(
+			[DEMO_ADMIN_EMAIL, DEMO_LEARNER_2_EMAIL].sort()
+		);
+		const proUsers = await adminClient.listUsers({ plan: 'pro' });
+		expect(proUsers.items.map((u) => u.email)).toEqual([DEMO_LEARNER_EMAIL]);
+
+		const overview = await adminClient.getOverview();
+		expect(overview.billingEnabled).toBe(true);
+		expect(overview.planBreakdown?.ultra).toBe(2);
+		expect(overview.planBreakdown?.proActive).toBe(1);
+		expect(overview.activeAdminsCount).toBe(1);
+	});
 });
+
 

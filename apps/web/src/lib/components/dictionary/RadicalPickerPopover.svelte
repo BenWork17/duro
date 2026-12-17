@@ -112,7 +112,7 @@
 {#if open}
 	<div
 		data-radical-picker
-		class="mt-2 rounded-2xl border border-border-strong bg-bg-surface p-4 shadow-[var(--shadow-card-hover)]"
+		class="max-h-[70vh] overflow-y-auto rounded-2xl border border-border-strong bg-bg-surface p-4 shadow-2xl"
 		role="dialog"
 		aria-modal="true"
 		aria-label="Tra cứu Hán tự theo 214 Bộ thủ Kangxi"

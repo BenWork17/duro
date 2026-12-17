@@ -96,7 +96,7 @@
 	<div class="mt-3 flex flex-wrap items-center gap-2 border-t border-border-default pt-2.5">
 		<button
 			type="button"
-			onclick={() => uiPrefs.speakJapanese(example.jpText, 1.0)}
+			onclick={() => uiPrefs.speakJapanese(example.jpText)}
 			class="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-bg-subtle px-3 py-1 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
 		>
 			<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />

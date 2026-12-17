@@ -173,7 +173,7 @@
 
 				<button
 					type="button"
-					onclick={() => uiPrefs.speakJapanese(entry.kanjiHeadword, 1.0)}
+					onclick={() => uiPrefs.speakJapanese(entry.kanaReading || entry.kanjiHeadword)}
 					class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
 					aria-label="Nghe phát âm JP {entry.kanjiHeadword}"
 				>

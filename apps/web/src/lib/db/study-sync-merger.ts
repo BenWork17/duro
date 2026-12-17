@@ -7,6 +7,7 @@ import type {
 import {
 	createDefaultUserSettings,
 	createEmptyStudyDatasetSnapshot,
+	isUntouchedDemoRecord,
 	normalizeBookmarkedFlag,
 	SYSTEM_DEFAULT_FOLDER_ID,
 	toPlainCloneable
@@ -34,7 +35,11 @@ import {
 export interface MergeStudyDatasetsOptions {
 	ownerUserId?: string | null;
 	now?: Date;
+	nowIso?: string;
+	syncedAt?: string | null;
 	preferIncomingProfile?: boolean;
+	preferIncomingCanonicalId?: boolean;
+	isGuestMerge?: boolean;
 }
 
 export interface MergeStudyDatasetsReport {
@@ -94,6 +99,35 @@ function maxIso(a: string | null | undefined, b: string | null | undefined, fall
 	return ma >= mb ? (a as string) : (b as string);
 }
 
+/**
+ * Consistent tombstone resolution across all synced collections:
+ * - If BOTH sides are deleted, keeps the newer `deletedAt` timestamp.
+ * - If one side is deleted and the other is active, delete wins when `deletedAt >= activeTouch`.
+ * - Otherwise, active side wins (`null`).
+ */
+function resolveTombstoneDeletedAt(
+	a: { updatedAt?: string; deletedAt?: string | null },
+	b: { updatedAt?: string; deletedAt?: string | null },
+	extraTouchA = 0,
+	extraTouchB = 0
+): string | null {
+	const aDel = parseIsoMs(a.deletedAt);
+	const bDel = parseIsoMs(b.deletedAt);
+	if (aDel === 0 && bDel === 0) return null;
+	if (aDel > 0 && bDel > 0) {
+		return aDel >= bDel ? (a.deletedAt ?? null) : (b.deletedAt ?? null);
+	}
+	const aTouch = Math.max(parseIsoMs(a.updatedAt), extraTouchA);
+	const bTouch = Math.max(parseIsoMs(b.updatedAt), extraTouchB);
+	if (aDel > 0 && aDel >= bTouch) {
+		return a.deletedAt ?? null;
+	}
+	if (bDel > 0 && bDel >= aTouch) {
+		return b.deletedAt ?? null;
+	}
+	return null;
+}
+
 function formatLocalDate(d: Date): string {
 	const yyyy = d.getFullYear();
 	const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -138,30 +172,83 @@ function computeActiveFreezeOffsetMs(
 }
 
 /**
+ * Strips untouched first-visit demo seed records (tagged `isDemoSeed: true` with `version <= 1`
+ * or legacy `card-demo-*` / `session-demo-*` / `copybook-demo-*` at `version <= 1`) so brand-new
+ * accounts never inherit fake demo cards, fake folders, or a fake 6-day streak during Guest merge.
+ */
+export function stripUntouchedDemoSeed(
+	dataset: StudyDatasetSnapshot | null | undefined
+): StudyDatasetSnapshot {
+	if (!dataset) return createEmptyStudyDatasetSnapshot();
+	const clean = toPlainCloneable(dataset);
+	const notebooks = (clean.notebooks ?? []).filter(
+		(f) => f.id === SYSTEM_DEFAULT_FOLDER_ID || !isUntouchedDemoRecord(f)
+	);
+	const srsCards = (clean.srsCards ?? []).filter((c) => !isUntouchedDemoRecord(c));
+	const keptCardIds = new Set(srsCards.map((c) => c.id));
+	const notebookItems = (clean.notebookItems ?? []).filter((n) => !isUntouchedDemoRecord(n));
+	const kanjiCopyLogs = (clean.kanjiCopyLogs ?? []).filter((k) => !isUntouchedDemoRecord(k));
+	const examAttempts = (clean.examAttempts ?? []).filter((e) => !isUntouchedDemoRecord(e));
+	const dailyStats = (clean.dailyStats ?? []).filter((d) => !isUntouchedDemoRecord(d));
+	const ghostReviews = (clean.ghostReviews ?? []).filter(
+		(g) => !isUntouchedDemoRecord(g) && (!g.parentCardId || keptCardIds.has(g.parentCardId))
+	);
+	const errorBank = (clean.errorBank ?? []).filter((e) => !isUntouchedDemoRecord(e));
+	const readingProgress = (clean.readingProgress ?? []).filter((r) => !isUntouchedDemoRecord(r));
+	const aiConversations = (clean.aiConversations ?? []).filter((a) => !isUntouchedDemoRecord(a));
+	const srsReviewLogs = (clean.srsReviewLogs ?? []).filter(
+		(l) => !isUntouchedDemoRecord(l) && (!l.cardId.startsWith('card-demo-') || keptCardIds.has(l.cardId))
+	);
+
+	let uiPrefs = clean.uiPrefs;
+	if (uiPrefs && isUntouchedDemoRecord(uiPrefs)) {
+		uiPrefs = null;
+	}
+
+	return {
+		srsCards,
+		notebooks,
+		notebookItems,
+		kanjiCopyLogs,
+		examAttempts,
+		dailyStats,
+		uiPrefs,
+		srsReviewLogs,
+		ghostReviews,
+		errorBank,
+		readingProgress,
+		aiConversations,
+		searchHistory: clean.searchHistory ?? []
+	};
+}
+
+/**
  * Guard helper (#94 point 6): returns true only when a Guest workspace has real learner activity
- * (FSRS cards, custom notebooks beyond the empty system default folder, Kanji sessions, JLPT attempts,
- * or personal notes). Returns false on a freshly wiped post-logout Guest workspace so User B never
- * inherits empty boilerplate from a previous logout.
+ * (non-demo FSRS cards, custom notebooks beyond the empty system default folder, Kanji sessions,
+ * JLPT attempts, or personal notes). Returns false on untouched first-visit demo seed or a freshly
+ * wiped post-logout Guest workspace so brand-new accounts never inherit fake demo data.
  */
 export function hasMeaningfulGuestActivity(
 	dataset: StudyDatasetSnapshot | null | undefined
 ): boolean {
 	if (!dataset) return false;
-	const hasActiveCards = (dataset.srsCards ?? []).some((c) => !c.deletedAt);
+	const realOnly = stripUntouchedDemoSeed(dataset);
+
+	const hasActiveCards = (realOnly.srsCards ?? []).some((c) => !c.deletedAt);
 	if (hasActiveCards) return true;
 
-	const hasCustomFolders = (dataset.notebooks ?? []).some(
+	const hasCustomFolders = (realOnly.notebooks ?? []).some(
 		(f) => !f.deletedAt && !f.isSystemDefault && f.id !== SYSTEM_DEFAULT_FOLDER_ID
 	);
 	if (hasCustomFolders) return true;
 
-	const hasKanjiLogs = (dataset.kanjiCopyLogs ?? []).some((k) => !k.deletedAt);
+	const hasKanjiLogs = (realOnly.kanjiCopyLogs ?? []).some((k) => !k.deletedAt);
 	if (hasKanjiLogs) return true;
 
-	const hasExamAttempts = (dataset.examAttempts ?? []).some((e) => !e.deletedAt);
+	const hasExamAttempts = (realOnly.examAttempts ?? []).some((e) => !e.deletedAt);
 	if (hasExamAttempts) return true;
 
-	const hasPersonalNotes = (dataset.notebookItems ?? []).some(
+	const hasPersonalNotes = (realOnly.notebookItems ?? []).some(
 		(n) => !n.deletedAt && typeof n.content === 'string' && n.content.trim().length > 0
 	);
 	return hasPersonalNotes;
@@ -373,7 +460,26 @@ export function computeUserStudySummary(
 	};
 }
 
-function mergeTwoFolders(a: StudyFolder, b: StudyFolder): { folder: StudyFolder; conflict: boolean } {
+function shouldUseSequentialLww(
+	a: { id: string; updatedAt?: string; syncedAt?: string | null; version?: number },
+	b: { id: string; updatedAt?: string; syncedAt?: string | null; version?: number },
+	isGuestMerge: boolean
+): boolean {
+	if (isGuestMerge || a.id !== b.id) return false;
+	const aUp = parseIsoMs(a.updatedAt);
+	const bUp = parseIsoMs(b.updatedAt);
+	if (aUp === bUp) return false;
+	const older = aUp < bUp ? a : b;
+	const newer = aUp < bUp ? b : a;
+	// Sequential update: older snapshot was already synced, or newer explicitly bumped version after older
+	return Boolean(older.syncedAt) || (newer.version ?? 1) > (older.version ?? 1);
+}
+
+function mergeTwoFolders(
+	a: StudyFolder,
+	b: StudyFolder,
+	isGuestMerge = false
+): { folder: StudyFolder; conflict: boolean } {
 	const aUp = parseIsoMs(a.updatedAt);
 	const bUp = parseIsoMs(b.updatedAt);
 	const conflict = a.updatedAt !== b.updatedAt;
@@ -381,33 +487,28 @@ function mergeTwoFolders(a: StudyFolder, b: StudyFolder): { folder: StudyFolder;
 	const newer = aWins ? a : b;
 	const older = aWins ? b : a;
 
-	let deletedAt: string | null = null;
-	if (newer.id !== SYSTEM_DEFAULT_FOLDER_ID) {
-		const aDel = parseIsoMs(a.deletedAt);
-		const bDel = parseIsoMs(b.deletedAt);
-		const maxDel = Math.max(aDel, bDel);
-		const maxNonDelTouch = Math.max(
-			a.deletedAt ? 0 : aUp,
-			b.deletedAt ? 0 : bUp
-		);
-		if (maxDel > 0 && maxDel >= maxNonDelTouch) {
-			deletedAt = aDel >= bDel ? a.deletedAt : b.deletedAt;
-		}
-	}
+	const deletedAt =
+		newer.id === SYSTEM_DEFAULT_FOLDER_ID ? null : resolveTombstoneDeletedAt(a, b);
 
 	const parentFolderId =
 		newer.id === SYSTEM_DEFAULT_FOLDER_ID ? null : (newer.parentFolderId ?? null);
+
+	const sequential = shouldUseSequentialLww(a, b, isGuestMerge);
 
 	return {
 		conflict,
 		folder: {
 			...older,
 			...newer,
-			tags: unionStrings(a.tags, b.tags),
-			isSystemDefault: newer.id === SYSTEM_DEFAULT_FOLDER_ID || a.isSystemDefault || b.isSystemDefault,
+			tags: sequential ? [...(newer.tags ?? [])] : unionStrings(a.tags, b.tags),
+			isSystemDefault:
+				newer.id === SYSTEM_DEFAULT_FOLDER_ID || a.isSystemDefault || b.isSystemDefault,
 			parentFolderId,
 			parentFolderKey: parentFolderId ?? '',
-			createdAt: parseIsoMs(a.createdAt) <= parseIsoMs(b.createdAt) && a.createdAt ? a.createdAt : (b.createdAt || a.createdAt),
+			createdAt:
+				parseIsoMs(a.createdAt) <= parseIsoMs(b.createdAt) && a.createdAt
+					? a.createdAt
+					: b.createdAt || a.createdAt,
 			updatedAt: maxIso(a.updatedAt, b.updatedAt, newer.updatedAt),
 			deletedAt,
 			activeNum: deletedAt ? 0 : 1,
@@ -416,7 +517,11 @@ function mergeTwoFolders(a: StudyFolder, b: StudyFolder): { folder: StudyFolder;
 	};
 }
 
-function sanitizeTwoTierFolderHierarchy(folders: StudyFolder[]): StudyFolder[] {
+/**
+ * Enforces Duro's cycle-safe 2-tier folder hierarchy (root folders + 1 level of child folders).
+ * Self-parent links, deleted/missing parents, multi-hop chains, and parent cycles are safely flattened to root.
+ */
+export function sanitizeTwoTierFolderHierarchy(folders: StudyFolder[]): StudyFolder[] {
 	const byId = new Map(folders.map((f) => [f.id, f]));
 	return folders.map((f) => {
 		if (f.id === SYSTEM_DEFAULT_FOLDER_ID || !f.parentFolderId) {
@@ -455,10 +560,18 @@ function didFsrsWinnerChooseFirst(a: SrsCard, b: SrsCard): boolean {
 function mergeTwoSrsCards(
 	baseCard: SrsCard,
 	incCard: SrsCard,
-	activeFolderIds: Set<string>
+	activeFolderIds: Set<string>,
+	opts: { preferIncomingCanonicalId?: boolean; isGuestMerge?: boolean } = {}
 ): { card: SrsCard; remappedFromId: string | null; conflict: boolean } {
-	const canonicalId = baseCard.id;
-	const remappedFromId = incCard.id !== canonicalId ? incCard.id : null;
+	const useIncomingId = Boolean(opts.preferIncomingCanonicalId && incCard.id);
+	const canonicalId = useIncomingId ? incCard.id : baseCard.id;
+	const remappedFromId = useIncomingId
+		? baseCard.id !== canonicalId
+			? baseCard.id
+			: null
+		: incCard.id !== canonicalId
+			? incCard.id
+			: null;
 	const conflict =
 		baseCard.updatedAt !== incCard.updatedAt || baseCard.lastReviewAt !== incCard.lastReviewAt;
 
@@ -469,21 +582,26 @@ function mergeTwoSrsCards(
 
 	const fsrsWinner = didFsrsWinnerChooseFirst(baseCard, incCard) ? baseCard : incCard;
 
-	const aTouch = Math.max(aUp, parseIsoMs(baseCard.lastReviewAt));
-	const bTouch = Math.max(bUp, parseIsoMs(incCard.lastReviewAt));
-	const aDel = parseIsoMs(baseCard.deletedAt);
-	const bDel = parseIsoMs(incCard.deletedAt);
-	let deletedAt: string | null = null;
-	if (aDel > 0 && aDel >= bTouch && baseCard.deletedAt) {
-		deletedAt = baseCard.deletedAt;
-	} else if (bDel > 0 && bDel >= aTouch && incCard.deletedAt) {
-		deletedAt = incCard.deletedAt;
-	}
-
-	const rawFolders = unionStrings(baseCard.folderIds, incCard.folderIds).filter((fid) =>
-		activeFolderIds.has(fid)
+	const deletedAt = resolveTombstoneDeletedAt(
+		baseCard,
+		incCard,
+		parseIsoMs(baseCard.lastReviewAt),
+		parseIsoMs(incCard.lastReviewAt)
 	);
+
+	const sequential = shouldUseSequentialLww(baseCard, incCard, Boolean(opts.isGuestMerge));
+	const candidateFolders = sequential
+		? [...(metaNewer.folderIds ?? [])]
+		: unionStrings(baseCard.folderIds, incCard.folderIds);
+	const rawFolders = candidateFolders.filter((fid) => activeFolderIds.has(fid));
 	const folderIds = rawFolders.length > 0 ? rawFolders : [SYSTEM_DEFAULT_FOLDER_ID];
+
+	const tags = sequential
+		? [...(metaNewer.tags ?? [])]
+		: unionStrings(baseCard.tags, incCard.tags);
+	const personalMnemonicVi = sequential
+		? (metaNewer.personalMnemonicVi ?? null)
+		: (metaNewer.personalMnemonicVi ?? metaOlder.personalMnemonicVi ?? null);
 
 	const isLeech = metaNewer.isLeech;
 	const isSuspended = metaNewer.isSuspended;
@@ -496,9 +614,9 @@ function mergeTwoSrsCards(
 		targetId: baseCard.targetId,
 		examplesPool: metaNewer.examplesPool ?? metaOlder.examplesPool,
 		confusableHint: metaNewer.confusableHint ?? metaOlder.confusableHint,
-		personalMnemonicVi: metaNewer.personalMnemonicVi ?? metaOlder.personalMnemonicVi ?? null,
+		personalMnemonicVi,
 		folderIds,
-		tags: unionStrings(baseCard.tags, incCard.tags),
+		tags,
 		confusedWithIds: unionStrings(baseCard.confusedWithIds, incCard.confusedWithIds),
 
 		// FSRS v5 DSR scheduling vector from scheduling winner
@@ -537,7 +655,7 @@ function mergeTwoSrsCards(
 		createdAt:
 			parseIsoMs(baseCard.createdAt) <= parseIsoMs(incCard.createdAt) && baseCard.createdAt
 				? baseCard.createdAt
-				: (incCard.createdAt || baseCard.createdAt),
+				: incCard.createdAt || baseCard.createdAt,
 		updatedAt: maxIso(baseCard.updatedAt, incCard.updatedAt, metaNewer.updatedAt),
 		deletedAt,
 		activeNum: deletedAt ? 0 : 1,
@@ -559,10 +677,14 @@ export function mergeStudyDatasetsWithReport(
 ): MergeStudyDatasetsReport {
 	const base = toPlainCloneable(rawBase ?? createEmptyStudyDatasetSnapshot());
 	const incoming = toPlainCloneable(rawIncoming ?? createEmptyStudyDatasetSnapshot());
-	const now = options.now ?? new Date();
-	const nowIso = now.toISOString();
+	const now = options.now ?? (options.nowIso ? new Date(options.nowIso) : new Date());
+	const nowIso = options.nowIso ?? now.toISOString();
 	const hasOwnerOverride = 'ownerUserId' in options;
 	const ownerUserId = options.ownerUserId ?? null;
+	const hasSyncedOverride = 'syncedAt' in options;
+	const syncedAtOverride = options.syncedAt ?? null;
+	const preferIncomingId = Boolean(options.preferIncomingCanonicalId);
+	const isGuestMerge = Boolean(options.isGuestMerge);
 	let conflictCount = 0;
 
 	// 1. Notebooks (StudyFolder) keyed by folder.id + 2-tier hierarchy sanitization
@@ -575,7 +697,7 @@ export function mergeStudyDatasetsWithReport(
 		if (!existing) {
 			folderMap.set(incFolder.id, incFolder);
 		} else {
-			const res = mergeTwoFolders(existing, incFolder);
+			const res = mergeTwoFolders(existing, incFolder, isGuestMerge);
 			if (res.conflict) conflictCount += 1;
 			folderMap.set(incFolder.id, res.folder);
 		}
@@ -602,7 +724,7 @@ export function mergeStudyDatasetsWithReport(
 						: [SYSTEM_DEFAULT_FOLDER_ID]
 			});
 		} else {
-			const res = mergeTwoSrsCards(existing, card, activeFolderIds);
+			const res = mergeTwoSrsCards(existing, card, activeFolderIds, { isGuestMerge });
 			if (res.remappedFromId) cardIdRemap[res.remappedFromId] = res.card.id;
 			cardByTarget.set(key, res.card);
 		}
@@ -618,7 +740,10 @@ export function mergeStudyDatasetsWithReport(
 				folderIds: validFolders.length > 0 ? validFolders : [SYSTEM_DEFAULT_FOLDER_ID]
 			});
 		} else {
-			const res = mergeTwoSrsCards(existing, incCard, activeFolderIds);
+			const res = mergeTwoSrsCards(existing, incCard, activeFolderIds, {
+				preferIncomingCanonicalId: preferIncomingId,
+				isGuestMerge
+			});
 			if (res.conflict) conflictCount += 1;
 			if (res.remappedFromId) cardIdRemap[res.remappedFromId] = res.card.id;
 			cardByTarget.set(key, res.card);
@@ -627,7 +752,10 @@ export function mergeStudyDatasetsWithReport(
 
 	// 3. notebookItems (ItemPersonalNote) keyed by `${targetType}::${targetId}`
 	const noteByTarget = new Map<string, ItemPersonalNote>();
-	for (const list of [base.notebookItems ?? [], incoming.notebookItems ?? []]) {
+	for (const [isIncomingPass, list] of [
+		[false, base.notebookItems ?? []],
+		[true, incoming.notebookItems ?? []]
+	] as const) {
 		for (const note of list) {
 			const key = `${note.targetType}::${note.targetId}`;
 			const prev = noteByTarget.get(key);
@@ -639,20 +767,14 @@ export function mergeStudyDatasetsWithReport(
 			const nextUp = parseIsoMs(note.updatedAt);
 			if (prev.updatedAt !== note.updatedAt) conflictCount += 1;
 			const winner = nextUp > prevUp ? note : prev;
-			const aDel = parseIsoMs(prev.deletedAt);
-			const bDel = parseIsoMs(note.deletedAt);
-			const maxDel = Math.max(aDel, bDel);
-			const maxAlive = Math.max(prev.deletedAt ? 0 : prevUp, note.deletedAt ? 0 : nextUp);
-			const deletedAt =
-				maxDel > 0 && maxDel >= maxAlive
-					? (aDel >= bDel ? prev.deletedAt : note.deletedAt)
-					: null;
+			const deletedAt = resolveTombstoneDeletedAt(prev, note);
 			noteByTarget.set(key, {
 				...winner,
-				id: prev.id,
+				id: isIncomingPass && preferIncomingId && note.id ? note.id : prev.id,
 				deletedAt,
 				activeNum: deletedAt ? 0 : 1,
-				updatedAt: maxIso(prev.updatedAt, note.updatedAt, winner.updatedAt)
+				updatedAt: maxIso(prev.updatedAt, note.updatedAt, winner.updatedAt),
+				version: Math.max(prev.version ?? 1, note.version ?? 1)
 			});
 		}
 	}
@@ -720,14 +842,18 @@ export function mergeStudyDatasetsWithReport(
 						? normalized
 						: prev;
 			}
+			const deletedAt = resolveTombstoneDeletedAt(prev, normalized);
 			kanjiLogMap.set(normalized.id, {
 				...winner,
+				deletedAt,
+				activeNum: deletedAt ? 0 : 1,
 				completedCells: Math.max(prev.completedCells ?? 0, normalized.completedCells ?? 0),
 				stage3AvgAccuracy: Math.max(
 					prev.stage3AvgAccuracy ?? 0,
 					normalized.stage3AvgAccuracy ?? 0
 				),
-				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt)
+				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt),
+				version: Math.max(prev.version ?? 1, normalized.version ?? 1)
 			});
 		}
 	}
@@ -742,19 +868,22 @@ export function mergeStudyDatasetsWithReport(
 				examMap.set(attempt.id, attempt);
 				continue;
 			}
+			const deletedAt = resolveTombstoneDeletedAt(prev, attempt);
 			const prevDone = prev.status === 'completed';
 			const nextDone = attempt.status === 'completed';
 			if (prevDone && !nextDone) {
+				examMap.set(attempt.id, { ...prev, deletedAt, activeNum: deletedAt ? 0 : 1 });
 				continue;
 			}
 			if (!prevDone && nextDone) {
-				examMap.set(attempt.id, attempt);
+				examMap.set(attempt.id, { ...attempt, deletedAt, activeNum: deletedAt ? 0 : 1 });
 				continue;
 			}
 			if (prevDone && nextDone) {
 				const prevSub = parseIsoMs(prev.submittedAt ?? prev.updatedAt);
 				const nextSub = parseIsoMs(attempt.submittedAt ?? attempt.updatedAt);
-				examMap.set(attempt.id, nextSub > prevSub ? attempt : prev);
+				const winner = nextSub > prevSub ? attempt : prev;
+				examMap.set(attempt.id, { ...winner, deletedAt, activeNum: deletedAt ? 0 : 1 });
 				continue;
 			}
 			// Both 'in_progress': merge answersMap & flaggedQuestionIds, take timer from newer updatedAt
@@ -764,12 +893,15 @@ export function mergeStudyDatasetsWithReport(
 			examMap.set(attempt.id, {
 				...older,
 				...newer,
+				deletedAt,
+				activeNum: deletedAt ? 0 : 1,
 				answersMap: { ...(older.answersMap ?? {}), ...(newer.answersMap ?? {}) },
 				flaggedQuestionIds: unionStrings(
 					older.flaggedQuestionIds,
 					newer.flaggedQuestionIds
 				),
-				updatedAt: maxIso(prev.updatedAt, attempt.updatedAt, newer.updatedAt)
+				updatedAt: maxIso(prev.updatedAt, attempt.updatedAt, newer.updatedAt),
+				version: Math.max(prev.version ?? 1, attempt.version ?? 1)
 			});
 		}
 	}
@@ -786,7 +918,10 @@ export function mergeStudyDatasetsWithReport(
 	}
 
 	const dailyMap = new Map<string, DailyStudySession>();
-	for (const list of [base.dailyStats ?? [], incoming.dailyStats ?? []]) {
+	for (const [isIncomingPass, list] of [
+		[false, base.dailyStats ?? []],
+		[true, incoming.dailyStats ?? []]
+	] as const) {
 		for (const stat of list) {
 			const key = `${stat.studyDateLocal}::${stat.sessionMode}`;
 			const logCounts =
@@ -804,10 +939,13 @@ export function mergeStudyDatasetsWithReport(
 			}
 			const nextIsNewer = parseIsoMs(stat.updatedAt) > parseIsoMs(prev.updatedAt);
 			const newer = nextIsNewer ? stat : prev;
+			const deletedAt = resolveTombstoneDeletedAt(prev, stat);
 			dailyMap.set(key, {
 				...prev,
 				...newer,
-				id: prev.id,
+				id: isIncomingPass && preferIncomingId && stat.id ? stat.id : prev.id,
+				deletedAt,
+				activeNum: deletedAt ? 0 : 1,
 				completedCount: Math.max(
 					prev.completedCount ?? 0,
 					stat.completedCount ?? 0,
@@ -820,7 +958,8 @@ export function mergeStudyDatasetsWithReport(
 				),
 				durationSeconds: Math.max(prev.durationSeconds ?? 0, stat.durationSeconds ?? 0),
 				completedAt: prev.completedAt ?? stat.completedAt ?? null,
-				updatedAt: maxIso(prev.updatedAt, stat.updatedAt, newer.updatedAt)
+				updatedAt: maxIso(prev.updatedAt, stat.updatedAt, newer.updatedAt),
+				version: Math.max(prev.version ?? 1, stat.version ?? 1)
 			});
 		}
 	}
@@ -828,7 +967,10 @@ export function mergeStudyDatasetsWithReport(
 
 	// 8. ghostReviews (keyed by `${targetType}::${targetId}`, remap parentCardId, cap 15 active)
 	const ghostMap = new Map<string, GhostReviewItem>();
-	for (const list of [base.ghostReviews ?? [], incoming.ghostReviews ?? []]) {
+	for (const [isIncomingPass, list] of [
+		[false, base.ghostReviews ?? []],
+		[true, incoming.ghostReviews ?? []]
+	] as const) {
 		for (const ghost of list) {
 			const parentCardId =
 				ghost.parentCardId && cardIdRemap[ghost.parentCardId]
@@ -843,10 +985,14 @@ export function mergeStudyDatasetsWithReport(
 			}
 			const nextWins = parseIsoMs(normalized.updatedAt) > parseIsoMs(prev.updatedAt);
 			const winner = nextWins ? normalized : prev;
+			const deletedAt = resolveTombstoneDeletedAt(prev, normalized);
 			ghostMap.set(key, {
 				...winner,
-				id: prev.id,
-				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt)
+				id: isIncomingPass && preferIncomingId && normalized.id ? normalized.id : prev.id,
+				deletedAt,
+				activeNum: deletedAt ? 0 : 1,
+				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt),
+				version: Math.max(prev.version ?? 1, normalized.version ?? 1)
 			});
 		}
 	}
@@ -867,7 +1013,10 @@ export function mergeStudyDatasetsWithReport(
 
 	// 9. errorBank (keyed by `${targetType}::${targetId}`, remap cardId, max occurrenceCount)
 	const errorMap = new Map<string, ErrorBankEntry>();
-	for (const list of [base.errorBank ?? [], incoming.errorBank ?? []]) {
+	for (const [isIncomingPass, list] of [
+		[false, base.errorBank ?? []],
+		[true, incoming.errorBank ?? []]
+	] as const) {
 		for (const err of list) {
 			const key = `${err.targetType}::${err.targetId}`;
 			const matchedCard = cardByTarget.get(key);
@@ -882,21 +1031,28 @@ export function mergeStudyDatasetsWithReport(
 			}
 			const nextWins = parseIsoMs(normalized.updatedAt) > parseIsoMs(prev.updatedAt);
 			const winner = nextWins ? normalized : prev;
+			const deletedAt = resolveTombstoneDeletedAt(prev, normalized);
 			errorMap.set(key, {
 				...winner,
-				id: prev.id,
+				id: isIncomingPass && preferIncomingId && normalized.id ? normalized.id : prev.id,
+				deletedAt,
+				activeNum: deletedAt ? 0 : 1,
 				cardId: winner.cardId ?? prev.cardId,
 				occurrenceCount: Math.max(prev.occurrenceCount ?? 0, normalized.occurrenceCount ?? 0),
 				lastErrorAt: maxIso(prev.lastErrorAt, normalized.lastErrorAt, winner.lastErrorAt),
-				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt)
+				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt),
+				version: Math.max(prev.version ?? 1, normalized.version ?? 1)
 			});
 		}
 	}
 	const mergedErrors = Array.from(errorMap.values());
 
-	// 10. readingProgress (keyed by unique articleSlug, normalize W3C 0|1 isBookmarked)
+	// 10. readingProgress (keyed by unique articleSlug, LWW isBookmarked, normalized W3C 0|1)
 	const readingMap = new Map<string, ReadingArticleProgress>();
-	for (const list of [base.readingProgress ?? [], incoming.readingProgress ?? []]) {
+	for (const [isIncomingPass, list] of [
+		[false, base.readingProgress ?? []],
+		[true, incoming.readingProgress ?? []]
+	] as const) {
 		for (const rp of list) {
 			const normalized: ReadingArticleProgress = {
 				...rp,
@@ -909,18 +1065,21 @@ export function mergeStudyDatasetsWithReport(
 			}
 			const nextWins = parseIsoMs(normalized.updatedAt) > parseIsoMs(prev.updatedAt);
 			const winner = nextWins ? normalized : prev;
+			const deletedAt = resolveTombstoneDeletedAt(prev, normalized);
 			const status =
 				prev.status === 'completed' || normalized.status === 'completed'
 					? 'completed'
 					: winner.status;
 			readingMap.set(normalized.articleSlug, {
 				...winner,
-				id: prev.id,
+				id: isIncomingPass && preferIncomingId && normalized.id ? normalized.id : prev.id,
+				deletedAt,
+				activeNum: deletedAt ? 0 : 1,
 				status,
-				isBookmarked:
-					prev.isBookmarked === 1 || normalized.isBookmarked === 1 ? 1 : 0,
+				isBookmarked: normalizeBookmarkedFlag(winner.isBookmarked as boolean | number),
 				progressPct: Math.max(prev.progressPct ?? 0, normalized.progressPct ?? 0),
-				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt)
+				updatedAt: maxIso(prev.updatedAt, normalized.updatedAt, winner.updatedAt),
+				version: Math.max(prev.version ?? 1, normalized.version ?? 1)
 			});
 		}
 	}
@@ -942,9 +1101,14 @@ export function mergeStudyDatasetsWithReport(
 				(nextUp === prevUp && (thread.messages?.length ?? 0) > (prev.messages?.length ?? 0))
 					? thread
 					: prev;
+			const deletedAt = resolveTombstoneDeletedAt(prev, thread);
 			aiMap.set(thread.id, {
 				...winner,
-				completedMissions: unionStrings(prev.completedMissions, thread.completedMissions)
+				deletedAt,
+				activeNum: deletedAt ? 0 : 1,
+				completedMissions: unionStrings(prev.completedMissions, thread.completedMissions),
+				updatedAt: maxIso(prev.updatedAt, thread.updatedAt, winner.updatedAt),
+				version: Math.max(prev.version ?? 1, thread.version ?? 1)
 			});
 		}
 	}
@@ -1004,25 +1168,40 @@ export function mergeStudyDatasetsWithReport(
 		};
 	}
 
-	const stampOwner = <T extends { userId?: string | null }>(rows: T[]): T[] =>
-		hasOwnerOverride ? rows.map((r) => ({ ...r, userId: ownerUserId })) : rows;
+	const stampRow = <T extends { userId?: string | null; syncedAt?: string | null; syncPending?: 0 | 1 }>(
+		rows: T[]
+	): T[] => {
+		if (!hasOwnerOverride && !hasSyncedOverride) return rows;
+		return rows.map((r) => ({
+			...r,
+			...(hasOwnerOverride ? { userId: ownerUserId } : {}),
+			...(hasSyncedOverride
+				? { syncedAt: syncedAtOverride, syncPending: (syncedAtOverride ? 0 : 1) as 0 | 1 }
+				: {})
+		}));
+	};
 
 	const dataset: StudyDatasetSnapshot = {
-		srsCards: stampOwner(mergedCards),
-		notebooks: stampOwner(mergedFolders),
-		notebookItems: stampOwner(mergedNotes),
-		kanjiCopyLogs: stampOwner(mergedKanjiLogs),
-		examAttempts: stampOwner(mergedExams),
-		dailyStats: stampOwner(mergedDailyStats),
-		uiPrefs:
-			mergedUiPrefs && hasOwnerOverride
-				? { ...mergedUiPrefs, userId: ownerUserId }
-				: mergedUiPrefs,
-		srsReviewLogs: stampOwner(mergedReviewLogs),
-		ghostReviews: stampOwner(allGhosts),
-		errorBank: stampOwner(mergedErrors),
-		readingProgress: stampOwner(mergedReading),
-		aiConversations: stampOwner(mergedAi),
+		srsCards: stampRow(mergedCards),
+		notebooks: stampRow(mergedFolders),
+		notebookItems: stampRow(mergedNotes),
+		kanjiCopyLogs: stampRow(mergedKanjiLogs),
+		examAttempts: stampRow(mergedExams),
+		dailyStats: stampRow(mergedDailyStats),
+		uiPrefs: mergedUiPrefs
+			? {
+					...mergedUiPrefs,
+					...(hasOwnerOverride ? { userId: ownerUserId } : {}),
+					...(hasSyncedOverride
+						? { syncedAt: syncedAtOverride, syncPending: (syncedAtOverride ? 0 : 1) as 0 | 1 }
+						: {})
+				}
+			: null,
+		srsReviewLogs: stampRow(mergedReviewLogs),
+		ghostReviews: stampRow(allGhosts),
+		errorBank: stampRow(mergedErrors),
+		readingProgress: stampRow(mergedReading),
+		aiConversations: stampRow(mergedAi),
 		searchHistory: mergedSearch
 	};
 

@@ -10,11 +10,17 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/BenWork17/duro/apps/api/internal/dict"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+)
+
+const (
+	maxKanjiQueryRunes = 200
+	maxKanjiRadicals   = 12
 )
 
 // Handler serves /api/v1/kanji HTTP routes over Chi v5.
@@ -81,13 +87,31 @@ func (h *Handler) HandlePhoneticFamilies(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *Handler) HandleRadicals(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query().Get("q")
+	if utf8.RuneCountInString(q) > maxKanjiQueryRunes {
+		writeProblem(w, r, http.StatusBadRequest, "QUERY_TOO_LONG", "Từ khóa quá dài", "Từ khóa lọc chữ Hán tối đa 200 ký tự.")
+		return
+	}
+
 	var rads []string
+	seen := make(map[string]struct{}, maxKanjiRadicals)
 	for _, raw := range r.URL.Query()["radicals"] {
 		for _, part := range strings.Split(raw, ",") {
 			t := strings.TrimSpace(part)
-			if t != "" {
-				rads = append(rads, t)
+			if t == "" {
+				continue
 			}
+			if _, ok := seen[t]; ok {
+				continue
+			}
+			seen[t] = struct{}{}
+			rads = append(rads, t)
+			if len(rads) >= maxKanjiRadicals {
+				break
+			}
+		}
+		if len(rads) >= maxKanjiRadicals {
+			break
 		}
 	}
 	if len(rads) > 0 {
@@ -95,7 +119,7 @@ func (h *Handler) HandleRadicals(w http.ResponseWriter, r *http.Request) {
 		if l, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && l > 0 {
 			limit = l
 		}
-		res, err := h.repo.Search(r.Context(), "kanji", r.URL.Query().Get("q"), "auto", r.URL.Query().Get("jlpt"), "", rads, limit)
+		res, err := h.repo.Search(r.Context(), "kanji", q, "auto", r.URL.Query().Get("jlpt"), "", rads, limit)
 		if err != nil {
 			writeProblem(w, r, http.StatusInternalServerError, "KANJI_RADICAL_SEARCH_FAILED", "Lỗi lọc chữ Hán theo bộ thủ", "Không thể lọc chữ Hán theo tổ hợp bộ thủ lúc này.")
 			return

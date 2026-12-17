@@ -322,8 +322,9 @@
 				{@const meta = MASTERY_STATE_META[key]}
 				{@const spec = masteryVisualSpec[key]}
 				{@const StateIcon = spec.icon}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a
-					href={resolve('/study/knowledge-graph')}
+					href="{resolve('/study/knowledge-graph')}?state={key}"
 					class="flex flex-col justify-between rounded-2xl border p-3.5 transition hover:shadow-xs {meta.cssClass}"
 				>
 					<div class="flex items-start justify-between gap-1.5">

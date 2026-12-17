@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/BenWork17/duro/apps/api/internal/auth"
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
+	"github.com/BenWork17/duro/apps/api/internal/dict"
 )
 
 // Service coordinates admin user management workflows and enforces immutable
@@ -45,7 +47,7 @@ func (svc *Service) CreateUser(
 		return contracts.AdminUserListItem{}, fmt.Errorf("%w: email", auth.ErrInvalidInput)
 	}
 	if err := auth.ValidatePasswordLength(req.Password); err != nil {
-		return contracts.AdminUserListItem{}, fmt.Errorf("%w: %v", auth.ErrInvalidInput, err)
+		return contracts.AdminUserListItem{}, fmt.Errorf("%w: %w", auth.ErrInvalidInput, err)
 	}
 	displayName := strings.TrimSpace(req.DisplayName)
 	if displayName == "" || len([]rune(displayName)) > 80 {
@@ -72,6 +74,11 @@ func (svc *Service) CreateUser(
 		return contracts.AdminUserListItem{}, err
 	}
 	nowISO := auth.FormatISO(now)
+	foldedName := dict.FoldVietnamese(displayName)
+	planTier := "free"
+	if role == "admin" {
+		planTier = "ultra"
+	}
 
 	tx, err := svc.store.writer.BeginTx(ctx, nil)
 	if err != nil {
@@ -81,12 +88,13 @@ func (svc *Service) CreateUser(
 
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO users (
-			id, email, display_name, avatar_url, password_hash,
+			id, email, display_name, display_name_folded, avatar_url, password_hash,
 			role, status, target_jlpt_level, auth_providers, email_verified,
 			suspended_reason, last_login_at, last_active_at, last_sync_at,
-			sync_seq, created_at, updated_at
-		) VALUES (?, ?, ?, '', ?, ?, 'active', ?, '["password"]', 0, '', NULL, NULL, NULL, 0, ?, ?)
-	`, userID, normEmail, displayName, pwHash, role, jlpt, nowISO, nowISO)
+			sync_seq, plan_tier, plan_status, plan_started_at, plan_expires_at,
+			plan_source, plan_granted_by, plan_note, created_at, updated_at
+		) VALUES (?, ?, ?, ?, '', ?, ?, 'active', ?, '["password"]', 0, '', NULL, NULL, NULL, 0, ?, 'active', ?, '', 'system', '', '', ?, ?)
+	`, userID, normEmail, displayName, foldedName, pwHash, role, jlpt, planTier, nowISO, nowISO, nowISO)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			return contracts.AdminUserListItem{}, auth.ErrEmailExists
@@ -110,7 +118,7 @@ func (svc *Service) CreateUser(
 		ctx, tx, actor, "user.create",
 		userID, displayName, normEmail,
 		summaryVi, "",
-		map[string]any{"role": role, "targetJlptLevel": jlpt},
+		map[string]any{"role": role, "targetJlptLevel": jlpt, "planTier": planTier},
 		clientIP, nowISO,
 	); err != nil {
 		return contracts.AdminUserListItem{}, err
@@ -122,23 +130,26 @@ func (svc *Service) CreateUser(
 	return svc.store.GetUserItemByID(ctx, userID)
 }
 
-// UpdateUser updates DisplayName and/or TargetJlptLevel of a user.
+// UpdateUser updates DisplayName and/or TargetJlptLevel of a user and records a user.update audit log.
 func (svc *Service) UpdateUser(
 	ctx context.Context,
+	actor contracts.AuthUser,
 	targetUserID string,
 	req contracts.AdminUpdateUserRequest,
+	clientIP string,
 	now time.Time,
 ) (contracts.AdminUserListItem, error) {
+	targetID := strings.TrimSpace(targetUserID)
 	tx, err := svc.store.writer.BeginTx(ctx, nil)
 	if err != nil {
 		return contracts.AdminUserListItem{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var displayName, jlpt string
+	var curEmail, curName, curJlpt string
 	err = tx.QueryRowContext(ctx, `
-		SELECT display_name, target_jlpt_level FROM users WHERE id = ?
-	`, strings.TrimSpace(targetUserID)).Scan(&displayName, &jlpt)
+		SELECT email, display_name, target_jlpt_level FROM users WHERE id = ?
+	`, targetID).Scan(&curEmail, &curName, &curJlpt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return contracts.AdminUserListItem{}, ErrUserNotFound
 	}
@@ -146,32 +157,53 @@ func (svc *Service) UpdateUser(
 		return contracts.AdminUserListItem{}, err
 	}
 
+	nextName := curName
+	nextJlpt := curJlpt
 	if req.DisplayName != nil {
 		trimmed := strings.TrimSpace(*req.DisplayName)
 		if trimmed == "" || len([]rune(trimmed)) > 80 {
 			return contracts.AdminUserListItem{}, fmt.Errorf("%w: displayName", auth.ErrInvalidInput)
 		}
-		displayName = trimmed
+		nextName = trimmed
 	}
 	if req.TargetJlptLevel != nil {
 		norm, ok := auth.NormalizeJlptLevel(*req.TargetJlptLevel)
 		if !ok {
 			return contracts.AdminUserListItem{}, fmt.Errorf("%w: targetJlptLevel", auth.ErrInvalidInput)
 		}
-		jlpt = norm
+		nextJlpt = norm
 	}
 
-	nowISO := auth.FormatISO(now)
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE users SET display_name = ?, target_jlpt_level = ?, updated_at = ? WHERE id = ?
-	`, displayName, jlpt, nowISO, strings.TrimSpace(targetUserID)); err != nil {
-		return contracts.AdminUserListItem{}, err
-	}
+	if nextName != curName || nextJlpt != curJlpt {
+		nowISO := auth.FormatISO(now)
+		foldedName := dict.FoldVietnamese(nextName)
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE users SET display_name = ?, display_name_folded = ?, target_jlpt_level = ?, updated_at = ? WHERE id = ?
+		`, nextName, foldedName, nextJlpt, nowISO, targetID); err != nil {
+			return contracts.AdminUserListItem{}, err
+		}
 
-	if err := tx.Commit(); err != nil {
-		return contracts.AdminUserListItem{}, err
+		summaryVi := fmt.Sprintf("Cập nhật thông tin tài khoản %s (%s): tên %q → %q, JLPT %s → %s.", curName, curEmail, curName, nextName, curJlpt, nextJlpt)
+		if err := insertAuditLogTx(
+			ctx, tx, actor, "user.update",
+			targetID, nextName, curEmail,
+			summaryVi, "",
+			map[string]any{
+				"fromDisplayName":     curName,
+				"toDisplayName":       nextName,
+				"fromTargetJlptLevel": curJlpt,
+				"toTargetJlptLevel":   nextJlpt,
+			},
+			clientIP, nowISO,
+		); err != nil {
+			return contracts.AdminUserListItem{}, err
+		}
+
+		if err := tx.Commit(); err != nil {
+			return contracts.AdminUserListItem{}, err
+		}
 	}
-	return svc.store.GetUserItemByID(ctx, targetUserID)
+	return svc.store.GetUserItemByID(ctx, targetID)
 }
 
 // UpdateRole promotes or demotes a user while enforcing Self-Demote and Last-Admin guards atomically.
@@ -301,6 +333,11 @@ func (svc *Service) UpdateStatus(
 		}
 	}
 
+	// Idempotent no-op guard: avoid writing duplicate audit logs when status is unchanged.
+	if curStatus == nextStatus {
+		return svc.store.GetUserItemByID(ctx, targetID)
+	}
+
 	suspendedReason := ""
 	if nextStatus == "suspended" {
 		suspendedReason = strings.TrimSpace(req.ReasonVi)
@@ -345,8 +382,8 @@ func (svc *Service) UpdateStatus(
 	return svc.store.GetUserItemByID(ctx, targetID)
 }
 
-// ResetPassword resets a user's password to an Argon2id hash, revokes active sessions,
-// and records a user.password_reset audit log atomically.
+// ResetPassword resets a user's password to an Argon2id hash, ensures "password" is listed in
+// auth_providers, revokes active sessions, and records a user.password_reset audit log atomically.
 func (svc *Service) ResetPassword(
 	ctx context.Context,
 	actor contracts.AuthUser,
@@ -357,7 +394,7 @@ func (svc *Service) ResetPassword(
 	now time.Time,
 ) error {
 	if err := auth.ValidatePasswordLength(req.NewPassword); err != nil {
-		return fmt.Errorf("%w: %v", auth.ErrInvalidInput, err)
+		return fmt.Errorf("%w: %w", auth.ErrInvalidInput, err)
 	}
 	pwHash, err := auth.HashPasswordArgon2id(req.NewPassword)
 	if err != nil {
@@ -373,10 +410,10 @@ func (svc *Service) ResetPassword(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var curEmail, curName string
+	var curEmail, curName, providersJSON string
 	err = tx.QueryRowContext(ctx, `
-		SELECT email, display_name FROM users WHERE id = ?
-	`, targetID).Scan(&curEmail, &curName)
+		SELECT email, display_name, auth_providers FROM users WHERE id = ?
+	`, targetID).Scan(&curEmail, &curName, &providersJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrUserNotFound
 	}
@@ -384,9 +421,11 @@ func (svc *Service) ResetPassword(
 		return err
 	}
 
+	nextProvidersJSON := ensureProviderIncluded(providersJSON, "password")
+
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?
-	`, pwHash, nowISO, targetID); err != nil {
+		UPDATE users SET password_hash = ?, auth_providers = ?, updated_at = ? WHERE id = ?
+	`, pwHash, nextProvidersJSON, nowISO, targetID); err != nil {
 		return err
 	}
 
@@ -417,6 +456,26 @@ func (svc *Service) ResetPassword(
 	}
 
 	return tx.Commit()
+}
+
+func ensureProviderIncluded(rawJSON, provider string) string {
+	var providers []string
+	_ = json.Unmarshal([]byte(rawJSON), &providers)
+	for _, p := range providers {
+		if strings.EqualFold(strings.TrimSpace(p), provider) {
+			b, err := json.Marshal(providers)
+			if err == nil {
+				return string(b)
+			}
+			return rawJSON
+		}
+	}
+	providers = append(providers, provider)
+	b, err := json.Marshal(providers)
+	if err != nil {
+		return `["password"]`
+	}
+	return string(b)
 }
 
 // DeleteUser permanently deletes a user account (cascading sessions, OAuth links, sync records,

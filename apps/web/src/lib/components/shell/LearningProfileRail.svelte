@@ -6,11 +6,9 @@
 		Flame,
 		Ghost,
 		HardDrive,
-		LogIn,
 		PenTool,
 		RefreshCw,
 		Settings,
-		ShieldCheck,
 		Sparkles,
 		Stethoscope
 	} from '@lucide/svelte';
@@ -26,7 +24,7 @@
 	const targetLevel = $derived(
 		authStore.user?.targetJlptLevel || uiPrefs.targetJlpt || stats.targetJlpt || 'N3'
 	);
-	const progressPct = $derived(Math.min(100, Math.max(0, Math.round(stats.jlptProgressPct || 68))));
+	const progressPct = $derived(Math.min(100, Math.max(0, Math.round(stats.jlptProgressPct || 0))));
 
 	// SVG concentric ring geometry (r = 40 -> circumference = 251.33)
 	const RADIUS = 40;
@@ -62,7 +60,7 @@
 			case 'sync_error':
 				return 'Chờ đồng bộ lại';
 			default:
-				return 'Khách (Chưa đồng bộ)';
+				return 'Khách · Lưu cục bộ';
 		}
 	});
 
@@ -81,7 +79,7 @@
 </script>
 
 <div class="space-y-5 p-4">
-	<!-- Section 1: Figma Concentric JLPT Progress Avatar + Greeting + Account/Sync Status + Streak -->
+	<!-- Section 1: Concentric JLPT Progress Avatar + Greeting + Status + Streak -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 		<div class="flex items-center justify-between">
 			<span class="text-xs font-extrabold tracking-wide text-text-secondary uppercase">
@@ -148,9 +146,9 @@
 				Độ bền trí nhớ FSRS đạt <strong>{stats.retentionPct}%</strong>
 			</p>
 
-			<!-- Account Role & Cloud Sync Badges -->
-			{#if authStore.status === 'authenticated' && authStore.user}
-				<div class="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+			<!-- Subtle Role & Sync Status Chips (Login/Admin controls live in AccountMenuChip & LeftNavRail) -->
+			<div class="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+				{#if authStore.status === 'authenticated' && authStore.user}
 					{#if authStore.isAdmin}
 						<span
 							data-testid="profile-rail-admin-badge"
@@ -166,50 +164,25 @@
 							Học viên
 						</span>
 					{/if}
-
-					<span
-						class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-canvas px-2 py-0.5 text-[10px] font-bold text-text-primary"
-					>
-						{#if authStore.visualSyncState === 'syncing'}
-							<RefreshCw class="h-3 w-3 animate-spin text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-						{:else if authStore.visualSyncState === 'synced_cloud'}
-							<CheckCircle2 class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-						{:else if authStore.visualSyncState === 'local_account'}
-							<HardDrive class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-						{:else}
-							<Cloud class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-						{/if}
-						<span>{syncLabelVi}</span>
-					</span>
-				</div>
-
-				{#if authStore.isAdmin}
-					<a
-						href={resolve('/admin')}
-						data-testid="profile-rail-admin-link"
-						class="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
-					>
-						<ShieldCheck class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-						<span>Mở Quản trị Web (/admin)</span>
-					</a>
 				{/if}
-			{:else if authStore.status === 'guest'}
-				<div class="mt-2.5 w-full rounded-xl border border-border-default bg-bg-subtle p-2.5 text-center">
-					<p class="text-[11px] font-semibold text-text-secondary">
-						Trạng thái: <strong class="text-text-primary">Khách (Chưa đồng bộ)</strong>
-					</p>
-					<a
-						href={resolve('/auth/login')}
-						data-testid="profile-rail-login-cta"
-						class="mt-1.5 inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
-					>
-						<LogIn class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-						<span>Đăng nhập / Lưu tiến độ</span>
-					</a>
-				</div>
-			{/if}
 
-			<!-- 3 Figma Circular Quick Action Buttons -->
+				<span
+					class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-canvas px-2 py-0.5 text-[10px] font-bold text-text-primary"
+				>
+					{#if authStore.visualSyncState === 'syncing'}
+						<RefreshCw class="h-3 w-3 animate-spin text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					{:else if authStore.visualSyncState === 'synced_cloud'}
+						<CheckCircle2 class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					{:else if authStore.visualSyncState === 'local_account'}
+						<HardDrive class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					{:else}
+						<Cloud class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					{/if}
+					<span>{syncLabelVi}</span>
+				</span>
+			</div>
+
+			<!-- 3 Circular Quick Action Buttons -->
 			<div class="mt-3 flex items-center justify-center gap-2.5">
 				<a
 					href={resolve('/study')}
@@ -239,11 +212,11 @@
 		</div>
 	</section>
 
-	<!-- Section 2: Figma Two-Tone 7-Day Activity Bar Chart -->
+	<!-- Section 2: Two-Tone 7-Day Activity Bar Chart -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 		<div class="flex items-center justify-between">
 			<h3 class="text-xs font-extrabold tracking-wide text-text-secondary uppercase">
-				Hoạt động & Độ nhớ 7 ngày
+				Hoạt động &amp; Độ nhớ 7 ngày
 			</h3>
 			<span class="text-[11px] font-semibold text-text-muted">Thực đạt / Mục tiêu</span>
 		</div>
@@ -259,14 +232,12 @@
 					class="group relative flex h-full flex-1 flex-col items-center justify-end"
 					title="{bar.dayLabel}: Đã ôn {bar.completed} / {bar.target} thẻ"
 				>
-					<!-- Tooltip on hover -->
 					<span
 						class="pointer-events-none absolute -top-6 z-10 hidden rounded-md bg-text-primary px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-bg-canvas group-hover:block"
 					>
 						{bar.completed}/{bar.target}
 					</span>
 
-					<!-- Two-tone stacked bar: Soft target shell + Honey Yellow completed fill -->
 					<div
 						style="height: {targetHeightPct}%"
 						class="relative flex w-full max-w-[22px] items-end overflow-hidden rounded-t-md border border-brand-yellow/35 bg-bg-yellow-soft"

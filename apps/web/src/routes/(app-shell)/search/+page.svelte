@@ -49,7 +49,7 @@
 		{ q: 'học tập', tab: 'vocab', note: 'Tra bằng tiếng Việt' }
 	];
 
-	// Sync loaded SSR/CSR result with omniSearch, ContextualStudyRail & rich SearchHistory metadata
+	// Sync loaded result with omniSearch, ContextualStudyRail & rich SearchHistory metadata
 	$effect(() => {
 		omniSearch.setTab(data.tab);
 		omniSearch.direction = data.dir;
@@ -177,13 +177,13 @@
 <svelte:head>
 	<title>
 		{data.query
-			? `${data.query} — Tra cứu Từ điển Mazii 5 Tab | Duro`
+			? `${data.query} — Tra cứu Từ điển Duro 5 Tab | Duro`
 			: 'Tra cứu Từ điển Tiếng Nhật Đa Tab | Duro'}
 	</title>
 </svelte:head>
 
 <div class="space-y-4">
-	<!-- 1. Mazii 5-Tab Navigation Bar + JLPT Filter -->
+	<!-- 1. Duro 5-Tab Navigation Bar + JLPT Filter -->
 	<div
 		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-default bg-bg-surface p-2.5 shadow-[var(--shadow-card)]"
 	>
@@ -294,8 +294,8 @@
 			{/each}
 		</div>
 
-		<!-- 4. Empty State (No query yet) -->
-	{:else if !data.query && data.radicals.length === 0}
+		<!-- 4. Empty State (No query / browse filter yet) -->
+	{:else if !data.result}
 		<section
 			class="rounded-2xl border border-border-default bg-bg-surface p-6 shadow-[var(--shadow-card)]"
 		>
@@ -307,7 +307,7 @@
 				</span>
 				<div>
 					<h1 class="text-lg font-extrabold text-text-primary">
-						Không gian Tra cứu Mazii 5 Tab — Siêu tốc & Không Quảng cáo
+						Không gian Tra cứu Duro 5 Tab — Siêu tốc &amp; Không Quảng cáo
 					</h1>
 					<p class="text-xs text-text-secondary">
 						Hỗ trợ Kanji, Hiragana, Romaji, Âm Hán Việt, Tiếng Việt không dấu và tự động bóc ngược 15 thể động từ đã chia.
@@ -340,7 +340,7 @@
 				>
 					<Languages class="h-4 w-4 shrink-0 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					<div class="text-xs">
-						<p class="font-bold text-text-primary">Dịch & Tách từ 5.000 chữ</p>
+						<p class="font-bold text-text-primary">Dịch &amp; Tách từ 5.000 chữ</p>
 						<p class="text-text-muted">Kagome v2 + Văn phong 3 lớp</p>
 					</div>
 				</a>
@@ -351,7 +351,7 @@
 					<BookText class="h-4 w-4 shrink-0 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					<div class="text-xs">
 						<p class="font-bold text-text-primary">Vở chép Kanji 10 ô</p>
-						<p class="text-text-muted">Chấm nét 5 cổng & PDF A4</p>
+						<p class="text-text-muted">Chấm nét 5 cổng &amp; PDF A4</p>
 					</div>
 				</a>
 				<a
@@ -361,20 +361,23 @@
 					<UserCheck class="h-4 w-4 shrink-0 text-text-primary" strokeWidth={1.8} aria-hidden="true" />
 					<div class="text-xs">
 						<p class="font-bold text-text-primary">Đổi Tên sang Katakana</p>
-						<p class="text-text-muted">Chuẩn CV & Hồ sơ Nhật Bản</p>
+						<p class="text-text-muted">Chuẩn CV &amp; Hồ sơ Nhật Bản</p>
 					</div>
 				</a>
 			</div>
 		</section>
 
-		<!-- 5. Active Search Results Across All 5 Mazii Tabs -->
-	{:else if data.result}
+		<!-- 5. Active Search / Browse Results Across All 5 Duro Tabs -->
+	{:else}
 		<div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-text-muted">
 			<span>
 				Tìm thấy <strong class="text-text-primary">{currentItemsCount}</strong> kết quả ở tab
 				<strong class="text-text-primary">
 					{TABS.find((t) => t.id === data.tab)?.label}
 				</strong>
+				{#if data.jlpt}
+					· Cấp <strong class="text-text-primary">{data.jlpt}</strong>
+				{/if}
 				{#if data.result.romajiConverted}
 					(Romaji → <span class="font-jp font-semibold text-text-primary">{data.result.romajiConverted}</span>)
 				{/if}
@@ -389,15 +392,19 @@
 					: (data.result.vocabItems ?? [])}
 			{#if visibleVocabItems.length > 0}
 				<div class="space-y-4">
-					{#each visibleVocabItems as item (item.id)}
-						<VocabEntryCard entry={item} mode={data.tab === 'jaja' ? 'jaja' : 'javi'} />
+					{#each visibleVocabItems as item, idx (item.id)}
+						<VocabEntryCard
+							entry={item}
+							mode={data.tab === 'jaja' ? 'jaja' : 'javi'}
+							defaultCompact={idx > 0}
+						/>
 					{/each}
 				</div>
 			{:else}
 				<div class="rounded-2xl border border-border-default bg-bg-surface p-6 text-center">
 					<BookOpen class="mx-auto h-8 w-8 text-text-muted" strokeWidth={1.8} aria-hidden="true" />
 					<p class="mt-2 text-sm font-bold text-text-primary">
-						Chưa tìm thấy mục từ vựng trực tiếp cho "{data.query}"
+						Chưa tìm thấy mục từ vựng trực tiếp cho "{data.query || data.jlpt}"
 					</p>
 					<p class="mt-1 text-xs text-text-secondary">
 						Bạn có thể chuyển sang tab Hán tự / Câu mẫu hoặc nhờ Gia sư Duro AI giải thích cụm này!
@@ -414,20 +421,22 @@
 									: `Tra chi tiết Hán tự trong "${data.query}"`}
 							</button>
 						{/if}
-						<button
-							type="button"
-							onclick={() =>
-								aiDrawer.openExplain({
-									mode: 'micro_tutor',
-									targetType: 'vocab',
-									targetText: data.query,
-									userJlptLevel: uiPrefs.targetJlpt
-								})}
-							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
-						>
-							<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-							Hỏi Duro AI phân tích "{data.query}"
-						</button>
+						{#if data.query}
+							<button
+								type="button"
+								onclick={() =>
+									aiDrawer.openExplain({
+										mode: 'micro_tutor',
+										targetType: 'vocab',
+										targetText: data.query,
+										userJlptLevel: uiPrefs.targetJlpt
+									})}
+								class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
+							>
+								<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+								Hỏi Duro AI phân tích "{data.query}"
+							</button>
+						{/if}
 					</div>
 				</div>
 			{/if}
@@ -441,7 +450,7 @@
 			{:else}
 				<div class="rounded-2xl border border-border-default bg-bg-surface p-6 text-center">
 					<p class="text-sm font-bold text-text-primary">
-						Không tìm thấy chữ Hán khớp với "{data.query}"
+						Không tìm thấy chữ Hán khớp với "{data.query || data.jlpt}"
 					</p>
 					<button
 						type="button"
@@ -462,7 +471,7 @@
 			{:else}
 				<div class="rounded-2xl border border-border-default bg-bg-surface p-6 text-center">
 					<p class="text-sm font-bold text-text-primary">
-						Chưa tìm thấy mẫu ngữ pháp khớp với "{data.query}"
+						Chưa tìm thấy mẫu ngữ pháp khớp với "{data.query || data.jlpt}"
 					</p>
 					<div class="mt-3 flex flex-wrap justify-center gap-2">
 						{#each ['〜たら', '〜てもいい', '〜おかげで'] as sample (sample)}
@@ -474,20 +483,22 @@
 								{sample}
 							</button>
 						{/each}
-						<button
-							type="button"
-							onclick={() =>
-								aiDrawer.openExplain({
-									mode: 'micro_tutor',
-									targetType: 'grammar',
-									targetText: data.query,
-									userJlptLevel: uiPrefs.targetJlpt
-								})}
-							class="inline-flex items-center gap-1 rounded-full bg-brand-yellow px-3.5 py-1 text-xs font-bold text-text-on-yellow"
-						>
-							<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-							Nhờ Duro AI giải thích
-						</button>
+						{#if data.query}
+							<button
+								type="button"
+								onclick={() =>
+									aiDrawer.openExplain({
+										mode: 'micro_tutor',
+										targetType: 'grammar',
+										targetText: data.query,
+										userJlptLevel: uiPrefs.targetJlpt
+									})}
+								class="inline-flex items-center gap-1 rounded-full bg-brand-yellow px-3.5 py-1 text-xs font-bold text-text-on-yellow"
+							>
+								<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+								Nhờ Duro AI giải thích
+							</button>
+						{/if}
 					</div>
 				</div>
 			{/if}
@@ -502,23 +513,25 @@
 				<div class="rounded-2xl border border-border-default bg-bg-surface p-6 text-center">
 					<Quote class="mx-auto h-7 w-7 text-text-muted" strokeWidth={1.8} aria-hidden="true" />
 					<p class="mt-2 text-sm font-bold text-text-primary">
-						Chưa có câu mẫu song ngữ khớp với "{data.query}"
+						Chưa có câu mẫu song ngữ khớp với "{data.query || data.jlpt}"
 					</p>
-					<button
-						type="button"
-						onclick={() =>
-							aiDrawer.openExplain({
-								mode: 'micro_tutor',
-								targetType: 'vocab',
-								targetText: data.query,
-								customQuestionVi: `Hãy đặt 3 câu ví dụ thực tế với "${data.query}" kèm Furigana và dịch tiếng Việt.`,
-								userJlptLevel: uiPrefs.targetJlpt
-							})}
-						class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow"
-					>
-						<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-						Nhờ Duro AI đặt 3 câu mẫu với "{data.query}"
-					</button>
+					{#if data.query}
+						<button
+							type="button"
+							onclick={() =>
+								aiDrawer.openExplain({
+									mode: 'micro_tutor',
+									targetType: 'vocab',
+									targetText: data.query,
+									customQuestionVi: `Hãy đặt 3 câu ví dụ thực tế với "${data.query}" kèm Furigana và dịch tiếng Việt.`,
+									userJlptLevel: uiPrefs.targetJlpt
+								})}
+							class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow"
+						>
+							<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+							Nhờ Duro AI đặt 3 câu mẫu với "{data.query}"
+						</button>
+					{/if}
 				</div>
 			{/if}
 		{/if}

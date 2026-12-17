@@ -583,3 +583,54 @@ func TestExpandedOpenDataCorpusIntegrity(t *testing.T) {
 	}
 }
 
+func TestDictBatchPreviewPrivateCacheAndInputCaps(t *testing.T) {
+	repo, _ := setupTestDictRepo(t)
+	ctx := context.Background()
+
+	// 1. LookupTermPreviewsBatch resolves multiple terms in one batch query with zero conjugation enrichment
+	previews, err := repo.LookupTermPreviewsBatch(ctx, []string{"勉強", "食べる", "にほんご", "存在しない語"})
+	if err != nil {
+		t.Fatalf("LookupTermPreviewsBatch: %v", err)
+	}
+	if previews["勉強"] == nil || previews["食べる"] == nil {
+		t.Fatalf("expected 勉強 and 食べる in batch previews, got %+v", previews)
+	}
+	if len(previews["食べる"].Conjugations) != 0 {
+		t.Fatalf("batch preview must skip conjugation enrichment")
+	}
+
+	// 2. HTTP Handler: private, no-store on /reading/{slug} & /jlpt/{id}
+	h := dict.NewHandler(repo)
+	router := h.Routes()
+
+	readingListRec := httptest.NewRecorder()
+	router.ServeHTTP(readingListRec, httptest.NewRequest(http.MethodGet, "/reading", nil))
+	var articles []struct {
+		Slug string `json:"slug"`
+	}
+	_ = json.Unmarshal(readingListRec.Body.Bytes(), &articles)
+	if len(articles) == 0 {
+		t.Fatalf("expected seeded reading articles")
+	}
+	artRec := httptest.NewRecorder()
+	router.ServeHTTP(artRec, httptest.NewRequest(http.MethodGet, "/reading/"+articles[0].Slug, nil))
+	if artRec.Code != http.StatusOK || artRec.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("/reading/{slug} status=%d Cache-Control=%q, want 200 private, no-store", artRec.Code, artRec.Header().Get("Cache-Control"))
+	}
+
+	jlptListRec := httptest.NewRecorder()
+	router.ServeHTTP(jlptListRec, httptest.NewRequest(http.MethodGet, "/jlpt", nil))
+	var exams []struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(jlptListRec.Body.Bytes(), &exams)
+	if len(exams) == 0 {
+		t.Fatalf("expected seeded JLPT exams")
+	}
+	exRec := httptest.NewRecorder()
+	router.ServeHTTP(exRec, httptest.NewRequest(http.MethodGet, "/jlpt/"+exams[0].ID, nil))
+	if exRec.Code != http.StatusOK || exRec.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("/jlpt/{id} status=%d Cache-Control=%q, want 200 private, no-store", exRec.Code, exRec.Header().Get("Cache-Control"))
+	}
+}
+

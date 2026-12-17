@@ -29,10 +29,14 @@ func NewSmartLocalDemoProvider(tok *nlp.Tokenizer, deinf *nlp.Deinflector) *Smar
 // BuildExplainEvents generates a complete 3-phase NDJSON event list for /explain
 // (Mode 1 Micro-Tutor / Deep Translate & Mode 3 3-Layer Register Checker).
 func (p *SmartLocalDemoProvider) BuildExplainEvents(
+	ctx context.Context,
 	req contracts.AIExplainRequest,
 	bundle *GroundingBundle,
 	fallbackNoticeVi string,
 ) []contracts.AIStreamEvent {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	var events []contracts.AIStreamEvent
 
 	notice := fallbackNoticeVi
@@ -58,7 +62,7 @@ func (p *SmartLocalDemoProvider) BuildExplainEvents(
 	})
 
 	// Phase 2: reply_delta chunks
-	fullBody, translationVi, chips := p.composeMicroTutorBody(req, bundle)
+	fullBody, translationVi, chips := p.composeMicroTutorBody(ctx, req, bundle)
 	for _, chunk := range splitPedagogicalChunks(fullBody) {
 		events = append(events, contracts.AIStreamEvent{
 			Type:      "reply_delta",
@@ -84,10 +88,14 @@ func (p *SmartLocalDemoProvider) BuildExplainEvents(
 // BuildChatEvents generates a complete 3-phase NDJSON event list for /chat
 // (Mode 2 JLPT Scenario Roleplay & Mode 4 SRS Active Recall).
 func (p *SmartLocalDemoProvider) BuildChatEvents(
+	ctx context.Context,
 	req contracts.AIChatRequest,
 	bundle *GroundingBundle,
 	fallbackNoticeVi string,
 ) []contracts.AIStreamEvent {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	var events []contracts.AIStreamEvent
 
 	notice := fallbackNoticeVi
@@ -111,12 +119,13 @@ func (p *SmartLocalDemoProvider) BuildChatEvents(
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
 
 	if mode == "srs_recall" {
-		return append(events, p.buildSrsRecallTurn(req, bundle, tokens, fix, score)...)
+		return append(events, p.buildSrsRecallTurn(ctx, req, bundle, tokens, fix, score)...)
 	}
 	return append(events, p.buildRoleplayTurn(req, bundle, tokens, fix, score)...)
 }
 
 func (p *SmartLocalDemoProvider) composeMicroTutorBody(
+	ctx context.Context,
 	req contracts.AIExplainRequest,
 	bundle *GroundingBundle,
 ) (body string, translationVi string, chips []string) {
@@ -302,7 +311,7 @@ func (p *SmartLocalDemoProvider) composeMicroTutorBody(
 	sb.WriteString(fmt.Sprintf("### Phân tích cấu trúc câu (%s)\n\n", jlpt))
 	sb.WriteString(fmt.Sprintf("**Câu gắn Furigana chuẩn:** %s\n\n", rubySentence.String()))
 	if p.deinf != nil {
-		if chain := p.deinf.Deinflect(context.Background(), targetText); chain != nil && len(chain.ChainVi) > 0 {
+		if chain := p.deinf.Deinflect(ctx, targetText); chain != nil && len(chain.ChainVi) > 0 {
 			sb.WriteString(fmt.Sprintf("- **Chuỗi biến đổi hình thái:** %s\n", strings.Join(chain.ChainVi, " → ")))
 		}
 	}
@@ -313,7 +322,7 @@ func (p *SmartLocalDemoProvider) composeMicroTutorBody(
 			sb.WriteString(clauseNotes[i] + "\n")
 		}
 	}
-	if len(bundle.VocabFacts) > 0 {
+	if bundle != nil && len(bundle.VocabFacts) > 0 {
 		sb.WriteString("\n**Từ khóa từ điển trong câu:**\n")
 		for _, vf := range bundle.VocabFacts {
 			gloss := ""
@@ -446,13 +455,14 @@ func (p *SmartLocalDemoProvider) buildRoleplayTurn(
 
 // buildSrsRecallTurn implements Mode 4: Socratic SRS Active Recall without spoiling target words.
 func (p *SmartLocalDemoProvider) buildSrsRecallTurn(
+	ctx context.Context,
 	req contracts.AIChatRequest,
 	bundle *GroundingBundle,
 	tokens []contracts.TokenInfo,
 	fix *contracts.AIGrammarFix,
 	score int,
 ) []contracts.AIStreamEvent {
-	matchedIDs := matchSrsTargetsInMessage(req.UserMessage, tokens, req.SrsTargetIDs, bundle, p.deinf)
+	matchedIDs := matchSrsTargetsInMessage(ctx, req.UserMessage, tokens, req.SrsTargetIDs, bundle, p.deinf)
 
 	// Find first remaining un-matched target to elicit Socratically without spoiling its Kanji/Kana!
 	var nextTarget *contracts.VocabEntry
@@ -488,11 +498,12 @@ func (p *SmartLocalDemoProvider) buildSrsRecallTurn(
 		// Socratic question: hints the situation in Japanese + Vietnamese meaning without spoiling nextTarget!
 		replyRuby = "いい[調子]{ちょうし}ですね！では、[次]{つぎ}のシチュエーションです。[難]{むずか}しい[問題]{もんだい}があったとき、あなたはどうしますか？（ヒント：「" + glossVi + "」という[意味]{いみ}の[言葉]{ことば}を[使]{つか}ってみましょう！）"
 		transVi = fmt.Sprintf("Nhịp độ tốt lắm! Tình huống tiếp theo nhé: Khi gặp vấn đề khó, bạn sẽ làm thế nào? (Gợi ý Socratic: Hãy tự đặt câu dùng từ mang nghĩa \"%s\" trên thanh nhiệm vụ!)", glossVi)
-		_, targetRuby := nlp.AlignOkuriganaRuby(nextTarget.KanjiHeadword, nextTarget.KanaReading)
+		// Mask target word in suggested reply frames so Socratic recall is never spoiled.
+		const maskedTarget = "＿＿＿"
 		suggestions = []contracts.AISuggestedReply{
-			{Level: "basic", LabelVi: "Câu ngắn gọn", JapaneseRubyText: targetRuby + "と[思]{おも}います。"},
-			{Level: "standard", LabelVi: "Câu đầy đủ ngữ cảnh", JapaneseRubyText: "[先生]{せんせい}と[一緒]{いっしょ}に" + targetRuby + "ことにします。"},
-			{Level: "native", LabelVi: "Tự nhiên", JapaneseRubyText: "まずは[落]{お}ち[着]{つ}いて、" + targetRuby + "ようにしています。"},
+			{Level: "basic", LabelVi: "Khung câu ngắn gọn", JapaneseRubyText: maskedTarget + "と[思]{おも}います。"},
+			{Level: "standard", LabelVi: "Khung câu đầy đủ ngữ cảnh", JapaneseRubyText: "[先生]{せんせい}と[一緒]{いっしょ}に" + maskedTarget + "ことにします。"},
+			{Level: "native", LabelVi: "Khung câu tự nhiên", JapaneseRubyText: "まずは[落]{お}ち[着]{つ}いて、" + maskedTarget + "ようにしています。"},
 		}
 	} else {
 		replyRuby = "さあ、[今日]{きょう}の[復習]{ふくしゅう}をはじめましょう！[上]{うえ}のリストにある[言葉]{ことば}を[一]{ひと}つ[選]{えら}んで、[短]{みじか}い[文]{ぶん}を[作]{つく}ってみてください。"
@@ -689,18 +700,34 @@ func BuildThreeRegisterVariants(text string, tokens []contracts.TokenInfo, fix *
 	}
 }
 
+func containsJapaneseScript(s string) bool {
+	for _, r := range s {
+		if (r >= 0x3040 && r <= 0x309F) || // Hiragana
+			(r >= 0x30A0 && r <= 0x30FF) || // Katakana
+			nlp.IsKanjiRune(r) {
+			return true
+		}
+	}
+	return false
+}
+
 func evaluateCompletedMissions(msg string, tokens []contracts.TokenInfo, missions []contracts.AIMissionItem, historyLen int) []string {
 	if len(missions) == 0 || strings.TrimSpace(msg) == "" {
 		return nil
 	}
+	hasJP := containsJapaneseScript(msg)
 	msgNorm := strings.ToLower(msg)
 	var tokenPool strings.Builder
 	tokenPool.WriteString(msgNorm)
+	contentTokens := 0
 	for _, tk := range tokens {
 		tokenPool.WriteByte(' ')
 		tokenPool.WriteString(strings.ToLower(tk.BaseForm))
 		tokenPool.WriteByte(' ')
 		tokenPool.WriteString(tk.ReadingHira)
+		if (tk.POS == "noun" || tk.POS == "verb" || tk.POS == "adj-i" || tk.POS == "adj-na") && containsJapaneseScript(tk.Surface) {
+			contentTokens++
+		}
 	}
 	hay := tokenPool.String()
 
@@ -727,11 +754,13 @@ func evaluateCompletedMissions(msg string, tokens []contracts.TokenInfo, mission
 		}
 		lbl := strings.ToLower(m.LabelVi)
 		matched := false
+		matchedAnyGroupLabel := false
 		for _, kg := range keywordGroups {
 			labelHit := false
 			for _, vh := range kg.viHints {
 				if strings.Contains(lbl, vh) {
 					labelHit = true
+					matchedAnyGroupLabel = true
 					break
 				}
 			}
@@ -744,8 +773,9 @@ func evaluateCompletedMissions(msg string, tokens []contracts.TokenInfo, mission
 				}
 			}
 		}
-		// Also progressively unlock current active mission if learner writes a substantive Japanese sentence (>= 6 runes)
-		if !matched && utf8.RuneCountInString(strings.TrimSpace(msg)) >= 6 && idx <= historyLen/2 {
+		// Only allow progressive unlock for custom/unmapped mission labels when the learner writes
+		// a genuine Japanese sentence with multiple content tokens — never auto-pass arbitrary strings.
+		if !matched && !matchedAnyGroupLabel && hasJP && contentTokens >= 2 && idx <= historyLen/2 {
 			matched = true
 		}
 		if matched {
@@ -756,6 +786,7 @@ func evaluateCompletedMissions(msg string, tokens []contracts.TokenInfo, mission
 }
 
 func matchSrsTargetsInMessage(
+	ctx context.Context,
 	msg string,
 	tokens []contracts.TokenInfo,
 	rawIDs []string,
@@ -765,14 +796,17 @@ func matchSrsTargetsInMessage(
 	if strings.TrimSpace(msg) == "" {
 		return nil
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	candidates := make(map[string]bool, 16)
 	candidates[strings.TrimSpace(msg)] = true
 	for _, tk := range tokens {
 		candidates[tk.Surface] = true
 		candidates[tk.BaseForm] = true
 		candidates[tk.ReadingHira] = true
-		if deinf != nil {
-			if ch := deinf.Deinflect(context.Background(), tk.Surface); ch != nil && ch.MatchedBaseForm != "" {
+		if deinf != nil && ctx.Err() == nil {
+			if ch := deinf.Deinflect(ctx, tk.Surface); ch != nil && ch.MatchedBaseForm != "" {
 				candidates[ch.MatchedBaseForm] = true
 			}
 		}

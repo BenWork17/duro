@@ -6,14 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/BenWork17/duro/apps/api/internal/auth"
+	"github.com/BenWork17/duro/apps/api/internal/billing"
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/BenWork17/duro/apps/api/internal/nlp"
+	"github.com/BenWork17/duro/apps/api/internal/platform/httpx"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"google.golang.org/genai"
@@ -31,6 +34,10 @@ const (
 	maxMissionsPerTurn      = 12
 )
 
+// ByokClientFactory creates a per-request ClientManager from a user-supplied Gemini API key.
+// Overridable in tests to inject a deterministic HTTP client.
+type ByokClientFactory func(ctx context.Context, apiKey string) *ClientManager
+
 // Handler serves POST /api/v1/ai/explain and POST /api/v1/ai/chat over 3-phase NDJSON.
 type Handler struct {
 	clients    *ClientManager
@@ -40,6 +47,9 @@ type Handler struct {
 	tok        *nlp.Tokenizer
 	logger     *slog.Logger
 	dailyQuota int
+	authMW     *auth.Middleware
+	billing    *billing.Store
+	byokMaker  ByokClientFactory
 }
 
 // NewHandler wires Duro AI Sensei's client manager, SQLite cache, dictionary grounding, and demo fallback.
@@ -71,12 +81,91 @@ func NewHandler(
 	}
 }
 
+// SetAuthBilling wires OptionalAuth and the billing entitlements store onto the AI handler.
+func (h *Handler) SetAuthBilling(authMW *auth.Middleware, billingStore *billing.Store) *Handler {
+	h.authMW = authMW
+	h.billing = billingStore
+	return h
+}
+
+// SetByokClientFactory overrides per-request BYOK client construction (used for deterministic tests).
+func (h *Handler) SetByokClientFactory(fn ByokClientFactory) *Handler {
+	h.byokMaker = fn
+	return h
+}
+
+// BackendMode returns the active server-configured AI backend mode string.
+func (h *Handler) BackendMode() string {
+	if h == nil || h.clients == nil {
+		return string(ModeLocalDemo)
+	}
+	return string(h.clients.Mode())
+}
+
 // Routes returns the Chi sub-router mounted at /api/v1/ai.
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
+	if h.authMW != nil {
+		r.Use(h.authMW.OptionalAuth)
+	}
 	r.Post("/explain", h.HandleExplain)
 	r.Post("/chat", h.HandleChat)
 	return r
+}
+
+func (h *Handler) buildByokClient(ctx context.Context, apiKey string) *ClientManager {
+	if h.byokMaker != nil {
+		return h.byokMaker(ctx, apiKey)
+	}
+	return NewClientManager(ctx, apiKey, h.logger)
+}
+
+func (h *Handler) resolveBillingState(r *http.Request) (*contracts.AuthUser, *billing.ConfigSnapshot, *contracts.EffectiveEntitlements) {
+	var userPtr *contracts.AuthUser
+	if u, ok := auth.UserFromContext(r.Context()); ok {
+		uCopy := u
+		userPtr = &uCopy
+	}
+	if h.billing == nil {
+		return userPtr, nil, nil
+	}
+	snap := h.billing.Snapshot()
+	ent := billing.ResolveEntitlements(snap.Settings, snap.ConfigVersion, userPtr, contracts.UsageSnapshot{}, time.Now().UTC())
+	return userPtr, &snap, &ent
+}
+
+func setPreStreamBillingHeaders(w http.ResponseWriter, snap *billing.ConfigSnapshot, remaining *int) {
+	if snap != nil {
+		w.Header().Set("X-Duro-Config-Version", strconv.FormatInt(snap.ConfigVersion, 10))
+		w.Header().Set("X-Duro-Billing-Enabled", strconv.FormatBool(snap.Settings.BillingEnabled))
+	}
+	if remaining != nil {
+		w.Header().Set("X-Duro-AI-Remaining", strconv.Itoa(*remaining))
+	}
+}
+
+func (h *Handler) peekRemainingAICredits(ctx context.Context, r *http.Request, userPtr *contracts.AuthUser, ent *contracts.EffectiveEntitlements) int {
+	if h.billing == nil || ent == nil {
+		return -1
+	}
+	dailyCap := ent.Limits.AiCreditsDaily
+	monthlyCap := ent.Limits.AiCreditsMonthly
+	if dailyCap < 0 && monthlyCap < 0 {
+		return -1
+	}
+	subjectKey, _ := billing.SubjectForRequest(r, userPtr)
+	snap := h.billing.GetUsageSnapshot(ctx, subjectKey, time.Now().UTC())
+	rem := -1
+	if dailyCap >= 0 {
+		rem = max(0, dailyCap-snap.AiCreditsToday)
+	}
+	if monthlyCap >= 0 {
+		mRem := max(0, monthlyCap-snap.AiCreditsMonth)
+		if rem < 0 || mRem < rem {
+			rem = mRem
+		}
+	}
+	return rem
 }
 
 type ndjsonStream struct {
@@ -156,9 +245,39 @@ func (h *Handler) HandleExplain(w http.ResponseWriter, r *http.Request) {
 		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Không thể đọc yêu cầu giải thích cho Duro AI Sensei.")
 		return
 	}
-	if strings.TrimSpace(req.Mode) == "" {
-		req.Mode = "micro_tutor"
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if mode == "" {
+		mode = "micro_tutor"
 	}
+	switch mode {
+	case "micro_tutor", "register_check", "deep_translate":
+		req.Mode = mode
+	default:
+		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_INPUT", "Chế độ AI không hợp lệ", "Chế độ giải thích phải là micro_tutor, register_check hoặc deep_translate.")
+		return
+	}
+
+	jlpt, ok := ValidateJlptLevel(req.UserJlptLevel)
+	if !ok {
+		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_INPUT", "Trình độ JLPT không hợp lệ", "Trình độ JLPT chỉ chấp nhận N5, N4, N3, N2 hoặc N1.")
+		return
+	}
+	req.UserJlptLevel = jlpt
+
+	targetType, ok := ValidateTargetType(req.TargetType)
+	if !ok {
+		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_INPUT", "Loại mục tiêu không hợp lệ", "targetType chỉ chấp nhận vocab, kanji, grammar, sentence hoặc example.")
+		return
+	}
+	req.TargetType = targetType
+
+	chipID, ok := ValidateSafeIdentifier(req.PromptChipID)
+	if !ok {
+		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_INPUT", "Mã gợi ý không hợp lệ", "promptChipId chỉ chấp nhận ký tự chữ, số, dấu gạch dưới và gạch ngang (tối đa 64 ký tự).")
+		return
+	}
+	req.PromptChipID = chipID
+
 	if strings.TrimSpace(req.TargetText) == "" && strings.TrimSpace(req.TargetID) == "" && strings.TrimSpace(req.CustomQuestionVi) == "" {
 		writeAIProblem(w, r, http.StatusBadRequest, "EMPTY_EXPLAIN_TARGET", "Thiếu nội dung cần giải thích", "Vui lòng truyền targetText, targetId hoặc câu hỏi tiếng Việt.")
 		return
@@ -168,12 +287,31 @@ func (h *Handler) HandleExplain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	modeTag := string(h.clients.Mode())
+	userPtr, snap, ent := h.resolveBillingState(r)
+	byokKey := strings.TrimSpace(r.Header.Get("X-Duro-Byok-Key"))
+	isByok := byokKey != ""
+	activeClients := h.clients
+	if isByok {
+		if ent != nil && !ent.Features[billing.FeatureByokAi] {
+			setPreStreamBillingHeaders(w, snap, nil)
+			writeAIProblem(w, r, http.StatusPaymentRequired, "BILLING_BYOK_REQUIRED", "BYOK AI yêu cầu gói Ultra", "Tính năng dùng API Key Gemini cá nhân (BYOK) chỉ mở cho gói Ultra hoặc khi chế độ Miễn phí toàn bộ đang bật.")
+			return
+		}
+		activeClients = h.buildByokClient(ctx, byokKey)
+	}
+
+	// 1. Shared SQLite SHA-256 Cache Hit (only for non-BYOK live requests & cacheable queries; 0 credits!)
 	cacheKey := ""
-	if IsCacheableExplain(req) {
-		cacheKey = modeTag + ":" + BuildExplainCacheKey(req)
+	if !isByok && activeClients.IsLive() && IsCacheableExplain(req) {
+		cacheKey = string(activeClients.Mode()) + ":" + BuildExplainCacheKey(req)
 		if h.cache != nil {
 			if cachedEvents, hit, err := h.cache.GetExplain(ctx, cacheKey); err == nil && hit && len(cachedEvents) > 0 {
+				var remPtr *int
+				if ent != nil {
+					rem := h.peekRemainingAICredits(ctx, r, userPtr, ent)
+					remPtr = &rem
+				}
+				setPreStreamBillingHeaders(w, snap, remPtr)
 				stream := openNDJSONStream(w, r, true)
 				_ = stream.EmitAll(cachedEvents)
 				return
@@ -183,27 +321,86 @@ func (h *Handler) HandleExplain(w http.ResponseWriter, r *http.Request) {
 
 	bundle := h.grounder.GroundExplain(ctx, req)
 
-	// 1. Local Demo Mode when GEMINI_API_KEY is empty
-	if !h.clients.IsLive() {
-		events := h.demo.BuildExplainEvents(req, bundle, "")
-		if cacheKey != "" && h.cache != nil {
-			putCtx, cancelPut := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-			_ = h.cache.PutExplain(putCtx, cacheKey, req, events)
-			cancelPut()
+	// 2. Local Demo Mode when GEMINI_API_KEY is empty (NEVER write to shared ai_explanation_cache!)
+	if !activeClients.IsLive() {
+		var remPtr *int
+		if isByok {
+			unlim := -1
+			remPtr = &unlim
+		} else if ent != nil {
+			rem := h.peekRemainingAICredits(ctx, r, userPtr, ent)
+			remPtr = &rem
 		}
+		setPreStreamBillingHeaders(w, snap, remPtr)
+		events := h.demo.BuildExplainEvents(ctx, req, bundle, "")
 		stream := openNDJSONStream(w, r, false)
 		_ = stream.EmitAll(events)
 		return
 	}
 
-	// 2. Daily Quota Check for Live Gemini Calls (graceful fallback to Local Demo if exceeded)
-	clientIP := extractClientKey(r)
-	if h.cache != nil {
-		allowed, _, qErr := h.cache.CheckAndIncrementQuota(ctx, clientIP, h.dailyQuota, 600)
-		if qErr == nil && !allowed {
+	// 3. Quota / Billing Credit Enforcement for Live Gemini Calls (BYOK skips server credit deduction)
+	var remPtr *int
+	if isByok {
+		unlim := -1
+		remPtr = &unlim
+	} else if h.billing != nil && ent != nil {
+		subjectKey, _ := billing.SubjectForRequest(r, userPtr)
+		allowed, rem, _, qErr := h.billing.ConsumeAICredit(ctx, r, userPtr, *ent, time.Now().UTC())
+		if qErr != nil {
+			// Fail-closed: never bypass quota on DB error; degrade safely to SmartLocalDemoProvider.
+			h.logger.ErrorContext(ctx, "billing AI quota check failed (fail-closed -> local demo)",
+				slog.String("subject", subjectKey),
+				slog.String("error", qErr.Error()),
+			)
+			setPreStreamBillingHeaders(w, snap, nil)
+			events := h.demo.BuildExplainEvents(ctx, req, bundle, "Hệ thống kiểm tra hạn mức tạm gián đoạn — Duro chuyển an toàn sang Gia sư Cục bộ.")
+			stream := openNDJSONStream(w, r, false)
+			_ = stream.EmitAll(events)
+			return
+		}
+		if !allowed {
+			zero := 0
+			setPreStreamBillingHeaders(w, snap, &zero)
+			if ent.BillingEnabled {
+				writeAIProblem(
+					w, r, http.StatusPaymentRequired,
+					"BILLING_AI_QUOTA_EXCEEDED",
+					"Đã hết lượt AI Sensei trong chu kỳ hiện tại",
+					"Bạn đã dùng hết hạn mức lượt AI Sensei của gói hiện tại. Hãy nâng cấp gói hoặc quay lại vào ngày mai.",
+				)
+				return
+			}
+			// Billing kill-switch OFF: global anti-abuse cap reached -> graceful local demo fallback
+			events := h.demo.BuildExplainEvents(
+				ctx, req, bundle,
+				"Bạn đã đạt ngưỡng chống lạm dụng Gemini hôm nay — Duro tự động chuyển mượt sang Gia sư Cục bộ (miễn phí không giới hạn).",
+			)
+			stream := openNDJSONStream(w, r, false)
+			_ = stream.EmitAll(events)
+			return
+		}
+		remPtr = &rem
+	} else if h.cache != nil {
+		clientIP := extractClientKey(r)
+		allowed, rem, qErr := h.cache.CheckAndIncrementQuota(ctx, clientIP, h.dailyQuota, 600)
+		if qErr != nil {
+			// Fail-closed on DB error
+			h.logger.ErrorContext(ctx, "daily AI quota DB check failed (fail-closed -> local demo)",
+				slog.String("client", clientIP),
+				slog.String("error", qErr.Error()),
+			)
+			events := h.demo.BuildExplainEvents(ctx, req, bundle, "Hệ thống kiểm tra hạn mức tạm gián đoạn — Duro chuyển an toàn sang Gia sư Cục bộ.")
+			stream := openNDJSONStream(w, r, false)
+			_ = stream.EmitAll(events)
+			return
+		}
+		if !allowed {
 			h.logger.Warn("daily AI live quota reached; falling back to SmartLocalDemoProvider",
 				slog.String("client", clientIP))
+			zero := 0
+			setPreStreamBillingHeaders(w, snap, &zero)
 			events := h.demo.BuildExplainEvents(
+				ctx,
 				req,
 				bundle,
 				"Bạn đã dùng hết hạn mức Gemini trực tuyến hôm nay — Duro tự động chuyển sang Gia sư Cục bộ (miễn phí không giới hạn).",
@@ -212,15 +409,18 @@ func (h *Handler) HandleExplain(w http.ResponseWriter, r *http.Request) {
 			_ = stream.EmitAll(events)
 			return
 		}
+		remPtr = &rem
 	}
 
-	// 3. Live Gemini / Vertex AI Express Streaming with Smart Runtime Fallback
+	// 4. Live Gemini / Vertex AI Express Streaming with Smart Runtime Fallback
+	setPreStreamBillingHeaders(w, snap, remPtr)
 	stream := openNDJSONStream(w, r, false)
-	h.streamLiveExplain(ctx, stream, req, bundle, cacheKey)
+	h.streamLiveExplain(ctx, activeClients, stream, req, bundle, cacheKey)
 }
 
 func (h *Handler) streamLiveExplain(
 	ctx context.Context,
+	clients *ClientManager,
 	stream *ndjsonStream,
 	req contracts.AIExplainRequest,
 	bundle *GroundingBundle,
@@ -250,7 +450,7 @@ func (h *Handler) streamLiveExplain(
 		variants = BuildThreeRegisterVariants(req.TargetText, bundle.Tokens, fix)
 		evalEvent = contracts.AIStreamEvent{
 			Type:             "turn_evaluation",
-			BackendMode:      string(h.clients.Mode()),
+			BackendMode:      string(clients.Mode()),
 			CacheHit:         false,
 			GrammarFix:       fix,
 			NaturalnessScore: &score,
@@ -259,7 +459,7 @@ func (h *Handler) streamLiveExplain(
 	} else {
 		evalEvent = contracts.AIStreamEvent{
 			Type:        "turn_evaluation",
-			BackendMode: string(h.clients.Mode()),
+			BackendMode: string(clients.Mode()),
 			CacheHit:    false,
 		}
 	}
@@ -268,19 +468,20 @@ func (h *Handler) streamLiveExplain(
 	var recorded []contracts.AIStreamEvent
 	emittedEval := false
 
-	for resp, err := range h.clients.GenerateStream(ctx, model, contents, cfg) {
+	for resp, err := range clients.GenerateStream(ctx, model, contents, cfg) {
 		if err != nil {
 			if ctx.Err() != nil {
 				// Client disconnected or stream deadline reached; exit cleanly without wasted fallback work.
 				return
 			}
 			h.logger.Warn("gemini live explain stream failed; activating SmartLocalDemoProvider fallback",
-				slog.String("backend_mode", string(h.clients.Mode())),
+				slog.String("backend_mode", string(clients.Mode())),
 				slog.String("model", model),
 				slog.String("error", err.Error()),
 			)
 			if !emittedEval {
 				fallbackEvents := h.demo.BuildExplainEvents(
+					ctx,
 					req,
 					bundle,
 					"Kết nối Gemini Live tạm thời gián đoạn (mạng/hạn mức/xác thực) — Duro đã tự động chuyển mượt sang Gia sư Cục bộ.",
@@ -299,7 +500,7 @@ func (h *Handler) streamLiveExplain(
 			})
 			_ = stream.Emit(contracts.AIStreamEvent{
 				Type:              "turn_metadata",
-				BackendMode:       string(h.clients.Mode()),
+				BackendMode:       string(clients.Mode()),
 				RegisterVariants:  variants,
 				FollowUpChips:     defaultExplainChips(req),
 				ReferencedDictIDs: bundle.ReferencedDictIDs,
@@ -341,8 +542,9 @@ func (h *Handler) streamLiveExplain(
 		}
 		// Empty candidate response -> seamless fallback to SmartLocalDemoProvider
 		h.logger.Warn("gemini live explain returned empty stream; falling back to SmartLocalDemoProvider",
-			slog.String("backend_mode", string(h.clients.Mode())))
+			slog.String("backend_mode", string(clients.Mode())))
 		fallbackEvents := h.demo.BuildExplainEvents(
+			ctx,
 			req,
 			bundle,
 			"Đang sử dụng lời giải từ Gia sư Cục bộ Duro.",
@@ -362,7 +564,7 @@ func (h *Handler) streamLiveExplain(
 
 	meta := contracts.AIStreamEvent{
 		Type:              "turn_metadata",
-		BackendMode:       string(h.clients.Mode()),
+		BackendMode:       string(clients.Mode()),
 		RegisterVariants:  variants,
 		FollowUpChips:     defaultExplainChips(req),
 		ReferencedDictIDs: bundle.ReferencedDictIDs,
@@ -370,7 +572,7 @@ func (h *Handler) streamLiveExplain(
 	recorded = append(recorded, meta)
 	_ = stream.Emit(meta)
 
-	if cacheKey != "" && h.cache != nil && len(recorded) >= 2 {
+	if cacheKey != "" && clients.IsLive() && h.cache != nil && len(recorded) >= 2 {
 		putCtx, cancelPut := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer cancelPut()
 		_ = h.cache.PutExplain(putCtx, cacheKey, req, recorded)
@@ -392,9 +594,32 @@ func (h *Handler) HandleChat(w http.ResponseWriter, r *http.Request) {
 		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_JSON", "Payload JSON không hợp lệ", "Không thể đọc tin nhắn hội thoại gửi tới Duro AI Sensei.")
 		return
 	}
-	if strings.TrimSpace(req.Mode) == "" {
-		req.Mode = "roleplay"
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if mode == "" {
+		mode = "roleplay"
 	}
+	switch mode {
+	case "roleplay", "srs_recall":
+		req.Mode = mode
+	default:
+		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_INPUT", "Chế độ hội thoại không hợp lệ", "Chế độ hội thoại phải là roleplay hoặc srs_recall.")
+		return
+	}
+
+	jlpt, ok := ValidateJlptLevel(req.UserJlptLevel)
+	if !ok {
+		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_INPUT", "Trình độ JLPT không hợp lệ", "Trình độ JLPT chỉ chấp nhận N5, N4, N3, N2 hoặc N1.")
+		return
+	}
+	req.UserJlptLevel = jlpt
+
+	scenarioID, ok := ValidateSafeIdentifier(req.ScenarioID)
+	if !ok {
+		writeAIProblem(w, r, http.StatusBadRequest, "INVALID_INPUT", "Mã kịch bản không hợp lệ", "scenarioId chỉ chấp nhận ký tự chữ, số, dấu gạch dưới và gạch ngang (tối đa 64 ký tự).")
+		return
+	}
+	req.ScenarioID = scenarioID
+
 	if strings.TrimSpace(req.UserMessage) == "" && len(req.History) == 0 &&
 		!strings.EqualFold(req.Mode, "roleplay") && !strings.EqualFold(req.Mode, "srs_recall") {
 		writeAIProblem(w, r, http.StatusBadRequest, "EMPTY_MESSAGE", "Tin nhắn trống", "Vui lòng nhập câu tiếng Nhật hoặc chọn câu gợi ý để trò chuyện.")
@@ -419,22 +644,110 @@ func (h *Handler) HandleChat(w http.ResponseWriter, r *http.Request) {
 		req.Missions = req.Missions[:maxMissionsPerTurn]
 	}
 
+	userPtr, snap, ent := h.resolveBillingState(r)
+
+	// Enforce Pro scenario gate when billing is enabled
+	if ent != nil && ent.BillingEnabled && strings.EqualFold(req.Mode, "roleplay") &&
+		!ent.Features[billing.FeatureAiAllScenarios] && !billing.IsFreeStarterScenario(req.ScenarioID) {
+		setPreStreamBillingHeaders(w, snap, nil)
+		writeAIProblem(
+			w, r, http.StatusPaymentRequired,
+			"BILLING_PRO_SCENARIO_REQUIRED",
+			"Kịch bản Kaiwa nâng cao yêu cầu gói Pro hoặc Ultra",
+			"Gói hiện tại mở sẵn các kịch bản nhập môn (Konbini N5, Quán ăn N5). Nâng cấp Pro hoặc Ultra để luyện toàn bộ kịch bản N4–N1.",
+		)
+		return
+	}
+
+	byokKey := strings.TrimSpace(r.Header.Get("X-Duro-Byok-Key"))
+	isByok := byokKey != ""
+	activeClients := h.clients
+	if isByok {
+		if ent != nil && !ent.Features[billing.FeatureByokAi] {
+			setPreStreamBillingHeaders(w, snap, nil)
+			writeAIProblem(w, r, http.StatusPaymentRequired, "BILLING_BYOK_REQUIRED", "BYOK AI yêu cầu gói Ultra", "Tính năng dùng API Key Gemini cá nhân (BYOK) chỉ mở cho gói Ultra hoặc khi chế độ Miễn phí toàn bộ đang bật.")
+			return
+		}
+		activeClients = h.buildByokClient(ctx, byokKey)
+	}
+
 	bundle := h.grounder.GroundChat(ctx, req)
 
-	if !h.clients.IsLive() {
-		events := h.demo.BuildChatEvents(req, bundle, "")
+	if !activeClients.IsLive() {
+		var remPtr *int
+		if isByok {
+			unlim := -1
+			remPtr = &unlim
+		} else if ent != nil {
+			rem := h.peekRemainingAICredits(ctx, r, userPtr, ent)
+			remPtr = &rem
+		}
+		setPreStreamBillingHeaders(w, snap, remPtr)
+		events := h.demo.BuildChatEvents(ctx, req, bundle, "")
 		stream := openNDJSONStream(w, r, false)
 		_ = stream.EmitAll(events)
 		return
 	}
 
-	clientIP := extractClientKey(r)
-	if h.cache != nil {
-		allowed, _, qErr := h.cache.CheckAndIncrementQuota(ctx, clientIP, h.dailyQuota, 700)
-		if qErr == nil && !allowed {
+	var remPtr *int
+	if isByok {
+		unlim := -1
+		remPtr = &unlim
+	} else if h.billing != nil && ent != nil {
+		subjectKey, _ := billing.SubjectForRequest(r, userPtr)
+		allowed, rem, _, qErr := h.billing.ConsumeAICredit(ctx, r, userPtr, *ent, time.Now().UTC())
+		if qErr != nil {
+			h.logger.ErrorContext(ctx, "billing AI chat quota check failed (fail-closed -> local demo)",
+				slog.String("subject", subjectKey),
+				slog.String("error", qErr.Error()),
+			)
+			setPreStreamBillingHeaders(w, snap, nil)
+			events := h.demo.BuildChatEvents(ctx, req, bundle, "Hệ thống kiểm tra hạn mức tạm gián đoạn — hội thoại chuyển an toàn sang Gia sư Cục bộ.")
+			stream := openNDJSONStream(w, r, false)
+			_ = stream.EmitAll(events)
+			return
+		}
+		if !allowed {
+			zero := 0
+			setPreStreamBillingHeaders(w, snap, &zero)
+			if ent.BillingEnabled {
+				writeAIProblem(
+					w, r, http.StatusPaymentRequired,
+					"BILLING_AI_QUOTA_EXCEEDED",
+					"Đã hết lượt AI Sensei trong chu kỳ hiện tại",
+					"Bạn đã dùng hết hạn mức lượt AI Sensei của gói hiện tại. Hãy nâng cấp gói hoặc quay lại vào ngày mai.",
+				)
+				return
+			}
+			events := h.demo.BuildChatEvents(
+				ctx, req, bundle,
+				"Đã đạt ngưỡng chống lạm dụng Gemini hôm nay — hội thoại tiếp tục mượt mà qua Gia sư Cục bộ Duro.",
+			)
+			stream := openNDJSONStream(w, r, false)
+			_ = stream.EmitAll(events)
+			return
+		}
+		remPtr = &rem
+	} else if h.cache != nil {
+		clientIP := extractClientKey(r)
+		allowed, rem, qErr := h.cache.CheckAndIncrementQuota(ctx, clientIP, h.dailyQuota, 700)
+		if qErr != nil {
+			h.logger.ErrorContext(ctx, "daily AI chat quota DB check failed (fail-closed -> local demo)",
+				slog.String("client", clientIP),
+				slog.String("error", qErr.Error()),
+			)
+			events := h.demo.BuildChatEvents(ctx, req, bundle, "Hệ thống kiểm tra hạn mức tạm gián đoạn — hội thoại chuyển an toàn sang Gia sư Cục bộ.")
+			stream := openNDJSONStream(w, r, false)
+			_ = stream.EmitAll(events)
+			return
+		}
+		if !allowed {
 			h.logger.Warn("daily AI chat quota reached; falling back to SmartLocalDemoProvider",
 				slog.String("client", clientIP))
+			zero := 0
+			setPreStreamBillingHeaders(w, snap, &zero)
 			events := h.demo.BuildChatEvents(
+				ctx,
 				req,
 				bundle,
 				"Đã đạt hạn mức Gemini trực tuyến hôm nay — hội thoại tiếp tục mượt mà qua Gia sư Cục bộ Duro.",
@@ -443,14 +756,17 @@ func (h *Handler) HandleChat(w http.ResponseWriter, r *http.Request) {
 			_ = stream.EmitAll(events)
 			return
 		}
+		remPtr = &rem
 	}
 
+	setPreStreamBillingHeaders(w, snap, remPtr)
 	stream := openNDJSONStream(w, r, false)
-	h.streamLiveChat(ctx, stream, req, bundle)
+	h.streamLiveChat(ctx, activeClients, stream, req, bundle)
 }
 
 func (h *Handler) streamLiveChat(
 	ctx context.Context,
+	clients *ClientManager,
 	stream *ndjsonStream,
 	req contracts.AIChatRequest,
 	bundle *GroundingBundle,
@@ -472,12 +788,12 @@ func (h *Handler) streamLiveChat(
 	completedMissions := evaluateCompletedMissions(req.UserMessage, bundle.Tokens, req.Missions, len(req.History))
 	var matchedSrs []string
 	if strings.EqualFold(req.Mode, "srs_recall") {
-		matchedSrs = matchSrsTargetsInMessage(req.UserMessage, bundle.Tokens, req.SrsTargetIDs, bundle, h.demo.deinf)
+		matchedSrs = matchSrsTargetsInMessage(ctx, req.UserMessage, bundle.Tokens, req.SrsTargetIDs, bundle, h.demo.deinf)
 	}
 
 	evalEvent := contracts.AIStreamEvent{
 		Type:                "turn_evaluation",
-		BackendMode:         string(h.clients.Mode()),
+		BackendMode:         string(clients.Mode()),
 		GrammarFix:          fix,
 		NaturalnessScore:    &score,
 		CompletedMissionIDs: completedMissions,
@@ -487,18 +803,19 @@ func (h *Handler) streamLiveChat(
 	sanitizer := NewRubyStreamSanitizer(bundle.VerifiedReadings)
 	emittedEval := false
 
-	for resp, err := range h.clients.GenerateStream(ctx, model, contents, cfg) {
+	for resp, err := range clients.GenerateStream(ctx, model, contents, cfg) {
 		if err != nil {
 			if ctx.Err() != nil {
 				return
 			}
 			h.logger.Warn("gemini live chat stream failed; activating SmartLocalDemoProvider fallback",
-				slog.String("backend_mode", string(h.clients.Mode())),
+				slog.String("backend_mode", string(clients.Mode())),
 				slog.String("model", model),
 				slog.String("error", err.Error()),
 			)
 			if !emittedEval {
 				fallbackEvents := h.demo.BuildChatEvents(
+					ctx,
 					req,
 					bundle,
 					"Kết nối Gemini Live tạm thời gián đoạn — Duro tự động chuyển mượt sang Gia sư Cục bộ để cuộc trò chuyện không bị đứt quãng.",
@@ -517,7 +834,7 @@ func (h *Handler) streamLiveChat(
 			_, transVi, suggestions := pickScenarioTurn(req.ScenarioID, req.UserJlptLevel, req.UserMessage, req.Missions, completedMissions)
 			_ = stream.Emit(contracts.AIStreamEvent{
 				Type:              "turn_metadata",
-				BackendMode:       string(h.clients.Mode()),
+				BackendMode:       string(clients.Mode()),
 				TranslationVi:     transVi,
 				SuggestedReplies:  suggestions,
 				ReferencedDictIDs: bundle.ReferencedDictIDs,
@@ -555,6 +872,7 @@ func (h *Handler) streamLiveChat(
 			return
 		}
 		fallbackEvents := h.demo.BuildChatEvents(
+			ctx,
 			req,
 			bundle,
 			"Đang sử dụng phản hồi từ Gia sư Cục bộ Duro.",
@@ -573,7 +891,7 @@ func (h *Handler) streamLiveChat(
 	_, _, suggestions := pickScenarioTurn(req.ScenarioID, req.UserJlptLevel, req.UserMessage, req.Missions, completedMissions)
 	_ = stream.Emit(contracts.AIStreamEvent{
 		Type:              "turn_metadata",
-		BackendMode:       string(h.clients.Mode()),
+		BackendMode:       string(clients.Mode()),
 		SuggestedReplies:  suggestions,
 		FollowUpChips:     []string{"Giải thích ngữ pháp câu vừa rồi", "Gợi ý cách diễn đạt tự nhiên hơn"},
 		ReferencedDictIDs: bundle.ReferencedDictIDs,
@@ -672,16 +990,7 @@ func defaultExplainChips(req contracts.AIExplainRequest) []string {
 }
 
 func extractClientKey(r *http.Request) string {
-	if ip := middleware.GetClientIP(r.Context()); ip != "" {
-		return ip
-	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && host != "" {
-		return host
-	}
-	if r.RemoteAddr != "" {
-		return r.RemoteAddr
-	}
-	return "local"
+	return httpx.ClientIPFromRequest(r)
 }
 
 func writeAIProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detailVi string) {

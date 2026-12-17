@@ -24,15 +24,16 @@ const (
 
 // GoogleOAuthConfig configures pure-stdlib Google OAuth 2.0 PKCE (S256) + OIDC userinfo exchange.
 type GoogleOAuthConfig struct {
-	ClientID         string
-	ClientSecret     string
-	RedirectURI      string
-	FrontendBaseURL  string // e.g. "http://localhost:5173" or "https://benwork17.github.io/duro"
-	AllowedOrigins   []string
-	AuthEndpoint     string
-	TokenEndpoint    string
-	UserInfoEndpoint string
-	HTTPClient       *http.Client
+	ClientID          string
+	ClientSecret      string
+	RedirectURI       string
+	FrontendBaseURL   string // e.g. "http://localhost:5173" or "https://benwork17.github.io/duro"
+	AllowedOrigins    []string
+	AllowLocalOrigins bool // Only true when DURO_ENV != "production"
+	AuthEndpoint      string
+	TokenEndpoint     string
+	UserInfoEndpoint  string
+	HTTPClient        *http.Client
 }
 
 // GoogleOAuthConfigFromEnv reads Google OAuth configuration from process environment variables.
@@ -41,16 +42,18 @@ func GoogleOAuthConfigFromEnv(allowedOrigins []string) GoogleOAuthConfig {
 	if frontendBase == "" {
 		frontendBase = strings.TrimSpace(os.Getenv("PUBLIC_WEB_ORIGIN"))
 	}
+	isProd := strings.EqualFold(strings.TrimSpace(os.Getenv("DURO_ENV")), "production")
 	return GoogleOAuthConfig{
-		ClientID:         strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
-		ClientSecret:     strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
-		RedirectURI:      strings.TrimSpace(os.Getenv("GOOGLE_REDIRECT_URI")),
-		FrontendBaseURL:  strings.TrimRight(frontendBase, "/"),
-		AllowedOrigins:   allowedOrigins,
-		AuthEndpoint:     defaultGoogleAuthEndpoint,
-		TokenEndpoint:    defaultGoogleTokenEndpoint,
-		UserInfoEndpoint: defaultGoogleUserInfoEndpoint,
-		HTTPClient:       &http.Client{Timeout: 10 * time.Second},
+		ClientID:          strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
+		ClientSecret:      strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
+		RedirectURI:       strings.TrimSpace(os.Getenv("GOOGLE_REDIRECT_URI")),
+		FrontendBaseURL:   strings.TrimRight(frontendBase, "/"),
+		AllowedOrigins:    allowedOrigins,
+		AllowLocalOrigins: !isProd,
+		AuthEndpoint:      defaultGoogleAuthEndpoint,
+		TokenEndpoint:     defaultGoogleTokenEndpoint,
+		UserInfoEndpoint:  defaultGoogleUserInfoEndpoint,
+		HTTPClient:        &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -111,10 +114,19 @@ func (c GoogleOAuthConfig) resolveCallbackURI(r *http.Request) string {
 	return scheme + "://" + host + "/api/v1/auth/google/callback"
 }
 
+func containsForbiddenRedirectChars(s string) bool {
+	for _, r := range s {
+		if r == '\\' || r == '\r' || r == '\n' || r < 0x20 || r == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
 // sanitizeReturnTarget ensures OAuth redirects only return to relative SPA paths or configured allowed origins.
 func (c GoogleOAuthConfig) sanitizeReturnTarget(raw string) string {
 	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
+	if trimmed == "" || containsForbiddenRedirectChars(trimmed) {
 		return "/"
 	}
 	if strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "//") {
@@ -147,15 +159,28 @@ func (c GoogleOAuthConfig) buildSPACallbackRedirect(returnTo string, params url.
 	if base == "" {
 		if strings.HasPrefix(returnTo, "http://") || strings.HasPrefix(returnTo, "https://") {
 			if u, err := url.Parse(returnTo); err == nil {
-				base = u.Scheme + "://" + u.Host
-				if strings.HasPrefix(u.Path, "/duro/") || u.Path == "/duro" {
-					base += "/duro"
+				if u.Scheme == "https" || c.AllowLocalOrigins {
+					base = u.Scheme + "://" + u.Host
+					if strings.HasPrefix(u.Path, "/duro/") || u.Path == "/duro" {
+						base += "/duro"
+					}
 				}
 			}
 		}
 	}
 	if base == "" {
-		base = "http://localhost:5173"
+		if c.AllowLocalOrigins {
+			base = "http://localhost:5173"
+		} else {
+			// Production guard: NEVER fall back to cleartext http://localhost:5173!
+			for _, ao := range c.AllowedOrigins {
+				trimmed := strings.TrimRight(strings.TrimSpace(ao), "/")
+				if strings.HasPrefix(strings.ToLower(trimmed), "https://") {
+					base = trimmed
+					break
+				}
+			}
+		}
 	}
 	target := base + "/auth/google/callback"
 	if len(params) > 0 {

@@ -1,8 +1,6 @@
 import * as wanakana from 'wanakana';
 import { z } from 'zod';
-import {
-	createInitialFsrsFields
-} from './fsrs-scheduler';
+import { createInitialFsrsFields } from './fsrs-scheduler';
 import { duroDb, hasIndexedDb, SYSTEM_DEFAULT_FOLDER_ID } from './duro-db';
 import {
 	KANJI_CHAR_RE,
@@ -12,10 +10,22 @@ import {
 	type SrsCard,
 	type StudyFolder
 } from './schema';
+import { sanitizeTwoTierFolderHierarchy } from './study-sync-merger';
 
 export const MAX_BYOD_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_BYOD_TEXTAREA_BYTES = 100 * 1024; // 100 KB
 export const MAX_BYOD_ROWS = 5_000;
+
+function assertByteBudget(rawText: string, maxBytes: number): void {
+	const byteLength =
+		typeof TextEncoder !== 'undefined'
+			? new TextEncoder().encode(rawText).byteLength
+			: rawText.length * 2;
+	if (byteLength > maxBytes) {
+		const mb = (maxBytes / (1024 * 1024)).toFixed(maxBytes >= 1024 * 1024 ? 1 : 2);
+		throw new Error(`Dữ liệu vượt quá dung lượng tối đa cho phép (${mb} MB).`);
+	}
+}
 
 export interface ParsedByodRow {
 	targetType: KnowledgeItemType;
@@ -324,7 +334,7 @@ export function parseDelimitedRows(rawInput: string, delimiter: ',' | '\t' | ';'
 			continue;
 		}
 
-		if (ch === '"') {
+		if (ch === '"' && currentCell.length === 0) {
 			inQuotes = true;
 		} else if (ch === delimiter) {
 			currentRow.push(currentCell.trim());
@@ -455,7 +465,11 @@ function inferItemType(headword: string, explicitType?: string): KnowledgeItemTy
 /**
  * Parse and auto-detect columns from CSV / TSV text (with or without headers).
  */
-export function parseByodCsvText(rawCsv: string): ColumnDetectionReport {
+export function parseByodCsvText(
+	rawCsv: string,
+	options: { maxBytes?: number } = {}
+): ColumnDetectionReport {
+	assertByteBudget(rawCsv, options.maxBytes ?? MAX_BYOD_FILE_BYTES);
 	const delimiter = detectDelimiter(rawCsv);
 	const matrix = parseDelimitedRows(rawCsv, delimiter).filter(
 		(r) => !(r[0]?.startsWith('#') ?? false)
@@ -568,7 +582,13 @@ export function parseByodCsvText(rawCsv: string): ColumnDetectionReport {
 	}
 
 	if (headwordCol === -1) headwordCol = 0;
-	if (meaningViCol === -1) meaningViCol = firstRow.length > 1 ? firstRow.length - 1 : 0;
+	if (meaningViCol === -1) {
+		// Never alias meaningViCol to headwordCol on 1-column CSV
+		meaningViCol =
+			firstRow.length > 1 && firstRow.length - 1 !== headwordCol
+				? firstRow.length - 1
+				: headwordCol + 1;
+	}
 
 	const parsed: ParsedByodRow[] = [];
 	const seenTargetIds = new Map<string, number>();
@@ -659,7 +679,11 @@ export function parseByodCsvText(rawCsv: string): ColumnDetectionReport {
 /**
  * Parse BYOD JSON payload (either an array of card items or a `{ cards: [...] }` backup object).
  */
-export function parseByodJsonText(rawJson: string): ParsedByodRow[] {
+export function parseByodJsonText(
+	rawJson: string,
+	options: { maxBytes?: number } = {}
+): ParsedByodRow[] {
+	assertByteBudget(rawJson, options.maxBytes ?? MAX_BYOD_FILE_BYTES);
 	const parsedJson: unknown = JSON.parse(rawJson.replace(/^\uFEFF/, ''));
 	const rawArray: unknown[] = Array.isArray(parsedJson)
 		? parsedJson
@@ -849,8 +873,12 @@ export async function commitByodImport(
 	return { importedCount: cardIds.length, cardIds };
 }
 
-function escapeCsvField(val: string | undefined | null): string {
-	const s = val ?? '';
+export function escapeCsvField(val: string | undefined | null): string {
+	let s = val ?? '';
+	// Neutralize Excel / Sheets CSV Formula Injection (=, +, -, @, optionally preceded by tab/CR)
+	if (/^[\t\r]*[=+\-@]/.test(s)) {
+		s = `'${s}`;
+	}
 	if (/[",\r\n]/.test(s)) {
 		return `"${s.replace(/"/g, '""')}"`;
 	}
@@ -968,16 +996,22 @@ export function detectFullStudyBackupMeta(rawText: string): {
 
 /**
  * Atomically restores a `duro-study-backup-v1` JSON payload preserving 100% of:
- * - 2-tier personal notebook tree (`studyFolders`)
+ * - 2-tier personal notebook tree (`studyFolders`), sanitized via cycle-safe hierarchy guard
  * - All FSRS-5 DSR parameters (`stability`, `difficulty`, `reps`, `lapses`, `state`, `dueAt`, `lastReviewAt`, etc.)
  * - Personal mnemonics & standalone notes (`itemNotes` + `personalMnemonicVi`)
+ * Re-stamps `userId` to the active workspace owner and marks `syncedAt: null, syncPending: 1, updatedAt: nowIso`
+ * so restored records sync cleanly to Cloud.
  * Returns `null` if the JSON is not a `duro-study-backup-v1` archive, or throws a `ZodError` if FSRS bounds are invalid.
  */
-export async function restoreFullStudyBackupJson(rawJson: string): Promise<{
+export async function restoreFullStudyBackupJson(
+	rawJson: string,
+	options: { maxBytes?: number } = {}
+): Promise<{
 	restoredFolders: number;
 	restoredCards: number;
 	restoredNotes: number;
 } | null> {
+	assertByteBudget(rawJson, options.maxBytes ?? MAX_BYOD_FILE_BYTES);
 	const parsedRaw: unknown = JSON.parse(rawJson.replace(/^\uFEFF/, ''));
 	if (
 		typeof parsedRaw !== 'object' ||
@@ -998,62 +1032,66 @@ export async function restoreFullStudyBackupJson(rawJson: string): Promise<{
 
 	const nowIso = new Date().toISOString();
 
-	// Sanitize 2-tier folder hierarchy invariants (no self-cycle, flatten >= tier 3 to root/tier 2)
-	const folderMap = new Map(validated.folders.map((f) => [f.id, f]));
-	const normalizedFolders: StudyFolder[] = validated.folders.map((f) => {
-		let parentId = f.parentFolderId && f.parentFolderId !== f.id ? f.parentFolderId : null;
-		if (parentId) {
-			const parentObj = folderMap.get(parentId);
-			if (parentObj && parentObj.parentFolderId && parentObj.parentFolderId !== parentObj.id) {
-				parentId = parentObj.parentFolderId;
-			}
-		}
-		return {
+	// Deduplicate folders by id and sanitize cycle-safe 2-tier hierarchy
+	const folderById = new Map<string, StudyFolder>();
+	for (const f of validated.folders) {
+		folderById.set(f.id, {
 			id: f.id,
-			userId: f.userId ?? null,
+			userId: null,
 			name: f.name,
 			description: f.description,
-			parentFolderId: parentId,
-			parentFolderKey: parentId ?? '',
+			parentFolderId: f.parentFolderId ?? null,
+			parentFolderKey: f.parentFolderId ?? '',
 			icon: f.icon,
 			colorTag: f.colorTag,
 			tags: f.tags,
 			isSystemDefault: f.isSystemDefault,
 			sortOrder: f.sortOrder,
 			createdAt: f.createdAt ?? nowIso,
-			updatedAt: f.updatedAt ?? nowIso,
-			syncedAt: f.syncedAt ?? null,
+			updatedAt: nowIso,
+			syncedAt: null,
 			deletedAt: null,
-			version: f.version ?? 1,
+			version: (f.version ?? 1) + 1,
 			activeNum: 1,
-			syncPending: f.syncedAt ? 0 : 1
-		};
-	});
+			syncPending: 1,
+			isDemoSeed: false
+		});
+	}
+	const normalizedFolders = sanitizeTwoTierFolderHierarchy(Array.from(folderById.values()));
 
-	// Build merged personal notes map keyed by `${targetType}:${targetId}`
+	// Build merged personal notes deduplicated by BOTH id AND `${targetType}:${targetId}`
 	const notesByCompositeKey = new Map<string, ItemPersonalNote>();
+	const noteIdOwner = new Map<string, string>();
 	for (const n of validated.notes ?? []) {
 		const trimmed = n.content.trim();
 		if (!trimmed) continue;
 		const key = `${n.targetType}:${n.targetId}`;
+		let noteId = n.id ?? `note:${n.targetType}:${n.targetId}`;
+		const existingKeyForId = noteIdOwner.get(noteId);
+		if (existingKeyForId && existingKeyForId !== key) {
+			noteId = `note:${n.targetType}:${n.targetId}:${makeByodUuid().slice(0, 8)}`;
+		}
+		noteIdOwner.set(noteId, key);
 		notesByCompositeKey.set(key, {
-			id: n.id ?? `note:${n.targetType}:${n.targetId}`,
-			userId: n.userId ?? null,
+			id: noteId,
+			userId: null,
 			targetType: n.targetType,
 			targetId: n.targetId,
 			content: trimmed.slice(0, 1000),
 			createdAt: n.createdAt ?? nowIso,
-			updatedAt: n.updatedAt ?? nowIso,
-			syncedAt: n.syncedAt ?? null,
+			updatedAt: nowIso,
+			syncedAt: null,
 			deletedAt: null,
-			version: n.version ?? 1,
+			version: (n.version ?? 1) + 1,
 			activeNum: 1,
-			syncPending: n.syncedAt ? 0 : 1
+			syncPending: 1,
+			isDemoSeed: false
 		});
 	}
 
-	// Deduplicate incoming cards by unique index `[targetType+targetId]` while preserving 100% FSRS fields
+	// Deduplicate incoming cards by BOTH id AND unique index `[targetType+targetId]` while preserving 100% FSRS fields
 	const cardsByCompositeKey = new Map<string, SrsCard>();
+	const cardIdOwner = new Map<string, string>();
 	for (const c of validated.cards) {
 		const compositeKey = `${c.targetType}:${c.targetId}`;
 		const linkedNote = notesByCompositeKey.get(compositeKey);
@@ -1063,25 +1101,35 @@ export async function restoreFullStudyBackupJson(rawJson: string): Promise<{
 				: (linkedNote?.content ?? null);
 
 		if (resolvedMnemonic && !linkedNote) {
+			const generatedNoteId = `note:${c.targetType}:${c.targetId}`;
+			noteIdOwner.set(generatedNoteId, compositeKey);
 			notesByCompositeKey.set(compositeKey, {
-				id: `note:${c.targetType}:${c.targetId}`,
-				userId: c.userId ?? null,
+				id: generatedNoteId,
+				userId: null,
 				targetType: c.targetType,
 				targetId: c.targetId,
 				content: resolvedMnemonic,
 				createdAt: c.createdAt ?? nowIso,
-				updatedAt: c.updatedAt ?? nowIso,
+				updatedAt: nowIso,
 				syncedAt: null,
 				deletedAt: null,
 				version: 1,
 				activeNum: 1,
-				syncPending: 1
+				syncPending: 1,
+				isDemoSeed: false
 			});
 		}
 
+		let cardId = c.id;
+		const existingKeyForId = cardIdOwner.get(cardId);
+		if (existingKeyForId && existingKeyForId !== compositeKey) {
+			cardId = makeByodUuid();
+		}
+		cardIdOwner.set(cardId, compositeKey);
+
 		cardsByCompositeKey.set(compositeKey, {
-			id: c.id,
-			userId: c.userId ?? null,
+			id: cardId,
+			userId: null,
 			targetType: c.targetType,
 			targetId: c.targetId,
 			headword: c.headword,
@@ -1122,61 +1170,96 @@ export async function restoreFullStudyBackupJson(rawJson: string): Promise<{
 			isSuspended: c.isSuspended,
 			suspendedNum: c.isSuspended ? 1 : 0,
 			createdAt: c.createdAt ?? nowIso,
-			updatedAt: c.updatedAt ?? nowIso,
-			syncedAt: c.syncedAt ?? null,
+			updatedAt: nowIso,
+			syncedAt: null,
 			deletedAt: null,
-			version: c.version ?? 1,
+			version: (c.version ?? 1) + 1,
 			activeNum: 1,
-			syncPending: c.syncedAt ? 0 : 1
+			syncPending: 1,
+			isDemoSeed: false
 		});
 	}
 
-	const finalCards = Array.from(cardsByCompositeKey.values());
-	const finalNotes = Array.from(notesByCompositeKey.values());
+	let restoredFoldersCount = normalizedFolders.length;
+	let restoredCardsCount = cardsByCompositeKey.size;
+	let restoredNotesCount = notesByCompositeKey.size;
 
 	await duroDb.transaction(
 		'rw',
-		[duroDb.studyFolders, duroDb.srsCards, duroDb.itemNotes],
+		[duroDb.userSettings, duroDb.studyFolders, duroDb.srsCards, duroDb.itemNotes],
 		async () => {
-			if (normalizedFolders.length > 0) {
-				await duroDb.studyFolders.bulkPut(normalizedFolders);
+			const settingsRow = await duroDb.userSettings.get('default');
+			const activeUserId = settingsRow?.userId ?? null;
+
+			const finalFolders = normalizedFolders.map((f) => ({ ...f, userId: activeUserId }));
+			const finalCards = Array.from(cardsByCompositeKey.values()).map((c) => ({
+				...c,
+				userId: activeUserId
+			}));
+			const finalNotes = Array.from(notesByCompositeKey.values()).map((n) => ({
+				...n,
+				userId: activeUserId
+			}));
+
+			if (finalFolders.length > 0) {
+				await duroDb.studyFolders.bulkPut(finalFolders);
 			}
 
 			if (finalCards.length > 0) {
 				const existingCards = await duroDb.srsCards.toArray();
+				const incomingById = new Map(finalCards.map((c) => [c.id, c]));
 				const staleIdsToDelete: string[] = [];
 				for (const ex of existingCards) {
-					const incoming = cardsByCompositeKey.get(`${ex.targetType}:${ex.targetId}`);
-					if (incoming && incoming.id !== ex.id) {
+					const exKey = `${ex.targetType}:${ex.targetId}`;
+					const incomingByKey = cardsByCompositeKey.get(exKey);
+					const incomingSameId = incomingById.get(ex.id);
+					if (incomingByKey && incomingByKey.id !== ex.id) {
+						staleIdsToDelete.push(ex.id);
+					} else if (
+						incomingSameId &&
+						`${incomingSameId.targetType}:${incomingSameId.targetId}` !== exKey
+					) {
 						staleIdsToDelete.push(ex.id);
 					}
 				}
 				if (staleIdsToDelete.length > 0) {
-					await duroDb.srsCards.bulkDelete(staleIdsToDelete);
+					await duroDb.srsCards.bulkDelete(Array.from(new Set(staleIdsToDelete)));
 				}
 				await duroDb.srsCards.bulkPut(finalCards);
 			}
 
 			if (finalNotes.length > 0) {
 				const existingNotes = await duroDb.itemNotes.toArray();
+				const incomingById = new Map(finalNotes.map((n) => [n.id, n]));
 				const staleNoteIdsToDelete: string[] = [];
 				for (const exNote of existingNotes) {
-					const incomingNote = notesByCompositeKey.get(`${exNote.targetType}:${exNote.targetId}`);
+					const exKey = `${exNote.targetType}:${exNote.targetId}`;
+					const incomingNote = notesByCompositeKey.get(exKey);
+					const incomingSameId = incomingById.get(exNote.id);
 					if (incomingNote && incomingNote.id !== exNote.id) {
+						staleNoteIdsToDelete.push(exNote.id);
+					} else if (
+						incomingSameId &&
+						`${incomingSameId.targetType}:${incomingSameId.targetId}` !== exKey
+					) {
 						staleNoteIdsToDelete.push(exNote.id);
 					}
 				}
 				if (staleNoteIdsToDelete.length > 0) {
-					await duroDb.itemNotes.bulkDelete(staleNoteIdsToDelete);
+					await duroDb.itemNotes.bulkDelete(Array.from(new Set(staleNoteIdsToDelete)));
 				}
 				await duroDb.itemNotes.bulkPut(finalNotes);
 			}
+
+			restoredFoldersCount = finalFolders.length;
+			restoredCardsCount = finalCards.length;
+			restoredNotesCount = finalNotes.length;
 		}
 	);
 
 	return {
-		restoredFolders: normalizedFolders.length,
-		restoredCards: finalCards.length,
-		restoredNotes: finalNotes.length
+		restoredFolders: restoredFoldersCount,
+		restoredCards: restoredCardsCount,
+		restoredNotes: restoredNotesCount
 	};
 }

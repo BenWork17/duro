@@ -52,6 +52,7 @@
 
 	let quizTimer: ReturnType<typeof setTimeout> | null = null;
 	let rescueFlashTimer: ReturnType<typeof setTimeout> | null = null;
+	let writingPadEl = $state<HTMLElement | null>(null);
 
 	function clearRescueFlash() {
 		if (rescueFlashTimer) {
@@ -121,6 +122,9 @@
 		}
 		resetPracticePad();
 		speakJapaneseText(practiceScript === 'katakana' ? item.katakana : item.hiragana);
+		if (typeof window !== 'undefined' && window.innerWidth < 1024 && writingPadEl) {
+			writingPadEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		}
 	}
 
 	function speakEntireRow(cells: Array<KanaEntry | null>) {
@@ -295,9 +299,18 @@
 						<button
 							type="button"
 							onclick={() => answerQuiz(opt)}
-							class="flex h-14 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border border-border-strong bg-bg-canvas font-jp text-xl font-bold text-text-primary transition-all hover:-translate-y-0.5 hover:border-brand-yellow hover:bg-bg-yellow-soft"
+							class="flex h-14 min-w-[68px] cursor-pointer flex-col items-center justify-center rounded-xl border border-border-strong bg-bg-canvas px-2 font-jp font-bold text-text-primary transition-all hover:-translate-y-0.5 hover:border-brand-yellow hover:bg-bg-yellow-soft"
 						>
-							{scriptView === 'katakana' ? opt.katakana : opt.hiragana}
+							{#if scriptView === 'both'}
+								<span class="flex items-baseline gap-1">
+									<span class="text-lg leading-none">{opt.hiragana}</span>
+									<span class="text-sm font-semibold leading-none text-text-secondary">{opt.katakana}</span>
+								</span>
+							{:else if scriptView === 'katakana'}
+								<span class="text-xl">{opt.katakana}</span>
+							{:else}
+								<span class="text-xl">{opt.hiragana}</span>
+							{/if}
 						</button>
 					{/each}
 				</div>
@@ -451,6 +464,7 @@
 
 		<!-- Right: Sticky Kana Pronunciation, Example Word & Interactive 5-Gate Stroke Writing Pad -->
 		<aside
+			bind:this={writingPadEl}
 			class="space-y-4 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card lg:sticky lg:top-20"
 		>
 			<!-- Character Pair & Audio Header -->

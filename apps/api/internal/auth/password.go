@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
@@ -19,11 +20,20 @@ const (
 	MinPasswordLength = 8
 	MaxPasswordLength = 128
 
+	// Tuned for 512MB / 1 vCPU Fly.io VM while remaining OWASP Argon2id compliant.
 	argonTime    uint32 = 2
-	argonMemory  uint32 = 65536 // 64 MiB
-	argonThreads uint8  = 4
+	argonMemory  uint32 = 32 * 1024 // 32 MiB
+	argonThreads uint8  = 1
 	argonKeyLen  uint32 = 32
 	argonSaltLen        = 16
+
+	maxVerifyArgonMemory  uint32 = 131072 // 128 MiB cap
+	maxVerifyArgonTime    uint32 = 10
+	maxVerifyArgonThreads uint8  = 8
+	maxVerifyArgonSaltLen        = 64
+	maxVerifyArgonHashLen        = 128
+
+	argonAcquireTimeout = 10 * time.Second
 
 	defaultPBKDF2Iter   = 210000
 	defaultPBKDF2KeyLen = 32
@@ -33,6 +43,10 @@ var (
 	ErrPasswordTooShort = errors.New("password must be at least 8 characters")
 	ErrPasswordTooLong  = errors.New("password exceeds maximum allowed length")
 	ErrInvalidPHCHash   = errors.New("unsupported or malformed PHC password hash")
+	ErrArgonBusy        = errors.New("password hashing concurrency limit reached")
+
+	// Global semaphore capping concurrent Argon2id derivations to prevent OOM on 512MB VMs.
+	argonSem = make(chan struct{}, 2)
 
 	dummyArgon2Hash string
 )
@@ -53,6 +67,17 @@ func init() {
 	)
 }
 
+func acquireArgonSlot() (func(), error) {
+	timer := time.NewTimer(argonAcquireTimeout)
+	defer timer.Stop()
+	select {
+	case argonSem <- struct{}{}:
+		return func() { <-argonSem }, nil
+	case <-timer.C:
+		return nil, ErrArgonBusy
+	}
+}
+
 // ValidatePasswordLength checks character count bounds [8..128].
 func ValidatePasswordLength(pw string) error {
 	n := utf8.RuneCountInString(pw)
@@ -65,8 +90,8 @@ func ValidatePasswordLength(pw string) error {
 	return nil
 }
 
-// HashPasswordArgon2id hashes a password using Argon2id (m=65536, t=2, p=4, 16B CSPRNG salt, 32B key)
-// encoded in canonical PHC format: $argon2id$v=19$m=65536,t=2,p=4$<b64Salt>$<b64Hash>.
+// HashPasswordArgon2id hashes a password using Argon2id (m=32768, t=2, p=1, 16B CSPRNG salt, 32B key)
+// encoded in canonical PHC format: $argon2id$v=19$m=32768,t=2,p=1$<b64Salt>$<b64Hash>.
 func HashPasswordArgon2id(password string) (string, error) {
 	if err := ValidatePasswordLength(password); err != nil {
 		return "", err
@@ -75,6 +100,12 @@ func HashPasswordArgon2id(password string) (string, error) {
 	if _, err := rand.Read(salt[:]); err != nil {
 		return "", fmt.Errorf("auth.HashPasswordArgon2id salt: %w", err)
 	}
+	release, err := acquireArgonSlot()
+	if err != nil {
+		return "", err
+	}
+	defer release()
+
 	key := argon2.IDKey([]byte(password), salt[:], argonTime, argonMemory, argonThreads, argonKeyLen)
 	encoded := fmt.Sprintf(
 		"$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
@@ -114,14 +145,14 @@ func HashPasswordPBKDF2(password string, iterations int) (string, error) {
 }
 
 // VerifyPassword verifies a candidate password against an Argon2id or PBKDF2-SHA256 PHC string
-// in constant time.
+// in constant time. Oversized passwords are rejected without truncation while equalizing timing.
 func VerifyPassword(password, encodedHash string) (bool, error) {
 	if encodedHash == "" {
 		return false, ErrInvalidPHCHash
 	}
 	if len(password) > MaxPasswordLength*4 {
-		// Prevent CPU amplification on giant inputs while still running dummy work on bounded slice.
-		password = password[:MaxPasswordLength*4]
+		VerifyDummyPassword("oversized")
+		return false, nil
 	}
 
 	switch {
@@ -137,11 +168,14 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 // VerifyDummyPassword performs a full Argon2id derivation against a precomputed dummy hash
 // to eliminate timing side-channels when an email does not exist or has no password set.
 func VerifyDummyPassword(password string) {
+	if len(password) > MaxPasswordLength*4 {
+		password = "oversized"
+	}
 	_, _ = VerifyPassword(password, dummyArgon2Hash)
 }
 
 func verifyArgon2idPHC(password, phc string) (bool, error) {
-	// Expected: $argon2id$v=19$m=65536,t=2,p=4$<salt>$<hash>
+	// Expected: $argon2id$v=19$m=32768,t=2,p=1$<salt>$<hash>
 	parts := strings.Split(phc, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false, ErrInvalidPHCHash
@@ -179,18 +213,26 @@ func verifyArgon2idPHC(password, phc string) (bool, error) {
 			threads = uint8(v)
 		}
 	}
-	if memory == 0 || timeItr == 0 || threads == 0 {
+	if memory == 0 || memory > maxVerifyArgonMemory ||
+		timeItr == 0 || timeItr > maxVerifyArgonTime ||
+		threads == 0 || threads > maxVerifyArgonThreads {
 		return false, ErrInvalidPHCHash
 	}
 
 	salt, err := decodeFlexibleBase64(parts[4])
-	if err != nil || len(salt) == 0 {
+	if err != nil || len(salt) == 0 || len(salt) > maxVerifyArgonSaltLen {
 		return false, ErrInvalidPHCHash
 	}
 	expectedHash, err := decodeFlexibleBase64(parts[5])
-	if err != nil || len(expectedHash) == 0 {
+	if err != nil || len(expectedHash) == 0 || len(expectedHash) > maxVerifyArgonHashLen {
 		return false, ErrInvalidPHCHash
 	}
+
+	release, err := acquireArgonSlot()
+	if err != nil {
+		return false, err
+	}
+	defer release()
 
 	derived := argon2.IDKey([]byte(password), salt, timeItr, memory, threads, uint32(len(expectedHash)))
 	return subtle.ConstantTimeCompare(derived, expectedHash) == 1, nil

@@ -468,6 +468,7 @@ export function parseSvgPathDense(svgPath: string): Point2D[] {
 	};
 
 	while (idx < tokens.length) {
+		const prevIdx = idx;
 		if (isCmd(tokens[idx])) {
 			cmd = tokens[idx]!;
 			idx++;
@@ -656,6 +657,7 @@ export function parseSvgPathDense(svgPath: string): Point2D[] {
 				curY = startY;
 				dense.push({ x: curX, y: curY });
 				prevCmd = 'Z';
+				cmd = '';
 				break;
 			}
 			default: {
@@ -664,6 +666,11 @@ export function parseSvgPathDense(svgPath: string): Point2D[] {
 				}
 				break;
 			}
+		}
+
+		// Progress guarantee: never stall infinitely on malformed SVG tokens
+		if (idx === prevIdx) {
+			idx++;
 		}
 	}
 

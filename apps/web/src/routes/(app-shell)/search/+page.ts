@@ -21,8 +21,9 @@ export const load: PageLoad = async ({ url, fetch }) => {
 	const tab: SearchTab = VALID_TABS.has(rawTab) ? rawTab : 'vocab';
 	const dir: SearchDirection = VALID_DIRS.has(rawDir) ? rawDir : 'auto';
 
+	// Allow browsing by JLPT filter or Grammar/Kanji tabs even when search query `q` is empty
 	let result: SearchResponse | null = null;
-	if (q || radicals.length > 0) {
+	if (q || radicals.length > 0 || jlpt || tab === 'grammar' || tab === 'kanji') {
 		result = await searchDictionary({
 			q,
 			tab,

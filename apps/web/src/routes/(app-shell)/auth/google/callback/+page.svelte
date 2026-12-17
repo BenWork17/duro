@@ -10,6 +10,7 @@
 	type SafeInternalRoute =
 		| '/'
 		| '/admin'
+		| '/pricing'
 		| '/study'
 		| '/study/notebooks'
 		| '/settings'
@@ -25,6 +26,7 @@
 		const clean = stripBasePath(raw.split('?')[0] ?? '/', base);
 		switch (clean) {
 			case '/admin':
+			case '/pricing':
 			case '/study':
 			case '/study/notebooks':
 			case '/settings':

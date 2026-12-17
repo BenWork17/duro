@@ -27,10 +27,11 @@ type statusRecorder struct {
 }
 
 func (sr *statusRecorder) WriteHeader(code int) {
-	if !sr.wroteHeader {
-		sr.status = code
-		sr.wroteHeader = true
+	if sr.wroteHeader {
+		return
 	}
+	sr.status = code
+	sr.wroteHeader = true
 	sr.ResponseWriter.WriteHeader(code)
 }
 

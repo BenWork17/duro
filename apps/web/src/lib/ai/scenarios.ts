@@ -126,6 +126,7 @@ export interface ScenarioMissionDef {
 export interface KaiwaScenario {
 	id: string;
 	jlptLevel: JlptLevel;
+	isFreeSample?: boolean;
 	categoryVi: string;
 	titleVi: string;
 	aiPersonaVi: string;
@@ -141,6 +142,7 @@ export const KAIWA_SCENARIOS: KaiwaScenario[] = [
 	{
 		id: 'konbini-n5',
 		jlptLevel: 'N5',
+		isFreeSample: true,
 		categoryVi: 'Đời sống Nhật Bản',
 		titleVi: 'Mua cơm hộp & Thanh toán PayPay ở Konbini',
 		aiPersonaVi: 'Nhân viên cửa hàng tiện lợi (nói chậm, rõ chữ)',
@@ -276,6 +278,7 @@ export const KAIWA_SCENARIOS: KaiwaScenario[] = [
 	{
 		id: 'izakaya-n5',
 		jlptLevel: 'N5',
+		isFreeSample: true,
 		categoryVi: 'Ẩm thực & Giao tiếp',
 		titleVi: 'Gọi món & Tính tiền tại Quán Izakaya / Ramen',
 		aiPersonaVi: 'Đầu bếp / Nhân viên quán Izakaya thân thiện',

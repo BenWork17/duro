@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import { AlertCircle, CheckCircle2, Eraser, Eye, Lock, RotateCcw, Volume2 } from '@lucide/svelte';
+	import { AlertCircle, CheckCircle2, Eraser, Eye, Lock, RotateCcw, Undo2, Volume2 } from '@lucide/svelte';
 	import { kanjiPointerCanvas } from '$actions/kanjiPointerCanvas';
 	import { duroDb, recordKanjiCopybookResult } from '$db/duro-db';
 	import { deriveFsrsRatingFromCopybook } from '$db/fsrs-scheduler';
@@ -255,6 +255,16 @@
 				text: 'Đã mở mẫu 1.5s và cộng bù +1 ô chép mù để củng cố trí nhớ chủ động!'
 			};
 		}
+	}
+
+	function undoLastStroke() {
+		if (sessionFinished || currentStrokeIdx <= 0) return;
+		currentStrokeIdx -= 1;
+		currentCellPaths = currentCellPaths.slice(0, -1);
+		currentCellScores = currentCellScores.slice(0, -1);
+		consecutiveMisses = 0;
+		activeStrokeMisses = 0;
+		feedbackBanner = null;
 	}
 
 	function clearActiveCell() {
@@ -630,8 +640,17 @@
 					<div class="flex flex-wrap gap-2">
 						<button
 							type="button"
+							onclick={undoLastStroke}
+							disabled={currentStrokeIdx === 0 || strokes.length === 0}
+							class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
+						>
+							<Undo2 class="h-3.5 w-3.5" strokeWidth={1.8} />
+							Hoàn tác nét
+						</button>
+						<button
+							type="button"
 							onclick={clearActiveCell}
-							disabled={strokes.length === 0}
+							disabled={currentStrokeIdx === 0 || strokes.length === 0}
 							class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
 						>
 							<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} />

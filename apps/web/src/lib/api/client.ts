@@ -33,13 +33,41 @@ const API_ORIGIN = (env.PUBLIC_API_BASE_URL ?? '').replace(/\/$/, '');
 
 let authTokenGetter: (() => string | null) | null = null;
 let deviceIdGetter: (() => string | null) | null = null;
+let configVersionListener: ((version: number) => void) | null = null;
 
 export function setApiAuthTokenGetter(getter: (() => string | null) | null): void {
 	authTokenGetter = getter;
 }
 
+export function getApiAuthToken(): string | null {
+	return authTokenGetter?.() ?? null;
+}
+
 export function setApiDeviceIdGetter(getter: (() => string | null) | null): void {
 	deviceIdGetter = getter;
+}
+
+export function getApiDeviceId(): string | null {
+	return deviceIdGetter?.() ?? null;
+}
+
+export function setApiConfigVersionListener(listener: ((version: number) => void) | null): void {
+	configVersionListener = listener;
+}
+
+export function notifyApiConfigVersion(rawHeaderOrNumber: string | number | null | undefined): void {
+	if (rawHeaderOrNumber === null || rawHeaderOrNumber === undefined) return;
+	const parsed =
+		typeof rawHeaderOrNumber === 'number'
+			? rawHeaderOrNumber
+			: Number.parseInt(String(rawHeaderOrNumber).trim(), 10);
+	if (Number.isFinite(parsed) && parsed > 0) {
+		try {
+			configVersionListener?.(parsed);
+		} catch {
+			// Ignore listener errors
+		}
+	}
 }
 
 export function getApiOrigin(): string {
@@ -112,6 +140,10 @@ export class ApiClientError extends Error {
 		this.status = status;
 		this.problem = problem;
 	}
+
+	get code(): string | undefined {
+		return this.problem?.code;
+	}
 }
 
 export interface ApiRequestOptions {
@@ -122,7 +154,10 @@ export interface ApiRequestOptions {
 	fetchFn?: typeof fetch;
 	signal?: AbortSignal;
 	includeAuth?: boolean;
+	timeoutMs?: number;
 }
+
+const DEFAULT_API_TIMEOUT_MS = 15_000;
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
 	const method = options.method ?? 'GET';
@@ -148,20 +183,60 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 		}
 	}
 
-	const res = await f(buildApiUrl(path, options.params), {
-		method,
-		credentials: 'include',
-		headers,
-		body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-		signal: options.signal
-	});
+	const timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
+	let timeoutController: AbortController | null = null;
+	let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+	let externalAbortHandler: (() => void) | null = null;
+	let effectiveSignal: AbortSignal | undefined = options.signal;
+
+	if (timeoutMs > 0) {
+		timeoutController = new AbortController();
+		if (options.signal) {
+			if (options.signal.aborted) {
+				timeoutController.abort(options.signal.reason);
+			} else {
+				externalAbortHandler = () => timeoutController?.abort(options.signal?.reason);
+				options.signal.addEventListener('abort', externalAbortHandler, { once: true });
+			}
+		}
+		timeoutHandle = setTimeout(() => {
+			timeoutController?.abort(new DOMException('Request timeout', 'TimeoutError'));
+		}, timeoutMs);
+		effectiveSignal = timeoutController.signal;
+	}
+
+	let res: Response;
+	try {
+		res = await f(buildApiUrl(path, options.params), {
+			method,
+			credentials: 'include',
+			headers,
+			body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+			signal: effectiveSignal
+		});
+	} finally {
+		if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+		if (externalAbortHandler && options.signal) {
+			options.signal.removeEventListener('abort', externalAbortHandler);
+		}
+	}
+
+	const configVerHeader = res.headers?.get?.('X-Duro-Config-Version');
+	if (configVerHeader) {
+		notifyApiConfigVersion(configVerHeader);
+	}
+
+	const contentType = (res.headers?.get?.('content-type') ?? '').toLowerCase();
+	const isJsonResponse = contentType === '' || contentType.includes('json');
 
 	if (!res.ok) {
 		let problem: ProblemDetail | undefined;
-		try {
-			problem = (await res.json()) as ProblemDetail;
-		} catch {
-			// Ignore non-JSON error body
+		if (isJsonResponse) {
+			try {
+				problem = (await res.json()) as ProblemDetail;
+			} catch {
+				// Ignore non-JSON error body
+			}
 		}
 		const fallbackLabel =
 			method === 'GET'
@@ -174,6 +249,13 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 		return undefined as T;
 	}
 
+	if (!isJsonResponse) {
+		throw new ApiClientError(
+			`Máy chủ trả về định dạng không phải JSON (${contentType || 'unknown'}) cho ${path}`,
+			res.status
+		);
+	}
+
 	return (await res.json()) as T;
 }
 
@@ -183,13 +265,15 @@ export async function apiGet<T>(
 		params?: QueryParams;
 		fetchFn?: typeof fetch;
 		signal?: AbortSignal;
+		timeoutMs?: number;
 	} = {}
 ): Promise<T> {
 	return apiRequest<T>(path, {
 		method: 'GET',
 		params: options.params,
 		fetchFn: options.fetchFn,
-		signal: options.signal
+		signal: options.signal,
+		timeoutMs: options.timeoutMs
 	});
 }
 
@@ -3332,7 +3416,9 @@ function convertVietnameseNameLocal(fullName: string): NameConvertResponse {
 
 	for (const syl of rawSyllables) {
 		const key = foldVietnamese(syl);
-		const entry = VI_SYLLABLE_KATAKANA[key];
+		const entry = Object.hasOwn(VI_SYLLABLE_KATAKANA, key)
+			? VI_SYLLABLE_KATAKANA[key]
+			: undefined;
 		if (entry) {
 			const hira = wanakana.toHiragana(entry.kata);
 			syllables.push({

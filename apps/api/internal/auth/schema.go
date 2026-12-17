@@ -10,8 +10,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/mail"
+	"net/url"
 	"strings"
 	"time"
+
+	"github.com/BenWork17/duro/apps/api/internal/dict"
 )
 
 // ISO8601Millis matches JavaScript Date.prototype.toISOString() for lexicographical LWW ordering.
@@ -89,25 +92,65 @@ func NormalizeJlptLevel(raw string) (string, bool) {
 	}
 }
 
+// ValidateAvatarURL validates an avatar URL, allowing only empty string or https:// URLs
+// (plus http://localhost / http://127.0.0.1 when allowLocalHTTP is true).
+func ValidateAvatarURL(raw string, allowLocalHTTP bool) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", true
+	}
+	if len(trimmed) > 512 {
+		return "", false
+	}
+	for _, r := range trimmed {
+		if r < 0x20 || r == 0x7f {
+			return "", false
+		}
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Host == "" {
+		return "", false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme == "https" {
+		return trimmed, true
+	}
+	if scheme == "http" && allowLocalHTTP {
+		host := strings.ToLower(u.Hostname())
+		if host == "localhost" || host == "127.0.0.1" {
+			return trimmed, true
+		}
+	}
+	return "", false
+}
+
 const runtimeSchemaDDL = `
 CREATE TABLE IF NOT EXISTS users (
-    id                TEXT PRIMARY KEY,
-    email             TEXT NOT NULL UNIQUE,
-    display_name      TEXT NOT NULL,
-    avatar_url        TEXT NOT NULL DEFAULT '',
-    password_hash     TEXT NOT NULL DEFAULT '',
-    role              TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
-    status            TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
-    target_jlpt_level TEXT NOT NULL DEFAULT 'N3' CHECK (target_jlpt_level IN ('N5', 'N4', 'N3', 'N2', 'N1')),
-    auth_providers    TEXT NOT NULL DEFAULT '["password"]',
-    email_verified    INTEGER NOT NULL DEFAULT 0,
-    suspended_reason  TEXT NOT NULL DEFAULT '',
-    last_login_at     TEXT,
-    last_active_at    TEXT,
-    last_sync_at      TEXT,
-    sync_seq          INTEGER NOT NULL DEFAULT 0,
-    created_at        TEXT NOT NULL,
-    updated_at        TEXT NOT NULL
+    id                  TEXT PRIMARY KEY,
+    email               TEXT NOT NULL UNIQUE,
+    display_name        TEXT NOT NULL,
+    display_name_folded TEXT NOT NULL DEFAULT '',
+    avatar_url          TEXT NOT NULL DEFAULT '',
+    password_hash       TEXT NOT NULL DEFAULT '',
+    role                TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+    status              TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+    target_jlpt_level   TEXT NOT NULL DEFAULT 'N3' CHECK (target_jlpt_level IN ('N5', 'N4', 'N3', 'N2', 'N1')),
+    auth_providers      TEXT NOT NULL DEFAULT '["password"]',
+    email_verified      INTEGER NOT NULL DEFAULT 0,
+    plan_tier           TEXT NOT NULL DEFAULT 'free' CHECK (plan_tier IN ('free', 'pro', 'ultra')),
+    plan_status         TEXT NOT NULL DEFAULT 'active' CHECK (plan_status IN ('active', 'expired', 'revoked')),
+    plan_started_at     TEXT NOT NULL DEFAULT '',
+    plan_expires_at     TEXT NOT NULL DEFAULT '',
+    plan_source         TEXT NOT NULL DEFAULT 'system',
+    plan_granted_by     TEXT NOT NULL DEFAULT '',
+    plan_note           TEXT NOT NULL DEFAULT '',
+    suspended_reason    TEXT NOT NULL DEFAULT '',
+    last_login_at       TEXT,
+    last_active_at      TEXT,
+    last_sync_at        TEXT,
+    sync_seq            INTEGER NOT NULL DEFAULT 0,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, status);
 CREATE INDEX IF NOT EXISTS idx_users_target_jlpt ON users(target_jlpt_level);
@@ -220,10 +263,64 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_created_at ON admin_audit_logs(create
 CREATE INDEX IF NOT EXISTS idx_admin_audit_actor      ON admin_audit_logs(actor_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_audit_target     ON admin_audit_logs(target_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_admin_audit_action     ON admin_audit_logs(action, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS system_settings (
+    key            TEXT PRIMARY KEY,
+    value_json     TEXT NOT NULL,
+    config_version INTEGER NOT NULL DEFAULT 1,
+    updated_by     TEXT NOT NULL DEFAULT '',
+    updated_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS usage_counters (
+    subject_key TEXT NOT NULL,
+    metric      TEXT NOT NULL,
+    period_kind TEXT NOT NULL CHECK (period_kind IN ('day', 'week', 'month')),
+    period_key  TEXT NOT NULL,
+    count       INTEGER NOT NULL DEFAULT 0,
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (subject_key, metric, period_kind, period_key)
+);
+CREATE INDEX IF NOT EXISTS idx_usage_counters_period ON usage_counters(period_kind, period_key);
+
+CREATE TABLE IF NOT EXISTS billing_events (
+    id            TEXT PRIMARY KEY,
+    user_id       TEXT REFERENCES users(id) ON DELETE SET NULL,
+    user_email    TEXT NOT NULL DEFAULT '',
+    event_type    TEXT NOT NULL,
+    from_tier     TEXT NOT NULL DEFAULT 'free',
+    to_tier       TEXT NOT NULL DEFAULT 'free',
+    provider      TEXT NOT NULL DEFAULT 'admin',
+    external_ref  TEXT NOT NULL DEFAULT '',
+    amount_vnd    INTEGER NOT NULL DEFAULT 0,
+    actor_user_id TEXT NOT NULL DEFAULT '',
+    actor_email   TEXT NOT NULL DEFAULT '',
+    note_vi       TEXT NOT NULL DEFAULT '',
+    created_at    TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_events_provider_ref
+    ON billing_events(provider, external_ref)
+    WHERE external_ref != '';
+CREATE INDEX IF NOT EXISTS idx_billing_events_user_created
+    ON billing_events(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS redemption_codes (
+    code          TEXT PRIMARY KEY,
+    plan_tier     TEXT NOT NULL CHECK (plan_tier IN ('pro', 'ultra')),
+    duration_days INTEGER NOT NULL DEFAULT 0,
+    max_uses      INTEGER NOT NULL DEFAULT 1,
+    used_count    INTEGER NOT NULL DEFAULT 0,
+    note_vi       TEXT NOT NULL DEFAULT '',
+    expires_at    TEXT NOT NULL DEFAULT '',
+    revoked_at    TEXT NOT NULL DEFAULT '',
+    created_by    TEXT NOT NULL DEFAULT '',
+    created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_redemption_codes_created ON redemption_codes(created_at DESC);
 `
 
 // EnsureRuntimeSchema idempotently initializes all Auth, Cloud Sync, Study Summary,
-// and Admin Audit tables and indexes on the duro_runtime.db WAL writer connection.
+// Billing, System Settings, and Admin Audit tables and indexes on the duro_runtime.db WAL writer.
 func EnsureRuntimeSchema(ctx context.Context, writer *sql.DB) error {
 	if writer == nil {
 		return fmt.Errorf("auth.EnsureRuntimeSchema: nil writer db")
@@ -238,6 +335,14 @@ func EnsureRuntimeSchema(ctx context.Context, writer *sql.DB) error {
 		col     string
 		colSpec string
 	}{
+		{"users", "display_name_folded", "TEXT NOT NULL DEFAULT ''"},
+		{"users", "plan_tier", "TEXT NOT NULL DEFAULT 'free'"},
+		{"users", "plan_status", "TEXT NOT NULL DEFAULT 'active'"},
+		{"users", "plan_started_at", "TEXT NOT NULL DEFAULT ''"},
+		{"users", "plan_expires_at", "TEXT NOT NULL DEFAULT ''"},
+		{"users", "plan_source", "TEXT NOT NULL DEFAULT 'system'"},
+		{"users", "plan_granted_by", "TEXT NOT NULL DEFAULT ''"},
+		{"users", "plan_note", "TEXT NOT NULL DEFAULT ''"},
 		{"user_study_summaries", "retention_pct", "INTEGER NOT NULL DEFAULT 0"},
 		{"user_study_summaries", "mastery_unseen", "INTEGER NOT NULL DEFAULT 0"},
 		{"user_study_summaries", "mastery_learning", "INTEGER NOT NULL DEFAULT 0"},
@@ -254,7 +359,59 @@ func EnsureRuntimeSchema(ctx context.Context, writer *sql.DB) error {
 			return err
 		}
 	}
+
+	if _, err := writer.ExecContext(ctx, `
+		CREATE INDEX IF NOT EXISTS idx_users_plan ON users(plan_tier, plan_status, plan_expires_at);
+		CREATE INDEX IF NOT EXISTS idx_users_display_folded ON users(display_name_folded);
+	`); err != nil {
+		return fmt.Errorf("auth.EnsureRuntimeSchema post-upgrade indexes: %w", err)
+	}
+
+	// Backfill display_name_folded for legacy rows created before the column existed.
+	if err := backfillDisplayNameFolded(ctx, writer); err != nil {
+		return err
+	}
+
 	return nil
+}
+
+func backfillDisplayNameFolded(ctx context.Context, writer *sql.DB) error {
+	rows, err := writer.QueryContext(ctx, `SELECT id, display_name FROM users WHERE display_name_folded = '' AND display_name != ''`)
+	if err != nil {
+		return fmt.Errorf("auth.backfillDisplayNameFolded query: %w", err)
+	}
+	type pair struct{ id, folded string }
+	var updates []pair
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if folded := dict.FoldVietnamese(name); folded != "" {
+			updates = append(updates, pair{id: id, folded: folded})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	_ = rows.Close()
+
+	if len(updates) == 0 {
+		return nil
+	}
+	tx, err := writer.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, u := range updates {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name_folded = ? WHERE id = ?`, u.folded, u.id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func ensureTableColumn(ctx context.Context, writer *sql.DB, table, col, colSpec string) error {

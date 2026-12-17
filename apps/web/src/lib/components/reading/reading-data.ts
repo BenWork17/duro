@@ -1,4 +1,6 @@
+import { buildApiUrl, getApiOrigin, isStaticOnlyHost } from '$api/client';
 import { parseRubyNotation } from '$japanese/ruby-parser';
+import { authStore } from '$runes/auth-sync.svelte';
 import type { JlptLevel, ReadingArticle, RubySegment } from '$types/contracts';
 
 export interface ArticleVocabItem {
@@ -1381,15 +1383,45 @@ function extractArticlesFromJson(payload: unknown): ReadingArticle[] | null {
 	return null;
 }
 
+function shouldPreferLiveReadingApi(): boolean {
+	if (isStaticOnlyHost()) return false;
+	return getApiOrigin() !== '' || (authStore.status !== 'initializing' && authStore.mode === 'cloud_api');
+}
+
 /**
- * Tải danh sách bài đọc từ Go API `GET /api/v1/dict/reading` và hợp nhất mượt với kho bài gốc cục bộ.
+ * Xác định các bài mẫu miễn phí (3 bài Dễ đầu tiên + 2 bài Khó đầu tiên) khi bật chế độ thu phí.
+ */
+export function getFreeSampleReadingSlugs(articles: readonly ReadingArticle[]): Set<string> {
+	const freeSlugs = new Set<string>();
+	let easyCount = 0;
+	let hardCount = 0;
+	for (const a of articles) {
+		const isEasy = a.difficultyTier === 'easy' || a.jlptLevel === 'N5' || a.jlptLevel === 'N4';
+		if (isEasy && easyCount < 3) {
+			freeSlugs.add(a.slug);
+			easyCount += 1;
+		} else if (!isEasy && hardCount < 2) {
+			freeSlugs.add(a.slug);
+			hardCount += 1;
+		}
+	}
+	return freeSlugs;
+}
+
+/**
+ * Tải danh sách bài đọc từ Go API `GET /api/v1/dict/reading` qua `buildApiUrl()`
+ * (ưu tiên dữ liệu live API khi khả dụng, fallback mượt về kho bài cục bộ khi offline / static host).
  */
 export async function fetchReadingArticles(
 	fetchFn: typeof fetch = fetch,
 	signal?: AbortSignal
 ): Promise<ReadingArticle[]> {
+	if (isStaticOnlyHost()) {
+		return FALLBACK_READING_ARTICLES;
+	}
+
 	try {
-		const res = await fetchFn('/api/v1/dict/reading', {
+		const res = await fetchFn(buildApiUrl('/api/v1/dict/reading'), {
 			method: 'GET',
 			headers: { Accept: 'application/json' },
 			signal
@@ -1422,21 +1454,13 @@ export async function fetchReadingArticles(
 	}
 }
 
-/**
- * Tải chi tiết 1 bài báo từ Go API `GET /api/v1/dict/reading/{slug}` kèm fallback cục bộ tức thì (0ms, không bắn 404 thừa cho bài local).
- */
-export async function fetchReadingArticleBySlug(
+async function fetchRemoteReadingArticle(
 	slug: string,
-	fetchFn: typeof fetch = fetch,
+	fetchFn: typeof fetch,
 	signal?: AbortSignal
 ): Promise<ReadingArticle | null> {
-	const localMatch = FALLBACK_READING_ARTICLES.find((a) => a.slug === slug);
-	if (localMatch) {
-		return localMatch;
-	}
-
 	try {
-		const res = await fetchFn(`/api/v1/dict/reading/${encodeURIComponent(slug)}`, {
+		const res = await fetchFn(buildApiUrl(`/api/v1/dict/reading/${encodeURIComponent(slug)}`), {
 			method: 'GET',
 			headers: { Accept: 'application/json' },
 			signal
@@ -1462,6 +1486,34 @@ export async function fetchReadingArticleBySlug(
 		// Offline / SSR fallback
 	}
 	return null;
+}
+
+/**
+ * Tải chi tiết 1 bài báo qua `buildApiUrl('/api/v1/dict/reading/{slug}')`.
+ * Khi `cloud_api` sẵn sàng, ưu tiên gọi live API trước rồi fallback về kho cục bộ nếu mất mạng.
+ * Trên static host / local_vault, trả về bài cục bộ 0ms không bắn 404 thừa.
+ */
+export async function fetchReadingArticleBySlug(
+	slug: string,
+	fetchFn: typeof fetch = fetch,
+	signal?: AbortSignal
+): Promise<ReadingArticle | null> {
+	const localMatch = FALLBACK_READING_ARTICLES.find((a) => a.slug === slug) ?? null;
+
+	if (shouldPreferLiveReadingApi()) {
+		const remote = await fetchRemoteReadingArticle(slug, fetchFn, signal);
+		return remote ?? localMatch;
+	}
+
+	if (localMatch) {
+		return localMatch;
+	}
+
+	if (isStaticOnlyHost()) {
+		return null;
+	}
+
+	return fetchRemoteReadingArticle(slug, fetchFn, signal);
 }
 
 /**

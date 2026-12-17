@@ -5,8 +5,10 @@
 		updateUserSettings,
 		type UserUnifiedSettings
 	} from '$db/duro-db';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import {
 		CalendarClock,
+		Crown,
 		Flame,
 		LifeBuoy,
 		PauseCircle,
@@ -32,8 +34,19 @@
 	let busy = $state(false);
 	let statusBanner = $state<string | null>(null);
 
+	const freezeLocked = $derived(entitlements.showBillingUI && !entitlements.can('vacationFreeze'));
+
 	async function handleToggleFreeze(activate: boolean) {
 		if (busy) return;
+		if (activate && freezeLocked) {
+			entitlements.openUpgradeModal({
+				feature: 'vacationFreeze',
+				titleVi: 'Đóng băng Kỳ nghỉ (Vacation Freeze)',
+				descVi:
+					'Nâng cấp gói Pro để bật khiên bảo vệ chuỗi Streak và tự động tịnh tiến lịch ôn tập FSRS khi bận thi cử hoặc đi du lịch.'
+			});
+			return;
+		}
 		busy = true;
 		try {
 			await toggleVacationFreeze(activate, plannedDays);
@@ -67,17 +80,33 @@
 			busy = false;
 		}
 	}
+
+	function handleWindowKeydown(e: KeyboardEvent) {
+		if (!open) return;
+		if (e.key === 'Escape') {
+			e.preventDefault();
+			onClose();
+		}
+	}
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/35 p-4 backdrop-blur-[2px]"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Chế độ Đóng băng Kỳ nghỉ và Phễu Giải cứu Bài tồn đọng"
+		class="fixed inset-0 z-50 flex items-center justify-center p-4"
 	>
+		<button
+			type="button"
+			onclick={onClose}
+			aria-label="Đóng cửa sổ đóng băng kỳ nghỉ"
+			class="fixed inset-0 bg-text-primary/35 backdrop-blur-[2px]"
+		></button>
 		<div
-			class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card-hover sm:p-6"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Chế độ Đóng băng Kỳ nghỉ và Phễu Giải cứu Bài tồn đọng"
+			class="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card-hover sm:p-6"
 		>
 			<div class="flex items-start justify-between gap-3 border-b border-border-default pb-4">
 				<div>
@@ -118,6 +147,12 @@
 						<h3 class="text-base font-bold text-text-primary">
 							1. Đóng băng Kỳ nghỉ (Vacation Freeze 1–14 ngày)
 						</h3>
+						{#if freezeLocked}
+							<span class="inline-flex items-center gap-1 rounded-full bg-brand-yellow px-2 py-0.5 text-[10px] font-bold text-text-on-yellow">
+								<Crown class="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+								PRO
+							</span>
+						{/if}
 					</div>
 					<span
 						class="rounded-full px-2.5 py-0.5 text-xs font-bold {settings.vacationFreeze.isActive
@@ -171,8 +206,13 @@
 							onclick={() => handleToggleFreeze(true)}
 							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover disabled:opacity-50"
 						>
-							<PauseCircle class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-							Bật Đóng băng Giữ Streak
+							{#if freezeLocked}
+								<Crown class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+								<span>Mở khóa Đóng băng (Pro)</span>
+							{:else}
+								<PauseCircle class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+								<span>Bật Đóng băng Giữ Streak</span>
+							{/if}
 						</button>
 					</div>
 				{/if}

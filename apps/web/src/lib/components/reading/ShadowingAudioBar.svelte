@@ -67,7 +67,7 @@
 <div
 	role="toolbar"
 	aria-label="Thanh công cụ đọc báo và Audio Shadowing"
-	class="sticky top-2 z-20 rounded-2xl border border-border-strong bg-bg-surface/95 backdrop-blur-md px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[var(--shadow-card)]"
+	class="sticky top-[68px] z-20 rounded-2xl border border-border-strong bg-bg-surface/95 backdrop-blur-md px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[var(--shadow-card)]"
 >
 	<div class="flex flex-wrap items-center justify-between gap-2.5">
 		<!-- Nhóm 1: Công tắc あ Furigana (Zero-CLS) & Ẩn/Hiện dịch từng câu -->

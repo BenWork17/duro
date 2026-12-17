@@ -104,21 +104,27 @@ func BuildExplainCacheKey(req contracts.AIExplainRequest) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// MaxExplainCacheEntries bounds ai_explanation_cache growth on Fly 512MB/local volumes.
+const MaxExplainCacheEntries = 5000
+
 // IsCacheableExplain returns true for deterministic Mode 1 (Micro-Tutor / Smart Prompt Chips /
-// Deep Translate) and Mode 3 (Register Check) requests.
+// Deep Translate) and Mode 3 (Register Check) requests. Free-form CustomQuestionVi requests
+// are intentionally excluded to prevent cache pollution and unbounded table growth.
 func IsCacheableExplain(req contracts.AIExplainRequest) bool {
+	if strings.TrimSpace(req.CustomQuestionVi) != "" {
+		return false
+	}
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
 	switch mode {
 	case "", "micro_tutor", "register_check", "deep_translate":
 		return strings.TrimSpace(req.TargetText) != "" ||
-			strings.TrimSpace(req.TargetID) != "" ||
-			strings.TrimSpace(req.CustomQuestionVi) != ""
+			strings.TrimSpace(req.TargetID) != ""
 	default:
 		return false
 	}
 }
 
-// GetExplain retrieves a cached NDJSON event sequence in < 1ms without locking the writer.
+// GetExplain retrieves a cached NDJSON event sequence in < 1ms and records hit_count.
 func (c *CacheStore) GetExplain(ctx context.Context, cacheKey string) ([]contracts.AIStreamEvent, bool, error) {
 	if c == nil || c.reader == nil || cacheKey == "" {
 		return nil, false, nil
@@ -145,10 +151,24 @@ func (c *CacheStore) GetExplain(ctx context.Context, cacheKey string) ([]contrac
 			events[i].CacheHit = true
 		}
 	}
+
+	if c.writer != nil {
+		now := time.Now().UTC().Unix()
+		hitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 1*time.Second)
+		c.writeMu.Lock()
+		_, _ = c.writer.ExecContext(
+			hitCtx,
+			`UPDATE ai_explanation_cache SET hit_count = hit_count + 1, updated_at = ? WHERE cache_key = ?`,
+			now, cacheKey,
+		)
+		c.writeMu.Unlock()
+		cancel()
+	}
+
 	return events, true, nil
 }
 
-// PutExplain stores a completed NDJSON event sequence into ai_explanation_cache.
+// PutExplain stores a completed NDJSON event sequence into ai_explanation_cache and enforces MaxExplainCacheEntries.
 func (c *CacheStore) PutExplain(ctx context.Context, cacheKey string, req contracts.AIExplainRequest, events []contracts.AIStreamEvent) error {
 	if c == nil || c.writer == nil || cacheKey == "" || len(events) == 0 {
 		return nil
@@ -178,7 +198,79 @@ func (c *CacheStore) PutExplain(ctx context.Context, cacheKey string, req contra
 		now,
 		now,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	_, _ = c.writer.ExecContext(
+		ctx,
+		`DELETE FROM ai_explanation_cache
+		 WHERE cache_key IN (
+			SELECT cache_key FROM ai_explanation_cache
+			ORDER BY updated_at DESC, created_at DESC
+			LIMIT -1 OFFSET ?
+		 )`,
+		MaxExplainCacheEntries,
+	)
+	return nil
+}
+
+// PurgeCache clears all cached AI explanations and returns the number of removed entries.
+func (c *CacheStore) PurgeCache(ctx context.Context) (int64, error) {
+	if c == nil || c.writer == nil {
+		return 0, nil
+	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	res, err := c.writer.ExecContext(ctx, `DELETE FROM ai_explanation_cache`)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// CacheCount returns the current number of cached AI explanations.
+func (c *CacheStore) CacheCount(ctx context.Context) (int, error) {
+	if c == nil || c.reader == nil {
+		return 0, nil
+	}
+	var cnt int
+	if err := c.reader.QueryRowContext(ctx, `SELECT COUNT(*) FROM ai_explanation_cache`).Scan(&cnt); err != nil {
+		return 0, err
+	}
+	return cnt, nil
+}
+
+// CleanupOld prunes stale ai_usage_quotas (>45 days) and stale/excess ai_explanation_cache (>30 days or >MaxExplainCacheEntries).
+func (c *CacheStore) CleanupOld(ctx context.Context, now time.Time) error {
+	if c == nil || c.writer == nil {
+		return nil
+	}
+	quotaCutoff := now.UTC().AddDate(0, 0, -45).Format("2006-01-02")
+	cacheCutoff := now.UTC().AddDate(0, 0, -30).Unix()
+
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+
+	if _, err := c.writer.ExecContext(ctx, `DELETE FROM ai_usage_quotas WHERE quota_date < ?`, quotaCutoff); err != nil {
+		return fmt.Errorf("ai.CleanupOld quotas: %w", err)
+	}
+	if _, err := c.writer.ExecContext(ctx, `DELETE FROM ai_explanation_cache WHERE updated_at < ?`, cacheCutoff); err != nil {
+		return fmt.Errorf("ai.CleanupOld cache age: %w", err)
+	}
+	if _, err := c.writer.ExecContext(
+		ctx,
+		`DELETE FROM ai_explanation_cache
+		 WHERE cache_key IN (
+			SELECT cache_key FROM ai_explanation_cache
+			ORDER BY updated_at DESC, created_at DESC
+			LIMIT -1 OFFSET ?
+		 )`,
+		MaxExplainCacheEntries,
+	); err != nil {
+		return fmt.Errorf("ai.CleanupOld cache cap: %w", err)
+	}
+	return nil
 }
 
 // CheckAndIncrementQuota atomically checks and increments daily fresh AI requests per clientKey on ai_usage_quotas.

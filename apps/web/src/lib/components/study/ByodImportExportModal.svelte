@@ -188,17 +188,33 @@
 		);
 		statusBanner = 'Đã xuất bản sao lưu JSON đầy đủ Sổ tay & tiến độ FSRS!';
 	}
+
+	function handleWindowKeydown(e: KeyboardEvent) {
+		if (!open) return;
+		if (e.key === 'Escape') {
+			e.preventDefault();
+			onClose();
+		}
+	}
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/35 p-4 backdrop-blur-[2px]"
-		role="dialog"
-		aria-modal="true"
-		aria-label="BYOD Nhập và Xuất dữ liệu Sổ tay CSV / JSON"
+		class="fixed inset-0 z-50 flex items-center justify-center p-4"
 	>
+		<button
+			type="button"
+			onclick={onClose}
+			aria-label="Đóng cửa sổ nhập xuất dữ liệu"
+			class="fixed inset-0 bg-text-primary/35 backdrop-blur-[2px]"
+		></button>
 		<div
-			class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card-hover sm:p-6"
+			role="dialog"
+			aria-modal="true"
+			aria-label="BYOD Nhập và Xuất dữ liệu Sổ tay CSV / JSON"
+			class="relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border-default bg-bg-surface p-5 shadow-card-hover sm:p-6"
 		>
 			<div class="flex items-start justify-between gap-3 border-b border-border-default pb-4">
 				<div>

@@ -20,6 +20,7 @@ let activeUtterance: SpeechSynthesisUtterance | null = null;
 let cachedJapaneseVoices: SpeechSynthesisVoice[] = [];
 let preferredJapaneseVoice: SpeechSynthesisVoice | null = null;
 let voicesListenerAttached = false;
+let voicesChangedHandler: (() => void) | null = null;
 
 function isJapaneseVoice(v: SpeechSynthesisVoice): boolean {
 	const lang = (v.lang || '').toLowerCase();
@@ -68,21 +69,42 @@ export function getJapaneseVoices(): SpeechSynthesisVoice[] {
 
 	if (!voicesListenerAttached) {
 		voicesListenerAttached = true;
+		voicesChangedHandler = () => {
+			refreshJapaneseVoicesCache();
+		};
 		try {
-			window.speechSynthesis.addEventListener?.('voiceschanged', () => {
-				refreshJapaneseVoicesCache();
-			});
+			window.speechSynthesis.addEventListener?.('voiceschanged', voicesChangedHandler);
 		} catch {
 			// Fallback for older engines lacking EventTarget on speechSynthesis
 			if ('onvoiceschanged' in window.speechSynthesis) {
-				window.speechSynthesis.onvoiceschanged = () => {
-					refreshJapaneseVoicesCache();
-				};
+				window.speechSynthesis.onvoiceschanged = voicesChangedHandler;
 			}
 		}
 	}
 
 	return refreshJapaneseVoicesCache();
+}
+
+export function disposeJapaneseTtsListeners(): void {
+	if (!voicesListenerAttached || !isJapaneseTtsSupported()) return;
+	try {
+		if (voicesChangedHandler) {
+			window.speechSynthesis.removeEventListener?.('voiceschanged', voicesChangedHandler);
+			if (window.speechSynthesis.onvoiceschanged === voicesChangedHandler) {
+				window.speechSynthesis.onvoiceschanged = null;
+			}
+		}
+	} catch {
+		// Ignore cleanup errors
+	}
+	voicesListenerAttached = false;
+	voicesChangedHandler = null;
+}
+
+if (import.meta.hot) {
+	import.meta.hot.dispose(() => {
+		disposeJapaneseTtsListeners();
+	});
 }
 
 export function initJapaneseVoices(): SpeechSynthesisVoice | null {

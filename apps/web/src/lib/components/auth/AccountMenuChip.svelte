@@ -3,6 +3,7 @@
 		AlertTriangle,
 		CheckCircle2,
 		Cloud,
+		Crown,
 		HardDrive,
 		LogIn,
 		LogOut,
@@ -12,12 +13,21 @@
 		UserPlus
 	} from '@lucide/svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { base, resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import PlanBadge from '$components/billing/PlanBadge.svelte';
+	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 
 	let menuOpen = $state(false);
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let syncingManual = $state(false);
+
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
+	const returnToPath = $derived(
+		!currentPath || currentPath === '/' || currentPath.startsWith('/auth') ? '' : currentPath
+	);
 
 	const avatarInitials = $derived.by(() => {
 		const raw = (authStore.user?.displayName || authStore.user?.email || 'D').trim();
@@ -97,7 +107,7 @@
 	{#if authStore.status === 'initializing'}
 		<div
 			aria-hidden="true"
-			class="h-10 w-24 animate-pulse rounded-xl border border-border-default bg-bg-subtle"
+			class="h-9 w-20 animate-pulse rounded-xl border border-border-default bg-bg-subtle sm:h-10 sm:w-24"
 		></div>
 	{:else if authStore.status === 'authenticated' && authStore.user}
 		<button
@@ -106,7 +116,7 @@
 			aria-expanded={menuOpen}
 			aria-controls="duro-account-popover"
 			onclick={() => (menuOpen = !menuOpen)}
-			class="inline-flex h-10 items-center gap-2 rounded-xl border border-border-strong bg-bg-surface px-2.5 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
+			class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-2 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow sm:h-10 sm:gap-2 sm:px-2.5"
 		>
 			<span
 				class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-[11px] font-extrabold text-text-on-yellow"
@@ -118,6 +128,10 @@
 			<span class="sr-only sm:not-sr-only sm:max-w-[112px] sm:truncate">
 				{authStore.user.displayName}
 			</span>
+
+			{#if entitlements.showBillingUI}
+				<PlanBadge />
+			{/if}
 
 			{#if authStore.isAdmin}
 				<span
@@ -146,19 +160,24 @@
 							<p class="truncate text-xs text-text-secondary">{authStore.user.email}</p>
 						</div>
 
-						{#if authStore.isAdmin}
-							<span
-								class="shrink-0 rounded-full border border-brand-yellow bg-brand-yellow px-2 py-0.5 text-[10px] font-extrabold text-text-on-yellow"
-							>
-								Quản trị viên
-							</span>
-						{:else}
-							<span
-								class="shrink-0 rounded-full border border-border-strong bg-bg-subtle px-2 py-0.5 text-[10px] font-bold text-text-primary"
-							>
-								Học viên · {authStore.user.targetJlptLevel || 'N3'}
-							</span>
-						{/if}
+						<div class="flex shrink-0 flex-col items-end gap-1">
+							{#if authStore.isAdmin}
+								<span
+									class="rounded-full border border-brand-yellow bg-brand-yellow px-2 py-0.5 text-[10px] font-extrabold text-text-on-yellow"
+								>
+									Quản trị viên
+								</span>
+							{:else}
+								<span
+									class="rounded-full border border-border-strong bg-bg-subtle px-2 py-0.5 text-[10px] font-bold text-text-primary"
+								>
+									Học viên · {authStore.user.targetJlptLevel || 'N3'}
+								</span>
+							{/if}
+							{#if entitlements.showBillingUI}
+								<PlanBadge />
+							{/if}
+						</div>
 					</div>
 
 					<div class="mt-2.5 flex items-center justify-between gap-2">
@@ -200,6 +219,18 @@
 						</a>
 					{/if}
 
+					{#if entitlements.showBillingUI}
+						<a
+							href={resolve('/pricing')}
+							data-testid="account-menu-pricing-link"
+							onclick={() => (menuOpen = false)}
+							class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-text-primary transition-colors hover:bg-bg-yellow-soft hover:text-text-on-yellow"
+						>
+							<Crown class="h-4 w-4 shrink-0 text-brand-yellow-text" aria-hidden="true" />
+							<span>Gói cước &amp; Hạn mức</span>
+						</a>
+					{/if}
+
 					<button
 						type="button"
 						onclick={handleSyncNow}
@@ -237,16 +268,20 @@
 	{:else}
 		<div class="flex items-center gap-1.5">
 			<a
-				href={resolve('/auth/login')}
+				href={returnToPath
+					? resolve(`/auth/login?returnTo=${encodeURIComponent(returnToPath)}`)
+					: resolve('/auth/login')}
 				data-testid="header-login-link"
-				class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+				class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-2.5 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow sm:h-10 sm:px-3"
 			>
 				<LogIn class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
 				<span>Đăng nhập</span>
 			</a>
 
 			<a
-				href={resolve('/auth/register')}
+				href={returnToPath
+					? resolve(`/auth/register?returnTo=${encodeURIComponent(returnToPath)}`)
+					: resolve('/auth/register')}
 				data-testid="header-register-link"
 				class="hidden h-10 items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-3 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow lg:inline-flex"
 			>

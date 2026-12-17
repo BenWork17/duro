@@ -39,6 +39,7 @@
 		Languages,
 		Lightbulb,
 		Lock,
+		LogOut,
 		PenTool,
 		RotateCcw,
 		Scale,
@@ -94,6 +95,7 @@
 	let completedCount = $state(0);
 	let correctCount = $state(0);
 	let slainGhostsInSession = $state(0);
+	let confirmingExit = $state(false);
 
 	// Flashcard (Step 2) customizable front-face options
 	let showFaceCustomizer = $state(false);
@@ -107,6 +109,7 @@
 	let lastTickAtMs = $state(Date.now());
 	let elapsedMs = $state(0);
 	let hintsUsedCount = $state(0);
+	let audioSlowUsed = $state(false);
 	let countedFrontKanaOnCard = $state(false);
 	let editsCount = $state(0);
 	let copybookCommittedForCard = $state(false);
@@ -147,7 +150,7 @@
 		elapsedMs = Math.min(MAX_CARD_TELEMETRY_MS, elapsedMs + delta);
 	}
 
-	// Real-time stopwatch for Hybrid Telemetry (> 12s Easy lock, pauses when tab is hidden, capped at 90s)
+	// Lightweight 1s stopwatch for Hybrid Telemetry (> 12s Easy lock, pauses when tab is hidden, capped at 90s)
 	$effect(() => {
 		if (!browser || !currentItem || answerEvaluated || isFlashcardFlipped) return;
 		lastTickAtMs = Date.now();
@@ -166,7 +169,7 @@
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 		const timer = setInterval(() => {
 			syncActiveElapsedMs();
-		}, 250);
+		}, 1000);
 
 		return () => {
 			clearInterval(timer);
@@ -217,6 +220,7 @@
 		lastTickAtMs = Date.now();
 		elapsedMs = 0;
 		hintsUsedCount = frontShowKana ? 1 : 0;
+		audioSlowUsed = false;
 		countedFrontKanaOnCard = frontShowKana;
 		editsCount = 0;
 		copybookCommittedForCard = false;
@@ -239,6 +243,9 @@
 			!answerEvaluated
 		) {
 			playStudySpeech(currentItem.card.headword);
+			return () => {
+				cancelJapaneseSpeech();
+			};
 		}
 	});
 
@@ -511,10 +518,36 @@
 		});
 	}
 
+	function handleRequestExit() {
+		if (!onExitSession) return;
+		if (completedCount === 0 || isSessionComplete) {
+			cancelJapaneseSpeech();
+			onExitSession();
+			return;
+		}
+		confirmingExit = true;
+	}
+
+	function handleConfirmExit() {
+		confirmingExit = false;
+		cancelJapaneseSpeech();
+		onExitSession?.();
+	}
+
 	function handleWindowKeydown(e: KeyboardEvent) {
 		if (!currentItem || isSessionComplete) return;
-		const tag = (e.target as HTMLElement | null)?.tagName;
-		if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
+		const target = e.target as HTMLElement | null;
+		const tag = target?.tagName;
+		if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+			return;
+		}
+
+		if (e.key === 'r' || e.key === 'R') {
+			e.preventDefault();
+			speakTarget();
+			return;
+		}
 
 		if (
 			(activeModality === 'flashcard_jp_vi' || activeModality === 'flashcard_vi_jp') &&
@@ -524,14 +557,29 @@
 			e.preventDefault();
 			syncActiveElapsedMs();
 			isFlashcardFlipped = true;
+			speakTarget();
 			return;
 		}
 
 		if (activeModality === 'mcq_smart' && !answerEvaluated) {
 			const idx = ['1', '2', '3', '4'].indexOf(e.key);
 			if (idx !== -1 && currentItem.mcqOptions[idx]) {
+				e.preventDefault();
 				const opt = currentItem.mcqOptions[idx]!;
 				handleMcqSelect(opt.id, opt.isCorrect);
+			}
+			return;
+		}
+
+		const canGradeWithKeys =
+			activeModality !== 'kanji_copybook' && (answerEvaluated || isFlashcardFlipped) && !submitting;
+		if (canGradeWithKeys) {
+			const gradeIdx = ['1', '2', '3', '4'].indexOf(e.key);
+			if (gradeIdx !== -1) {
+				const chosenGrade = (gradeIdx + 1) as FsrsGradeNum;
+				if (chosenGrade === 4 && easyLockStatus.locked) return;
+				e.preventDefault();
+				void commitGradeAndAdvance(chosenGrade);
 			}
 		}
 	}
@@ -650,7 +698,7 @@
 				{/if}
 			</div>
 
-			<!-- Silent / Commute Fallback Toggles & Telemetry Clock -->
+			<!-- Silent / Commute Fallback Toggles, Telemetry Clock & Exit Button -->
 			<div class="flex flex-wrap items-center gap-2">
 				<span
 					class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold {elapsedMs >
@@ -660,7 +708,7 @@
 					title="Hybrid Telemetry: Quá 12 giây hoặc mở gợi ý sẽ khóa nút Thuộc nằm lòng (Easy)"
 				>
 					<Clock class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-					{(elapsedMs / 1000).toFixed(1)}s
+					{Math.floor(elapsedMs / 1000)}s
 					{#if hintsUsedCount > 0}
 						· {hintsUsedCount} gợi ý
 					{/if}
@@ -694,8 +742,48 @@
 					<Keyboard class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 					<span>{settings.typingFallbackForKanji ? 'Gõ thay Viết' : 'Có Viết tay'}</span>
 				</button>
+
+				{#if onExitSession}
+					<button
+						type="button"
+						onclick={handleRequestExit}
+						class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-surface px-2.5 py-1 text-xs font-semibold text-text-secondary transition hover:border-brand-yellow hover:bg-bg-yellow-tint hover:text-text-primary"
+						title="Thoát phiên ôn tập hiện tại (các thẻ đã chấm đã được lưu tự động)"
+					>
+						<LogOut class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+						<span>Thoát phiên</span>
+					</button>
+				{/if}
 			</div>
 		</div>
+
+		{#if confirmingExit}
+			<div
+				role="alertdialog"
+				aria-label="Xác nhận thoát phiên ôn tập"
+				class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-tint px-3.5 py-2.5 text-xs text-text-on-yellow"
+			>
+				<span class="font-semibold">
+					Bạn đã hoàn tất {completedCount}/{sessionQueue.length} thẻ (tiến độ đã lưu tự động). Bạn có chắc muốn thoát phiên?
+				</span>
+				<div class="flex items-center gap-2">
+					<button
+						type="button"
+						onclick={() => (confirmingExit = false)}
+						class="rounded-lg border border-border-strong bg-bg-surface px-3 py-1 font-bold text-text-primary hover:bg-bg-subtle"
+					>
+						Tiếp tục ôn
+					</button>
+					<button
+						type="button"
+						onclick={handleConfirmExit}
+						class="rounded-lg bg-brand-yellow px-3 py-1 font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
+					>
+						Xác nhận thoát
+					</button>
+				</div>
+			</div>
+		{/if}
 
 		<!-- Slim Honey Progress Bar -->
 		<div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
@@ -1024,10 +1112,12 @@
 								<button
 									type="button"
 									onclick={() => {
-										hintsUsedCount += 1;
+										audioSlowUsed = true;
 										playStudySpeech(currentItem.card.headword, 0.75);
 									}}
-									class="inline-flex items-center gap-2 rounded-xl border border-border-strong bg-bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary hover:bg-bg-yellow-tint"
+									class="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition {audioSlowUsed
+										? 'border-brand-yellow bg-bg-yellow-tint text-text-on-yellow'
+										: 'border-border-strong bg-bg-surface text-text-primary hover:bg-bg-yellow-tint'}"
 								>
 									<Gauge class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 									<span>Nghe chậm 0.75x</span>
@@ -1163,7 +1253,7 @@
 							Muốn luyện đủ dải 10 ô Giàn giáo 3 Giai đoạn + xuất phiếu PDF A4?
 						</span>
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-						<a href="/kanji-studio?kanji={encodeURIComponent(currentItem.primaryKanjiChar ?? currentItem.card.headword)}"
+						<a href="{resolve('/kanji-studio')}?kanji={encodeURIComponent(currentItem.primaryKanjiChar ?? currentItem.card.headword)}"
 							class="inline-flex items-center gap-1 font-bold text-text-primary underline decoration-brand-yellow decoration-2 underline-offset-4"
 						>
 							<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />

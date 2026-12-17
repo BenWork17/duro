@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
-	import { replaceState } from '$app/navigation';
+	import { beforeNavigate, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
@@ -12,7 +12,9 @@
 		AlertTriangle,
 		CheckCircle2,
 		X,
-		Zap
+		Zap,
+		Lock,
+		Sparkles
 	} from '@lucide/svelte';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import ChoukaiAudioPlayer from '$components/jlpt/ChoukaiAudioPlayer.svelte';
@@ -32,9 +34,12 @@
 		FALLBACK_JLPT_EXAMS,
 		fetchJlptExamById,
 		flattenExamQuestions,
+		getFreeSampleJlptExamIds,
 		getSkillTypeLabelVi,
 		type EvaluatedExamResult
 	} from '$components/jlpt/jlpt-data';
+	import { entitlements } from '$runes/entitlements.svelte';
+	import { quickLookup } from '$runes/quick-lookup.svelte';
 	import type { JlptExam } from '$types/contracts';
 
 	const examId = $derived(page.params.examId ?? '');
@@ -48,6 +53,16 @@
 		remoteExam && remoteExam.id === examId ? remoteExam : localExam
 	);
 
+	const freeSampleExamIds = $derived(getFreeSampleJlptExamIds(FALLBACK_JLPT_EXAMS));
+	const isLockedProExam = $derived(
+		Boolean(
+			activeExam &&
+				entitlements.showBillingUI &&
+				!entitlements.can('jlptAllExams') &&
+				!freeSampleExamIds.has(activeExam.id)
+		)
+	);
+
 	const allFlattened = $derived(activeExam ? flattenExamQuestions(activeExam) : []);
 
 	let attempt = $state<JlptAttemptRecord | null>(null);
@@ -58,6 +73,33 @@
 	let isSubmitting = $state(false);
 	let submittedEvaluation = $state<EvaluatedExamResult | null>(null);
 	let ghostPushedCount = $state(0);
+
+	// Exam Focus Mode: tạm tắt QuickLookup và gắn data-jlpt-exam-active="true" khi đang làm bài
+	$effect(() => {
+		if (!browser) return;
+		const isInProgressExam = Boolean(
+			activeExam && attempt && attempt.status === 'in_progress' && !isLockedProExam
+		);
+		if (isInProgressExam) {
+			quickLookup.setSuppressed(true);
+			document.documentElement.dataset.jlptExamActive = 'true';
+		} else {
+			quickLookup.setSuppressed(false);
+			delete document.documentElement.dataset.jlptExamActive;
+		}
+		return () => {
+			quickLookup.setSuppressed(false);
+			delete document.documentElement.dataset.jlptExamActive;
+		};
+	});
+
+	// Đẩy Auto-save tức thì trước khi điều hướng rời phòng thi để không mất giây đếm ngược / đáp án mới chọn
+	beforeNavigate(() => {
+		const latest = untrack(() => attempt);
+		if (latest && latest.status === 'in_progress' && !untrack(() => isSubmitting)) {
+			void autoSaveJlptAttemptNow(latest);
+		}
+	});
 
 	// Tải cấu trúc đề từ API (kèm fallback tức thì) & khôi phục phiên Auto-save từ duroDb.jlptExamAttempts
 	$effect(() => {
@@ -132,6 +174,7 @@
 		if (
 			!browser ||
 			!activeExam ||
+			isLockedProExam ||
 			!activeAttemptId ||
 			activeAttemptStatus !== 'in_progress' ||
 			activeAttemptPaused ||
@@ -396,7 +439,60 @@
 </svelte:head>
 
 <div class="mx-auto max-w-[1360px] px-4 py-4 sm:px-6 space-y-5">
-	{#if activeExam && attempt}
+	{#if activeExam && isLockedProExam}
+		<div class="flex items-center justify-between">
+			<a
+				href={resolve('/jlpt')}
+				class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-surface px-3.5 py-2 text-xs sm:text-sm font-semibold text-text-primary hover:bg-bg-yellow-tint"
+			>
+				<ChevronLeft class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+				<span>Danh sách đề thi JLPT & JFT-Basic</span>
+			</a>
+		</div>
+
+		<section
+			class="mx-auto max-w-xl rounded-2xl border border-brand-yellow bg-bg-surface p-6 text-center shadow-[var(--shadow-card)] sm:p-8 space-y-4"
+		>
+			<div
+				class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow"
+			>
+				<Lock class="h-6 w-6 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+			</div>
+			<div class="space-y-1.5">
+				<span
+					class="inline-flex items-center rounded-full bg-brand-yellow px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow"
+				>
+					DURO PRO · {activeExam.examType === 'JFT_BASIC' ? 'JFT-Basic A2' : `JLPT ${activeExam.level}`}
+				</span>
+				<h1 class="text-xl font-bold text-text-primary">{activeExam.titleVi}</h1>
+			</div>
+			<p class="text-xs sm:text-sm leading-relaxed text-text-secondary">
+				Gói miễn phí bao gồm 1 đề thi thử đầy đủ cho mỗi cấp độ (N5–N1 & JFT-Basic A2). Nâng cấp Duro Pro để mở khóa không giới hạn toàn bộ bộ đề CBT bấm giờ.
+			</p>
+			<div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+				<a
+					href={resolve('/jlpt')}
+					class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-4 py-2.5 text-xs sm:text-sm font-semibold text-text-primary hover:bg-bg-subtle"
+				>
+					<ChevronLeft class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+					<span>Chọn đề miễn phí</span>
+				</a>
+				<button
+					type="button"
+					onclick={() =>
+						entitlements.openUpgradeModal({
+							feature: 'jlptAllExams',
+							titleVi: 'Mở khóa toàn bộ kho đề thi thử JLPT CBT',
+							descVi: `Nâng cấp Duro Pro để thi thử "${activeExam.titleVi}" cùng trọn bộ đề N5–N1 & JFT-Basic A2.`
+						})}
+					class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
+				>
+					<Sparkles class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+					<span>Nâng cấp Duro Pro</span>
+				</button>
+			</div>
+		</section>
+	{:else if activeExam && attempt}
 		{#if attempt.status === 'completed' && submittedEvaluation}
 			<!-- CHẾ ĐỘ SAU KHI NỘP BÀI: Bảng điểm, Điểm liệt, Ghost Reviews & Giải thích AI -->
 			<div class="flex items-center justify-between">
@@ -514,11 +610,13 @@
 								isFlagged={isCurrentFlagged}
 								canGoPrev={currentQuestionEntry.flatIndex > 0}
 								canGoNext={currentQuestionEntry.flatIndex < allFlattened.length - 1}
+								{isSubmitting}
 								onSelectOption={(optId) =>
 									void handleSelectOption(currentQuestionEntry.question.id, optId)}
 								onToggleFlag={() => void handleToggleFlag()}
 								onPrev={handlePrevQuestion}
 								onNext={handleNextQuestion}
+								onRequestSubmit={() => (showSubmitConfirmModal = true)}
 							/>
 						{:else}
 							<!-- GIAO DIỆN TỪ VỰNG (MOJI_GOI) · NGỮ PHÁP (BUNPOU) · NGHE HIỂU (CHOUKAI) -->
@@ -683,16 +781,30 @@
 	{/if}
 </div>
 
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && showSubmitConfirmModal && !isSubmitting) {
+			showSubmitConfirmModal = false;
+		}
+	}}
+/>
+
 <!-- Hộp thoại xác nhận trước khi Nộp bài -->
 {#if showSubmitConfirmModal && activeExam && attempt}
-	<div
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="submit-exam-modal-title"
-		class="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/45 p-4 backdrop-blur-xs"
-	>
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+		<button
+			type="button"
+			aria-label="Đóng hộp thoại xác nhận nộp bài"
+			onclick={() => {
+				if (!isSubmitting) showSubmitConfirmModal = false;
+			}}
+			class="fixed inset-0 bg-text-primary/45 backdrop-blur-xs"
+		></button>
 		<div
-			class="w-full max-w-md rounded-2xl border border-border-strong bg-bg-surface p-6 shadow-xl space-y-4"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="submit-exam-modal-title"
+			class="relative z-10 w-full max-w-md rounded-2xl border border-border-strong bg-bg-surface p-6 shadow-xl space-y-4"
 		>
 			<div class="flex items-start justify-between gap-3">
 				<h2 id="submit-exam-modal-title" class="text-lg font-bold text-text-primary">
@@ -726,7 +838,7 @@
 			</div>
 
 			<p class="text-xs text-text-secondary leading-relaxed">
-				Sau khi nộp bài, hệ thống sẽ tính tổng điểm, xét điểm liệt từng phần (<code>minPassScore</code>), mở khóa Transcript phần Nghe hiểu Choukai và đẩy các câu sai vào <strong>Ghost Reviews FSRS</strong>.
+				Sau khi nộp bài, hệ thống sẽ tính tổng điểm, xét ngưỡng điểm liệt từng phần, mở khóa Transcript phần Nghe hiểu Choukai và đẩy các mục Từ vựng / Ngữ pháp làm sai vào <strong>Ghost Reviews FSRS</strong>.
 			</p>
 
 			<div class="flex items-center justify-end gap-2.5 pt-2">

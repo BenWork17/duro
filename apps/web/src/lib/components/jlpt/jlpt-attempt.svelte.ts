@@ -420,11 +420,30 @@ export async function autoSaveJlptAttemptNow(
 	return next;
 }
 
+function condenseGhostMeaningVi(explanationVi: string): string {
+	const cleaned = explanationVi.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+	if (cleaned.length <= 130) return cleaned;
+	const firstSentenceEnd = cleaned.search(/[.!?。]\s+/);
+	if (firstSentenceEnd > 18 && firstSentenceEnd <= 135) {
+		return cleaned.slice(0, firstSentenceEnd + 1);
+	}
+	return `${cleaned.slice(0, 127).trimEnd()}…`;
+}
+
 function buildGhostTargetFromQuestion(exam: JlptExam, q: JlptQuestion) {
+	// Chỉ tạo thẻ Ghost từ vựng / ngữ pháp cho moji_goi & bunpou; không nhồi câu dài Dokkai/Choukai vào SRS
+	if (q.skillType !== 'moji_goi' && q.skillType !== 'bunpou') {
+		return null;
+	}
+
 	const correctOpt = q.options.find((o) => o.id === q.correctOptionId);
-	const correctPlain = correctOpt ? stripRubyNotation(correctOpt.textRuby) : q.correctOptionId;
+	const correctPlain = (correctOpt ? stripRubyNotation(correctOpt.textRuby) : q.correctOptionId).trim();
+	if (!correctPlain || correctPlain.length > 24) {
+		return null;
+	}
+
 	const correctReading = correctOpt
-		? extractHiraganaReading(correctOpt.textRuby)
+		? extractHiraganaReading(correctOpt.textRuby).trim()
 		: correctPlain;
 	const relatedId = q.relatedEntryIds?.[0];
 
@@ -438,18 +457,18 @@ function buildGhostTargetFromQuestion(exam: JlptExam, q: JlptQuestion) {
 		targetType,
 		targetId,
 		headword: correctPlain,
-		reading: correctReading,
-		meaningVi: q.explanationVi,
+		reading: correctReading || correctPlain,
+		meaningVi: condenseGhostMeaningVi(q.explanationVi),
 		promptContext: `[${exam.level} · Câu ${q.number}] ${stripRubyNotation(q.promptRuby)}`
 	};
 }
 
 /**
  * Nộp bài thi thử JLPT CBT:
- * 1. Tính tổng điểm & kiểm tra điểm liệt từng phần (`minPassScore`)
+ * 1. Tính tổng điểm & kiểm tra ngưỡng điểm liệt từng phần
  * 2. Chốt trạng thái `completed` vào `duroDb.jlptExamAttempts` TRƯỚC khi chạy vòng lặp ghi Ghost
  *    (chặn mọi lệnh `autoSaveJlptAttemptNow` đến trễ và chống nộp đúp nhân đôi Ghost/ErrorBank)
- * 3. Tự động đẩy toàn bộ câu làm sai / bỏ trống vào `recordWrongAnswerGhost` (`GhostReviews` + `ErrorBank`)
+ * 3. Tự động đẩy các câu Từ vựng / Ngữ pháp làm sai vào `recordWrongAnswerGhost` (`GhostReviews` + `ErrorBank`)
  */
 export async function submitExamAttemptAndRecordGhosts(
 	exam: JlptExam,
@@ -518,8 +537,9 @@ export async function submitExamAttemptAndRecordGhosts(
 			const q = item.question;
 			const picked = plainAttempt.answersMap[q.id];
 			if (picked !== q.correctOptionId) {
+				const ghostPayload = buildGhostTargetFromQuestion(exam, q);
+				if (!ghostPayload) continue;
 				try {
-					const ghostPayload = buildGhostTargetFromQuestion(exam, q);
 					await recordWrongAnswerGhost({
 						...ghostPayload,
 						source: 'jlpt_mock'

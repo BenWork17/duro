@@ -1,5 +1,4 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
@@ -15,17 +14,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const LOCAL_ARTIFACT_DIR = path.resolve(__dirname, '../test-results/ui-artifacts');
-const OPTIONAL_BRAIN_ARTIFACT_DIR = path.resolve(
-	os.homedir(),
-	'.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b6da6fd7-1b57-44ec-a25f-2ac2efcbe0a6'
-);
 
 function resolveScreenshotMirrorDirs(): string[] {
 	const extraDirs: string[] = [];
 	if (process.env.DURO_ARTIFACT_DIR) {
 		extraDirs.push(path.resolve(process.env.DURO_ARTIFACT_DIR));
-	} else if (existsSync(OPTIONAL_BRAIN_ARTIFACT_DIR)) {
-		extraDirs.push(OPTIONAL_BRAIN_ARTIFACT_DIR);
 	}
 	return Array.from(new Set(extraDirs)).filter((dir) => dir !== LOCAL_ARTIFACT_DIR);
 }
@@ -293,8 +286,7 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				await expect(page.getByTestId('left-rail-admin-link')).toHaveCount(0);
 
 				if (!isMobile) {
-					await expect(page.getByTestId('profile-rail-login-cta')).toBeVisible();
-					await expect(page.getByText('Khách (Chưa đồng bộ)')).toBeVisible();
+					await expect(page.getByText('Khách · Lưu cục bộ')).toBeVisible();
 				}
 
 				await expect
@@ -314,6 +306,15 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 					})
 					.toEqual({ cards: 13, folders: 5 });
 
+				// Untouched demo seed must NOT show a fake guest-merge notice on /auth/register
+				await page.goto('/auth/register', { waitUntil: 'networkidle' });
+				await expect(page.getByTestId('guest-merge-notice')).toHaveCount(0);
+
+				// Save 1 real vocab card as Guest so Guest-to-Account merge preserves real study progress
+				await page.goto('/search?q=%E9%A3%9F%E3%81%B9%E3%82%8B', { waitUntil: 'networkidle' });
+				await page.getByRole('button', { name: /Lưu vào Sổ tay/i }).first().click();
+				await expect(page.getByRole('button', { name: /Đã lưu vào Sổ tay/i }).first()).toBeVisible();
+
 				await page.goto('/auth/register', { waitUntil: 'networkidle' });
 				await expect(
 					page.getByRole('heading', { name: /Tạo tài khoản học viên Duro/i })
@@ -321,8 +322,7 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 
 				const mergeNotice = page.getByTestId('guest-merge-notice');
 				await expect(mergeNotice).toBeVisible();
-				await expect(mergeNotice).toContainText('13 thẻ FSRS');
-				await expect(mergeNotice).toContainText('5 sổ tay');
+				await expect(mergeNotice).toContainText('1 thẻ FSRS');
 
 				// PasswordStrengthMeter 4-tier live reactivity + show/hide password toggle
 				const pwMeter = page.getByTestId('password-strength-meter');
@@ -345,14 +345,9 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				await pwToggle.click();
 				await expect(pwInput).toHaveAttribute('type', 'password');
 
-				// Google OAuth PKCE button & setup guide when GOOGLE_CLIENT_ID is not configured
-				const googleBtn = page.getByTestId('google-oauth-btn');
-				const googleGuide = page.getByTestId('google-oauth-guide');
-				await expect(googleBtn).toBeVisible();
-				await expect(googleGuide).toBeVisible();
-				await expect(googleGuide).toContainText('GOOGLE_CLIENT_ID');
-				await googleBtn.click();
-				await expect(googleGuide).toContainText('GOOGLE_REDIRECT_URL');
+				// Google OAuth button & developer setup guide MUST be completely hidden when GOOGLE_CLIENT_ID is not configured
+				await expect(page.getByTestId('google-oauth-btn')).toHaveCount(0);
+				await expect(page.getByTestId('google-oauth-guide')).toHaveCount(0);
 
 				await page.getByTestId('register-jlpt-N2').click();
 				await expect(page.getByTestId('register-jlpt-N2')).toHaveAttribute('aria-pressed', 'true');
@@ -394,8 +389,8 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				const syncJson = (await guestSyncRes.json()) as {
 					summary: { totalCards: number; notebooksCount: number };
 				};
-				expect(syncJson.summary.totalCards).toBe(13);
-				expect(syncJson.summary.notebooksCount).toBe(5);
+				expect(syncJson.summary.totalCards).toBe(1);
+				expect(syncJson.summary.notebooksCount).toBe(1);
 
 				await expect(page).toHaveURL(/\/$/);
 				const accountChip = page.getByTestId('account-menu-trigger');
@@ -407,7 +402,7 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 					await expect(page.getByTestId('profile-rail-role-badge')).toContainText('Học viên');
 				}
 
-				// Verify all 13 FSRS cards & 5 notebooks survived Guest merge in IndexedDB under learner's userId
+				// Verify the real saved FSRS card & default notebook survived Guest merge (while untouched demo seed was stripped)
 				await expect
 					.poll(async () => {
 						const cards = await readDuroIdbStoreAll<{
@@ -427,9 +422,9 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 						};
 					})
 					.toEqual({
-						cardCount: 13,
+						cardCount: 1,
 						allOwnedByLearner: true,
-						folderCount: 5
+						folderCount: 1
 					});
 			});
 
@@ -503,7 +498,7 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 					.toEqual({
 						activeCardCount: 0,
 						activeOwnerUserId: null,
-						savedLearnerSnapshotCards: 13
+						savedLearnerSnapshotCards: 1
 					});
 
 				await page.goto('/auth/login', { waitUntil: 'networkidle' });
@@ -511,8 +506,12 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 					page.getByRole('heading', { name: /Đăng nhập tài khoản Duro/i })
 				).toBeVisible();
 				await expect(page.locator('main').getByTestId('duro-penguin-logo').first()).toBeVisible();
-				await expect(page.getByTestId('guest-merge-notice')).toContainText(/0 thẻ chờ gộp/i);
-				await expect(page.getByTestId('google-oauth-btn')).toBeVisible();
+				await expect(page.getByTestId('guest-merge-notice')).toHaveCount(0);
+				await expect(page.getByTestId('google-oauth-btn')).toHaveCount(0);
+				await expect(page.getByTestId('demo-admin-quick-card')).toHaveCount(0);
+
+				// DemoAdminQuickCard only renders when ?demo=1 is explicitly provided
+				await page.goto('/auth/login?demo=1', { waitUntil: 'networkidle' });
 				await expect(page.getByTestId('demo-admin-quick-card')).toBeVisible();
 				await expect(page.getByTestId('demo-admin-login-btn')).toBeVisible();
 
@@ -610,13 +609,13 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 					await saveUiScreenshot(page, 'ui_admin_portal.png');
 				}
 
-				// 3. Open AdminUserDetailDrawer on the learner registered in E2E-1 -> verify 13 synced FSRS cards, 5-color map, Streak & 5 notebooks + Axe WCAG
+				// 3. Open AdminUserDetailDrawer on the learner registered in E2E-1 -> verify 1 synced FSRS card, 5-color map, Streak & 1 notebook + Axe WCAG
 				const userSearchInput = page.getByTestId('admin-user-search-input');
 				await userSearchInput.fill(learnerEmail);
 
 				const learnerEntry = getAdminUserEntry(page, isMobile, learnerEmail);
 				await expect(learnerEntry).toBeVisible();
-				await expect(learnerEntry).toContainText('13 thẻ');
+				await expect(learnerEntry).toContainText('1 thẻ');
 
 				await learnerEntry.getByRole('button', { name: /Chi tiết tiến độ của/i }).click();
 
@@ -624,13 +623,13 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				await expect(detailDrawer).toBeVisible();
 				await expect(detailDrawer).toContainText(learnerName);
 				await expect(detailDrawer).toContainText(learnerEmail);
-				await expect(detailDrawer.getByTestId('drawer-total-cards')).toHaveText('13');
+				await expect(detailDrawer.getByTestId('drawer-total-cards')).toHaveText('1');
 				await expect(detailDrawer.getByTestId('drawer-streak-days')).toBeVisible();
 				await expect(detailDrawer.getByTestId('drawer-retention-pct')).toBeVisible();
 
 				const masteryMap = detailDrawer.getByTestId('drawer-fsrs-mastery-map');
 				await expect(masteryMap).toBeVisible();
-				await expect(masteryMap).toContainText('13 thẻ đồng bộ');
+				await expect(masteryMap).toContainText('1 thẻ đồng bộ');
 				for (const label of [
 					'Chưa học',
 					'Đang làm quen',
@@ -643,7 +642,7 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 
 				const notebooksSection = detailDrawer.getByTestId('drawer-notebooks-section');
 				await expect(notebooksSection).toBeVisible();
-				await expect(notebooksSection).toContainText('Sổ tay đã đồng bộ (5)');
+				await expect(notebooksSection).toContainText('Sổ tay đã đồng bộ (1)');
 
 				await assertZeroRawEmojiInUiControls(page, 'AdminUserDetailDrawer Open /admin');
 				await assertWcagContrastAndNoWhiteOnYellow(
@@ -759,9 +758,12 @@ test.describe('Duro v3.1 Auth, Guest FSRS Auto-Merge, Snapshot Isolation & Admin
 				});
 				expect(reactivatedLoginRes.status()).toBe(200);
 
-				// Delete test account
+				// Delete test account (requires typing exact target email to confirm destructive action)
 				await managedEntry.getByRole('button', { name: /^Xóa tài khoản/i }).click();
 				await expect(confirmModal).toBeVisible();
+				await expect(confirmModal.getByTestId('admin-confirm-submit-btn')).toBeDisabled();
+				await confirmModal.getByTestId('admin-confirm-email-input').fill(managedEmail);
+				await expect(confirmModal.getByTestId('admin-confirm-submit-btn')).toBeEnabled();
 				await confirmModal
 					.getByTestId('admin-confirm-reason-input')
 					.fill('Dọn dẹp tài khoản kiểm thử E2E');

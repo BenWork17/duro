@@ -81,10 +81,11 @@ func TestFsrsAwareGuestMergeNaturalKeyDedupTombstoneAndSummary(t *testing.T) {
 	t2 := auth.FormatISO(now.Add(-1 * time.Hour))
 	dueFuture := auth.FormatISO(now.Add(15 * 24 * time.Hour))
 
+	todayStr := now.Format("2006-01-02")
 	uiPrefsRaw := mustRaw(t, map[string]any{
 		"id":                 "default",
 		"streakDays":         6,
-		"lastStudyDateLocal": "2026-12-07",
+		"lastStudyDateLocal": todayStr,
 		"updatedAt":          t1,
 	})
 
@@ -172,8 +173,8 @@ func TestFsrsAwareGuestMergeNaturalKeyDedupTombstoneAndSummary(t *testing.T) {
 			},
 			DailyStats: []json.RawMessage{
 				mustRaw(t, map[string]any{
-					"id":              "session-2026-12-07",
-					"studyDateLocal":  "2026-12-07",
+					"id":              "session-" + todayStr,
+					"studyDateLocal":  todayStr,
 					"sessionMode":     "daily_15min",
 					"completedCount":  12,
 					"correctCount":    11,
@@ -340,6 +341,185 @@ func TestFsrsAwareGuestMergeNaturalKeyDedupTombstoneAndSummary(t *testing.T) {
 	}
 }
 
+func TestSyncReviewFixes_DeleteFieldsCuredLeechTombstoneGhostAndSummary(t *testing.T) {
+	now := time.Now().UTC()
+	t1 := auth.FormatISO(now.Add(-3 * time.Hour))
+	t2 := auth.FormatISO(now.Add(-2 * time.Hour))
+	t3 := auth.FormatISO(now.Add(-1 * time.Hour))
+
+	// 1. Sequential update MUST allow deleting folders, tags, confusedWithIds, and personalMnemonicVi
+	existingCard := map[string]any{
+		"id":                 "card-1",
+		"targetType":         "vocab",
+		"targetId":           "v-1",
+		"folderIds":          []string{"folder-default-core", "folder-n3"},
+		"tags":               []string{"hard", "verb"},
+		"confusedWithIds":    []string{"v-2"},
+		"personalMnemonicVi": "Ghi nhớ cũ",
+		"state":              2,
+		"reps":               3,
+		"stability":          10.0,
+		"lastReviewAt":       t1,
+		"updatedAt":          t1,
+		"version":            1,
+	}
+	seqDeleteCard := map[string]any{
+		"id":                 "card-1",
+		"targetType":         "vocab",
+		"targetId":           "v-1",
+		"folderIds":          []string{"folder-default-core"},
+		"tags":               []string{},
+		"confusedWithIds":    []string{},
+		"personalMnemonicVi": "",
+		"state":              2,
+		"reps":               3,
+		"stability":          10.0,
+		"lastReviewAt":       t1,
+		"updatedAt":          t2,
+		"version":            2,
+	}
+	outSeq := durosync.MergeRecord(durosync.ColSrsCards, "card-1", existingCard, seqDeleteCard, false, false, "u1", t2)
+	if fids, ok := outSeq.Doc["folderIds"].([]string); !ok || len(fids) != 1 || fids[0] != "folder-default-core" {
+		t.Fatalf("sequential folder removal failed, got %#v", outSeq.Doc["folderIds"])
+	}
+	if tags, ok := outSeq.Doc["tags"].([]string); !ok || len(tags) != 0 {
+		t.Fatalf("sequential tag removal failed, got %#v", outSeq.Doc["tags"])
+	}
+	if outSeq.Doc["personalMnemonicVi"] != "" {
+		t.Fatalf("sequential mnemonic deletion failed, got %#v", outSeq.Doc["personalMnemonicVi"])
+	}
+
+	// 2. Cured errorBank.isLeech MUST stay cured (LWW, not monotonic OR)
+	existingEB := map[string]any{
+		"id":         "eb-1",
+		"targetType": "vocab",
+		"targetId":   "v-1",
+		"isLeech":    true,
+		"leechNum":   1,
+		"updatedAt":  t1,
+		"version":    1,
+	}
+	curedEB := map[string]any{
+		"id":         "eb-1",
+		"targetType": "vocab",
+		"targetId":   "v-1",
+		"isLeech":    false,
+		"updatedAt":  t2,
+		"version":    2,
+	}
+	outEB := durosync.MergeRecord(durosync.ColErrorBank, "eb-1", existingEB, curedEB, false, false, "u1", t2)
+	if outEB.Doc["isLeech"] != false || outEB.Doc["leechNum"] != 0 {
+		t.Fatalf("cured leech was reverted to isLeech=true! got %+v", outEB.Doc)
+	}
+
+	// 3. Tombstone resurrection MUST start clean without retaining stale DSR/tags from deleted record
+	deletedCard := map[string]any{
+		"id":         "card-res",
+		"targetType": "vocab",
+		"targetId":   "v-res",
+		"folderIds":  []string{"folder-old"},
+		"tags":       []string{"stale-tag"},
+		"reps":       9,
+		"stability":  50.0,
+		"deletedAt":  t2,
+		"updatedAt":  t2,
+		"version":    3,
+	}
+	resurrected := map[string]any{
+		"id":         "card-res",
+		"targetType": "vocab",
+		"targetId":   "v-res",
+		"folderIds":  []string{"folder-default-core"},
+		"tags":       []string{"fresh"},
+		"reps":       0,
+		"stability":  0.0,
+		"state":      0,
+		"updatedAt":  t3,
+		"version":    1,
+	}
+	outRes := durosync.MergeRecord(durosync.ColSrsCards, "card-res", deletedCard, resurrected, false, false, "u1", t3)
+	if outRes.DeletedAt != "" || outRes.Doc["reps"] != 0 {
+		t.Fatalf("tombstone resurrection retained stale DSR: %+v", outRes.Doc)
+	}
+	if tags, ok := outRes.Doc["tags"].([]any); ok {
+		if len(tags) != 1 || tags[0] != "fresh" {
+			t.Fatalf("tombstone resurrection retained stale tags: %v", tags)
+		}
+	} else if tagsS, ok := outRes.Doc["tags"].([]string); !ok || len(tagsS) != 1 || tagsS[0] != "fresh" {
+		t.Fatalf("tombstone resurrection retained stale tags: %#v", outRes.Doc["tags"])
+	}
+
+	// 4. ColGhostReviews has NO natural key collision
+	if nk := durosync.ExtractNaturalKey(durosync.ColGhostReviews, map[string]any{"targetType": "vocab", "targetId": "v-1"}); nk != "" {
+		t.Fatalf("ColGhostReviews must not collide via natural key, got %q", nk)
+	}
+
+	// 5. Permanent drift fix: when server adjusts any field (e.g. max kanjiWriteMasteryScore), EchoToPush MUST be true even if !isConcurrent && incNewer!
+	exDrift := map[string]any{
+		"id":                     "card-drift",
+		"folderIds":              []string{"folder-default-core"},
+		"kanjiWriteMasteryScore": 90.0,
+		"updatedAt":              t1,
+		"version":                1,
+	}
+	incDrift := map[string]any{
+		"id":                     "card-drift",
+		"userId":                 "u1",
+		"folderIds":              []string{"folder-default-core"},
+		"kanjiWriteMasteryScore": 50.0, // server will elevate to 90.0
+		"createdAt":              t1,
+		"updatedAt":              t2,
+		"version":                2,
+	}
+	outDrift := durosync.MergeRecord(durosync.ColSrsCards, "card-drift", exDrift, incDrift, false, false, "u1", t2)
+	if !outDrift.EchoToPush {
+		t.Fatalf("expected EchoToPush=true when merged server doc differs from incoming payload (anti-drift)")
+	}
+
+	// 6. ComputeStudySummary: stale streak resets to 0, suspended card excluded from FadingDue, active vacationFreeze computes elapsed capped at maxAllowedDays
+	staleDate := now.AddDate(0, 0, -5).Format("2006-01-02")
+	sum, _ := durosync.ComputeStudySummary(map[string][]map[string]any{
+		durosync.ColUIPrefs: {
+			{
+				"id":                 "default",
+				"streakDays":         12,
+				"lastStudyDateLocal": staleDate,
+				"vacationFreeze": map[string]any{
+					"isActive":       true,
+					"startedAt":      auth.FormatISO(now.Add(-5 * 24 * time.Hour)),
+					"maxAllowedDays": 30,
+					"freezeOffsetMs": 1e30, // huge overflow value must be clamped safely!
+				},
+			},
+		},
+		durosync.ColDailyStats: {
+			{
+				"id":             "session-" + staleDate,
+				"studyDateLocal": staleDate,
+				"completedCount": 10,
+			},
+		},
+		durosync.ColSrsCards: {
+			{
+				// Suspended due card MUST NOT count toward DueCards OR MasteryCounts.FadingDue!
+				"id":           "card-susp",
+				"state":        2,
+				"reps":         4,
+				"stability":    25.0,
+				"isSuspended":  true,
+				"dueAt":        auth.FormatISO(now.Add(-40 * 24 * time.Hour)),
+				"lastReviewAt": auth.FormatISO(now.Add(-45 * 24 * time.Hour)),
+			},
+		},
+	}, now)
+	if sum.StreakDays != 0 {
+		t.Fatalf("stale streak from %s must reset to 0, got %d", staleDate, sum.StreakDays)
+	}
+	if sum.DueCards != 0 || sum.MasteryCounts.FadingDue != 0 {
+		t.Fatalf("suspended card must be excluded from DueCards and FadingDue, got due=%d fading=%d", sum.DueCards, sum.MasteryCounts.FadingDue)
+	}
+}
+
 func TestSyncPayloadTooLarge413AndConcurrentRace(t *testing.T) {
 	// Small cap (1 KB) to verify 413 SYNC_PAYLOAD_TOO_LARGE
 	smallRouter, smallToken, smallCleanup := setupTestSyncEnv(t, 1024)
@@ -374,7 +554,7 @@ func TestSyncPayloadTooLarge413AndConcurrentRace(t *testing.T) {
 				Changes: contracts.SyncPayload{
 					DailyStats: []json.RawMessage{
 						mustRaw(t, map[string]any{
-							"studyDateLocal":  "2026-12-08",
+							"studyDateLocal":  time.Now().UTC().Format("2006-01-02"),
 							"sessionMode":     "daily_15min",
 							"completedCount":  10 + idx,
 							"correctCount":    9 + idx,

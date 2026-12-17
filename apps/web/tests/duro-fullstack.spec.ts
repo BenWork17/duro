@@ -1,5 +1,4 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
@@ -9,17 +8,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const LOCAL_ARTIFACT_DIR = path.resolve(__dirname, '../test-results/ui-artifacts');
-const OPTIONAL_BRAIN_ARTIFACT_DIR = path.resolve(
-	os.homedir(),
-	'.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b6da6fd7-1b57-44ec-a25f-2ac2efcbe0a6'
-);
 
 function resolveScreenshotMirrorDirs(): string[] {
 	const extraDirs: string[] = [];
 	if (process.env.DURO_ARTIFACT_DIR) {
 		extraDirs.push(path.resolve(process.env.DURO_ARTIFACT_DIR));
-	} else if (existsSync(OPTIONAL_BRAIN_ARTIFACT_DIR)) {
-		extraDirs.push(OPTIONAL_BRAIN_ARTIFACT_DIR);
 	}
 	return Array.from(new Set(extraDirs)).filter((dir) => dir !== LOCAL_ARTIFACT_DIR);
 }
@@ -692,7 +685,7 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		monitor.assertCleanRuntime();
 	});
 
-	test('Luồng 2: Mazii Search (Tiếng Việt & Hán Việt dir=auto, IME Guard, Back Sync, Listbox ARIA Axe, Quick-Lookup, De-inflection & Translate)', async ({
+	test('Luồng 2: Duro Search (Tiếng Việt & Hán Việt dir=auto, IME Guard, Back Sync, Listbox ARIA Axe, Quick-Lookup, De-inflection & Translate)', async ({
 		page
 	}, testInfo) => {
 		const monitor = attachRuntimeMonitors(page);
@@ -726,7 +719,7 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 
 		// 2. IME Composition Guard: keydown Enter with isComposing: true MUST NOT hijack navigation
 		const searchCombobox = page.getByRole('combobox', {
-			name: /Ô tìm kiếm từ điển đa năng Mazii Omni-Search/i
+			name: /Ô tìm kiếm từ điển đa năng Duro Omni-Search/i
 		});
 		await searchCombobox.focus();
 		const urlBeforeIme = page.url();
@@ -844,10 +837,10 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		await expect(page.locator('svg[role="img"][aria-label*="Trọng âm"]').first()).toBeVisible();
 		await expect(page.getByText(/Bảng chia 15 thể \(食べる\)/i)).toBeVisible();
 
-		await assertWcagContrastAndNoWhiteOnYellow(page, 'Mazii Search 5-Tab De-inflection');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Duro Search 5-Tab De-inflection');
 
 		if (!isMobile) {
-			await saveUiScreenshot(page, 'ui_search_mazii.png');
+			await saveUiScreenshot(page, 'ui_search_duro.png');
 		}
 
 		// 7. /translate live Kagome v2 Go API morphological tokenization
@@ -1871,7 +1864,7 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 
 		// 1. Search expanded N2 vocab "解決" (NOT in legacy 6-word FALLBACK_VOCAB) via client-side Omni-Search
 		const searchCombobox = page.getByRole('combobox', {
-			name: /Ô tìm kiếm từ điển đa năng Mazii Omni-Search/i
+			name: /Ô tìm kiếm từ điển đa năng Duro Omni-Search/i
 		});
 		await searchCombobox.fill('解決');
 		await searchCombobox.press('Enter');

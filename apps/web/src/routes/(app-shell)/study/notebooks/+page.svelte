@@ -13,10 +13,12 @@
 	} from '$db/duro-db';
 	import { computeMasteryVisualState, MASTERY_STATE_META } from '$db/fsrs-scheduler';
 	import { useStudyWorkspaceLive } from '$runes/dexie-live.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import type { MasteryVisualState } from '$types/contracts';
 	import {
 		ArrowRight,
 		BookMarked,
+		Crown,
 		FileSpreadsheet,
 		FolderPlus,
 		FolderTree,
@@ -29,24 +31,35 @@
 
 	const NOTEBOOK_GUIDE_STORAGE_KEY = 'duro:notebook-guide-dismissed:v1';
 
-	function readInitialGuideOpen(): boolean {
-		if (!browser) return true;
+	function wasGuideDismissed(): boolean {
+		if (!browser) return false;
 		try {
-			return window.localStorage.getItem(NOTEBOOK_GUIDE_STORAGE_KEY) !== '1';
+			return window.localStorage.getItem(NOTEBOOK_GUIDE_STORAGE_KEY) === '1';
 		} catch {
-			return true;
+			return false;
 		}
 	}
 
 	const workspace = useStudyWorkspaceLive();
 	const snap = $derived(workspace.current);
 
-	let isGuideOpen = $state(readInitialGuideOpen());
+	// Collapsed by default when user already has cards; auto-opens only for brand-new empty decks
+	let isGuideOpen = $state(false);
+	let guideHydrated = $state(false);
 	let searchQuery = $state('');
 	let selectedStateFilter = $state<'all' | MasteryVisualState>('all');
 	let selectedTagFilter = $state<string>('all');
 	let showCreateForm = $state(false);
 	let showByodModal = $state(false);
+	let confirmDeleteFolderId = $state<string | null>(null);
+
+	$effect(() => {
+		if (guideHydrated || workspace.isLoading) return;
+		guideHydrated = true;
+		if (snap.cards.length === 0 && !wasGuideDismissed()) {
+			isGuideOpen = true;
+		}
+	});
 
 	// New 2-tier folder form state
 	let newFolderName = $state('');
@@ -54,6 +67,9 @@
 	let newParentId = $state<string>('');
 	let newColorTag = $state<FolderColorTag>('honey');
 	let newTagsCsv = $state('Tự học, JLPT');
+
+	const notebookLimitCheck = $derived(entitlements.checkLimit('notebooks', snap.folders.length));
+	const notebookLimitReached = $derived(entitlements.showBillingUI && !notebookLimitCheck.allowed);
 
 	function dismissGuide() {
 		isGuideOpen = false;
@@ -148,9 +164,29 @@
 		});
 	});
 
+	function openCreateFolderPanel() {
+		if (notebookLimitReached) {
+			entitlements.openUpgradeModal({
+				feature: 'unlimitedNotebooks',
+				titleVi: 'Mở rộng Sổ tay Cá nhân không giới hạn',
+				descVi: `Gói hiện tại giới hạn tối đa ${notebookLimitCheck.limit} Sổ tay. Nâng cấp Pro để tạo Sổ tay 2 tầng không giới hạn theo từng giáo trình và cấp độ JLPT.`
+			});
+			return;
+		}
+		showCreateForm = !showCreateForm;
+	}
+
 	async function handleCreateFolder(e: SubmitEvent) {
 		e.preventDefault();
 		if (!newFolderName.trim()) return;
+		if (notebookLimitReached) {
+			entitlements.openUpgradeModal({
+				feature: 'unlimitedNotebooks',
+				titleVi: 'Mở rộng Sổ tay Cá nhân không giới hạn',
+				descVi: `Bạn đã đạt giới hạn ${notebookLimitCheck.limit} Sổ tay của gói hiện tại. Nâng cấp Pro để tạo thêm không giới hạn.`
+			});
+			return;
+		}
 		await createStudyFolder({
 			name: newFolderName,
 			description: newFolderDesc,
@@ -165,6 +201,11 @@
 		newFolderDesc = '';
 		newParentId = '';
 		showCreateForm = false;
+	}
+
+	async function handleConfirmDeleteFolder(folderId: string) {
+		confirmDeleteFolderId = null;
+		await deleteStudyFolder(folderId);
 	}
 
 	const masteryFilterOptions: Array<{ key: 'all' | MasteryVisualState; label: string }> = [
@@ -194,7 +235,7 @@
 	<NotebookOnboardingGuide
 		open={isGuideOpen}
 		onDismiss={dismissGuide}
-		onOpenCreateAction={() => (showCreateForm = true)}
+		onOpenCreateAction={openCreateFolderPanel}
 		onOpenByodModal={() => (showByodModal = true)}
 	/>
 
@@ -212,7 +253,7 @@
 					Kho Sổ tay Cá nhân & Nhập/Xuất BYOD ({snap.cards.length} mục)
 				</h2>
 				<p class="mt-0.5 text-xs text-text-secondary">
-					Gom từ theo chủ đề hoặc bài học, nhập danh sách Excel / Anki và tự động ôn theo lịch chống quên FSRS v5.
+					Gom từ theo chủ đề hoặc bài học, nhập CSV/TSV xuất từ Excel hoặc Anki và tự động ôn theo lịch chống quên FSRS v5.
 				</p>
 			</div>
 
@@ -238,11 +279,16 @@
 				</button>
 				<button
 					type="button"
-					onclick={() => (showCreateForm = !showCreateForm)}
+					onclick={openCreateFolderPanel}
 					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs font-bold text-text-on-yellow transition hover:bg-brand-yellow-hover"
 				>
-					<FolderPlus class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-					Tạo Sổ tay mới
+					{#if notebookLimitReached}
+						<Crown class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						<span>Tạo Sổ tay ({snap.folders.length}/{notebookLimitCheck.limit} · PRO)</span>
+					{:else}
+						<FolderPlus class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						<span>Tạo Sổ tay mới</span>
+					{/if}
 				</button>
 			</div>
 		</div>
@@ -366,14 +412,35 @@
 						</div>
 
 						{#if !folder.isSystemDefault}
-							<button
-								type="button"
-								onclick={() => deleteStudyFolder(folder.id)}
-								class="rounded-lg p-1.5 text-text-muted hover:bg-error-bg hover:text-error-fg"
-								title="Xóa sổ tay (các thẻ vẫn được giữ an toàn ở Sổ tay gốc)"
-							>
-								<Trash2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-							</button>
+							{#if confirmDeleteFolderId === folder.id}
+								<div class="flex items-center gap-1.5 rounded-xl border border-error-fg/40 bg-error-bg px-2 py-1 text-[11px] font-bold">
+									<span class="text-error-fg">Xóa sổ?</span>
+									<button
+										type="button"
+										onclick={() => handleConfirmDeleteFolder(folder.id)}
+										class="rounded-md bg-error-fg px-2 py-0.5 text-white hover:opacity-90"
+									>
+										Xóa
+									</button>
+									<button
+										type="button"
+										onclick={() => (confirmDeleteFolderId = null)}
+										class="rounded-md bg-bg-surface px-2 py-0.5 text-text-primary hover:bg-bg-subtle"
+									>
+										Hủy
+									</button>
+								</div>
+							{:else}
+								<button
+									type="button"
+									onclick={() => (confirmDeleteFolderId = folder.id)}
+									class="rounded-lg p-1.5 text-text-muted hover:bg-error-bg hover:text-error-fg"
+									title="Xóa sổ tay (các thẻ vẫn được giữ an toàn ở Sổ tay gốc)"
+									aria-label="Xóa sổ tay {folder.name}"
+								>
+									<Trash2 class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+								</button>
+							{/if}
 						{/if}
 					</div>
 
@@ -385,7 +452,7 @@
 					{#if treeCards.length === 0}
 						<div class="mt-3 rounded-xl border border-dashed border-border-strong bg-bg-canvas p-3 text-xs text-text-secondary">
 							Sổ tay chưa có thẻ nào — bấm <strong class="text-text-primary">Mở & Thêm thẻ</strong> bên
-							dưới để ghi từ mới, nhập file CSV/Anki hoặc lưu 1 chạm khi tra từ điển.
+							dưới để ghi từ mới, nhập CSV/TSV xuất từ Excel hoặc Anki hoặc lưu 1 chạm khi tra từ điển.
 						</div>
 					{:else}
 						<div class="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -425,7 +492,7 @@
 							</div>
 							{#each subFolders as sub (sub.id)}
 								{@const subCount = snap.cards.filter((c) => c.folderIds.includes(sub.id)).length}
-								<div class="flex items-center justify-between rounded-xl bg-bg-canvas px-3 py-2 text-xs">
+								<div class="flex items-center justify-between gap-2 rounded-xl bg-bg-canvas px-3 py-2 text-xs">
 									<a
 										href={resolve('/(app-shell)/study/notebooks/[folderId]', { folderId: sub.id })}
 										class="font-semibold text-text-primary hover:underline"
@@ -436,14 +503,33 @@
 										<span class="rounded-full bg-bg-yellow-tint px-2 py-0.5 font-bold text-text-on-yellow">
 											{subCount} thẻ
 										</span>
-										<button
-											type="button"
-											onclick={() => deleteStudyFolder(sub.id)}
-											class="text-text-muted hover:text-error-fg"
-											aria-label="Xóa sổ tay con {sub.name}"
-										>
-											<Trash2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-										</button>
+										{#if confirmDeleteFolderId === sub.id}
+											<div class="flex items-center gap-1 text-[11px] font-bold">
+												<button
+													type="button"
+													onclick={() => handleConfirmDeleteFolder(sub.id)}
+													class="rounded-md bg-error-fg px-2 py-0.5 text-white hover:opacity-90"
+												>
+													Xóa
+												</button>
+												<button
+													type="button"
+													onclick={() => (confirmDeleteFolderId = null)}
+													class="rounded-md border border-border-default bg-bg-surface px-1.5 py-0.5 text-text-primary"
+												>
+													Hủy
+												</button>
+											</div>
+										{:else}
+											<button
+												type="button"
+												onclick={() => (confirmDeleteFolderId = sub.id)}
+												class="text-text-muted hover:text-error-fg"
+												aria-label="Xóa sổ tay con {sub.name}"
+											>
+												<Trash2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+											</button>
+										{/if}
 									</div>
 								</div>
 							{/each}

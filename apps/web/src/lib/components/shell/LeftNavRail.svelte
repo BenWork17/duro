@@ -1,22 +1,18 @@
 <script lang="ts">
 	import {
 		BrainCircuit,
-		CheckCircle2,
 		ChevronLeft,
 		ChevronRight,
-		Cloud,
+		Crown,
 		FolderKanban,
 		GraduationCap,
 		Grid2x2,
-		HardDrive,
 		Info,
 		Languages,
 		LayoutDashboard,
-		LogIn,
 		Network,
 		Newspaper,
 		PenTool,
-		RefreshCw,
 		Search,
 		Settings,
 		ShieldCheck,
@@ -30,6 +26,7 @@
 	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { Component } from 'svelte';
 
@@ -49,6 +46,7 @@
 		| '/tools/convert-name'
 		| '/settings'
 		| '/about/credits'
+		| '/pricing'
 		| '/admin';
 
 	interface NavItem {
@@ -69,6 +67,10 @@
 
 	const totalDueBadge = $derived(
 		(stats.current?.dueCount ?? 0) + (stats.current?.ghostCount ?? 0)
+	);
+
+	const showPricingCta = $derived(
+		entitlements.showBillingUI && entitlements.effectiveTier !== 'ultra'
 	);
 
 	const BASE_NAV_GROUPS: NavGroup[] = [
@@ -123,24 +125,6 @@
 				items: [{ href: '/admin', label: 'Quản trị Web', icon: ShieldCheck }]
 			}
 		];
-	});
-
-	const railSyncText = $derived.by(() => {
-		if (authStore.status !== 'authenticated' || !authStore.user) {
-			return 'Khách · Lưu cục bộ';
-		}
-		switch (authStore.visualSyncState) {
-			case 'syncing':
-				return 'Đang đồng bộ...';
-			case 'synced_cloud':
-				return 'Đã đồng bộ Cloud';
-			case 'local_account':
-				return 'Kho cục bộ đã lưu';
-			case 'sync_error':
-				return 'Chờ thử đồng bộ lại';
-			default:
-				return 'Đã kết nối';
-		}
 	});
 
 	function isActive(item: NavItem, pathname: string): boolean {
@@ -258,56 +242,24 @@
 		{/each}
 	</nav>
 
-	<!-- Mini Account & Cloud Sync Badge + Collapse / Expand Rail Toggle (Shortcut '[') -->
+	<!-- Conditional Pricing CTA (ONLY when billing ON & not Ultra) + Collapse / Expand Rail Toggle -->
 	<div class="shrink-0 space-y-2 border-t border-border-default p-2.5">
-		{#if authStore.status === 'authenticated' && authStore.user}
+		{#if showPricingCta}
 			<a
-				href={resolve('/settings')}
-				data-testid="left-rail-sync-badge"
-				title={uiPrefs.sidebarCollapsed ? `${authStore.user.displayName} — ${railSyncText}` : undefined}
-				class="flex items-center gap-2 rounded-xl border border-border-default bg-bg-subtle px-2.5 py-2 text-xs transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow {uiPrefs.sidebarCollapsed
+				href={resolve('/pricing')}
+				data-testid="left-rail-pricing-cta"
+				title={uiPrefs.sidebarCollapsed ? 'Nâng cấp Pro / Ultra Vĩnh viễn' : undefined}
+				class="flex items-center gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-2.5 py-2 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow {uiPrefs.sidebarCollapsed
 					? 'justify-center'
 					: ''}"
 			>
-				{#if authStore.visualSyncState === 'syncing'}
-					<RefreshCw class="h-4 w-4 shrink-0 animate-spin text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-				{:else if authStore.visualSyncState === 'synced_cloud'}
-					<CheckCircle2 class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-				{:else if authStore.visualSyncState === 'local_account'}
-					<HardDrive class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-				{:else}
-					<Cloud class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-				{/if}
-
-				{#if !uiPrefs.sidebarCollapsed}
-					<div data-rail-expanded-only class="min-w-0 flex-1">
-						<p class="truncate text-[11px] font-extrabold text-text-primary">
-							{authStore.user.displayName}
-						</p>
-						<p class="truncate text-[10px] font-medium text-text-secondary">
-							{railSyncText}
-						</p>
-					</div>
-				{:else}
-					<span class="sr-only">{authStore.user.displayName} — {railSyncText}</span>
-				{/if}
-			</a>
-		{:else if authStore.status === 'guest'}
-			<a
-				href={resolve('/auth/login')}
-				data-testid="left-rail-sync-badge"
-				title={uiPrefs.sidebarCollapsed ? 'Đăng nhập đồng bộ tiến độ' : undefined}
-				class="flex items-center gap-2 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-2.5 py-2 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow {uiPrefs.sidebarCollapsed
-					? 'justify-center'
-					: ''}"
-			>
-				<LogIn class="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+				<Crown class="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 				{#if !uiPrefs.sidebarCollapsed}
 					<span data-rail-expanded-only class="truncate text-[11px]">
-						Đăng nhập &amp; Đồng bộ
+						{entitlements.effectiveTier === 'pro' ? 'Nâng cấp Ultra ∞' : 'Nâng cấp Pro / Ultra'}
 					</span>
 				{:else}
-					<span class="sr-only">Đăng nhập &amp; Đồng bộ</span>
+					<span class="sr-only">Nâng cấp Pro / Ultra Vĩnh viễn</span>
 				{/if}
 			</a>
 		{/if}

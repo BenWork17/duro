@@ -70,8 +70,17 @@
 		isSpeaking = false;
 	}
 
+	function prepareSpokenChoukaiTranscript(rawRuby: string): string {
+		const plain = stripRubyNotation(rawRuby);
+		return plain
+			.split('\n')
+			.map((line) => line.trim().replace(/^[^\s。、！？「」『』（）()：:]{1,14}[：:]\s*/, '').trim())
+			.filter(Boolean)
+			.join('。 ');
+	}
+
 	function speakFallbackTranscript(mySeq: number) {
-		const plainScript = stripRubyNotation(transcriptRuby).trim();
+		const plainScript = prepareSpokenChoukaiTranscript(transcriptRuby);
 		if (!plainScript) {
 			isSpeaking = false;
 			audioNoticeVi = 'Câu hỏi Nghe hiểu này chưa có nội dung âm thanh khả dụng.';

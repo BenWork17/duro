@@ -2,7 +2,6 @@ import { browser } from '$app/environment';
 import { liveQuery } from 'dexie';
 import {
 	duroDb,
-	getUserSettings,
 	hasIndexedDb,
 	updateUserSettings,
 	type UserUnifiedSettings
@@ -60,7 +59,7 @@ class UIPrefsState {
 	#dirtyTargetJlpt = false;
 	#dirtyFsrsRetention = false;
 	#pendingDexieWrites = 0;
-	#dexieWatcherAttached = false;
+	#dexieSub: { unsubscribe(): void } | null = null;
 	#initialSyncPromise: Promise<void> | null = null;
 
 	constructor() {
@@ -110,9 +109,9 @@ class UIPrefsState {
 	}
 
 	/**
-	 * Two-way synchronization between `localStorage` (`uiPrefs`) and Dexie `duroDb.userSettings`
-	 * so changing `targetJlpt` or `fsrsRetention` on `/settings`, `/study`, or Backup Restore
-	 * stays 100% consistent across UI and the FSRS v5 scheduling engine.
+	 * Passive boot hydration from Dexie `duroDb.userSettings` + liveQuery subscription.
+	 * Intentionally does NOT write back to Dexie during boot so it never clobbers an
+	 * authenticated user's synced settings before `authStore.init()` finishes.
 	 */
 	syncWithDexie = async (): Promise<void> => {
 		if (!browser || !hasIndexedDb()) return;
@@ -120,39 +119,23 @@ class UIPrefsState {
 
 		this.#initialSyncPromise = (async () => {
 			try {
-				let hasLocal = false;
-				try {
-					hasLocal = localStorage.getItem(STORAGE_KEY) !== null;
-				} catch {
-					hasLocal = false;
-				}
-
 				const existingRow = await duroDb.userSettings.get('default');
-				const dbSettings = existingRow ?? (await getUserSettings());
-
-				if (hasLocal) {
-					const patch: Partial<UserUnifiedSettings> = {};
-					if (!this.#dirtyTargetJlpt && existingRow?.targetJlptLevel !== this.targetJlpt) {
-						patch.targetJlptLevel = this.targetJlpt;
-					}
-					if (!this.#dirtyFsrsRetention && existingRow?.desiredRetention !== this.fsrsRetention) {
-						patch.desiredRetention = this.fsrsRetention;
-					}
-					if (!existingRow || Object.keys(patch).length > 0) {
-						await this.#writeDexieSettings({
-							targetJlptLevel: this.targetJlpt,
-							desiredRetention: this.fsrsRetention,
-							...patch
-						});
-					}
-				} else {
+				if (existingRow) {
 					let changed = false;
-					if (!this.#dirtyTargetJlpt && isValidJlptLevel(dbSettings.targetJlptLevel)) {
-						this.targetJlpt = dbSettings.targetJlptLevel;
+					if (
+						!this.#dirtyTargetJlpt &&
+						isValidJlptLevel(existingRow.targetJlptLevel) &&
+						existingRow.targetJlptLevel !== this.targetJlpt
+					) {
+						this.targetJlpt = existingRow.targetJlptLevel;
 						changed = true;
 					}
-					if (!this.#dirtyFsrsRetention && isValidRetentionPreset(dbSettings.desiredRetention)) {
-						this.fsrsRetention = dbSettings.desiredRetention;
+					if (
+						!this.#dirtyFsrsRetention &&
+						isValidRetentionPreset(existingRow.desiredRetention) &&
+						existingRow.desiredRetention !== this.fsrsRetention
+					) {
+						this.fsrsRetention = existingRow.desiredRetention;
 						changed = true;
 					}
 					if (changed) {
@@ -170,10 +153,9 @@ class UIPrefsState {
 	};
 
 	#attachDexieLiveWatcher() {
-		if (!browser || !hasIndexedDb() || this.#dexieWatcherAttached) return;
-		this.#dexieWatcherAttached = true;
+		if (!browser || !hasIndexedDb() || this.#dexieSub) return;
 		try {
-			liveQuery(() => duroDb.userSettings.get('default')).subscribe({
+			this.#dexieSub = liveQuery(() => duroDb.userSettings.get('default')).subscribe({
 				next: (row) => {
 					if (!row || this.#pendingDexieWrites > 0) return;
 					let changed = false;
@@ -200,6 +182,13 @@ class UIPrefsState {
 			// Ignore environments without IndexedDB liveQuery support
 		}
 	}
+
+	dispose = (): void => {
+		if (this.#dexieSub) {
+			this.#dexieSub.unsubscribe();
+			this.#dexieSub = null;
+		}
+	};
 
 	async #writeDexieSettings(patch: Partial<UserUnifiedSettings>): Promise<void> {
 		if (!browser || !hasIndexedDb()) return;
@@ -349,6 +338,12 @@ class UIPrefsState {
 }
 
 export const uiPrefs = new UIPrefsState();
+
+if (import.meta.hot) {
+	import.meta.hot.dispose(() => {
+		uiPrefs.dispose();
+	});
+}
 
 export function speakJapanese(text: string, rate?: number): void {
 	uiPrefs.speakJapanese(text, rate);

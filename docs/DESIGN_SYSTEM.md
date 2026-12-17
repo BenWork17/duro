@@ -49,15 +49,15 @@
 - **Badge JLPT:** **N5** (`#166534` / `#DCFCE7`) · **N4** (`#075985` / `#E0F2FE`) · **N3** (`#854D0E` / `#FEF9C3`) · **N2** (`#9A3412` / `#FFEDD5`) · **N1** (`#991B1B` / `#FEE2E2`).
 
 ### 2.5. Bảng 5 Trạng thái Màu Độ phủ Trí nhớ FSRS (`MasteryVisualState`)
-Dùng thống nhất trên Bản đồ Độ phủ Kanji/Từ vựng, Đồ thị Bộ thủ – Thanh phù và Thẻ Sổ tay:
+Dùng thống nhất trên Bản đồ Độ phủ Kanji/Từ vựng, Đồ thị Bộ thủ – Thanh phù, Sổ tay và Hồ sơ học viên Admin theo **thang đơn sắc kem – vàng mật ong ấm** (*Warm Monochromatic Yellow-Cream Scale*, khớp 100% token `--color-mastery-*` & lớp `.duro-mastery-*` trong `apps/web/src/app.css` và `computeMasteryVisualState` trong `apps/web/src/lib/db/fsrs-scheduler.ts`):
 
-| Cấp | Mã trạng thái | Điều kiện FSRS v5 | Màu nền | Màu viền | Màu chữ |
+| Cấp | Mã trạng thái & Lớp CSS | Điều kiện FSRS v5 | Màu nền (`-bg`) | Màu viền (`-border`) | Màu chữ (`-fg`) |
 | :-: | :--- | :--- | :---: | :---: | :---: |
-| **0** | `unseen` *(Chưa học)* | Chưa có trong `srsCards` | `#FAF6EA` | `#EDE6D6` | `#5F5953` |
-| **1** | `learning` *(Đang làm quen)* | Stability $S < 3$ ngày | `#E0F2FE` | `#7DD3FC` | `#075985` |
-| **2** | `memorizing` *(Đang ghi nhớ)* | $3 \le S < 21$ ngày | `#FEF3C7` | `#F5B800` | **`#1C1917`** |
-| **3** | `fading_due` *(Sắp quên / Có Ghost)* | Retrievability $R < 88\%$ hoặc có Ghost | `#FFEDD5` | `#EA580C` | `#9A3412` |
-| **4** | `mastered` *(Đã khắc sâu)* | Stability $S \ge 21$ ngày & $R \ge 88\%$ | `#DCFCE7` | `#15803D` | `#166534` |
+| **0** | `unseen` *(Chưa học)* · `.duro-mastery-unseen` | Chưa có trong `srsCards` hoặc `reps === 0` (`state === New`) | `#FFFFFF` | `#E7E0D0` | `#57534E` |
+| **1** | `learning` *(Đang làm quen)* · `.duro-mastery-learning` | `Learning`/`Relearning` hoặc Stability $S < 3$ ngày (chưa quá hạn) | `#FFFDF7` | `#E5D3A3` | **`#1C1917`** |
+| **2** | `memorizing` *(Đang ghi nhớ)* · `.duro-mastery-memorizing` | Review, $3 \le S < 21$ ngày, $R \ge 88\%$, chưa quá hạn | `#FEF9E7` | `#F2CF6B` | **`#1C1917`** |
+| **3** | `fading_due` *(Sắp quên · Cần ôn / Có Ghost)* · `.duro-mastery-fading` | Đến hạn (`dueAt <= now`), Retrievability $R < 88\%$ hoặc có Ghost | `#FEF3C7` | `#E5A93B` *(viền trái `3px` `--color-mastery-fading-accent`: `#D97706`)* | `#854D0E` |
+| **4** | `mastered` *(Đã khắc sâu)* · `.duro-mastery-mastered` | Review, Stability $S \ge 21$ ngày & $R \ge 88\%$, chưa quá hạn *(nhãn Burned khi $S \ge 120$ ngày)* | `#FDE68A` | `#F5B800` | **`#1C1917`** |
 
 ---
 

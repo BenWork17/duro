@@ -1,5 +1,7 @@
 name: CD — Deploy Containers, Static Web & Go API
 
+# Triggered on pushes to main (rely on branch protection requiring CI checks, or
+# optionally switch to `workflow_run` gated on "CI — Full-Stack Quality Gate").
 on:
   push:
     branches:
@@ -63,8 +65,9 @@ jobs:
           context: .
           file: ./apps/web/Dockerfile
           push: true
+          # Keep PUBLIC_API_BASE_URL empty so Nginx containers route /api/ same-origin via API_UPSTREAM
           build-args: |
-            PUBLIC_API_BASE_URL=${{ vars.PUBLIC_API_BASE_URL }}
+            PUBLIC_API_BASE_URL=
           tags: |
             ${{ steps.meta.outputs.web_image }}:latest
             ${{ steps.meta.outputs.web_image }}:sha-${{ steps.meta.outputs.short_sha }}
@@ -196,7 +199,7 @@ jobs:
 
       - name: Setup flyctl
         if: steps.fly_check.outputs.enabled == 'true'
-        uses: superfly/flyctl-actions/setup-flyctl@master
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
 
       - name: Deploy Duro Go API to Fly.io
         if: steps.fly_check.outputs.enabled == 'true'

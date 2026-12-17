@@ -28,6 +28,9 @@ import {
 	type KnowledgeItemType,
 	type LocalAccountSnapshotRecord,
 	type LocalAdminAuditLogRecord,
+	type LocalBillingEventRecord,
+	type LocalRedemptionCodeRecord,
+	type LocalSystemSettingRecord,
 	type LocalVaultAccount,
 	type LocalVaultSessionRecord,
 	type ReadingArticleProgress,
@@ -51,12 +54,41 @@ const LOCAL_VAULT_TABLE_NAMES = new Set([
 	'localAccounts',
 	'localVaultSessions',
 	'localAccountSnapshots',
-	'localAuditLogs'
+	'localAuditLogs',
+	'localSystemSettings',
+	'localBillingEvents',
+	'localRedemptionCodes'
+]);
+
+const DEMO_SEED_FOLDER_IDS = new Set([
+	'folder-phonetic-sei',
+	'folder-grammar-contrast',
+	'folder-reading-news',
+	'folder-it-workplace'
 ]);
 
 type WorkspaceMutationListener = (tableName: string) => void;
 const workspaceMutationListeners = new Set<WorkspaceMutationListener>();
 let suppressWorkspaceMutationDepth = 0;
+const suppressedTransactions = new WeakSet<object>();
+const pendingTxMutations = new WeakMap<object, Set<string>>();
+
+function markCurrentTransactionSuppressed(): void {
+	const tx = Dexie.currentTransaction;
+	if (tx) {
+		suppressedTransactions.add(tx);
+	}
+}
+
+function notifyWorkspaceMutationListeners(tableName: string): void {
+	for (const listener of workspaceMutationListeners) {
+		try {
+			listener(tableName);
+		} catch {
+			// Ignore listener errors
+		}
+	}
+}
 
 export function onStudyWorkspaceMutated(listener: WorkspaceMutationListener): () => void {
 	workspaceMutationListeners.add(listener);
@@ -71,6 +103,34 @@ export function hasIndexedDb(): boolean {
 
 export function normalizeBookmarkedFlag(val: boolean | number | null | undefined): 0 | 1 {
 	return val === true || val === 1 ? 1 : 0;
+}
+
+/**
+ * Identifies untouched first-visit demo seed records so they are excluded from
+ * Guest-to-Account merge and never pollute brand-new real user accounts.
+ */
+export function isUntouchedDemoRecord(
+	rec: { id?: string; isDemoSeed?: boolean; version?: number } | null | undefined
+): boolean {
+	if (!rec) return false;
+	const ver = rec.version ?? 1;
+	if (rec.isDemoSeed === true && ver <= 1) {
+		return true;
+	}
+	if (rec.isDemoSeed === false) {
+		return false;
+	}
+	const id = rec.id ?? '';
+	if (
+		ver <= 1 &&
+		(id.startsWith('card-demo-') ||
+			id.startsWith('session-demo-') ||
+			id.startsWith('copybook-demo-') ||
+			DEMO_SEED_FOLDER_IDS.has(id))
+	) {
+		return true;
+	}
+	return false;
 }
 
 /**
@@ -128,6 +188,8 @@ function normalizeRecordForW3cIndexes(
 			rec.emailNormalized = emailSource.trim().toLowerCase();
 			rec.activeStatusNum = rec.status === 'suspended' ? 0 : 1;
 			rec.isDemoAccountNum = rec.isDemoAccountNum === 1 ? 1 : 0;
+			if (!rec.planTier) rec.planTier = 'free';
+			if (!rec.planStatus) rec.planStatus = 'active';
 			return rec;
 		}
 		case 'localVaultSessions': {
@@ -141,6 +203,15 @@ function normalizeRecordForW3cIndexes(
 		case 'localAuditLogs': {
 			rec.actorUserIdKey = typeof rec.actorUserId === 'string' ? rec.actorUserId : '';
 			rec.targetUserIdKey = typeof rec.targetUserId === 'string' ? rec.targetUserId : '';
+			return rec;
+		}
+		case 'localSystemSettings':
+		case 'localBillingEvents': {
+			return rec;
+		}
+		case 'localRedemptionCodes': {
+			rec.isActiveNum =
+				rec.isActiveNum === 0 || rec.isActive === false || Boolean(rec.revokedAt) ? 0 : 1;
 			return rec;
 		}
 	}
@@ -205,7 +276,7 @@ function normalizeRecordForW3cIndexes(
 }
 
 // =============================================================================
-// DuroDatabase — Unified 17-Table Local-First IndexedDB (Dexie.js v4, Schema v3)
+// DuroDatabase — Unified 20-Table Local-First IndexedDB (Dexie.js v4, Schema v4)
 // =============================================================================
 
 export class DuroDatabase extends Dexie {
@@ -226,6 +297,9 @@ export class DuroDatabase extends Dexie {
 	localVaultSessions!: EntityTable<LocalVaultSessionRecord, 'id'>; // 15. SHA-256 hashed local sessions
 	localAccountSnapshots!: EntityTable<LocalAccountSnapshotRecord, 'accountId'>; // 16. Isolated per-user snapshots
 	localAuditLogs!: EntityTable<LocalAdminAuditLogRecord, 'id'>; // 17. Local Admin audit trail
+	localSystemSettings!: EntityTable<LocalSystemSettingRecord, 'key'>; // 18. Local billing/system settings
+	localBillingEvents!: EntityTable<LocalBillingEventRecord, 'id'>; // 19. Local billing audit events
+	localRedemptionCodes!: EntityTable<LocalRedemptionCodeRecord, 'code'>; // 20. Local Pro/Ultra redeem codes
 
 	constructor(name = 'DuroUnifiedDB') {
 		super(name);
@@ -346,6 +420,67 @@ export class DuroDatabase extends Dexie {
 			localAuditLogs: 'id, actorUserIdKey, targetUserIdKey, action, createdAt'
 		});
 
+		// Version 4: Add Local System Settings, Billing Events & Redemption Codes (100% W3C string/0|1 keys)
+		this.version(4)
+			.stores({
+				studyFolders:
+					'id, parentFolderId, parentFolderKey, activeNum, sortOrder, *tags, updatedAt, syncPending',
+				itemNotes: 'id, &[targetType+targetId], activeNum, updatedAt, syncPending',
+				srsCards:
+					'id, &[targetType+targetId], [suspendedNum+dueAt], suspendedNum, leechNum, activeNum, jlptLevel, state, dueAt, *folderIds, *tags, updatedAt, syncPending',
+				srsReviewLogs:
+					'id, cardId, sessionId, reviewedAt, [cardId+reviewedAt], modality, rating, syncPending',
+				ghostReviews:
+					'id, parentCardId, status, [status+dueAt], [targetType+targetId], dueAt, updatedAt, syncPending',
+				errorBank:
+					'id, &[targetType+targetId], leechNum, cardId, errorCategory, occurrenceCount, lastErrorAt, updatedAt, syncPending',
+				dailySessions: 'id, studyDateLocal, sessionMode, completedAt, updatedAt, syncPending',
+				kanjiCopybookSessions:
+					'id, kanji, status, [kanji+status], linkedCardId, updatedAt, syncPending',
+				jlptExamAttempts:
+					'id, examId, status, [examId+status], jlptLevel, updatedAt, syncPending',
+				readingProgress: 'id, &articleSlug, status, isBookmarked, updatedAt, syncPending',
+				aiConversations: 'id, mode, contextKey, updatedAt, syncPending',
+				searchHistory: 'id, [tab+query], tab, searchedAt',
+				userSettings: 'id, updatedAt, syncPending',
+				localAccounts:
+					'id, &emailNormalized, role, status, [role+status], targetJlptLevel, activeStatusNum, isDemoAccountNum, createdAt, updatedAt',
+				localVaultSessions: 'id, accountId, [accountId+revokedNum], revokedNum, expiresAt',
+				localAccountSnapshots: 'accountId, backendMode, dirtySyncNum, savedAt, updatedAt',
+				localAuditLogs: 'id, actorUserIdKey, targetUserIdKey, action, createdAt',
+				localSystemSettings: 'key',
+				localBillingEvents: 'id, userId, createdAt',
+				localRedemptionCodes: 'code, isActiveNum, createdAt'
+			})
+			.upgrade(async (tx) => {
+				const now = Date.now();
+				const plus30dIso = new Date(now + 30 * 86_400_000).toISOString();
+				await tx
+					.table('localAccounts')
+					.toCollection()
+					.modify((rec: Record<string, unknown>) => {
+						const email = String(rec.emailNormalized ?? rec.email ?? '').toLowerCase();
+						if (!rec.planTier) {
+							if (email === 'admin@duro.local') {
+								rec.planTier = 'ultra';
+								rec.planExpiresAt = null;
+								rec.planSource = 'system';
+							} else if (email === 'hocvien@duro.local') {
+								rec.planTier = 'pro';
+								rec.planExpiresAt = plus30dIso;
+								rec.planSource = 'system';
+							} else {
+								rec.planTier = 'free';
+								rec.planExpiresAt = null;
+								rec.planSource = 'system';
+							}
+						}
+						if (!rec.planStatus) {
+							rec.planStatus = 'active';
+						}
+					});
+			});
+
 		// Ensure all runtime writes (add/put/bulkPut/update/modify) preserve valid W3C IndexedDB numeric keys
 		this.use({
 			stack: 'dbcore',
@@ -363,22 +498,34 @@ export class DuroDatabase extends Dexie {
 										normalizeRecordForW3cIndexes(tableName, req.values[i]);
 									}
 								}
+								const curTx = Dexie.currentTransaction;
+								const isSuppressed =
+									suppressWorkspaceMutationDepth > 0 ||
+									(curTx !== null && suppressedTransactions.has(curTx));
 								const res = downlevelTable.mutate(req);
 								if (
-									suppressWorkspaceMutationDepth === 0 &&
+									!isSuppressed &&
 									workspaceMutationListeners.size > 0 &&
 									!LOCAL_VAULT_TABLE_NAMES.has(tableName)
 								) {
-									void res.then(() => {
-										if (suppressWorkspaceMutationDepth > 0) return;
-										for (const listener of workspaceMutationListeners) {
-											try {
-												listener(tableName);
-											} catch {
-												// Ignore listener errors
-											}
+									if (curTx && typeof curTx.on === 'function') {
+										let touched = pendingTxMutations.get(curTx);
+										if (!touched) {
+											touched = new Set<string>();
+											pendingTxMutations.set(curTx, touched);
+											curTx.on('complete', () => {
+												if (suppressedTransactions.has(curTx)) return;
+												for (const tbl of touched!) {
+													notifyWorkspaceMutationListeners(tbl);
+												}
+											});
 										}
-									});
+										touched.add(tableName);
+									} else {
+										void res.then(() => {
+											notifyWorkspaceMutationListeners(tableName);
+										});
+									}
 								}
 								return res;
 							}
@@ -409,8 +556,8 @@ export function createDefaultUserSettings(nowIso = new Date().toISOString()): Us
 		maxNewItemsPerDay: 5,
 		ghostMode: 'standard',
 		maxActiveGhosts: MAX_ACTIVE_GHOSTS,
-		streakDays: 6,
-		lastStudyDateLocal: formatLocalDate(new Date(Date.now() - 86_400_000)),
+		streakDays: 0,
+		lastStudyDateLocal: null,
 		vacationFreeze: {
 			isActive: false,
 			startedAt: null,
@@ -481,6 +628,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			},
 			{
 				...makeSyncMeta('folder-phonetic-sei', nowIso),
+				isDemoSeed: true,
 				name: 'Họ Thanh phù 青 (THANH → セイ)',
 				description: 'Nhóm chữ Hình thanh chung âm On セイ để học 1 nhớ 6',
 				parentFolderId: SYSTEM_DEFAULT_FOLDER_ID,
@@ -493,6 +641,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			},
 			{
 				...makeSyncMeta('folder-grammar-contrast', nowIso),
+				isDemoSeed: true,
 				name: 'Ngữ pháp Đối chiếu Dễ nhầm',
 				description: 'Các cặp mẫu câu dễ chọn nhầm trong bài thi JLPT N4–N3',
 				parentFolderId: SYSTEM_DEFAULT_FOLDER_ID,
@@ -505,6 +654,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			},
 			{
 				...makeSyncMeta('folder-reading-news', nowIso),
+				isDemoSeed: true,
 				name: 'Từ vựng Đọc báo Duro News',
 				description: 'Từ mới trích ra khi đọc tin tức phân cấp tiếng Nhật',
 				parentFolderId: null,
@@ -517,6 +667,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			},
 			{
 				...makeSyncMeta('folder-it-workplace', nowIso),
+				isDemoSeed: true,
 				name: 'Giao tiếp Công sở & IT Nhật Bản',
 				description: 'Từ vựng Hou-Ren-Sou, thanh toán và báo cáo dự án',
 				parentFolderId: null,
@@ -539,6 +690,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			const isLeech = partial.isLeech ?? false;
 			return {
 				...makeSyncMeta(partial.id, nowIso),
+				isDemoSeed: true,
 				targetType: partial.targetType,
 				targetId: partial.targetId,
 				headword: partial.headword,
@@ -932,6 +1084,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 		const demoGhosts: GhostReviewItem[] = [
 			{
 				...makeSyncMeta('ghost:vocab:vocab_todokeru', nowIso),
+				isDemoSeed: true,
 				parentCardId: 'card-demo-todokeru',
 				targetType: 'vocab',
 				targetId: 'vocab_todokeru',
@@ -957,6 +1110,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			},
 			{
 				...makeSyncMeta('ghost:grammar:gram_okagede', nowIso),
+				isDemoSeed: true,
 				parentCardId: 'card-demo-okagede',
 				targetType: 'grammar',
 				targetId: 'gram_okagede',
@@ -984,6 +1138,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 		const demoErrors: ErrorBankEntry[] = [
 			{
 				...makeSyncMeta('err:vocab:vocab_todokeru', nowIso),
+				isDemoSeed: true,
 				targetType: 'vocab',
 				targetId: 'vocab_todokeru',
 				headword: '届ける',
@@ -1013,6 +1168,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			},
 			{
 				...makeSyncMeta('err:kanji:待', nowIso),
+				isDemoSeed: true,
 				targetType: 'kanji',
 				targetId: '待',
 				headword: '待',
@@ -1050,6 +1206,7 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 			const iso = dateObj.toISOString();
 			return {
 				...makeSyncMeta(`session-demo-${dateStr}`, iso),
+				isDemoSeed: true,
 				studyDateLocal: dateStr,
 				sessionMode: 'daily_15min',
 				plannedQuota: { dueFsrsCount: 17, ghostAndLeechCount: 5, graphNewCount: 2 },
@@ -1075,6 +1232,8 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				stage3HintsUsed: 0,
 				derivedFsrsRating: 4,
 				linkedCardId: 'card-demo-ao-kanji',
+				isDemoSeed: true,
+				version: 1,
 				createdAt: new Date(nowMs - 3 * day).toISOString(),
 				updatedAt: new Date(nowMs - 3 * day).toISOString()
 			},
@@ -1089,6 +1248,8 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				stage3HintsUsed: 0,
 				derivedFsrsRating: 3,
 				linkedCardId: 'card-demo-benkyou',
+				isDemoSeed: true,
+				version: 1,
 				createdAt: new Date(nowMs - 2 * day).toISOString(),
 				updatedAt: new Date(nowMs - 2 * day).toISOString()
 			},
@@ -1103,6 +1264,8 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				stage3HintsUsed: 1,
 				derivedFsrsRating: 2,
 				linkedCardId: 'card-demo-seiten',
+				isDemoSeed: true,
+				version: 1,
 				createdAt: new Date(nowMs - 1 * day).toISOString(),
 				updatedAt: new Date(nowMs - 1 * day).toISOString()
 			}
@@ -1146,11 +1309,19 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 		const demoNotes: ItemPersonalNote[] = [
 			{
 				...makeSyncMeta('note:kanji:待', nowIso),
+				isDemoSeed: true,
 				targetType: 'kanji',
 				targetId: '待',
 				content: 'Bước chân (彳) đứng trước cổng chùa (寺) ĐÃI / chờ người thương → 待 (khác 持 dùng tay 扌).'
 			}
 		];
+
+		const demoSettings: UserUnifiedSettings = {
+			...createDefaultUserSettings(nowIso),
+			streakDays: 6,
+			lastStudyDateLocal: formatLocalDate(new Date(nowMs - day)),
+			isDemoSeed: true
+		};
 
 		await duroDb.transaction(
 			'rw',
@@ -1166,12 +1337,13 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 				duroDb.itemNotes
 			],
 			async () => {
+				markCurrentTransactionSuppressed();
 				const [settingsCheck, countCheck] = await Promise.all([
 					duroDb.userSettings.get('default'),
 					duroDb.srsCards.count()
 				]);
 				if (settingsCheck?.id === 'default' || countCheck > 0) return;
-				await duroDb.userSettings.put(createDefaultUserSettings(nowIso));
+				await duroDb.userSettings.put(demoSettings);
 				await duroDb.studyFolders.bulkPut(folders);
 				await duroDb.srsCards.bulkPut(demoCards);
 				await duroDb.ghostReviews.bulkPut(demoGhosts);
@@ -1188,6 +1360,114 @@ export async function ensureInitialDemoStudyData(): Promise<void> {
 	});
 
 	return seedInFlight;
+}
+
+/**
+ * Removes all untouched first-visit demo seed records while preserving any real user-created
+ * or user-edited study records and keeping `userSettings('default')` + default notebook intact
+ * so demo data is never re-seeded automatically.
+ */
+export async function clearDemoSeedData(): Promise<{ removedCards: number; removedFolders: number }> {
+	if (!hasIndexedDb()) return { removedCards: 0, removedFolders: 0 };
+	const nowIso = new Date().toISOString();
+	let removedCards = 0;
+	let removedFolders = 0;
+
+	await duroDb.transaction(
+		'rw',
+		[
+			duroDb.userSettings,
+			duroDb.studyFolders,
+			duroDb.srsCards,
+			duroDb.ghostReviews,
+			duroDb.errorBank,
+			duroDb.dailySessions,
+			duroDb.kanjiCopybookSessions,
+			duroDb.itemNotes
+		],
+		async () => {
+			const [settings, folders, cards, ghosts, errors, sessions, copybooks, notes] =
+				await Promise.all([
+					duroDb.userSettings.get('default'),
+					duroDb.studyFolders.toArray(),
+					duroDb.srsCards.toArray(),
+					duroDb.ghostReviews.toArray(),
+					duroDb.errorBank.toArray(),
+					duroDb.dailySessions.toArray(),
+					duroDb.kanjiCopybookSessions.toArray(),
+					duroDb.itemNotes.toArray()
+				]);
+
+			const demoFolderIds = folders
+				.filter((f) => !f.isSystemDefault && f.id !== SYSTEM_DEFAULT_FOLDER_ID && isUntouchedDemoRecord(f))
+				.map((f) => f.id);
+			const demoCardIds = cards.filter((c) => isUntouchedDemoRecord(c)).map((c) => c.id);
+			const demoGhostIds = ghosts.filter((g) => isUntouchedDemoRecord(g)).map((g) => g.id);
+			const demoErrorIds = errors.filter((e) => isUntouchedDemoRecord(e)).map((e) => e.id);
+			const demoSessionIds = sessions.filter((s) => isUntouchedDemoRecord(s)).map((s) => s.id);
+			const demoCopybookIds = copybooks.filter((k) => isUntouchedDemoRecord(k)).map((k) => k.id);
+			const demoNoteIds = notes.filter((n) => isUntouchedDemoRecord(n)).map((n) => n.id);
+
+			removedCards = demoCardIds.length;
+			removedFolders = demoFolderIds.length;
+
+			if (demoCardIds.length > 0) await duroDb.srsCards.bulkDelete(demoCardIds);
+			if (demoFolderIds.length > 0) await duroDb.studyFolders.bulkDelete(demoFolderIds);
+			if (demoGhostIds.length > 0) await duroDb.ghostReviews.bulkDelete(demoGhostIds);
+			if (demoErrorIds.length > 0) await duroDb.errorBank.bulkDelete(demoErrorIds);
+			if (demoSessionIds.length > 0) await duroDb.dailySessions.bulkDelete(demoSessionIds);
+			if (demoCopybookIds.length > 0) await duroDb.kanjiCopybookSessions.bulkDelete(demoCopybookIds);
+			if (demoNoteIds.length > 0) await duroDb.itemNotes.bulkDelete(demoNoteIds);
+
+			// Clean dangling demo folder IDs from any remaining real cards
+			if (demoFolderIds.length > 0) {
+				const removedSet = new Set(demoFolderIds);
+				const remainingCards = cards.filter((c) => !isUntouchedDemoRecord(c));
+				for (const c of remainingCards) {
+					if (c.folderIds.some((fid) => removedSet.has(fid))) {
+						const cleaned = c.folderIds.filter((fid) => !removedSet.has(fid));
+						await duroDb.srsCards.update(c.id, {
+							folderIds: cleaned.length > 0 ? cleaned : [SYSTEM_DEFAULT_FOLDER_ID],
+							updatedAt: nowIso
+						});
+					}
+				}
+			}
+
+			// Ensure default folder exists
+			if (!folders.some((f) => f.id === SYSTEM_DEFAULT_FOLDER_ID)) {
+				await duroDb.studyFolders.put({
+					...makeSyncMeta(SYSTEM_DEFAULT_FOLDER_ID, nowIso),
+					name: 'Sổ tay Cốt lõi N5–N3',
+					description: 'Từ vựng, Kanji và Ngữ pháp trọng tâm đang ôn luyện mỗi ngày',
+					parentFolderId: null,
+					parentFolderKey: '',
+					icon: 'BookMarked',
+					colorTag: 'honey',
+					tags: ['JLPT', 'Cốt lõi'],
+					isSystemDefault: true,
+					sortOrder: 1
+				});
+			}
+
+			const hasRealSessions = sessions.some(
+				(s) => !s.deletedAt && !isUntouchedDemoRecord(s) && (s.completedCount ?? 0) > 0
+			);
+			const nextSettings: UserUnifiedSettings = settings
+				? {
+						...settings,
+						isDemoSeed: false,
+						...(hasRealSessions
+							? {}
+							: { streakDays: 0, lastStudyDateLocal: null }),
+						updatedAt: nowIso
+					}
+				: createDefaultUserSettings(nowIso);
+			await duroDb.userSettings.put(nextSettings);
+		}
+	);
+
+	return { removedCards, removedFolders };
 }
 
 // =============================================================================
@@ -1253,6 +1533,7 @@ export async function saveItemToSrs(params: {
 				activeNum: 1,
 				isSuspended: false,
 				suspendedNum: 0,
+				isDemoSeed: false,
 				updatedAt: nowIso,
 				syncedAt: null,
 				syncPending: 1,
@@ -1708,17 +1989,27 @@ export async function savePersonalNote(
 
 		if (!clamped.trim()) {
 			if (existing) {
-				await duroDb.itemNotes.delete(existing.id);
+				await duroDb.itemNotes.update(existing.id, {
+					content: '',
+					deletedAt: nowIso,
+					activeNum: 0,
+					isDemoSeed: false,
+					updatedAt: nowIso,
+					syncedAt: null,
+					syncPending: 1,
+					version: (existing.version ?? 1) + 1
+				});
 			}
 		} else if (existing) {
 			await duroDb.itemNotes.update(existing.id, {
 				content: clamped,
 				deletedAt: null,
 				activeNum: 1,
+				isDemoSeed: false,
 				updatedAt: nowIso,
 				syncedAt: null,
 				syncPending: 1,
-				version: existing.version + 1
+				version: (existing.version ?? 1) + 1
 			});
 		} else {
 			await duroDb.itemNotes.add({
@@ -1736,9 +2027,11 @@ export async function savePersonalNote(
 		if (linkedCard) {
 			await duroDb.srsCards.update(linkedCard.id, {
 				personalMnemonicVi: clamped.trim() || null,
+				isDemoSeed: false,
 				updatedAt: nowIso,
 				syncedAt: null,
-				syncPending: 1
+				syncPending: 1,
+				version: (linkedCard.version ?? 1) + 1
 			});
 		}
 	});
@@ -1956,6 +2249,7 @@ async function applySrsReviewInsideTx(params: {
 		leechFlaggedAt:
 			nextIsLeech && !params.card.leechFlaggedAt ? nowIso : params.card.leechFlaggedAt,
 		confusedWithIds: nextConfusedIds,
+		isDemoSeed: false,
 		updatedAt: nowIso,
 		syncedAt: null,
 		syncPending: 1,
@@ -2054,10 +2348,13 @@ async function bumpTodayHabitProgressInsideTx(
 	const settings = (await duroDb.userSettings.get('default')) ?? createDefaultUserSettings(nowIso);
 	const targetCount = settings.dailyCardTarget || 24;
 
-	const existingSession = await duroDb.dailySessions
+	const todaySessions = await duroDb.dailySessions
 		.where('studyDateLocal')
 		.equals(todayStr)
-		.first();
+		.toArray();
+	const existingSession = todaySessions.find(
+		(s) => !s.deletedAt && s.sessionMode === 'daily_15min'
+	);
 
 	if (existingSession) {
 		const nextCompleted = existingSession.completedCount + 1;
@@ -2069,13 +2366,16 @@ async function bumpTodayHabitProgressInsideTx(
 				nextCompleted >= targetCount
 					? (existingSession.completedAt ?? nowIso)
 					: existingSession.completedAt,
+			isDemoSeed: false,
 			updatedAt: nowIso,
 			syncedAt: null,
-			syncPending: 1
+			syncPending: 1,
+			version: (existingSession.version ?? 1) + 1
 		});
 	} else {
-		await duroDb.dailySessions.add({
+		await duroDb.dailySessions.put({
 			...makeSyncMeta(`session-${todayStr}`, nowIso),
+			isDemoSeed: false,
 			studyDateLocal: todayStr,
 			sessionMode: 'daily_15min',
 			plannedQuota: { dueFsrsCount: 17, ghostAndLeechCount: 5, graphNewCount: 2 },
@@ -2089,21 +2389,27 @@ async function bumpTodayHabitProgressInsideTx(
 		});
 	}
 
-	if (settings.lastStudyDateLocal !== todayStr) {
+	if (settings.lastStudyDateLocal !== todayStr || settings.isDemoSeed) {
 		const isProtectedByFreeze =
 			settings.vacationFreeze.isActive ||
 			settings.vacationFreeze.graceStudyDateLocal === todayStr;
+		const effectiveBaseStreak = settings.isDemoSeed ? 0 : settings.streakDays;
+		const effectiveLastDate = settings.isDemoSeed ? null : settings.lastStudyDateLocal;
 		const nextStreak =
-			settings.lastStudyDateLocal === yesterdayStr || isProtectedByFreeze
-				? settings.streakDays + 1
-				: 1;
+			effectiveLastDate === yesterdayStr || isProtectedByFreeze
+				? effectiveBaseStreak + 1
+				: effectiveLastDate === todayStr
+					? Math.max(1, effectiveBaseStreak)
+					: 1;
 		await duroDb.userSettings.put({
 			...settings,
 			streakDays: nextStreak,
 			lastStudyDateLocal: todayStr,
+			isDemoSeed: false,
 			updatedAt: nowIso,
 			syncedAt: null,
-			syncPending: 1
+			syncPending: 1,
+			version: (settings.version ?? 1) + 1
 		});
 	}
 }
@@ -2232,6 +2538,7 @@ export async function submitGhostReview(params: {
 				consecutiveCorrect: nextStreak,
 				dueAt: nextDueAt,
 				slainAt: nextStatus === 'slain' ? nowIso : null,
+				isDemoSeed: false,
 				updatedAt: nowIso,
 				syncedAt: null,
 				syncPending: 1,
@@ -2312,6 +2619,7 @@ export async function completeLeechClinicCure(params: {
 				leechNum: 0,
 				personalMnemonicVi: mnemonic || errEntry.personalMnemonicVi,
 				clinicCompletedAt: nowIso,
+				isDemoSeed: false,
 				updatedAt: nowIso,
 				syncedAt: null,
 				syncPending: 1,
@@ -2337,6 +2645,7 @@ export async function completeLeechClinicCure(params: {
 					lastReviewAt: card.lastReviewAt ?? nowIso,
 					stability: Math.max(card.stability, 3.5),
 					dueAt: new Date(nowMs + 2 * 86_400_000).toISOString(),
+					isDemoSeed: false,
 					updatedAt: nowIso,
 					syncedAt: null,
 					syncPending: 1,
@@ -2345,12 +2654,29 @@ export async function completeLeechClinicCure(params: {
 			}
 
 			if (mnemonic) {
-				await duroDb.itemNotes.put({
-					...makeSyncMeta(`note:${errEntry.targetType}:${errEntry.targetId}`, nowIso),
-					targetType: errEntry.targetType,
-					targetId: errEntry.targetId,
-					content: mnemonic
-				});
+				const existingNote = await duroDb.itemNotes
+					.where('[targetType+targetId]')
+					.equals([errEntry.targetType, errEntry.targetId])
+					.first();
+				if (existingNote) {
+					await duroDb.itemNotes.update(existingNote.id, {
+						content: mnemonic,
+						deletedAt: null,
+						activeNum: 1,
+						isDemoSeed: false,
+						updatedAt: nowIso,
+						syncedAt: null,
+						syncPending: 1,
+						version: (existingNote.version ?? 1) + 1
+					});
+				} else {
+					await duroDb.itemNotes.put({
+						...makeSyncMeta(`note:${errEntry.targetType}:${errEntry.targetId}`, nowIso),
+						targetType: errEntry.targetType,
+						targetId: errEntry.targetId,
+						content: mnemonic
+					});
+				}
 			}
 
 			const ghostId = `ghost:${errEntry.targetType}:${errEntry.targetId}`;
@@ -2360,9 +2686,11 @@ export async function completeLeechClinicCure(params: {
 					status: 'slain',
 					consecutiveCorrect: 3,
 					slainAt: nowIso,
+					isDemoSeed: false,
 					updatedAt: nowIso,
 					syncedAt: null,
-					syncPending: 1
+					syncPending: 1,
+					version: (ghost.version ?? 1) + 1
 				});
 			}
 
@@ -2409,9 +2737,11 @@ export async function updateUserSettings(
 				? { ...current.vacationFreeze, ...patch.vacationFreeze }
 				: current.vacationFreeze,
 			id: 'default',
+			isDemoSeed: false,
 			updatedAt: nowIso,
 			syncedAt: null,
-			syncPending: 1
+			syncPending: 1,
+			version: (current.version ?? 1) + 1
 		};
 		await duroDb.userSettings.put(updated);
 		return updated;
@@ -2451,9 +2781,11 @@ export async function toggleVacationFreeze(
 				(await duroDb.userSettings.get('default')) ?? createDefaultUserSettings(nowIso);
 			const nextSettings: UserUnifiedSettings = {
 				...current,
+				isDemoSeed: false,
 				updatedAt: nowIso,
 				syncedAt: null,
 				syncPending: 1,
+				version: (current.version ?? 1) + 1,
 				vacationFreeze: {
 					isActive: true,
 					startedAt: nowIso,
@@ -2479,27 +2811,38 @@ export async function toggleVacationFreeze(
 				return fresh;
 			}
 
+			const nowMs = now.getTime();
 			const clampedPlannedDays = Math.min(14, Math.max(1, fresh.vacationFreeze.plannedDays || 3));
 			const maxAllowedMs = clampedPlannedDays * 86_400_000;
 			const startedMs = fresh.vacationFreeze.startedAt
 				? new Date(fresh.vacationFreeze.startedAt).getTime()
-				: now.getTime();
-			const rawElapsedMs = Math.max(0, now.getTime() - startedMs);
+				: nowMs;
+			const rawElapsedMs = Math.max(0, nowMs - startedMs);
 			const frozenDurationMs = Math.min(maxAllowedMs, rawElapsedMs);
 			const frozenDays = Math.round(frozenDurationMs / 86_400_000);
 
 			if (frozenDurationMs > 60_000) {
 				const cards = await duroDb.srsCards.toArray();
-				const updatedCards = cards
-					.filter((c) => !c.deletedAt && c.state !== 0)
-					.map((c) => ({
+				const updatedCards: SrsCard[] = [];
+				for (const c of cards) {
+					if (c.deletedAt || c.state === 0) continue;
+					const lastReviewMs = c.lastReviewAt ? Date.parse(c.lastReviewAt) : 0;
+					const effectiveStartMs =
+						Number.isFinite(lastReviewMs) && lastReviewMs > 0
+							? Math.max(startedMs, lastReviewMs)
+							: startedMs;
+					const cardFreezeMs = Math.max(0, Math.min(frozenDurationMs, nowMs - effectiveStartMs));
+					if (cardFreezeMs <= 60_000) continue;
+					updatedCards.push({
 						...c,
-						dueAt: new Date(new Date(c.dueAt).getTime() + frozenDurationMs).toISOString(),
-						pendingFreezeOffsetMs: (c.pendingFreezeOffsetMs ?? 0) + frozenDurationMs,
+						dueAt: new Date(new Date(c.dueAt).getTime() + cardFreezeMs).toISOString(),
+						pendingFreezeOffsetMs: (c.pendingFreezeOffsetMs ?? 0) + cardFreezeMs,
 						updatedAt: nowIso,
 						syncedAt: null,
-						syncPending: 1 as const
-					}));
+						syncPending: 1 as const,
+						version: (c.version ?? 1) + 1
+					});
+				}
 				if (updatedCards.length > 0) {
 					await duroDb.srsCards.bulkPut(updatedCards);
 				}
@@ -2512,7 +2855,8 @@ export async function toggleVacationFreeze(
 							dueAt: new Date(new Date(g.dueAt).getTime() + frozenDurationMs).toISOString(),
 							updatedAt: nowIso,
 							syncedAt: null,
-							syncPending: 1 as const
+							syncPending: 1 as const,
+							version: (g.version ?? 1) + 1
 						}))
 					);
 				}
@@ -2520,9 +2864,11 @@ export async function toggleVacationFreeze(
 
 			const nextSettings: UserUnifiedSettings = {
 				...fresh,
+				isDemoSeed: false,
 				updatedAt: nowIso,
 				syncedAt: null,
 				syncPending: 1,
+				version: (fresh.version ?? 1) + 1,
 				vacationFreeze: {
 					isActive: false,
 					startedAt: null,
@@ -2551,19 +2897,19 @@ export async function applyBacklogRescueStrategy(
 	const nowIso = now.toISOString();
 	const day = 86_400_000;
 
-	const allCards = await duroDb.srsCards.toArray();
-	const overdueCards = allCards.filter(
-		(c) => !c.deletedAt && !c.isSuspended && c.state !== 0 && new Date(c.dueAt).getTime() <= nowMs
-	);
-
-	if (strategy === 'retrievability_7d') {
-		const ranked = [...overdueCards].sort(
-			(a, b) => computeBacklogRescueScore(b, now) - computeBacklogRescueScore(a, now)
+	return duroDb.transaction('rw', [duroDb.srsCards, duroDb.userSettings], async () => {
+		const allCards = await duroDb.srsCards.toArray();
+		const overdueCards = allCards.filter(
+			(c) => !c.deletedAt && !c.isSuspended && c.state !== 0 && new Date(c.dueAt).getTime() <= nowMs
 		);
-		const dailyCap = 18;
-		let rescheduled = 0;
 
-		await duroDb.transaction('rw', [duroDb.srsCards, duroDb.userSettings], async () => {
+		if (strategy === 'retrievability_7d') {
+			const ranked = [...overdueCards].sort(
+				(a, b) => computeBacklogRescueScore(b, now) - computeBacklogRescueScore(a, now)
+			);
+			const dailyCap = 18;
+			let rescheduled = 0;
+
 			for (let idx = 0; idx < ranked.length; idx++) {
 				const dayBucket = Math.min(6, Math.floor(idx / dailyCap));
 				if (dayBucket === 0) continue;
@@ -2573,22 +2919,21 @@ export async function applyBacklogRescueStrategy(
 					dueAt: nextDue,
 					updatedAt: nowIso,
 					syncedAt: null,
-					syncPending: 1
+					syncPending: 1,
+					version: (card.version ?? 1) + 1
 				});
 				rescheduled++;
 			}
 			await updateUserSettings({ backlogRescueMode: 'retrievability_7d' });
-		});
 
-		return {
-			affectedCount: ranked.length,
-			messageVi: `Đã kích hoạt San tải Thông minh 7 ngày: ưu tiên ${Math.min(dailyCap, ranked.length)} thẻ ở vùng cứu vãn R ≈ 65%–89% hôm nay, rải mượt ${rescheduled} thẻ còn lại và tạm khóa thẻ mới.`
-		};
-	}
+			return {
+				affectedCount: ranked.length,
+				messageVi: `Đã kích hoạt San tải Thông minh 7 ngày: ưu tiên ${Math.min(dailyCap, ranked.length)} thẻ ở vùng cứu vãn R ≈ 65%–89% hôm nay, rải mượt ${rescheduled} thẻ còn lại và tạm khóa thẻ mới.`
+			};
+		}
 
-	if (strategy === 'safe_postpone') {
-		const matureOverdue = overdueCards.filter((c) => c.stability >= 21);
-		await duroDb.transaction('rw', [duroDb.srsCards, duroDb.userSettings], async () => {
+		if (strategy === 'safe_postpone') {
+			const matureOverdue = overdueCards.filter((c) => c.stability >= 21);
 			for (let idx = 0; idx < matureOverdue.length; idx++) {
 				const card = matureOverdue[idx]!;
 				const offsetDays = 3 + (idx % 10);
@@ -2596,23 +2941,22 @@ export async function applyBacklogRescueStrategy(
 					dueAt: new Date(nowMs + offsetDays * day).toISOString(),
 					updatedAt: nowIso,
 					syncedAt: null,
-					syncPending: 1
+					syncPending: 1,
+					version: (card.version ?? 1) + 1
 				});
 			}
 			await updateUserSettings({ backlogRescueMode: 'safe_postpone' });
-		});
 
-		return {
-			affectedCount: matureOverdue.length,
-			messageVi: `Đã giãn lịch êm ái ${matureOverdue.length} thẻ bền vững (S ≥ 21 ngày) sang 10 ngày tới, chỉ giữ lại các thẻ trí nhớ mỏng cần cứu ngay.`
-		};
-	}
+			return {
+				affectedCount: matureOverdue.length,
+				messageVi: `Đã giãn lịch êm ái ${matureOverdue.length} thẻ bền vững (S ≥ 21 ngày) sang 10 ngày tới, chỉ giữ lại các thẻ trí nhớ mỏng cần cứu ngay.`
+			};
+		}
 
-	const sortedByFamiliarity = [...overdueCards].sort(
-		(a, b) => computeRetrievability(b, now) - computeRetrievability(a, now)
-	);
-	const deferred = sortedByFamiliarity.slice(10);
-	await duroDb.transaction('rw', [duroDb.srsCards, duroDb.userSettings], async () => {
+		const sortedByFamiliarity = [...overdueCards].sort(
+			(a, b) => computeRetrievability(b, now) - computeRetrievability(a, now)
+		);
+		const deferred = sortedByFamiliarity.slice(10);
 		for (let idx = 0; idx < deferred.length; idx++) {
 			const card = deferred[idx]!;
 			const offsetDays = 1 + Math.floor(idx / 15);
@@ -2620,16 +2964,17 @@ export async function applyBacklogRescueStrategy(
 				dueAt: new Date(nowMs + offsetDays * day).toISOString(),
 				updatedAt: nowIso,
 				syncedAt: null,
-				syncPending: 1
+				syncPending: 1,
+				version: (card.version ?? 1) + 1
 			});
 		}
 		await updateUserSettings({ backlogRescueMode: 'micro_restart' });
-	});
 
-	return {
-		affectedCount: Math.min(10, sortedByFamiliarity.length),
-		messageVi: `Phiên Khởi động lại 5 Phút sẵn sàng: chỉ giữ ${Math.min(10, sortedByFamiliarity.length)} thẻ quen thuộc nhất hôm nay để bạn lấy lại đà nhẹ nhàng!`
-	};
+		return {
+			affectedCount: Math.min(10, sortedByFamiliarity.length),
+			messageVi: `Phiên Khởi động lại 5 Phút sẵn sàng: chỉ giữ ${Math.min(10, sortedByFamiliarity.length)} thẻ quen thuộc nhất hôm nay để bạn lấy lại đà nhẹ nhàng!`
+		};
+	});
 }
 
 // =============================================================================
@@ -2741,6 +3086,7 @@ export async function updateStudyFolder(
 			...(patch.name !== undefined ? { name: patch.name.trim() || existing.name } : {}),
 			parentFolderId: nextParentId,
 			parentFolderKey: nextParentId ?? '',
+			isDemoSeed: false,
 			updatedAt: new Date().toISOString(),
 			syncedAt: null,
 			syncPending: 1,
@@ -2764,7 +3110,8 @@ export async function deleteStudyFolder(folderId: string): Promise<void> {
 				parentFolderKey: '',
 				updatedAt: nowIso,
 				syncedAt: null,
-				syncPending: 1
+				syncPending: 1,
+				version: (child.version ?? 1) + 1
 			});
 		}
 
@@ -2775,7 +3122,8 @@ export async function deleteStudyFolder(folderId: string): Promise<void> {
 				folderIds: remaining.length > 0 ? remaining : [SYSTEM_DEFAULT_FOLDER_ID],
 				updatedAt: nowIso,
 				syncedAt: null,
-				syncPending: 1
+				syncPending: 1,
+				version: (c.version ?? 1) + 1
 			});
 		}
 
@@ -2784,7 +3132,8 @@ export async function deleteStudyFolder(folderId: string): Promise<void> {
 			activeNum: 0,
 			updatedAt: nowIso,
 			syncedAt: null,
-			syncPending: 1
+			syncPending: 1,
+			version: (folder.version ?? 1) + 1
 		});
 	});
 }
@@ -2807,16 +3156,19 @@ export async function updateSrsCardMetadata(
 	>
 ): Promise<void> {
 	if (!hasIndexedDb()) return;
-	const card = await duroDb.srsCards.get(cardId);
-	if (!card) return;
-	const nextSuspended = patch.isSuspended ?? card.isSuspended;
-	await duroDb.srsCards.update(cardId, {
-		...patch,
-		suspendedNum: nextSuspended ? 1 : 0,
-		updatedAt: new Date().toISOString(),
-		syncedAt: null,
-		syncPending: 1,
-		version: card.version + 1
+	await duroDb.transaction('rw', [duroDb.srsCards], async () => {
+		const card = await duroDb.srsCards.get(cardId);
+		if (!card) return;
+		const nextSuspended = patch.isSuspended ?? card.isSuspended;
+		await duroDb.srsCards.update(cardId, {
+			...patch,
+			suspendedNum: nextSuspended ? 1 : 0,
+			isDemoSeed: false,
+			updatedAt: new Date().toISOString(),
+			syncedAt: null,
+			syncPending: 1,
+			version: card.version + 1
+		});
 	});
 }
 
@@ -2859,6 +3211,9 @@ function readLocalStorageUiPrefsOverlay(): Partial<SyncedUIPrefsRecord> {
 		if (typeof parsed.sidebarCollapsed === 'boolean') {
 			overlay.sidebarCollapsed = parsed.sidebarCollapsed;
 		}
+		if (typeof parsed.sakuraEnabled === 'boolean') {
+			overlay.sakuraEnabled = parsed.sakuraEnabled;
+		}
 		if (typeof parsed.ttsRate === 'number' && Number.isFinite(parsed.ttsRate)) {
 			overlay.ttsRate = parsed.ttsRate;
 		}
@@ -2880,11 +3235,16 @@ function persistLocalStorageUiPrefsFromRecord(prefs: SyncedUIPrefsRecord): void 
 		const existingRaw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
 		const existing = existingRaw ? (JSON.parse(existingRaw) as Record<string, unknown>) : {};
 		const next = {
+			...existing,
 			furigana: prefs.furigana ?? existing.furigana ?? true,
 			hanViet: prefs.hanViet ?? existing.hanViet ?? true,
 			pitchAccent: prefs.pitchAccent ?? existing.pitchAccent ?? true,
 			quickLookup: prefs.quickLookup ?? existing.quickLookup ?? true,
 			sidebarCollapsed: prefs.sidebarCollapsed ?? existing.sidebarCollapsed ?? false,
+			sakuraEnabled:
+				prefs.sakuraEnabled !== undefined
+					? prefs.sakuraEnabled
+					: (existing.sakuraEnabled ?? true),
 			targetJlpt: prefs.targetJlptLevel ?? existing.targetJlpt ?? 'N3',
 			ttsRate: prefs.ttsRate ?? existing.ttsRate ?? 1.0,
 			ttsVoiceURI:
@@ -2941,7 +3301,7 @@ function getStudyTables(targetDb: DuroDatabase) {
 
 /**
  * Atomically captures all 13 active study/settings tables into a plain cloneable snapshot
- * without touching the 4 Local Auth Vault tables.
+ * without touching the Local Auth Vault / Billing tables.
  */
 export async function captureActiveWorkspaceSnapshot(
 	options: {
@@ -3012,10 +3372,42 @@ export async function captureActiveWorkspaceSnapshot(
 	return toPlainCloneable(snapshot);
 }
 
+function buildSettingsRowFromMerged(
+	resolvedSettings: SyncedUIPrefsRecord,
+	nowIso: string
+): UserUnifiedSettings {
+	return {
+		id: 'default',
+		userId: resolvedSettings.userId ?? null,
+		displayName: resolvedSettings.displayName,
+		targetJlptLevel: resolvedSettings.targetJlptLevel,
+		dailyHabitMinutes: resolvedSettings.dailyHabitMinutes,
+		dailyCardTarget: resolvedSettings.dailyCardTarget,
+		desiredRetention: resolvedSettings.desiredRetention,
+		fsrsWeights: resolvedSettings.fsrsWeights,
+		maxNewItemsPerDay: resolvedSettings.maxNewItemsPerDay,
+		ghostMode: resolvedSettings.ghostMode,
+		maxActiveGhosts: resolvedSettings.maxActiveGhosts,
+		streakDays: resolvedSettings.streakDays,
+		lastStudyDateLocal: resolvedSettings.lastStudyDateLocal,
+		vacationFreeze: resolvedSettings.vacationFreeze,
+		backlogRescueMode: resolvedSettings.backlogRescueMode,
+		silentCommuteMode: resolvedSettings.silentCommuteMode,
+		typingFallbackForKanji: resolvedSettings.typingFallbackForKanji,
+		createdAt: resolvedSettings.createdAt ?? nowIso,
+		updatedAt: resolvedSettings.updatedAt ?? nowIso,
+		syncedAt: resolvedSettings.syncedAt ?? null,
+		deletedAt: null,
+		version: resolvedSettings.version ?? 1,
+		activeNum: 1,
+		syncPending: resolvedSettings.syncedAt ? 0 : 1,
+		...(resolvedSettings.isDemoSeed !== undefined ? { isDemoSeed: resolvedSettings.isDemoSeed } : {})
+	};
+}
+
 /**
  * Atomically replaces the 13 study/settings tables with an isolated user dataset while
- * keeping the 4 Local Auth Vault tables (`localAccounts`, `localVaultSessions`,
- * `localAccountSnapshots`, `localAuditLogs`) 100% untouched.
+ * keeping the Local Auth Vault & Billing tables 100% untouched.
  */
 export async function replaceActiveWorkspaceWithDataset(
 	rawDataset: StudyDatasetSnapshot,
@@ -3091,58 +3483,347 @@ export async function replaceActiveWorkspaceWithDataset(
 	const stampedAi = stampMeta(dataset.aiConversations ?? []);
 	const cleanSearch = toPlainCloneable(dataset.searchHistory ?? []);
 
-	suppressWorkspaceMutationDepth += 1;
-	try {
-		const studyTables = getStudyTables(targetDb);
-		await targetDb.transaction('rw', studyTables, async () => {
-			await Promise.all(studyTables.map((table) => table.clear()));
+	const studyTables = getStudyTables(targetDb);
+	await targetDb.transaction('rw', studyTables, async () => {
+		markCurrentTransactionSuppressed();
+		await Promise.all(studyTables.map((table) => table.clear()));
 
-			const settingsToStore: UserUnifiedSettings = {
-				id: 'default',
-				userId: resolvedSettings.userId ?? null,
-				displayName: resolvedSettings.displayName,
-				targetJlptLevel: resolvedSettings.targetJlptLevel,
-				dailyHabitMinutes: resolvedSettings.dailyHabitMinutes,
-				dailyCardTarget: resolvedSettings.dailyCardTarget,
-				desiredRetention: resolvedSettings.desiredRetention,
-				fsrsWeights: resolvedSettings.fsrsWeights,
-				maxNewItemsPerDay: resolvedSettings.maxNewItemsPerDay,
-				ghostMode: resolvedSettings.ghostMode,
-				maxActiveGhosts: resolvedSettings.maxActiveGhosts,
-				streakDays: resolvedSettings.streakDays,
-				lastStudyDateLocal: resolvedSettings.lastStudyDateLocal,
-				vacationFreeze: resolvedSettings.vacationFreeze,
-				backlogRescueMode: resolvedSettings.backlogRescueMode,
-				silentCommuteMode: resolvedSettings.silentCommuteMode,
-				typingFallbackForKanji: resolvedSettings.typingFallbackForKanji,
-				createdAt: resolvedSettings.createdAt ?? nowIso,
-				updatedAt: resolvedSettings.updatedAt ?? nowIso,
-				syncedAt: resolvedSettings.syncedAt ?? null,
-				deletedAt: null,
-				version: resolvedSettings.version ?? 1,
-				activeNum: 1,
-				syncPending: resolvedSettings.syncedAt ? 0 : 1
-			};
+		const settingsToStore = buildSettingsRowFromMerged(resolvedSettings, nowIso);
 
-			await targetDb.userSettings.put(settingsToStore);
-			if (stampedNotebooks.length > 0) await targetDb.studyFolders.bulkPut(stampedNotebooks);
-			if (stampedNotes.length > 0) await targetDb.itemNotes.bulkPut(stampedNotes);
-			if (stampedCards.length > 0) await targetDb.srsCards.bulkPut(stampedCards);
-			if (stampedReviews.length > 0) await targetDb.srsReviewLogs.bulkPut(stampedReviews);
-			if (stampedGhosts.length > 0) await targetDb.ghostReviews.bulkPut(stampedGhosts);
-			if (stampedErrors.length > 0) await targetDb.errorBank.bulkPut(stampedErrors);
-			if (stampedDaily.length > 0) await targetDb.dailySessions.bulkPut(stampedDaily);
-			if (stampedKanji.length > 0) await targetDb.kanjiCopybookSessions.bulkPut(stampedKanji);
-			if (stampedExams.length > 0) await targetDb.jlptExamAttempts.bulkPut(stampedExams);
-			if (stampedReading.length > 0) await targetDb.readingProgress.bulkPut(stampedReading);
-			if (stampedAi.length > 0) await targetDb.aiConversations.bulkPut(stampedAi);
-			if (cleanSearch.length > 0) await targetDb.searchHistory.bulkPut(cleanSearch);
+		await targetDb.userSettings.put(settingsToStore);
+		if (stampedNotebooks.length > 0) await targetDb.studyFolders.bulkPut(stampedNotebooks);
+		if (stampedNotes.length > 0) await targetDb.itemNotes.bulkPut(stampedNotes);
+		if (stampedCards.length > 0) await targetDb.srsCards.bulkPut(stampedCards);
+		if (stampedReviews.length > 0) await targetDb.srsReviewLogs.bulkPut(stampedReviews);
+		if (stampedGhosts.length > 0) await targetDb.ghostReviews.bulkPut(stampedGhosts);
+		if (stampedErrors.length > 0) await targetDb.errorBank.bulkPut(stampedErrors);
+		if (stampedDaily.length > 0) await targetDb.dailySessions.bulkPut(stampedDaily);
+		if (stampedKanji.length > 0) await targetDb.kanjiCopybookSessions.bulkPut(stampedKanji);
+		if (stampedExams.length > 0) await targetDb.jlptExamAttempts.bulkPut(stampedExams);
+		if (stampedReading.length > 0) await targetDb.readingProgress.bulkPut(stampedReading);
+		if (stampedAi.length > 0) await targetDb.aiConversations.bulkPut(stampedAi);
+		if (cleanSearch.length > 0) await targetDb.searchHistory.bulkPut(cleanSearch);
+	});
+
+	persistLocalStorageUiPrefsFromRecord(resolvedSettings);
+}
+
+type DatasetMergerFn = (
+	local: StudyDatasetSnapshot,
+	remote: StudyDatasetSnapshot,
+	options?: {
+		ownerUserId?: string | null;
+		nowIso?: string;
+		syncedAt?: string | null;
+		preferIncomingCanonicalId?: boolean;
+		isGuestMerge?: boolean;
+	}
+) => { dataset: StudyDatasetSnapshot; conflictCount: number };
+
+/**
+ * Non-destructive, atomic in-transaction delta merge used during cloud/local background sync.
+ * Reads live IndexedDB state inside a single `'rw'` transaction, merges with `remoteDataset`,
+ * preserves any local edits made while the sync request was in flight (`updatedAt > syncStartedAtIso`)
+ * with `syncPending: 1`, and applies only changed/removed keys without wiping tables.
+ */
+export async function mergeRemoteChangesIntoActiveWorkspace(
+	rawRemoteDataset: StudyDatasetSnapshot,
+	options: {
+		ownerUserId: string;
+		syncStartedAtIso: string;
+		syncedAtIso: string;
+		displayName?: string;
+		targetJlptLevel?: UserUnifiedSettings['targetJlptLevel'];
+		targetDatabase?: DuroDatabase;
+		mergeDatasets?: DatasetMergerFn;
+	}
+): Promise<{ dataset: StudyDatasetSnapshot; hasPendingLocalChanges: boolean }> {
+	if (!hasIndexedDb()) {
+		return { dataset: createEmptyStudyDatasetSnapshot(), hasPendingLocalChanges: false };
+	}
+	const targetDb = options.targetDatabase ?? duroDb;
+	const cleanRemote = toPlainCloneable(rawRemoteDataset);
+	const localOverlay = readLocalStorageUiPrefsOverlay();
+
+	// Resolve merger OUTSIDE the IndexedDB transaction to avoid Dexie TransactionInactiveError
+	const merger: DatasetMergerFn =
+		options.mergeDatasets ??
+		(await import('./study-sync-merger')).mergeStudyDatasetsWithReport;
+
+	let mergedResult: StudyDatasetSnapshot = createEmptyStudyDatasetSnapshot();
+	let mergedSettingsToPersist: SyncedUIPrefsRecord | null = null;
+	let hasPendingLocalChanges = false;
+
+	const studyTables = getStudyTables(targetDb);
+	await targetDb.transaction('rw', studyTables, async () => {
+		markCurrentTransactionSuppressed();
+
+		const [
+			notebooks,
+			notebookItems,
+			srsCards,
+			srsReviewLogs,
+			ghostReviews,
+			errorBank,
+			dailyStats,
+			kanjiCopyLogs,
+			examAttempts,
+			readingProgress,
+			aiConversations,
+			searchHistory,
+			settingsRow
+		] = await Promise.all([
+			targetDb.studyFolders.toArray(),
+			targetDb.itemNotes.toArray(),
+			targetDb.srsCards.toArray(),
+			targetDb.srsReviewLogs.toArray(),
+			targetDb.ghostReviews.toArray(),
+			targetDb.errorBank.toArray(),
+			targetDb.dailySessions.toArray(),
+			targetDb.kanjiCopybookSessions.toArray(),
+			targetDb.jlptExamAttempts.toArray(),
+			targetDb.readingProgress.toArray(),
+			targetDb.aiConversations.toArray(),
+			targetDb.searchHistory.toArray(),
+			targetDb.userSettings.get('default')
+		]);
+
+		const currentLocal: StudyDatasetSnapshot = {
+			srsCards,
+			notebooks,
+			notebookItems,
+			kanjiCopyLogs,
+			examAttempts,
+			dailyStats,
+			uiPrefs: settingsRow ? { ...settingsRow, ...localOverlay } : null,
+			srsReviewLogs,
+			ghostReviews,
+			errorBank,
+			readingProgress,
+			aiConversations,
+			searchHistory
+		};
+
+		// Track local records edited while HTTP sync was in flight so we keep syncPending: 1
+		const syncStartMs = Date.parse(options.syncStartedAtIso) || 0;
+		const isInFlightTimestamp = (iso: string | null | undefined): boolean => {
+			if (!iso) return false;
+			const ms = Date.parse(iso);
+			return Number.isFinite(ms) && ms > syncStartMs;
+		};
+
+		const markPendingIfInFlight = <
+			T extends { id: string; updatedAt?: string; syncedAt?: string | null; syncPending?: 0 | 1 }
+		>(
+			mergedRows: T[],
+			localRows: T[],
+			remoteRows: T[],
+			keyOf: (item: T) => string = (item) => item.id,
+			tsOf: (item: T) => string | undefined = (item) => item.updatedAt
+		): T[] => {
+			const inFlightLocalByKey = new Map<string, string>();
+			for (const l of localRows) {
+				const ts = tsOf(l);
+				if (isInFlightTimestamp(ts) && (l.syncedAt === null || l.syncPending === 1)) {
+					inFlightLocalByKey.set(keyOf(l), ts ?? '');
+				}
+			}
+			if (inFlightLocalByKey.size === 0) return mergedRows;
+
+			const remoteTsByKey = new Map<string, string>();
+			for (const r of remoteRows) {
+				remoteTsByKey.set(keyOf(r), tsOf(r) ?? '');
+			}
+
+			return mergedRows.map((row) => {
+				const k = keyOf(row);
+				const localTs = inFlightLocalByKey.get(k);
+				if (!localTs) return row;
+				const remoteTs = remoteTsByKey.get(k) ?? '';
+				if (!remoteTs || localTs > remoteTs) {
+					hasPendingLocalChanges = true;
+					return {
+						...row,
+						syncedAt: null,
+						syncPending: 1 as const
+					};
+				}
+				return row;
+			});
+		};
+
+		const { dataset } = merger(currentLocal, cleanRemote, {
+			ownerUserId: options.ownerUserId,
+			nowIso: options.syncedAtIso,
+			syncedAt: options.syncedAtIso,
+			preferIncomingCanonicalId: true,
+			isGuestMerge: false
 		});
 
-		persistLocalStorageUiPrefsFromRecord(resolvedSettings);
-	} finally {
-		suppressWorkspaceMutationDepth = Math.max(0, suppressWorkspaceMutationDepth - 1);
+		const nextNotebooks = markPendingIfInFlight(
+			dataset.notebooks ?? [],
+			notebooks,
+			cleanRemote.notebooks ?? []
+		);
+		if (!nextNotebooks.some((f) => f.id === SYSTEM_DEFAULT_FOLDER_ID)) {
+			nextNotebooks.unshift({
+				...makeSyncMeta(SYSTEM_DEFAULT_FOLDER_ID, options.syncedAtIso),
+				userId: options.ownerUserId,
+				syncedAt: options.syncedAtIso,
+				syncPending: 0,
+				name: 'Sổ tay Cốt lõi N5–N3',
+				description: 'Từ vựng, Kanji và Ngữ pháp trọng tâm đang ôn luyện mỗi ngày',
+				parentFolderId: null,
+				parentFolderKey: '',
+				icon: 'BookMarked',
+				colorTag: 'honey',
+				tags: ['JLPT', 'Cốt lõi'],
+				isSystemDefault: true,
+				sortOrder: 1
+			});
+		}
+
+		const nextCards = markPendingIfInFlight(
+			dataset.srsCards ?? [],
+			srsCards,
+			cleanRemote.srsCards ?? [],
+			(c) => `${c.targetType}:${c.targetId}`
+		);
+		const nextNotes = markPendingIfInFlight(
+			dataset.notebookItems ?? [],
+			notebookItems,
+			cleanRemote.notebookItems ?? [],
+			(n) => `${n.targetType}:${n.targetId}`
+		);
+		const nextReviews = markPendingIfInFlight(
+			dataset.srsReviewLogs ?? [],
+			srsReviewLogs,
+			cleanRemote.srsReviewLogs ?? [],
+			(r) => r.id,
+			(r) => r.reviewedAt
+		);
+		const nextGhosts = markPendingIfInFlight(
+			dataset.ghostReviews ?? [],
+			ghostReviews,
+			cleanRemote.ghostReviews ?? []
+		);
+		const nextErrors = markPendingIfInFlight(
+			dataset.errorBank ?? [],
+			errorBank,
+			cleanRemote.errorBank ?? [],
+			(e) => `${e.targetType}:${e.targetId}`
+		);
+		const nextDaily = markPendingIfInFlight(
+			dataset.dailyStats ?? [],
+			dailyStats,
+			cleanRemote.dailyStats ?? [],
+			(d) => `${d.studyDateLocal}:${d.sessionMode}`
+		);
+		const nextKanji = markPendingIfInFlight(
+			dataset.kanjiCopyLogs ?? [],
+			kanjiCopyLogs,
+			cleanRemote.kanjiCopyLogs ?? []
+		);
+		const nextExams = markPendingIfInFlight(
+			dataset.examAttempts ?? [],
+			examAttempts,
+			cleanRemote.examAttempts ?? []
+		);
+		const nextReading = markPendingIfInFlight(
+			dataset.readingProgress ?? [],
+			readingProgress,
+			cleanRemote.readingProgress ?? [],
+			(r) => r.articleSlug
+		);
+		const nextAi = markPendingIfInFlight(
+			dataset.aiConversations ?? [],
+			aiConversations,
+			cleanRemote.aiConversations ?? []
+		);
+		const nextSearch = toPlainCloneable(dataset.searchHistory ?? []);
+
+		const localSettingsInFlight =
+			Boolean(settingsRow) &&
+			isInFlightTimestamp(settingsRow?.updatedAt) &&
+			(settingsRow?.syncedAt === null || settingsRow?.syncPending === 1) &&
+			(!cleanRemote.uiPrefs?.updatedAt ||
+				(settingsRow?.updatedAt ?? '') > cleanRemote.uiPrefs.updatedAt);
+
+		if (localSettingsInFlight) {
+			hasPendingLocalChanges = true;
+		}
+
+		const baseSettings = dataset.uiPrefs
+			? { ...createDefaultUserSettings(options.syncedAtIso), ...dataset.uiPrefs }
+			: createDefaultUserSettings(options.syncedAtIso);
+
+		const resolvedSettings: SyncedUIPrefsRecord = toPlainCloneable({
+			...baseSettings,
+			id: 'default',
+			userId: options.ownerUserId,
+			displayName: options.displayName?.trim() || baseSettings.displayName || 'Học viên Duro',
+			targetJlptLevel: options.targetJlptLevel ?? baseSettings.targetJlptLevel ?? 'N3',
+			syncedAt: localSettingsInFlight ? null : options.syncedAtIso,
+			syncPending: localSettingsInFlight ? 1 : 0
+		});
+
+		const applyTableDelta = async <T extends { id: string }>(
+			table: EntityTable<T, 'id'>,
+			existingRows: T[],
+			nextRows: T[]
+		): Promise<void> => {
+			const nextIds = new Set(nextRows.map((r) => r.id));
+			const idsToDelete = existingRows.filter((r) => !nextIds.has(r.id)).map((r) => r.id);
+			if (idsToDelete.length > 0) {
+				await (table as unknown as { bulkDelete(keys: string[]): Promise<void> }).bulkDelete(
+					idsToDelete
+				);
+			}
+			if (nextRows.length > 0) {
+				await table.bulkPut(nextRows);
+			}
+		};
+
+		await targetDb.userSettings.put(buildSettingsRowFromMerged(resolvedSettings, options.syncedAtIso));
+		await applyTableDelta(targetDb.studyFolders, notebooks, nextNotebooks);
+		await applyTableDelta(targetDb.itemNotes, notebookItems, nextNotes);
+		await applyTableDelta(targetDb.srsCards, srsCards, nextCards);
+		await applyTableDelta(targetDb.srsReviewLogs, srsReviewLogs, nextReviews);
+		await applyTableDelta(targetDb.ghostReviews, ghostReviews, nextGhosts);
+		await applyTableDelta(targetDb.errorBank, errorBank, nextErrors);
+		await applyTableDelta(targetDb.dailySessions, dailyStats, nextDaily);
+		await applyTableDelta(targetDb.kanjiCopybookSessions, kanjiCopyLogs, nextKanji);
+		await applyTableDelta(targetDb.jlptExamAttempts, examAttempts, nextExams);
+		await applyTableDelta(targetDb.readingProgress, readingProgress, nextReading);
+		await applyTableDelta(targetDb.aiConversations, aiConversations, nextAi);
+		await applyTableDelta(targetDb.searchHistory, searchHistory, nextSearch);
+
+		mergedSettingsToPersist = resolvedSettings;
+		mergedResult = {
+			srsCards: nextCards,
+			notebooks: nextNotebooks,
+			notebookItems: nextNotes,
+			kanjiCopyLogs: nextKanji,
+			examAttempts: nextExams,
+			dailyStats: nextDaily,
+			uiPrefs: resolvedSettings,
+			srsReviewLogs: nextReviews,
+			ghostReviews: nextGhosts,
+			errorBank: nextErrors,
+			readingProgress: nextReading,
+			aiConversations: nextAi,
+			searchHistory: nextSearch
+		};
+	});
+
+	if (mergedSettingsToPersist) {
+		persistLocalStorageUiPrefsFromRecord(mergedSettingsToPersist);
 	}
+
+	return {
+		dataset: toPlainCloneable(mergedResult),
+		hasPendingLocalChanges
+	};
 }
 
 /**
@@ -3192,18 +3873,14 @@ export async function resetActiveWorkspaceToCleanGuest(
 		sortOrder: 1
 	};
 
-	suppressWorkspaceMutationDepth += 1;
-	try {
-		const studyTables = getStudyTables(targetDb);
-		await targetDb.transaction('rw', studyTables, async () => {
-			await Promise.all(studyTables.map((table) => table.clear()));
-			await targetDb.userSettings.put(cleanGuestSettings);
-			await targetDb.studyFolders.put(defaultFolder);
-		});
-		persistLocalStorageUiPrefsFromRecord(cleanGuestSettings);
-	} finally {
-		suppressWorkspaceMutationDepth = Math.max(0, suppressWorkspaceMutationDepth - 1);
-	}
+	const studyTables = getStudyTables(targetDb);
+	await targetDb.transaction('rw', studyTables, async () => {
+		markCurrentTransactionSuppressed();
+		await Promise.all(studyTables.map((table) => table.clear()));
+		await targetDb.userSettings.put(cleanGuestSettings);
+		await targetDb.studyFolders.put(defaultFolder);
+	});
+	persistLocalStorageUiPrefsFromRecord(cleanGuestSettings);
 }
 
 export async function clearAllStudyDataForTesting(): Promise<void> {

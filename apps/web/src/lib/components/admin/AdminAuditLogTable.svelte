@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ChevronLeft, ChevronRight, History, Search, X } from '@lucide/svelte';
+	import { ChevronLeft, ChevronRight, Download, History, Search, X } from '@lucide/svelte';
+	import { browser } from '$app/environment';
 	import type { AdminAuditLogEntry } from '$types/contracts';
 
 	interface Props {
@@ -34,11 +35,19 @@
 		{ value: '', labelVi: 'Tất cả thao tác quản trị' },
 		{ value: 'system.bootstrap_admin', labelVi: 'Khởi tạo Admin hệ thống' },
 		{ value: 'user.create', labelVi: 'Tạo người dùng mới' },
+		{ value: 'user.update', labelVi: 'Cập nhật hồ sơ người dùng' },
 		{ value: 'user.role_change', labelVi: 'Thay đổi vai trò (User ⇄ Admin)' },
 		{ value: 'user.suspend', labelVi: 'Khóa tài khoản' },
 		{ value: 'user.activate', labelVi: 'Mở khóa tài khoản' },
 		{ value: 'user.password_reset', labelVi: 'Đặt lại mật khẩu' },
-		{ value: 'user.delete', labelVi: 'Xóa tài khoản' }
+		{ value: 'user.delete', labelVi: 'Xóa tài khoản' },
+		{ value: 'user.plan_change', labelVi: 'Thay đổi gói cước (Free/Pro/Ultra)' },
+		{ value: 'billing.toggle_enabled', labelVi: 'Bật / Tắt chế độ Tính phí toàn web' },
+		{ value: 'billing.config_update', labelVi: 'Cập nhật cấu hình Gói & Giá' },
+		{ value: 'billing.code_create', labelVi: 'Tạo mã kích hoạt (Redeem Code)' },
+		{ value: 'billing.code_revoke', labelVi: 'Thu hồi mã kích hoạt' },
+		{ value: 'ai.cache_purge', labelVi: 'Xóa bộ nhớ đệm AI Cache' },
+		{ value: 'system.config_update', labelVi: 'Cập nhật cấu hình Hệ thống' }
 	];
 
 	function actionBadgeMeta(action: string): { labelVi: string; classes: string } {
@@ -52,6 +61,11 @@
 				return {
 					labelVi: 'Tạo tài khoản',
 					classes: 'border-brand-yellow/60 bg-bg-yellow-tint text-text-on-yellow'
+				};
+			case 'user.update':
+				return {
+					labelVi: 'Sửa hồ sơ',
+					classes: 'border-border-strong bg-bg-subtle text-text-primary'
 				};
 			case 'user.role_change':
 				return {
@@ -79,6 +93,41 @@
 					labelVi: 'Xóa tài khoản',
 					classes: 'border-error-fg/30 bg-error-bg text-error-fg'
 				};
+			case 'user.plan_change':
+				return {
+					labelVi: 'Đổi gói cước',
+					classes: 'border-brand-yellow bg-brand-yellow text-text-on-yellow'
+				};
+			case 'billing.toggle_enabled':
+				return {
+					labelVi: 'Bật/Tắt Tính phí',
+					classes: 'border-brand-yellow bg-brand-yellow text-text-on-yellow'
+				};
+			case 'billing.config_update':
+				return {
+					labelVi: 'Cấu hình Gói',
+					classes: 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+				};
+			case 'billing.code_create':
+				return {
+					labelVi: 'Tạo mã gói',
+					classes: 'border-brand-yellow/60 bg-bg-yellow-tint text-text-on-yellow'
+				};
+			case 'billing.code_revoke':
+				return {
+					labelVi: 'Thu hồi mã',
+					classes: 'border-error-fg/25 bg-error-bg text-error-fg'
+				};
+			case 'ai.cache_purge':
+				return {
+					labelVi: 'Xóa AI Cache',
+					classes: 'border-border-strong bg-bg-subtle text-text-primary'
+				};
+			case 'system.config_update':
+				return {
+					labelVi: 'Cấu hình Hệ thống',
+					classes: 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+				};
 			default:
 				return {
 					labelVi: action,
@@ -98,6 +147,53 @@
 			minute: '2-digit',
 			second: '2-digit'
 		});
+	}
+
+	function escapeCsvCell(raw: string | undefined | null): string {
+		const str = String(raw ?? '').replace(/\r?\n/g, ' ');
+		// Neutralize CSV formula injection (Excel/Sheets)
+		const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+		return `"${safe.replace(/"/g, '""')}"`;
+	}
+
+	function handleExportCsv() {
+		if (!browser || logs.length === 0) return;
+		const header = [
+			'ID',
+			'ThoiGianISO',
+			'HanhDong',
+			'NguoiThucHien',
+			'EmailThucHien',
+			'DoiTuong',
+			'EmailDoiTuong',
+			'NoiDung',
+			'LyDo',
+			'ClientIP'
+		];
+		const rows = logs.map((e) =>
+			[
+				escapeCsvCell(e.id),
+				escapeCsvCell(e.createdAt),
+				escapeCsvCell(e.action),
+				escapeCsvCell(e.actorName),
+				escapeCsvCell(e.actorEmail),
+				escapeCsvCell(e.targetName),
+				escapeCsvCell(e.targetEmail),
+				escapeCsvCell(e.summaryVi),
+				escapeCsvCell(e.reasonVi),
+				escapeCsvCell(e.clientIp)
+			].join(',')
+		);
+		const csvContent = `\uFEFF${header.join(',')}\n${rows.join('\n')}`;
+		const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `duro-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		URL.revokeObjectURL(url);
 	}
 </script>
 
@@ -158,9 +254,22 @@
 			</div>
 		</div>
 
-		<div class="flex items-center gap-1.5 text-xs font-bold text-text-secondary">
-			<History class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
-			<span>Tổng cộng: <strong class="text-text-primary">{total}</strong> bản ghi</span>
+		<div class="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
+			<div class="flex items-center gap-1.5 text-xs font-bold text-text-secondary">
+				<History class="h-4 w-4 text-brand-yellow-text" aria-hidden="true" />
+				<span>Tổng cộng: <strong class="text-text-primary">{total}</strong> bản ghi</span>
+			</div>
+
+			<button
+				type="button"
+				data-testid="admin-audit-export-csv"
+				disabled={logs.length === 0}
+				onclick={handleExportCsv}
+				class="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border-strong bg-bg-canvas px-3 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:opacity-50"
+			>
+				<Download class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+				<span>Xuất CSV</span>
+			</button>
 		</div>
 	</div>
 
@@ -177,7 +286,7 @@
 				Chưa có nhật ký quản trị khớp bộ lọc
 			</p>
 			<p class="mt-1 text-xs text-text-secondary">
-				Mọi thao tác tạo tài khoản, đổi quyền, khóa/mở khóa, đặt lại mật khẩu và xóa người dùng đều được lưu vết bất biến tại đây.
+				Mọi thao tác quản lý người dùng, thay đổi gói cước, bật/tắt tính phí và cấu hình hệ thống đều được lưu vết bất biến tại đây.
 			</p>
 		</div>
 	{:else}
@@ -188,10 +297,10 @@
 			tabindex="0"
 			class="overflow-x-auto rounded-xl border border-border-default"
 		>
-			<table class="w-full min-w-[680px] border-collapse text-left text-xs">
+			<table class="w-full min-w-[740px] border-collapse text-left text-xs">
 				<thead>
 					<tr class="border-b border-border-default bg-bg-subtle text-[11px] font-extrabold tracking-wide text-text-secondary uppercase">
-						<th scope="col" class="px-3.5 py-3">Thời gian</th>
+						<th scope="col" class="px-3.5 py-3">Thời gian &amp; IP</th>
 						<th scope="col" class="px-3.5 py-3">Hành động</th>
 						<th scope="col" class="px-3.5 py-3">Người thực hiện</th>
 						<th scope="col" class="px-3.5 py-3">Đối tượng</th>
@@ -203,7 +312,10 @@
 						{@const badge = actionBadgeMeta(entry.action)}
 						<tr data-testid="admin-audit-row" data-audit-action={entry.action} class="hover:bg-bg-canvas">
 							<td class="px-3.5 py-3 align-top whitespace-nowrap font-mono text-[11px] text-text-secondary">
-								{formatAuditTime(entry.createdAt)}
+								<p>{formatAuditTime(entry.createdAt)}</p>
+								{#if entry.clientIp}
+									<p class="mt-0.5 text-[10px] text-text-muted">IP: {entry.clientIp}</p>
+								{/if}
 							</td>
 							<td class="px-3.5 py-3 align-top">
 								<span class="inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap {badge.classes}">

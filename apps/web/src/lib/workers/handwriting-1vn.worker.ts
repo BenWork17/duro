@@ -1,6 +1,6 @@
 import type { KanjiVGData, Point2D } from '$types/contracts';
 import { ALL_KANA_ENTRIES, getKanaPracticeVGData } from '$lib/kanji/kana-data';
-import { EMBEDDED_KANJI_PROFILES } from '$lib/kanji/kanjivg-client';
+import { EMBEDDED_KANJI_PROFILES } from '$lib/kanji/embedded-kanji-profiles';
 import { computePolylineArcLength, resampleEquidistant32, sampleSvgPath32 } from '$lib/kanji/spline-smoother';
 
 export interface HandwritingCandidate {
@@ -392,14 +392,49 @@ export function enrichHandwritingFromBundlePayload(
 
 let enrichPromise: Promise<void> | null = null;
 
+function resolveKanjiVgBundleUrl(): string {
+	const workerHref =
+		typeof self !== 'undefined' && typeof self.location?.href === 'string'
+			? self.location.href
+			: '';
+	const moduleUrl = typeof import.meta?.url === 'string' ? import.meta.url : '';
+	const candidates = [workerHref, moduleUrl];
+
+	for (const rawUrl of candidates) {
+		if (
+			!rawUrl ||
+			rawUrl.startsWith('blob:') ||
+			rawUrl.startsWith('data:') ||
+			rawUrl.startsWith('file:')
+		) {
+			continue;
+		}
+		try {
+			const parsed = new URL(rawUrl);
+			const appIdx = parsed.pathname.indexOf('/_app/');
+			if (appIdx >= 0) {
+				const prefix = parsed.pathname.slice(0, appIdx).replace(/\/$/, '');
+				return `${prefix}/data/kanjivg-bundle.json`;
+			}
+		} catch {
+			// Ignore malformed URL
+		}
+	}
+
+	const rawBase = (import.meta.env?.BASE_URL || '/').trim();
+	if (rawBase.startsWith('/')) {
+		return `${rawBase.replace(/\/$/, '')}/data/kanjivg-bundle.json`;
+	}
+	return '/data/kanjivg-bundle.json';
+}
+
 export function enrichTemplatesFromStaticBundles(fetchFn?: typeof fetch): Promise<void> {
 	const f = fetchFn ?? (typeof fetch === 'function' ? fetch : null);
 	if (!f) return Promise.resolve();
 	if (enrichPromise) return enrichPromise;
 
 	enrichPromise = (async () => {
-		const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
-		const vgRes = await f(`${baseUrl}/data/kanjivg-bundle.json`, {
+		const vgRes = await f(resolveKanjiVgBundleUrl(), {
 			headers: { Accept: 'application/json' }
 		});
 		if (!vgRes.ok) throw new Error(`HTTP ${vgRes.status}`);
@@ -506,15 +541,16 @@ if (isDedicatedWorker) {
 	};
 
 	bootstrapEmbeddedTemplates();
+	void enrichTemplatesFromStaticBundles();
 
-	workerScope.onmessage = async (ev: MessageEvent<HandwritingWorkerRequest>) => {
+	workerScope.onmessage = (ev: MessageEvent<HandwritingWorkerRequest>) => {
 		const msg = ev.data;
 		if (!msg) return;
 
 		if (msg.type === 'init') {
 			const t0 = performance.now();
 			bootstrapEmbeddedTemplates();
-			await enrichTemplatesFromStaticBundles();
+			// Immediately announce readiness with embedded templates, and finish bundle enrichment asynchronously
 			workerScope.postMessage({
 				type: 'ready',
 				seq: msg.seq ?? 0,
@@ -522,11 +558,21 @@ if (isDedicatedWorker) {
 				tookMs: Number((performance.now() - t0).toFixed(2)),
 				indexedCount: templateRegistry.size
 			});
+			void enrichTemplatesFromStaticBundles().then(() => {
+				workerScope.postMessage({
+					type: 'ready',
+					seq: msg.seq ?? 0,
+					candidates: [],
+					tookMs: Number((performance.now() - t0).toFixed(2)),
+					indexedCount: templateRegistry.size
+				});
+			});
 			return;
 		}
 
 		if (msg.type === 'recognize') {
-			await enrichTemplatesFromStaticBundles();
+			// Kick off background enrichment if not yet started, but NEVER stall stroke recognition on network!
+			void enrichTemplatesFromStaticBundles();
 			const t0 = performance.now();
 			const candidates = recognizeHandwriting1vN(msg.strokes ?? [], 12);
 			const tookMs = Number((performance.now() - t0).toFixed(2));

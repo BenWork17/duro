@@ -9,10 +9,16 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+)
+
+const (
+	maxDictQueryRunes = 200
+	maxDictRadicals   = 12
 )
 
 // Handler serves /api/v1/dict HTTP routes over Chi v5.
@@ -90,11 +96,20 @@ func parseLimitParam(r *http.Request, def int) int {
 
 func parseRadicalsParam(r *http.Request) []string {
 	var out []string
+	seen := make(map[string]struct{}, maxDictRadicals)
 	for _, raw := range r.URL.Query()["radicals"] {
 		for _, part := range strings.Split(raw, ",") {
 			t := strings.TrimSpace(part)
-			if t != "" {
-				out = append(out, t)
+			if t == "" {
+				continue
+			}
+			if _, exists := seen[t]; exists {
+				continue
+			}
+			seen[t] = struct{}{}
+			out = append(out, t)
+			if len(out) >= maxDictRadicals {
+				return out
 			}
 		}
 	}
@@ -113,6 +128,10 @@ func (h *Handler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 	qp := r.URL.Query()
 	tab := qp.Get("tab")
 	query := parseQueryParam(r)
+	if utf8.RuneCountInString(query) > maxDictQueryRunes {
+		writeProblem(w, r, http.StatusBadRequest, "QUERY_TOO_LONG", "Từ khóa tìm kiếm quá dài", "Từ khóa tra cứu tối đa 200 ký tự.")
+		return
+	}
 	dir := qp.Get("dir")
 	jlpt := qp.Get("jlpt")
 	axis := qp.Get("axis")
@@ -130,6 +149,10 @@ func (h *Handler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) HandleSuggest(w http.ResponseWriter, r *http.Request) {
 	query := parseQueryParam(r)
+	if utf8.RuneCountInString(query) > maxDictQueryRunes {
+		writeProblem(w, r, http.StatusBadRequest, "QUERY_TOO_LONG", "Từ khóa gợi ý quá dài", "Từ khóa tra cứu tối đa 200 ký tự.")
+		return
+	}
 	limit := parseLimitParam(r, 10)
 
 	res, err := h.repo.Suggest(r.Context(), query, limit)
@@ -227,7 +250,7 @@ func (h *Handler) HandleGetReading(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusInternalServerError, "READING_FETCH_FAILED", "Lỗi đọc bài báo", "Không thể tải nội dung bài báo.")
 		return
 	}
-	writeJSON(w, http.StatusOK, "public, max-age=3600", art)
+	writeJSON(w, http.StatusOK, "private, no-store", art)
 }
 
 func (h *Handler) HandleListJlptExams(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +274,7 @@ func (h *Handler) HandleGetJlptExam(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusInternalServerError, "JLPT_FETCH_FAILED", "Lỗi tải đề thi", "Không thể tải chi tiết đề thi thử JLPT.")
 		return
 	}
-	writeJSON(w, http.StatusOK, "public, max-age=3600", exam)
+	writeJSON(w, http.StatusOK, "private, no-store", exam)
 }
 
 func (h *Handler) HandleConvertName(w http.ResponseWriter, r *http.Request) {

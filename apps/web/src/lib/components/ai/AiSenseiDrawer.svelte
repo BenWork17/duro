@@ -3,6 +3,7 @@
 		ArrowUpRight,
 		BookOpen,
 		Cpu,
+		KeyRound,
 		PenTool,
 		Pin,
 		PinOff,
@@ -10,6 +11,7 @@
 		Send,
 		Sparkles,
 		Square,
+		Trash2,
 		Volume2,
 		X,
 		Zap
@@ -19,11 +21,13 @@
 	import { cancelJapaneseSpeech } from '$japanese/tts';
 	import { SMART_PROMPT_CHIPS_BY_TYPE, type TutorTargetType } from '$lib/ai/scenarios';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import type { JlptLevel } from '$types/contracts';
 	import RegisterDiffCard from './RegisterDiffCard.svelte';
 	import StreamingRubyText from './StreamingRubyText.svelte';
 
 	let customQuestion = $state('');
+	let bodyScrollEl = $state<HTMLDivElement | null>(null);
 
 	beforeNavigate(() => {
 		cancelJapaneseSpeech();
@@ -116,6 +120,39 @@
 			label: 'Chế độ Gia sư Cục bộ',
 			classes: 'bg-bg-yellow-tint text-text-on-yellow border-border-strong'
 		};
+	});
+
+	const showLiveStreamBubble = $derived.by(() => {
+		if (aiDrawer.isStreaming) return true;
+		if (!aiDrawer.streamedText.trim()) return false;
+		const lastMsg = aiDrawer.historyMessages[aiDrawer.historyMessages.length - 1];
+		return (
+			!lastMsg ||
+			lastMsg.role !== 'assistant' ||
+			lastMsg.contentRuby !== aiDrawer.streamedText
+		);
+	});
+
+	const activeTurnPromptLabel = $derived(
+		aiDrawer.activeRequest?.customQuestionVi?.trim() ||
+			aiDrawer.activeRequest?.targetText?.trim() ||
+			''
+	);
+
+	// Tự cuộn mượt xuống tin nhắn mới nhất khi hội thoại dài thêm hoặc đang stream
+	$effect(() => {
+		const msgCount = aiDrawer.historyMessages.length;
+		const streamLen = aiDrawer.streamedText.length;
+		const streaming = aiDrawer.isStreaming;
+		void msgCount;
+		void streamLen;
+		void streaming;
+		if (!bodyScrollEl || !aiDrawer.isOpen) return;
+		const el = bodyScrollEl;
+		const rafId = requestAnimationFrame(() => {
+			el.scrollTo({ top: el.scrollHeight, behavior: streaming ? 'auto' : 'smooth' });
+		});
+		return () => cancelAnimationFrame(rafId);
 	});
 
 	function handleWindowKeydown(e: KeyboardEvent) {
@@ -280,10 +317,47 @@
 					</button>
 				</div>
 			</div>
+
+			<!-- Thanh hạn mức AI Credits siêu gọn (CHỈ hiện khi billingEnabled = true) -->
+			{#if entitlements.showBillingUI}
+				<div
+					class="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-brand-yellow/60 bg-bg-yellow-tint px-2.5 py-1.5 text-[11px] font-semibold text-text-on-yellow"
+				>
+					{#if entitlements.activeByokHeaderKey}
+						<span class="inline-flex items-center gap-1.5">
+							<KeyRound class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>BYOK · Không giới hạn lượt hỏi</span>
+						</span>
+					{:else if entitlements.aiRemainingToday < 0}
+						<span class="inline-flex items-center gap-1.5">
+							<Zap class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>AI Credits không giới hạn · Cache Hit = 0 credit</span>
+						</span>
+					{:else}
+						<span class="inline-flex items-center gap-1.5">
+							<Zap class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>Còn <strong>{entitlements.aiRemainingToday}</strong> AI Credits hôm nay · Cache Hit = 0 credit</span>
+						</span>
+						{#if entitlements.aiRemainingToday <= 3}
+							<button
+								type="button"
+								onclick={() =>
+									entitlements.openUpgradeModal({
+										titleVi: 'Thêm AI Credits mỗi ngày',
+										descVi: 'Nâng cấp gói để mở rộng hạn mức hỏi đáp Duro AI Sensei hoặc dùng khóa API riêng (BYOK).'
+									})}
+								class="shrink-0 cursor-pointer rounded-md bg-brand-yellow px-2 py-0.5 text-[10px] font-bold text-text-on-yellow hover:bg-brand-yellow-hover"
+							>
+								Nâng cấp
+							</button>
+						{/if}
+					{/if}
+				</div>
+			{/if}
 		</header>
 
 		<!-- SCROLLABLE BODY -->
-		<div class="flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
+		<div bind:this={bodyScrollEl} class="flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
 			<!-- Target Context Banner -->
 			{#if aiDrawer.activeRequest}
 				<div class="rounded-2xl border border-border-default bg-bg-surface p-3.5 shadow-card">
@@ -396,53 +470,116 @@
 				/>
 			{/if}
 
-			<!-- Streamed AI Explanation Bubble -->
-			{#if aiDrawer.isStreaming && !aiDrawer.streamedText}
-				<div
-					class="space-y-2.5 rounded-2xl border border-border-default bg-bg-surface p-4 shadow-card"
-					aria-busy="true"
-					aria-label="Đang phân tích câu trả lời"
-				>
-					<div class="h-4 w-2/3 animate-pulse rounded-lg bg-bg-subtle"></div>
-					<div class="h-4 w-full animate-pulse rounded-lg bg-bg-subtle"></div>
-					<div class="h-4 w-5/6 animate-pulse rounded-lg bg-bg-subtle"></div>
+			<!-- Multi-turn Conversation History Thread -->
+			{#if aiDrawer.historyMessages.length > 0}
+				<div class="space-y-3">
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-xs font-bold tracking-wide text-text-secondary uppercase">
+							Luồng trao đổi ({Math.max(1, Math.ceil(aiDrawer.historyMessages.length / 2))} lượt)
+						</span>
+						<button
+							type="button"
+							onclick={() => void aiDrawer.resetConversationHistory()}
+							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-default bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-secondary transition-colors hover:border-border-strong hover:bg-bg-subtle hover:text-text-primary"
+							title="Xóa toàn bộ luồng hỏi đáp của mục này"
+						>
+							<Trash2 class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+							<span>Xóa luồng</span>
+						</button>
+					</div>
+
+					<div class="space-y-2.5">
+						{#each aiDrawer.historyMessages as msg, msgIdx (msg.id ?? `${msg.role}-${msgIdx}`)}
+							{#if msg.role === 'user'}
+								<div class="flex justify-end">
+									<div
+										class="max-w-[88%] rounded-2xl border border-brand-yellow/55 bg-bg-yellow-soft px-3.5 py-2 text-xs leading-relaxed font-semibold text-text-on-yellow shadow-xs"
+									>
+										{msg.contentRuby}
+									</div>
+								</div>
+							{:else}
+								<article class="rounded-2xl border border-border-default bg-bg-surface p-3.5 shadow-card">
+									<div class="mb-1.5 flex items-center justify-between gap-2">
+										<span class="text-[11px] font-bold text-text-secondary">
+											Duro Sensei
+										</span>
+									</div>
+									<div class="text-sm text-text-primary sm:text-[15px]">
+										<StreamingRubyText text={msg.contentRuby} />
+									</div>
+									{#if msg.translationVi}
+										<p class="mt-2.5 rounded-xl bg-bg-subtle px-3 py-2 text-xs leading-relaxed text-text-secondary">
+											<strong class="font-semibold text-text-primary">Nghĩa tham khảo:</strong>
+											{msg.translationVi}
+										</p>
+									{/if}
+								</article>
+							{/if}
+						{/each}
+					</div>
 				</div>
-			{:else if aiDrawer.streamedText}
-				<article class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-card">
-					<div class="mb-2 flex items-center justify-between gap-2">
-						<span class="text-xs font-bold text-text-secondary">Lời giải thích từ Duro Sensei</span>
-						{#if aiDrawer.isStreaming}
-							<button
-								type="button"
-								onclick={aiDrawer.stopStreaming}
-								aria-label="Dừng phản hồi AI"
-								class="inline-flex items-center gap-1 rounded-lg bg-bg-subtle px-2 py-0.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
-							>
-								<Square class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
-								<span>Dừng</span>
-							</button>
-						{/if}
-					</div>
+			{/if}
 
-					<div class="text-sm text-text-primary sm:text-[15px]">
-						<StreamingRubyText
-							text={aiDrawer.streamedText}
-							isStreaming={aiDrawer.isStreaming}
-						/>
-						{#if aiDrawer.isStreaming}
-							<span
-								class="ml-1 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-brand-yellow align-middle"
-							></span>
-						{/if}
+			<!-- Active Streaming Turn (hoặc câu trả lời chưa được ghi vào historyMessages) -->
+			{#if showLiveStreamBubble}
+				{#if aiDrawer.isStreaming && activeTurnPromptLabel && aiDrawer.historyMessages.length > 0}
+					<div class="flex justify-end">
+						<div
+							class="max-w-[88%] rounded-2xl border border-brand-yellow/55 bg-bg-yellow-soft px-3.5 py-2 text-xs leading-relaxed font-semibold text-text-on-yellow shadow-xs"
+						>
+							{activeTurnPromptLabel}
+						</div>
 					</div>
+				{/if}
 
-					{#if aiDrawer.translationVi}
-						<p class="mt-3 rounded-xl bg-bg-subtle px-3 py-2 text-xs leading-relaxed text-text-secondary">
-							<strong class="font-semibold text-text-primary">Nghĩa tham khảo:</strong>
-							{aiDrawer.translationVi}
-						</p>
-					{/if}
-				</article>
+				{#if aiDrawer.isStreaming && !aiDrawer.streamedText}
+					<div
+						class="space-y-2.5 rounded-2xl border border-border-default bg-bg-surface p-4 shadow-card"
+						aria-busy="true"
+						aria-label="Đang phân tích câu trả lời"
+					>
+						<div class="h-4 w-2/3 animate-pulse rounded-lg bg-bg-subtle"></div>
+						<div class="h-4 w-full animate-pulse rounded-lg bg-bg-subtle"></div>
+						<div class="h-4 w-5/6 animate-pulse rounded-lg bg-bg-subtle"></div>
+					</div>
+				{:else if aiDrawer.streamedText}
+					<article class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-card">
+						<div class="mb-2 flex items-center justify-between gap-2">
+							<span class="text-xs font-bold text-text-secondary">Lời giải thích từ Duro Sensei</span>
+							{#if aiDrawer.isStreaming}
+								<button
+									type="button"
+									onclick={aiDrawer.stopStreaming}
+									aria-label="Dừng phản hồi AI"
+									class="inline-flex items-center gap-1 rounded-lg bg-bg-subtle px-2 py-0.5 text-xs font-semibold text-text-primary hover:bg-bg-yellow-tint"
+								>
+									<Square class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+									<span>Dừng</span>
+								</button>
+							{/if}
+						</div>
+
+						<div class="text-sm text-text-primary sm:text-[15px]">
+							<StreamingRubyText
+								text={aiDrawer.streamedText}
+								isStreaming={aiDrawer.isStreaming}
+							/>
+							{#if aiDrawer.isStreaming}
+								<span
+									class="ml-1 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-brand-yellow align-middle"
+								></span>
+							{/if}
+						</div>
+
+						{#if aiDrawer.translationVi}
+							<p class="mt-3 rounded-xl bg-bg-subtle px-3 py-2 text-xs leading-relaxed text-text-secondary">
+								<strong class="font-semibold text-text-primary">Nghĩa tham khảo:</strong>
+								{aiDrawer.translationVi}
+							</p>
+						{/if}
+					</article>
+				{/if}
 			{/if}
 
 			<!-- Follow-up Chips -->

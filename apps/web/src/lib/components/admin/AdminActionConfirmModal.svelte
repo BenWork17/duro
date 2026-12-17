@@ -26,15 +26,24 @@
 	}: Props = $props();
 
 	let reasonVi = $state('');
+	let confirmEmailInput = $state('');
 	let reasonInputEl = $state<HTMLTextAreaElement | null>(null);
 	let previousFocusEl: HTMLElement | null = null;
 	let wasOpen = false;
+
+	const isDeleteAction = $derived(actionKind === 'delete');
+	const isDeleteEmailMatched = $derived(
+		!isDeleteAction ||
+			(Boolean(targetUser?.email) &&
+				confirmEmailInput.trim().toLowerCase() === (targetUser?.email ?? '').trim().toLowerCase())
+	);
 
 	$effect(() => {
 		if (!browser) return;
 		if (open && !wasOpen) {
 			wasOpen = true;
 			reasonVi = '';
+			confirmEmailInput = '';
 			previousFocusEl = document.activeElement as HTMLElement | null;
 			queueMicrotask(() => {
 				reasonInputEl?.focus();
@@ -103,6 +112,7 @@
 
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
+		if (!isDeleteEmailMatched) return;
 		await onConfirm(reasonVi.trim());
 	}
 </script>
@@ -221,6 +231,23 @@
 					{/if}
 				</div>
 
+				{#if isDeleteAction}
+					<div>
+						<label for="admin-confirm-delete-email" class="mb-1 block text-xs font-bold text-error-fg">
+							Nhập chính xác email <code class="rounded bg-error-bg px-1 py-0.5 font-mono">{targetUser.email}</code> để mở khóa nút Xóa vĩnh viễn:
+						</label>
+						<input
+							id="admin-confirm-delete-email"
+							data-testid="admin-confirm-email-input"
+							type="email"
+							autocomplete="off"
+							bind:value={confirmEmailInput}
+							placeholder={targetUser.email}
+							class="min-h-[42px] w-full rounded-xl border border-error-fg/40 bg-bg-canvas px-3 text-xs font-semibold text-text-primary placeholder:text-text-muted focus:border-error-fg focus:outline-none"
+						/>
+					</div>
+				{/if}
+
 				<div class="flex flex-wrap items-center justify-end gap-2 border-t border-border-default pt-4">
 					<button
 						type="button"
@@ -234,7 +261,7 @@
 					<button
 						type="submit"
 						data-testid="admin-confirm-submit-btn"
-						disabled={submitting}
+						disabled={submitting || !isDeleteEmailMatched}
 						class="inline-flex min-h-[42px] items-center justify-center rounded-xl px-4 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:border disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted {dialogConfig.destructive
 							? 'bg-error-fg text-bg-surface hover:opacity-95'
 							: 'bg-brand-yellow text-text-on-yellow hover:bg-brand-yellow-hover active:bg-brand-yellow-active'}"

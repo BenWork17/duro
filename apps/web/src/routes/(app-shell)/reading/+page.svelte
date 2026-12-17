@@ -18,9 +18,11 @@
 	} from '$components/reading/ReadingFilterTabs.svelte';
 	import {
 		FALLBACK_READING_ARTICLES,
-		fetchReadingArticles
+		fetchReadingArticles,
+		getFreeSampleReadingSlugs
 	} from '$components/reading/reading-data';
 	import { createReadingProgressMapLive } from '$components/reading/reading-progress.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 
 	let articles = $state<ReadingArticle[]>(FALLBACK_READING_ARTICLES);
 	let activeTab = $state<ReadingTierTab>('all');
@@ -29,6 +31,22 @@
 
 	const progressLive = createReadingProgressMapLive();
 	const progressMap = $derived(progressLive.current);
+	const freeSampleSlugs = $derived(getFreeSampleReadingSlugs(articles));
+	const shouldGateReadingArticles = $derived(
+		entitlements.showBillingUI && !entitlements.can('readingAllArticles')
+	);
+
+	function isArticleLocked(slug: string): boolean {
+		return shouldGateReadingArticles && !freeSampleSlugs.has(slug);
+	}
+
+	function handleLockedArticleClick(article: ReadingArticle) {
+		entitlements.openUpgradeModal({
+			feature: 'readingAllArticles',
+			titleVi: 'Mở khóa trọn bộ kho Đọc báo Phân cấp (N5–N1)',
+			descVi: `Bài báo "${article.titleVi}" thuộc gói Pro. Nâng cấp để đọc không giới hạn toàn bộ ${articles.length} bài Duro Easy & Hard News kèm Audio Shadowing và giải thích câu AI.`
+		});
+	}
 
 	$effect(() => {
 		if (!browser) return;
@@ -177,6 +195,8 @@
 				article={leadArticle}
 				progress={progressMap[leadArticle.slug]}
 				variant="featured"
+				lockedPro={isArticleLocked(leadArticle.slug)}
+				onLockedClick={handleLockedArticleClick}
 			/>
 
 			{#if gridArticles.length > 0}
@@ -190,7 +210,12 @@
 
 				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 					{#each gridArticles as article (article.slug)}
-						<ReadingArticleCard {article} progress={progressMap[article.slug]} />
+						<ReadingArticleCard
+							{article}
+							progress={progressMap[article.slug]}
+							lockedPro={isArticleLocked(article.slug)}
+							onLockedClick={handleLockedArticleClick}
+						/>
 					{/each}
 				</div>
 			{/if}

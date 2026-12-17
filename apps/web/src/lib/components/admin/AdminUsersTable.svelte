@@ -10,6 +10,7 @@
 		Trash2,
 		Unlock
 	} from '@lucide/svelte';
+	import PlanBadge from '$components/billing/PlanBadge.svelte';
 	import type { AdminUserListItem } from '$types/contracts';
 
 	interface Props {
@@ -20,6 +21,7 @@
 		totalPages: number;
 		currentUserId: string;
 		activeAdminCount: number;
+		billingEnabled?: boolean;
 		loading?: boolean;
 		onPageChange: (nextPage: number) => void;
 		onInspectUser: (user: AdminUserListItem) => void;
@@ -37,6 +39,7 @@
 		totalPages,
 		currentUserId,
 		activeAdminCount,
+		billingEnabled = false,
 		loading = false,
 		onPageChange,
 		onInspectUser,
@@ -65,6 +68,17 @@
 			year: 'numeric',
 			hour: '2-digit',
 			minute: '2-digit'
+		});
+	}
+
+	function formatShortDateVi(iso?: string | null): string {
+		if (!iso) return '';
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return '';
+		return d.toLocaleDateString('vi-VN', {
+			day: '2-digit',
+			month: '2-digit',
+			year: 'numeric'
 		});
 	}
 
@@ -113,11 +127,12 @@
 			tabindex="0"
 			class="hidden overflow-x-auto md:block"
 		>
-			<table class="w-full border-collapse text-left text-xs">
+			<table class="w-full min-w-[820px] border-collapse text-left text-xs">
 				<thead>
 					<tr class="border-b border-border-default bg-bg-subtle text-[11px] font-extrabold tracking-wide text-text-secondary uppercase">
 						<th scope="col" class="px-4 py-3">Người dùng</th>
 						<th scope="col" class="px-3 py-3">Vai trò &amp; Trạng thái</th>
+						<th scope="col" class="px-3 py-3">Gói cước</th>
 						<th scope="col" class="px-3 py-3">Tiến độ FSRS &amp; Học tập</th>
 						<th scope="col" class="px-3 py-3">Hoạt động gần nhất</th>
 						<th scope="col" class="px-4 py-3 text-right">Thao tác quản trị</th>
@@ -211,6 +226,23 @@
 								{/if}
 							</td>
 
+							<!-- Plan Tier Column -->
+							<td class="px-3 py-3.5 align-top">
+								<div class="space-y-1">
+									<PlanBadge tier={row.planTier ?? 'free'} planStatus={row.planStatus ?? 'active'} />
+									{#if row.planTier === 'pro' && row.planExpiresAt}
+										<p class="text-[10px] text-text-secondary">
+											Hạn: {formatShortDateVi(row.planExpiresAt)}
+										</p>
+									{/if}
+									{#if !billingEnabled}
+										<p class="text-[10px] font-medium text-text-muted">
+											Đang mở Free toàn web
+										</p>
+									{/if}
+								</div>
+							</td>
+
 							<td class="px-3 py-3.5 align-top">
 								<div class="space-y-1">
 									<div class="flex flex-wrap items-center gap-2 font-bold text-text-primary">
@@ -239,7 +271,7 @@
 							</td>
 
 							<td class="px-4 py-3.5 align-top">
-								<div class="flex flex-wrap items-center justify-end gap-1.5">
+								<div class="flex flex-wrap items-center justify-end gap-1">
 									<button
 										type="button"
 										data-testid="admin-action-inspect"
@@ -261,7 +293,7 @@
 											: isLastActiveAdmin
 												? 'Chốt an toàn: Phải giữ ít nhất 1 Admin đang hoạt động'
 												: undefined}
-										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2.5 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
+										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
 									>
 										<Shield class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 										<span>{row.role === 'admin' ? 'Hạ quyền' : 'Nâng Admin'}</span>
@@ -278,7 +310,7 @@
 											: isLastActiveAdmin
 												? 'Chốt an toàn: Không thể khóa Admin cuối cùng'
 												: undefined}
-										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2.5 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
+										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
 									>
 										{#if row.status === 'active'}
 											<Lock class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
@@ -294,7 +326,7 @@
 										type="button"
 										data-testid="admin-action-reset-pw"
 										onclick={() => onRequestResetPassword(row)}
-										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2.5 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
+										class="inline-flex items-center gap-1 rounded-lg border border-border-strong bg-bg-canvas px-2 py-1.5 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
 									>
 										<KeyRound class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 										<span>Đặt MK</span>
@@ -311,7 +343,7 @@
 											: isLastActiveAdmin
 												? 'Chốt an toàn: Không thể xóa Admin cuối cùng'
 												: undefined}
-										class="inline-flex items-center gap-1 rounded-lg border border-error-fg/30 bg-error-bg px-2.5 py-1.5 text-[11px] font-bold text-error-fg transition-colors hover:bg-error-fg hover:text-bg-surface disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
+										class="inline-flex items-center gap-1 rounded-lg border border-error-fg/30 bg-error-bg px-2 py-1.5 text-[11px] font-bold text-error-fg transition-colors hover:bg-error-fg hover:text-bg-surface disabled:cursor-not-allowed disabled:border-border-default disabled:bg-bg-subtle disabled:text-text-muted"
 									>
 										<Trash2 class="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 										<span>Xóa</span>
@@ -367,13 +399,16 @@
 							</div>
 						</div>
 
-						<span
-							class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold {jlptBadgeClass(
-								row.targetJlptLevel
-							)}"
-						>
-							{row.targetJlptLevel || 'N3'}
-						</span>
+						<div class="flex shrink-0 flex-col items-end gap-1">
+							<PlanBadge tier={row.planTier ?? 'free'} planStatus={row.planStatus ?? 'active'} />
+							<span
+								class="rounded-full px-2 py-0.5 text-[10px] font-extrabold {jlptBadgeClass(
+									row.targetJlptLevel
+								)}"
+							>
+								{row.targetJlptLevel || 'N3'}
+							</span>
+						</div>
 					</div>
 
 					<div class="flex flex-wrap items-center gap-1.5 text-[11px]">

@@ -1,38 +1,71 @@
 <script lang="ts">
-	import { CheckCircle2, Cloud, HardDrive, History, RefreshCw, ShieldCheck, Users } from '@lucide/svelte';
+	import {
+		AlertTriangle,
+		CheckCircle2,
+		Cloud,
+		Crown,
+		HardDrive,
+		History,
+		RefreshCw,
+		ShieldCheck,
+		Sliders,
+		Sparkles,
+		Users,
+		Wrench
+	} from '@lucide/svelte';
 	import { browser } from '$app/environment';
 	import { adminClient } from '$api/admin-client';
 	import AdminActionConfirmModal, {
 		type AdminConfirmActionKind
 	} from '$components/admin/AdminActionConfirmModal.svelte';
 	import AdminAuditLogTable from '$components/admin/AdminAuditLogTable.svelte';
+	import AdminBillingMasterCard from '$components/admin/AdminBillingMasterCard.svelte';
+	import AdminBillingPanel from '$components/admin/AdminBillingPanel.svelte';
+	import AdminBillingToggleConfirmModal from '$components/admin/AdminBillingToggleConfirmModal.svelte';
 	import AdminCreateUserModal from '$components/admin/AdminCreateUserModal.svelte';
 	import AdminGuardState from '$components/admin/AdminGuardState.svelte';
 	import AdminKpiGrid from '$components/admin/AdminKpiGrid.svelte';
 	import AdminResetPasswordModal from '$components/admin/AdminResetPasswordModal.svelte';
 	import AdminUserDetailDrawer from '$components/admin/AdminUserDetailDrawer.svelte';
-	import AdminUserFiltersBar from '$components/admin/AdminUserFiltersBar.svelte';
+	import AdminUserFiltersBar, {
+		type AdminPlanFilter,
+		type AdminSortOption
+	} from '$components/admin/AdminUserFiltersBar.svelte';
 	import AdminUsersTable from '$components/admin/AdminUsersTable.svelte';
 	import { authStore } from '$runes/auth-sync.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import type {
 		AccountStatus,
 		AdminAuditLogEntry,
+		AdminBillingSettingsResponse,
+		AdminCreateRedeemCodeRequest,
 		AdminCreateUserRequest,
 		AdminOverview,
 		AdminResetPasswordRequest,
+		AdminUpdateBillingSettingsRequest,
+		AdminUpdateUserPlanRequest,
+		AdminUpdateUserRequest,
 		AdminUserDetail,
 		AdminUserListItem,
 		JlptLevel,
+		RedemptionCodeItem,
 		UserRole
 	} from '$types/contracts';
 
-	type AdminTab = 'users' | 'audit';
+	type AdminTab = 'users' | 'billing' | 'system' | 'audit';
 
 	let activeTab = $state<AdminTab>('users');
 
-	// Overview state
+	// Overview & Billing settings state
 	let overview = $state<AdminOverview | null>(null);
 	let loadingOverview = $state(false);
+	let billingResponse = $state<AdminBillingSettingsResponse | null>(null);
+	let loadingBilling = $state(false);
+
+	// Redeem codes state (lazy-loaded on billing tab)
+	let redeemCodes = $state<RedemptionCodeItem[]>([]);
+	let loadingCodes = $state(false);
+	let codesLoadedOnce = false;
 
 	// Users list & filters state
 	let users = $state<AdminUserListItem[]>([]);
@@ -46,8 +79,10 @@
 	let roleFilter = $state<'' | UserRole>('');
 	let statusFilter = $state<'' | AccountStatus>('');
 	let jlptFilter = $state<'' | JlptLevel>('');
+	let planFilter = $state<AdminPlanFilter>('');
+	let sortOrder = $state<AdminSortOption>('created_desc');
 
-	// Audit logs state
+	// Audit logs state (lazy-loaded on audit tab)
 	let auditLogs = $state<AdminAuditLogEntry[]>([]);
 	let auditTotal = $state(0);
 	let auditPage = $state(1);
@@ -56,6 +91,7 @@
 	let loadingAudit = $state(false);
 	let auditActionFilter = $state('');
 	let auditSearch = $state('');
+	let auditLoadedOnce = $state(false);
 
 	// Feedback & error banners
 	let pageErrorVi = $state<string | null>(null);
@@ -83,30 +119,41 @@
 	let confirmSubmitting = $state(false);
 	let confirmErrorVi = $state<string | null>(null);
 
+	// Billing toggle 2-step modal state
+	let billingToggleModalOpen = $state(false);
+	let billingToggleTarget = $state(false);
+	let billingToggleSubmitting = $state(false);
+	let billingToggleErrorVi = $state<string | null>(null);
+
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	let auditSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	let hydratedForAdminUserId = '';
 
-	/**
-	 * Because the signed-in admin (`authStore.user.id`) is guaranteed to be an active admin,
-	 * any *other* active admin row in the table means there are at least 2 active admins in total,
-	 * even when search filters narrow the visible table rows to 1 item.
-	 */
 	const effectiveActiveAdminCount = $derived.by(() => {
 		const currentId = authStore.user?.id ?? '';
 		const otherActiveAdminsVisible = users.filter(
 			(u) => u.id !== currentId && u.role === 'admin' && u.status === 'active'
 		).length;
 		const minKnownActiveAdmins = (authStore.isAdmin ? 1 : 0) + otherActiveAdminsVisible;
-		return Math.max(overview?.adminUsersCount ?? 0, minKnownActiveAdmins);
+		return Math.max(
+			overview?.activeAdminsCount ?? overview?.adminUsersCount ?? 0,
+			minKnownActiveAdmins
+		);
 	});
+
+	const billingEnabledLive = $derived(
+		billingResponse?.settings?.billingEnabled ?? overview?.billingEnabled ?? false
+	);
+	const maintenanceModeLive = $derived(
+		Boolean(billingResponse?.settings?.maintenanceMode ?? entitlements.data.maintenanceMode)
+	);
 
 	function showToast(msg: string) {
 		toastNoticeVi = msg;
 		if (toastTimer) clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => {
 			toastNoticeVi = null;
-		}, 3500);
+		}, 4000);
 	}
 
 	async function loadOverview() {
@@ -122,6 +169,33 @@
 		}
 	}
 
+	async function loadBillingSettings() {
+		if (!authStore.isAdmin) return;
+		loadingBilling = true;
+		try {
+			billingResponse = await adminClient.getBillingSettings();
+		} catch (err) {
+			pageErrorVi =
+				err instanceof Error ? err.message : 'Không thể tải cấu hình Billing & Hệ thống.';
+		} finally {
+			loadingBilling = false;
+		}
+	}
+
+	async function loadRedeemCodes() {
+		if (!authStore.isAdmin) return;
+		loadingCodes = true;
+		try {
+			redeemCodes = await adminClient.listRedeemCodes();
+			codesLoadedOnce = true;
+		} catch (err) {
+			pageErrorVi =
+				err instanceof Error ? err.message : 'Không thể tải danh sách mã kích hoạt.';
+		} finally {
+			loadingCodes = false;
+		}
+	}
+
 	async function loadUsers(targetPage = usersPage) {
 		if (!authStore.isAdmin) return;
 		loadingUsers = true;
@@ -131,6 +205,8 @@
 				role: roleFilter || undefined,
 				status: statusFilter || undefined,
 				jlpt: jlptFilter || undefined,
+				plan: planFilter || undefined,
+				sort: sortOrder || 'created_desc',
 				page: targetPage,
 				pageSize: usersPageSize
 			});
@@ -162,6 +238,7 @@
 			auditPage = res.page;
 			auditPageSize = res.pageSize;
 			auditTotalPages = Math.max(1, res.totalPages);
+			auditLoadedOnce = true;
 		} catch (err) {
 			pageErrorVi =
 				err instanceof Error ? err.message : 'Không thể tải nhật ký quản trị.';
@@ -170,10 +247,27 @@
 		}
 	}
 
-	async function refreshAllAdminData() {
+	async function refreshActiveAdminData() {
 		if (!authStore.isAdmin) return;
 		pageErrorVi = null;
-		await Promise.all([loadOverview(), loadUsers(usersPage), loadAuditLogs(auditPage)]);
+		const tasks: Promise<unknown>[] = [loadOverview(), loadBillingSettings(), loadUsers(usersPage)];
+		if (activeTab === 'billing' || codesLoadedOnce) {
+			tasks.push(loadRedeemCodes());
+		}
+		if (activeTab === 'audit' || auditLoadedOnce) {
+			tasks.push(loadAuditLogs(auditPage));
+		}
+		await Promise.all(tasks);
+	}
+
+	function selectTab(tab: AdminTab) {
+		activeTab = tab;
+		if (tab === 'billing' && !codesLoadedOnce) {
+			void loadRedeemCodes();
+		}
+		if (tab === 'audit') {
+			void loadAuditLogs(auditPage);
+		}
 	}
 
 	$effect(() => {
@@ -181,7 +275,10 @@
 		const adminUid = authStore.isAdmin && authStore.user ? authStore.user.id : '';
 		if (adminUid && hydratedForAdminUserId !== adminUid) {
 			hydratedForAdminUserId = adminUid;
-			void refreshAllAdminData();
+			codesLoadedOnce = false;
+			auditLoadedOnce = false;
+			// Do NOT eagerly fetch audit logs while on the default 'users' tab
+			void Promise.all([loadOverview(), loadBillingSettings(), loadUsers(1)]);
 		} else if (!adminUid) {
 			hydratedForAdminUserId = '';
 		}
@@ -222,11 +319,25 @@
 		void loadUsers(1);
 	}
 
+	function handlePlanFilterChange(plan: AdminPlanFilter) {
+		planFilter = plan;
+		usersPage = 1;
+		void loadUsers(1);
+	}
+
+	function handleSortChange(sort: AdminSortOption) {
+		sortOrder = sort;
+		usersPage = 1;
+		void loadUsers(1);
+	}
+
 	function handleResetUserFilters() {
 		userSearch = '';
 		roleFilter = '';
 		statusFilter = '';
 		jlptFilter = '';
+		planFilter = '';
+		sortOrder = 'created_desc';
 		usersPage = 1;
 		void loadUsers(1);
 	}
@@ -262,6 +373,79 @@
 		}
 	}
 
+	async function handleUpdateUserPlan(userId: string, req: AdminUpdateUserPlanRequest) {
+		await adminClient.updateUserPlan(userId, req);
+		await entitlements.refresh({ broadcast: true });
+		showToast(`Đã cập nhật gói cước (${req.planTier.toUpperCase()}) cho người dùng.`);
+		await refreshActiveAdminData();
+		if (drawerOpen && inspectingUserId === userId) {
+			selectedUserDetail = await adminClient.getUserDetail(userId);
+		}
+	}
+
+	async function handleUpdateUserProfile(userId: string, req: AdminUpdateUserRequest) {
+		await adminClient.updateUser(userId, req);
+		showToast('Đã cập nhật hồ sơ học viên thành công.');
+		await refreshActiveAdminData();
+		if (drawerOpen && inspectingUserId === userId) {
+			selectedUserDetail = await adminClient.getUserDetail(userId);
+		}
+	}
+
+	async function handleConfirmBillingToggle(targetEnabled: boolean, reasonVi: string) {
+		billingToggleSubmitting = true;
+		billingToggleErrorVi = null;
+		try {
+			billingResponse = await adminClient.updateBillingSettings({
+				billingEnabled: targetEnabled,
+				reasonVi
+			});
+			await entitlements.refresh({ broadcast: true });
+			billingToggleModalOpen = false;
+			showToast(
+				targetEnabled
+					? 'Đã BẬT chế độ tính phí Free / Pro / Ultra trên toàn hệ thống.'
+					: 'Đã TẮT thu phí — toàn hệ thống đang mở miễn phí 100%.'
+			);
+			await refreshActiveAdminData();
+		} catch (err) {
+			billingToggleErrorVi =
+				err instanceof Error ? err.message : 'Không thể chuyển chế độ tính phí.';
+		} finally {
+			billingToggleSubmitting = false;
+		}
+	}
+
+	async function handleSaveBillingOrSystemSettings(req: AdminUpdateBillingSettingsRequest) {
+		billingResponse = await adminClient.updateBillingSettings(req);
+		await entitlements.refresh({ broadcast: true });
+		showToast('Đã lưu cấu hình hệ thống & gói cước (Config v' + billingResponse.configVersion + ').');
+		await refreshActiveAdminData();
+	}
+
+	async function handleCreateRedeemCode(req: AdminCreateRedeemCodeRequest) {
+		const created = await adminClient.createRedeemCode(req);
+		showToast(`Đã tạo mã kích hoạt ${created.code} (${created.planTier.toUpperCase()}).`);
+		await loadRedeemCodes();
+		if (auditLoadedOnce) void loadAuditLogs(auditPage);
+	}
+
+	async function handleRevokeRedeemCode(code: string) {
+		await adminClient.revokeRedeemCode(code, 'Quản trị viên thu hồi mã kích hoạt');
+		showToast(`Đã thu hồi mã ${code}.`);
+		await loadRedeemCodes();
+		if (auditLoadedOnce) void loadAuditLogs(auditPage);
+	}
+
+	async function handlePurgeAiCache(): Promise<string> {
+		const res = await adminClient.purgeAiCache();
+		const msg = res.messageVi || 'Đã làm sạch bộ nhớ đệm AI Sensei.';
+		showToast(msg);
+		await loadOverview();
+		if (auditLoadedOnce) void loadAuditLogs(auditPage);
+		return msg;
+	}
+
 	async function handleCreateUser(payload: AdminCreateUserRequest) {
 		createSubmitting = true;
 		createErrorVi = null;
@@ -269,7 +453,7 @@
 			const created = await adminClient.createUser(payload);
 			createModalOpen = false;
 			showToast(`Đã tạo tài khoản ${created.displayName} (${created.email}).`);
-			await refreshAllAdminData();
+			await refreshActiveAdminData();
 		} catch (err) {
 			createErrorVi =
 				err instanceof Error ? err.message : 'Không thể tạo tài khoản người dùng mới.';
@@ -286,7 +470,7 @@
 			const targetEmail = resetPwTarget?.email ?? '';
 			resetPwTarget = null;
 			showToast(`Đã đặt lại mật khẩu và thu hồi phiên cũ của ${targetEmail}.`);
-			await refreshAllAdminData();
+			await refreshActiveAdminData();
 		} catch (err) {
 			resetPwErrorVi =
 				err instanceof Error ? err.message : 'Không thể đặt lại mật khẩu cho người dùng.';
@@ -341,7 +525,7 @@
 
 			confirmTargetUser = null;
 			confirmActionKind = null;
-			await refreshAllAdminData();
+			await refreshActiveAdminData();
 
 			if (drawerOpen && inspectingUserId) {
 				selectedUserDetail = await adminClient.getUserDetail(inspectingUserId);
@@ -356,11 +540,11 @@
 </script>
 
 <svelte:head>
-	<title>Cổng Quản Trị Người Dùng, Phân Quyền RBAC &amp; Nhật Ký Hệ Thống | Duro</title>
+	<title>Cổng Quản Trị Người Dùng, Gói Cước, AI &amp; Nhật Ký Hệ Thống | Duro</title>
 </svelte:head>
 
 <div class="space-y-5">
-	<!-- Top Page Header -->
+	<!-- Top Page Header with Live Status Pills -->
 	<header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-3.5">
 			<span
@@ -385,9 +569,37 @@
 							<span>Cloud API (Go + SQLite)</span>
 						{/if}
 					</span>
+
+					{#if authStore.status === 'authenticated' && authStore.isAdmin}
+						<span
+							data-testid="admin-header-billing-pill"
+							class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold {billingEnabledLive
+								? 'bg-brand-yellow text-text-on-yellow'
+								: 'border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'}"
+						>
+							<Crown class="h-3 w-3" aria-hidden="true" />
+							<span>Billing: {billingEnabledLive ? 'BẬT' : 'TẮT (Free 100%)'}</span>
+						</span>
+
+						<span
+							class="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-canvas px-2.5 py-0.5 text-[11px] font-bold text-text-secondary"
+						>
+							<Sparkles class="h-3 w-3 text-brand-yellow-text" aria-hidden="true" />
+							<span>AI: {overview?.aiBackendMode || 'local_demo'}</span>
+						</span>
+
+						{#if maintenanceModeLive}
+							<span
+								class="inline-flex items-center gap-1 rounded-full bg-warning-bg px-2.5 py-0.5 text-[11px] font-extrabold text-warning-fg"
+							>
+								<Wrench class="h-3 w-3" aria-hidden="true" />
+								<span>Đang Bảo trì</span>
+							</span>
+						{/if}
+					{/if}
 				</div>
 				<p class="mt-0.5 text-xs text-text-secondary">
-					Quản lý người dùng, phân quyền RBAC, theo dõi tiến độ 5 màu FSRS v5 và nhật ký kiểm toán quản trị.
+					Quản lý người dùng RBAC, bật/tắt chế độ tính phí Free/Pro/Ultra, hạn mức AI, mã kích hoạt và nhật ký kiểm toán.
 				</p>
 			</div>
 		</div>
@@ -396,12 +608,12 @@
 			<button
 				type="button"
 				data-testid="admin-refresh-btn"
-				onclick={() => void refreshAllAdminData()}
-				disabled={loadingOverview || loadingUsers || loadingAudit}
+				onclick={() => void refreshActiveAdminData()}
+				disabled={loadingOverview || loadingUsers || loadingAudit || loadingBilling}
 				class="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-strong bg-bg-canvas px-3.5 py-2 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow disabled:cursor-not-allowed disabled:text-text-muted"
 			>
 				<RefreshCw
-					class="h-3.5 w-3.5 {loadingOverview || loadingUsers || loadingAudit
+					class="h-3.5 w-3.5 {loadingOverview || loadingUsers || loadingAudit || loadingBilling
 						? 'animate-spin'
 						: ''}"
 					aria-hidden="true"
@@ -418,12 +630,24 @@
 		<AdminGuardState
 			mode="guest"
 			onDemoAdminSuccess={() => {
-				void refreshAllAdminData();
+				void refreshActiveAdminData();
 			}}
 		/>
 	{:else if !authStore.isAdmin}
 		<AdminGuardState mode="forbidden" />
 	{:else}
+		{#if authStore.mode === 'local_vault'}
+			<div
+				role="status"
+				class="flex items-start gap-2.5 rounded-2xl border border-warning-fg/30 bg-warning-bg px-4 py-3 text-xs font-medium text-warning-fg"
+			>
+				<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+				<p>
+					<strong>Chế độ Local Vault SPA (Trình duyệt cục bộ):</strong> Mọi thay đổi người dùng, gói cước và cấu hình đang được lưu trực tiếp trong IndexedDB của trình duyệt này, chưa kết nối Go Cloud API tập trung.
+				</p>
+			</div>
+		{/if}
+
 		{#if toastNoticeVi}
 			<div
 				role="status"
@@ -445,10 +669,22 @@
 			</div>
 		{/if}
 
-		<!-- 4 Overview KPI Cards -->
+		<!-- Master Billing Kill-Switch Card -->
+		<AdminBillingMasterCard
+			{billingResponse}
+			{overview}
+			loading={loadingBilling}
+			onRequestToggleBilling={(next) => {
+				billingToggleTarget = next;
+				billingToggleErrorVi = null;
+				billingToggleModalOpen = true;
+			}}
+		/>
+
+		<!-- Overview KPI Cards + FSRS & JLPT Distribution -->
 		<AdminKpiGrid {overview} loading={loadingOverview} />
 
-		<!-- WAI-ARIA 1.2 Tablist (Users vs Audit Logs) -->
+		<!-- WAI-ARIA 1.2 4-Tab Bar -->
 		<div
 			role="tablist"
 			aria-label="Phân khu quản trị hệ thống"
@@ -461,14 +697,48 @@
 				data-testid="admin-tab-users"
 				aria-selected={activeTab === 'users'}
 				aria-controls="admin-panel-users"
-				onclick={() => (activeTab = 'users')}
-				class="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors {activeTab ===
+				onclick={() => selectTab('users')}
+				class="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors {activeTab ===
 				'users'
 					? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
 					: 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
 			>
 				<Users class="h-4 w-4 shrink-0" aria-hidden="true" />
-				<span>Người dùng ({usersTotal})</span>
+				<span>Tổng quan &amp; Người dùng ({usersTotal})</span>
+			</button>
+
+			<button
+				type="button"
+				role="tab"
+				id="admin-tab-billing"
+				data-testid="admin-tab-billing"
+				aria-selected={activeTab === 'billing'}
+				aria-controls="admin-panel-billing"
+				onclick={() => selectTab('billing')}
+				class="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors {activeTab ===
+				'billing'
+					? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
+					: 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
+			>
+				<Crown class="h-4 w-4 shrink-0" aria-hidden="true" />
+				<span>Gói &amp; Tính phí</span>
+			</button>
+
+			<button
+				type="button"
+				role="tab"
+				id="admin-tab-system"
+				data-testid="admin-tab-system"
+				aria-selected={activeTab === 'system'}
+				aria-controls="admin-panel-system"
+				onclick={() => selectTab('system')}
+				class="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors {activeTab ===
+				'system'
+					? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
+					: 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
+			>
+				<Sliders class="h-4 w-4 shrink-0" aria-hidden="true" />
+				<span>Hệ thống &amp; AI</span>
 			</button>
 
 			<button
@@ -478,21 +748,18 @@
 				data-testid="admin-tab-audit"
 				aria-selected={activeTab === 'audit'}
 				aria-controls="admin-panel-audit"
-				onclick={() => {
-					activeTab = 'audit';
-					void loadAuditLogs(auditPage);
-				}}
-				class="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors {activeTab ===
+				onclick={() => selectTab('audit')}
+				class="inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors {activeTab ===
 				'audit'
 					? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
 					: 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
 			>
 				<History class="h-4 w-4 shrink-0" aria-hidden="true" />
-				<span>Nhật ký Quản trị ({auditTotal})</span>
+				<span>Nhật ký Kiểm toán{auditLoadedOnce ? ` (${auditTotal})` : ''}</span>
 			</button>
 		</div>
 
-		<!-- Tabpanel 1: Users Management (kept in DOM so aria-controls always resolves) -->
+		<!-- Tabpanel 1: Users Management -->
 		<div
 			id="admin-panel-users"
 			role="tabpanel"
@@ -504,11 +771,15 @@
 				{roleFilter}
 				{statusFilter}
 				{jlptFilter}
+				{planFilter}
+				{sortOrder}
 				totalCount={usersTotal}
 				onSearchChange={handleUserSearchChange}
 				onRoleChange={handleRoleFilterChange}
 				onStatusChange={handleStatusFilterChange}
 				onJlptChange={handleJlptFilterChange}
+				onPlanChange={handlePlanFilterChange}
+				onSortChange={handleSortChange}
 				onResetFilters={handleResetUserFilters}
 				onOpenCreateUser={() => {
 					createErrorVi = null;
@@ -524,6 +795,7 @@
 				totalPages={usersTotalPages}
 				currentUserId={authStore.user.id}
 				activeAdminCount={effectiveActiveAdminCount}
+				billingEnabled={billingEnabledLive}
 				loading={loadingUsers}
 				onPageChange={(next) => {
 					usersPage = next;
@@ -540,7 +812,47 @@
 			/>
 		</div>
 
-		<!-- Tabpanel 2: Admin Audit Logs (kept in DOM so aria-controls always resolves) -->
+		<!-- Tabpanel 2: Billing Plans & Redeem Codes -->
+		<div
+			id="admin-panel-billing"
+			role="tabpanel"
+			aria-labelledby="admin-tab-billing"
+			class={activeTab === 'billing' ? 'space-y-4' : 'hidden'}
+		>
+			<AdminBillingPanel
+				section="billing"
+				{billingResponse}
+				{overview}
+				{redeemCodes}
+				{loadingCodes}
+				onSaveSettings={handleSaveBillingOrSystemSettings}
+				onCreateCode={handleCreateRedeemCode}
+				onRevokeCode={handleRevokeRedeemCode}
+				onPurgeAiCache={handlePurgeAiCache}
+			/>
+		</div>
+
+		<!-- Tabpanel 3: System & AI Controls -->
+		<div
+			id="admin-panel-system"
+			role="tabpanel"
+			aria-labelledby="admin-tab-system"
+			class={activeTab === 'system' ? 'space-y-4' : 'hidden'}
+		>
+			<AdminBillingPanel
+				section="system"
+				{billingResponse}
+				{overview}
+				{redeemCodes}
+				{loadingCodes}
+				onSaveSettings={handleSaveBillingOrSystemSettings}
+				onCreateCode={handleCreateRedeemCode}
+				onRevokeCode={handleRevokeRedeemCode}
+				onPurgeAiCache={handlePurgeAiCache}
+			/>
+		</div>
+
+		<!-- Tabpanel 4: Admin Audit Logs (Lazy-loaded on tab click) -->
 		<div
 			id="admin-panel-audit"
 			role="tabpanel"
@@ -571,7 +883,10 @@
 			detail={selectedUserDetail}
 			loading={loadingDetail}
 			errorVi={detailErrorVi}
+			billingEnabled={billingEnabledLive}
 			onClose={() => (drawerOpen = false)}
+			onUpdatePlan={handleUpdateUserPlan}
+			onUpdateProfile={handleUpdateUserProfile}
 		/>
 
 		<!-- Create User Modal -->
@@ -605,6 +920,17 @@
 				confirmActionKind = null;
 			}}
 			onConfirm={handleConfirmAdminAction}
+		/>
+
+		<!-- Master Billing Toggle 2-Step Confirmation Modal -->
+		<AdminBillingToggleConfirmModal
+			open={billingToggleModalOpen}
+			targetEnabled={billingToggleTarget}
+			{overview}
+			submitting={billingToggleSubmitting}
+			errorVi={billingToggleErrorVi}
+			onClose={() => (billingToggleModalOpen = false)}
+			onConfirm={handleConfirmBillingToggle}
 		/>
 	{/if}
 </div>

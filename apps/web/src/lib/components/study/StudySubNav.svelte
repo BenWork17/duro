@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { base, resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
 		BookMarked,
@@ -31,10 +31,19 @@
 	}: Props = $props();
 
 	const pathname = $derived(page.url.pathname);
+	const normalizedPathname = $derived.by(() => {
+		if (base && pathname.startsWith(base)) {
+			const stripped = pathname.slice(base.length);
+			return stripped.startsWith('/') ? stripped : `/${stripped}`;
+		}
+		return pathname;
+	});
 
 	function isTabActive(href: string): boolean {
-		if (href === '/study') return pathname === '/study';
-		return pathname.startsWith(href);
+		const cleanPath = normalizedPathname.replace(/\/+$/, '') || '/';
+		const cleanHref = href.replace(/\/+$/, '') || '/';
+		if (cleanHref === '/study') return cleanPath === '/study';
+		return cleanPath === cleanHref || cleanPath.startsWith(`${cleanHref}/`);
 	}
 </script>
 
