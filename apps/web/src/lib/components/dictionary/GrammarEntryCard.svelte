@@ -64,7 +64,7 @@
 				targetType: 'grammar',
 				targetId: entry.id,
 				headword: entry.title,
-				reading: entry.functionLabelVi ?? entry.jlptLevel,
+				reading: '',
 				meaningVi: entry.meaningVi,
 				jlptLevel: entry.jlptLevel,
 				exampleRuby: ex?.jpRuby,
@@ -135,7 +135,7 @@
 				</span>
 			</div>
 
-			<h2 class="mt-2 font-jp text-2xl font-bold text-text-primary">
+			<h2 class="jp-prose-ruby mt-2 font-jp text-2xl leading-[2.0] font-bold text-text-primary">
 				{#if entry.rubyTitle}
 					<StreamingRubyText text={entry.rubyTitle} />
 				{:else}

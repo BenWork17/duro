@@ -595,3 +595,87 @@ func indexForms(forms []contracts.ConjugationForm) map[string]contracts.Conjugat
 	}
 	return m
 }
+
+type batchMockDict struct {
+	*mockDict
+	batchCalls  int
+	singleCalls int
+}
+
+func (b *batchMockDict) LookupTerm(ctx context.Context, term string) (*contracts.VocabEntry, error) {
+	b.singleCalls++
+	return b.mockDict.LookupTerm(ctx, term)
+}
+
+func (b *batchMockDict) LookupTermPreviewsBatch(_ context.Context, terms []string) (map[string]*contracts.VocabEntry, error) {
+	b.batchCalls++
+	out := make(map[string]*contracts.VocabEntry, len(terms))
+	for _, t := range terms {
+		if e, ok := b.entries[t]; ok {
+			out[t] = e
+		}
+	}
+	return out, nil
+}
+
+func TestNLPBatchLookupAndInputCaps(t *testing.T) {
+	t.Parallel()
+	tok, err := GetTokenizer()
+	if err != nil {
+		t.Fatalf("GetTokenizer: %v", err)
+	}
+
+	// 1. BatchDictLookup resolves multiple words in ONE batch call without falling back to single LookupTerm
+	bd := &batchMockDict{mockDict: newMockDict()}
+	resp, err := tok.Tokenize(context.Background(), contracts.TokenizeRequest{
+		Text:               "毎日日本語を勉強して高い本を読みます。",
+		IncludeDictPreview: true,
+	}, bd)
+	if err != nil {
+		t.Fatalf("Tokenize batch: %v", err)
+	}
+	if bd.batchCalls != 1 || bd.singleCalls != 0 {
+		t.Fatalf("expected 1 batch call and 0 single calls, got batch=%d single=%d", bd.batchCalls, bd.singleCalls)
+	}
+	enriched := 0
+	for _, tk := range resp.Tokens {
+		if tk.DictEntryID != "" {
+			enriched++
+		}
+	}
+	if enriched < 2 {
+		t.Fatalf("expected >= 2 enriched tokens via batch lookup, got %d", enriched)
+	}
+
+	// 2. Context cancellation respected before work
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := tok.Tokenize(canceledCtx, contracts.TokenizeRequest{Text: "日本語"}, bd); err == nil {
+		t.Fatalf("expected context.Canceled error")
+	}
+
+	// 3. Input caps on /conjugate (>64), /deinflect (>64), and /convert-name (>120)
+	h := NewHandler(tok, nil, bd, func(name string) contracts.NameConvertResponse {
+		return contracts.NameConvertResponse{Katakana: name}
+	})
+	router := h.Routes()
+
+	longHW := strings.Repeat("食", 65)
+	recConj := httptest.NewRecorder()
+	router.ServeHTTP(recConj, httptest.NewRequest(http.MethodPost, "/conjugate", strings.NewReader(`{"headword":"`+longHW+`"}`)))
+	if recConj.Code != http.StatusBadRequest {
+		t.Fatalf("headword > 64 runes = %d, want 400", recConj.Code)
+	}
+
+	recDeinf := httptest.NewRecorder()
+	router.ServeHTTP(recDeinf, httptest.NewRequest(http.MethodGet, "/deinflect?q="+strings.Repeat("あ", 65), nil))
+	if recDeinf.Code != http.StatusBadRequest {
+		t.Fatalf("deinflect > 64 runes = %d, want 400", recDeinf.Code)
+	}
+
+	recName := httptest.NewRecorder()
+	router.ServeHTTP(recName, httptest.NewRequest(http.MethodPost, "/convert-name", strings.NewReader(`{"fullName":"`+strings.Repeat("Nguyễn ", 25)+`"}`)))
+	if recName.Code != http.StatusBadRequest {
+		t.Fatalf("convert-name > 120 runes = %d, want 400", recName.Code)
+	}
+}

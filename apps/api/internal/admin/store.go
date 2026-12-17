@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/BenWork17/duro/apps/api/internal/auth"
+	"github.com/BenWork17/duro/apps/api/internal/billing"
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
+	"github.com/BenWork17/duro/apps/api/internal/dict"
 	durosync "github.com/BenWork17/duro/apps/api/internal/sync"
 )
 
@@ -25,12 +27,19 @@ var (
 	ErrLastAdminProtected = errors.New("cannot lock, demote, or delete the last active admin")
 )
 
+// AICacheAdmin exposes cache count and purge operations from internal/ai without creating a package cycle.
+type AICacheAdmin interface {
+	PurgeCache(ctx context.Context) (int64, error)
+	CacheCount(ctx context.Context) (int, error)
+}
+
 // UserFilter parameterizes GET /api/v1/admin/users search, filtering, sorting, and pagination.
 type UserFilter struct {
 	Query    string
 	Role     string
 	Status   string
 	Jlpt     string
+	Plan     string
 	Sort     string
 	Page     int
 	PageSize int
@@ -49,8 +58,11 @@ type AuditFilter struct {
 // Store executes read-optimized admin queries on rtReader and serialized transactional
 // mutations with invariant guards on rtWriter.
 type Store struct {
-	writer *sql.DB
-	reader *sql.DB
+	writer        *sql.DB
+	reader        *sql.DB
+	billing       *billing.Store
+	aiCache       AICacheAdmin
+	aiBackendMode string
 }
 
 // NewStore creates an Admin Store backed by duro_runtime.db WAL writer and reader pools.
@@ -64,10 +76,34 @@ func NewStore(writer, reader *sql.DB) *Store {
 	}
 }
 
-// GetOverview computes system-wide KPIs, 5-color FSRS Mastery distribution, and JLPT breakdown.
+// SetBilling wires the billing store into Admin overview and user-detail queries.
+func (s *Store) SetBilling(b *billing.Store) *Store {
+	s.billing = b
+	return s
+}
+
+// SetAIAdmin wires the AI cache admin handle and configured AI backend mode into Admin overview.
+func (s *Store) SetAIAdmin(cache AICacheAdmin, backendMode string) *Store {
+	s.aiCache = cache
+	s.aiBackendMode = strings.TrimSpace(backendMode)
+	return s
+}
+
+func escapeLikePattern(raw string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(raw)
+}
+
+// GetOverview computes system-wide KPIs, 5-color FSRS Mastery distribution, JLPT breakdown,
+// active admins/sessions, billing breakdown, and AI usage metrics.
 func (s *Store) GetOverview(ctx context.Context, now time.Time) (contracts.AdminOverview, error) {
 	nowISO := auth.FormatISO(now)
 	sevenDaysAgoISO := auth.FormatISO(now.Add(-7 * 24 * time.Hour))
+
+	aiMode := s.aiBackendMode
+	if aiMode == "" {
+		aiMode = "local_demo"
+	}
 
 	ov := contracts.AdminOverview{
 		Mode: "cloud_api",
@@ -78,7 +114,8 @@ func (s *Store) GetOverview(ctx context.Context, now time.Time) (contracts.Admin
 			"N2": 0,
 			"N1": 0,
 		},
-		GeneratedAt: nowISO,
+		AiBackendMode: aiMode,
+		GeneratedAt:   nowISO,
 	}
 
 	err := s.reader.QueryRowContext(ctx, `
@@ -87,6 +124,7 @@ func (s *Store) GetOverview(ctx context.Context, now time.Time) (contracts.Admin
 			COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN status = 'suspended' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN role = 'admin' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN role = 'admin' AND status = 'active' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN role = 'user' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN COALESCE(last_active_at, last_login_at, '') >= ? THEN 1 ELSE 0 END), 0)
@@ -96,6 +134,7 @@ func (s *Store) GetOverview(ctx context.Context, now time.Time) (contracts.Admin
 		&ov.ActiveAccountsCount,
 		&ov.SuspendedUsersCount,
 		&ov.AdminUsersCount,
+		&ov.ActiveAdminsCount,
 		&ov.LearnerUsersCount,
 		&ov.NewRegistrations7d,
 		&ov.ActiveUsers7d,
@@ -103,6 +142,11 @@ func (s *Store) GetOverview(ctx context.Context, now time.Time) (contracts.Admin
 	if err != nil {
 		return contracts.AdminOverview{}, fmt.Errorf("admin.GetOverview users aggregate: %w", err)
 	}
+
+	_ = s.reader.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM auth_sessions
+		WHERE revoked_at IS NULL AND expires_at > ?
+	`, nowISO).Scan(&ov.ActiveSessionsTotal)
 
 	ov.RoleStatusBreakdown = &contracts.AdminRoleStatusBreakdown{
 		ActiveUsers:    ov.ActiveAccountsCount,
@@ -173,6 +217,35 @@ func (s *Store) GetOverview(ctx context.Context, now time.Time) (contracts.Admin
 		return contracts.AdminOverview{}, fmt.Errorf("admin.GetOverview study summaries: %w", err)
 	}
 
+	if s.billing != nil {
+		snap := s.billing.Snapshot()
+		ov.BillingEnabled = snap.Settings.BillingEnabled
+		if bd, bErr := s.billing.GetPlanBreakdown(ctx, now); bErr == nil {
+			ov.PlanBreakdown = &bd
+		}
+		ov.AiCreditsTodayTotal, ov.AiCreditsMonthTotal = s.billing.GetGlobalAICreditsTotals(ctx, now)
+	} else {
+		var bd contracts.AdminPlanBreakdown
+		if err := s.reader.QueryRowContext(ctx, `
+			SELECT
+				COALESCE(SUM(CASE WHEN plan_tier = 'free' THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN plan_tier = 'pro' AND plan_status = 'active' AND (plan_expires_at = '' OR plan_expires_at > ?) THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN plan_tier = 'pro' AND (plan_status != 'active' OR (plan_expires_at != '' AND plan_expires_at <= ?)) THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN plan_tier = 'ultra' AND plan_status = 'active' THEN 1 ELSE 0 END), 0)
+			FROM users
+		`, nowISO, nowISO).Scan(
+			&bd.Free, &bd.ProActive, &bd.ProExpired, &bd.Ultra,
+		); err == nil {
+			ov.PlanBreakdown = &bd
+		}
+	}
+
+	if s.aiCache != nil {
+		if cnt, cErr := s.aiCache.CacheCount(ctx); cErr == nil {
+			ov.AiCacheEntries = cnt
+		}
+	}
+
 	return ov, nil
 }
 
@@ -180,7 +253,10 @@ const adminUserSelectCols = `
 	u.id, u.email, u.display_name, u.avatar_url,
 	u.role, u.status, u.target_jlpt_level, u.auth_providers, u.email_verified,
 	u.suspended_reason, COALESCE(u.last_login_at, ''), COALESCE(u.last_active_at, ''),
-	COALESCE(u.last_sync_at, ''), u.sync_seq, u.created_at, u.updated_at,
+	COALESCE(u.last_sync_at, ''), u.sync_seq,
+	u.plan_tier, u.plan_status, COALESCE(u.plan_started_at, ''), COALESCE(u.plan_expires_at, ''),
+	u.plan_source, u.plan_granted_by, u.plan_note,
+	u.created_at, u.updated_at,
 	COALESCE(s.total_cards, 0), COALESCE(s.new_cards, 0), COALESCE(s.learning_cards, 0),
 	COALESCE(s.young_cards, 0), COALESCE(s.mature_cards, 0), COALESCE(s.mastered_cards, 0),
 	COALESCE(s.due_cards, 0), COALESCE(s.leech_cards, 0), COALESCE(s.retention_pct, 0),
@@ -207,7 +283,10 @@ func scanAdminUserListItem(sc rowScanner) (contracts.AdminUserListItem, error) {
 		&item.ID, &item.Email, &item.DisplayName, &item.AvatarURL,
 		&item.Role, &item.Status, &item.TargetJlptLevel, &providersJSON, &emailVerified,
 		&item.SuspendedReason, &item.LastLoginAt, &item.LastActiveAt,
-		&item.LastSyncAt, &item.SyncSeq, &item.CreatedAt, &item.UpdatedAt,
+		&item.LastSyncAt, &item.SyncSeq,
+		&item.PlanTier, &item.PlanStatus, &item.PlanStartedAt, &item.PlanExpiresAt,
+		&item.PlanSource, &item.PlanGrantedBy, &item.PlanNote,
+		&item.CreatedAt, &item.UpdatedAt,
 		&item.StudySummary.TotalCards, &item.StudySummary.NewCards, &item.StudySummary.LearningCards,
 		&item.StudySummary.YoungCards, &item.StudySummary.MatureCards, &item.StudySummary.MasteredCards,
 		&item.StudySummary.DueCards, &item.StudySummary.LeechCards, &item.StudySummary.RetentionPct,
@@ -233,7 +312,7 @@ func scanAdminUserListItem(sc rowScanner) (contracts.AdminUserListItem, error) {
 	return item, nil
 }
 
-// GetUserItemByID loads a single AdminUserListItem from a DB or Tx queryable.
+// GetUserItemByID loads a single AdminUserListItem from rtReader.
 func (s *Store) GetUserItemByID(ctx context.Context, userID string) (contracts.AdminUserListItem, error) {
 	row := s.reader.QueryRowContext(ctx, `
 		SELECT `+adminUserSelectCols+`
@@ -266,9 +345,10 @@ func (s *Store) ListUsers(ctx context.Context, f UserFilter) (contracts.AdminUse
 	var args []any
 
 	if q := strings.TrimSpace(f.Query); q != "" {
-		like := "%" + strings.ToLower(q) + "%"
-		where = append(where, `(LOWER(u.email) LIKE ? OR LOWER(u.display_name) LIKE ? OR LOWER(u.id) LIKE ?)`)
-		args = append(args, like, like, like)
+		like := "%" + escapeLikePattern(strings.ToLower(q)) + "%"
+		folded := "%" + escapeLikePattern(dict.FoldVietnamese(q)) + "%"
+		where = append(where, `(LOWER(u.email) LIKE ? ESCAPE '\' OR LOWER(u.display_name) LIKE ? ESCAPE '\' OR u.display_name_folded LIKE ? ESCAPE '\' OR LOWER(u.id) LIKE ? ESCAPE '\')`)
+		args = append(args, like, like, folded, like)
 	}
 	if role := strings.ToLower(strings.TrimSpace(f.Role)); role == "user" || role == "admin" {
 		where = append(where, `u.role = ?`)
@@ -282,6 +362,26 @@ func (s *Store) ListUsers(ctx context.Context, f UserFilter) (contracts.AdminUse
 		if norm, ok := auth.NormalizeJlptLevel(jlpt); ok {
 			where = append(where, `u.target_jlpt_level = ?`)
 			args = append(args, norm)
+		}
+	}
+	if plan := strings.ToLower(strings.TrimSpace(f.Plan)); plan != "" && plan != "all" {
+		now := time.Now().UTC()
+		nowISO := auth.FormatISO(now)
+		plus7dISO := auth.FormatISO(now.Add(7 * 24 * time.Hour))
+		switch plan {
+		case "free":
+			where = append(where, `u.plan_tier = 'free'`)
+		case "ultra":
+			where = append(where, `u.plan_tier = 'ultra' AND u.plan_status = 'active'`)
+		case "pro":
+			where = append(where, `u.plan_tier = 'pro' AND u.plan_status = 'active' AND (u.plan_expires_at = '' OR u.plan_expires_at > ?)`)
+			args = append(args, nowISO)
+		case "pro_expiring":
+			where = append(where, `u.plan_tier = 'pro' AND u.plan_status = 'active' AND u.plan_expires_at != '' AND u.plan_expires_at > ? AND u.plan_expires_at <= ?`)
+			args = append(args, nowISO, plus7dISO)
+		case "pro_expired":
+			where = append(where, `u.plan_tier = 'pro' AND (u.plan_status != 'active' OR (u.plan_expires_at != '' AND u.plan_expires_at <= ?))`)
+			args = append(args, nowISO)
 		}
 	}
 
@@ -371,6 +471,7 @@ func (s *Store) GetUserDetail(ctx context.Context, userID string, now time.Time)
 		SELECT collection, payload_json
 		FROM user_sync_records
 		WHERE user_id = ? AND deleted_at IS NULL
+		  AND collection NOT IN ('srsReviewLogs', 'readingProgress')
 		ORDER BY updated_at DESC
 	`, item.ID)
 	if err != nil {
@@ -516,6 +617,21 @@ func (s *Store) GetUserDetail(ctx context.Context, userID string, now time.Time)
 		return contracts.AdminUserDetail{}, err
 	}
 
+	var (
+		billingEvents  []contracts.BillingEventItem
+		aiCreditsToday int
+		aiCreditsMonth int
+	)
+	if s.billing != nil {
+		if evs, bErr := s.billing.ListBillingEventsForUser(ctx, item.ID, 30); bErr == nil {
+			billingEvents = evs
+		}
+		aiCreditsToday, aiCreditsMonth = s.billing.GetUserAICredits(ctx, item.ID, now)
+	}
+	if billingEvents == nil {
+		billingEvents = []contracts.BillingEventItem{}
+	}
+
 	return contracts.AdminUserDetail{
 		User:                item,
 		ActiveSessionsCount: activeSessions,
@@ -528,6 +644,9 @@ func (s *Store) GetUserDetail(ctx context.Context, userID string, now time.Time)
 		ExamAttempts:        examAttempts,
 		DailyStats14d:       dailyStats,
 		RecentAuditLogs:     auditRes.Items,
+		BillingEvents:       billingEvents,
+		AiCreditsToday:      aiCreditsToday,
+		AiCreditsMonth:      aiCreditsMonth,
 	}, nil
 }
 
@@ -546,11 +665,11 @@ func (s *Store) ListAuditLogs(ctx context.Context, f AuditFilter) (contracts.Adm
 	var args []any
 
 	if q := strings.TrimSpace(f.Query); q != "" {
-		like := "%" + strings.ToLower(q) + "%"
+		like := "%" + escapeLikePattern(strings.ToLower(q)) + "%"
 		where = append(where, `(
-			LOWER(actor_name) LIKE ? OR LOWER(actor_email) LIKE ? OR
-			LOWER(target_name) LIKE ? OR LOWER(target_email) LIKE ? OR
-			LOWER(summary_vi) LIKE ? OR LOWER(reason_vi) LIKE ?
+			LOWER(actor_name) LIKE ? ESCAPE '\' OR LOWER(actor_email) LIKE ? ESCAPE '\' OR
+			LOWER(target_name) LIKE ? ESCAPE '\' OR LOWER(target_email) LIKE ? ESCAPE '\' OR
+			LOWER(summary_vi) LIKE ? ESCAPE '\' OR LOWER(reason_vi) LIKE ? ESCAPE '\'
 		)`)
 		args = append(args, like, like, like, like, like, like)
 	}
@@ -626,6 +745,33 @@ func (s *Store) ListAuditLogs(ctx context.Context, f AuditFilter) (contracts.Adm
 		PageSize:   pageSize,
 		TotalPages: totalPages,
 	}, nil
+}
+
+// RecordAuditLog writes a standalone admin audit log entry (e.g. ai.cache_purge).
+func (s *Store) RecordAuditLog(
+	ctx context.Context,
+	actor contracts.AuthUser,
+	action string,
+	targetID, targetName, targetEmail string,
+	summaryVi, reasonVi string,
+	metadata map[string]any,
+	clientIP string,
+	now time.Time,
+) error {
+	tx, err := s.writer.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := insertAuditLogTx(
+		ctx, tx, actor, action,
+		targetID, targetName, targetEmail,
+		summaryVi, reasonVi, metadata,
+		clientIP, auth.FormatISO(now),
+	); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func insertAuditLogTx(

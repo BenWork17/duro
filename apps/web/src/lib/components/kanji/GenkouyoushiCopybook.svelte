@@ -15,6 +15,7 @@
 		PenTool,
 		Printer,
 		RotateCcw,
+		SkipForward,
 		Sparkles,
 		Undo2,
 		Volume2,
@@ -31,6 +32,7 @@
 	} from '$lib/kanji/kanjivg-client';
 	import type { GradingProfile, StrokeGradeResult } from '$lib/kanji/stroke-grader';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { KanjiStrokeVector } from '$types/contracts';
 
 	export type CopybookCellCountMode = 5 | 10 | 15 | 'infinite';
@@ -80,7 +82,7 @@
 	let gridStyle = $state<GenkouyoushiGridStyle>('ta');
 	let colorByPart = $state(true);
 	let layoutMode = $state<CopybookLayoutMode>('magnified');
-	let gradingProfile = $state<GradingProfile>('lenient');
+	const gradingProfile = $derived<GradingProfile>(uiPrefs.gradingProfile);
 	let autoSpeakOnCellDone = $state(true);
 	let zenGhostOpacity = $state(0.2);
 
@@ -103,6 +105,7 @@
 
 	let flashTimer: ReturnType<typeof setTimeout> | null = null;
 	let peekTimer: ReturnType<typeof setTimeout> | null = null;
+	let scrollRafId: number | null = null;
 
 	function makeSessionLogId(): string {
 		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -226,6 +229,13 @@
 		return list10;
 	}
 
+	function cancelPendingScrollRaf() {
+		if (scrollRafId !== null && typeof cancelAnimationFrame === 'function') {
+			cancelAnimationFrame(scrollRafId);
+			scrollRafId = null;
+		}
+	}
+
 	function clearTransientHints() {
 		if (flashTimer) {
 			clearTimeout(flashTimer);
@@ -235,13 +245,16 @@
 			clearTimeout(peekTimer);
 			peekTimer = null;
 		}
+		cancelPendingScrollRaf();
 		flashHintStroke = false;
 		peekFullGhost = false;
 	}
 
 	function scrollActiveDirectCellIntoView() {
 		if (!browser || layoutMode !== 'direct_grid') return;
-		requestAnimationFrame(() => {
+		cancelPendingScrollRaf();
+		scrollRafId = requestAnimationFrame(() => {
+			scrollRafId = null;
 			const el = directGridContainer?.querySelector<HTMLElement>('[data-active-copybook-cell="true"]');
 			el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 		});
@@ -262,22 +275,6 @@
 		derivedFsrsGrade = null;
 		feedbackToast = null;
 	}
-
-	// Hydrate grading profile preference once on client
-	$effect(() => {
-		if (!browser) return;
-		try {
-			const raw = localStorage.getItem('duro:ui-prefs:v1');
-			if (raw) {
-				const parsed = JSON.parse(raw) as { gradingProfile?: GradingProfile };
-				if (parsed.gradingProfile === 'lenient' || parsed.gradingProfile === 'strict') {
-					gradingProfile = parsed.gradingProfile;
-				}
-			}
-		} catch {
-			// Ignore
-		}
-	});
 
 	// Re-initialize row whenever target Kanji profile or cellCountMode changes
 	$effect(() => {
@@ -335,18 +332,7 @@
 	}
 
 	function setGradingMode(nextProfile: GradingProfile) {
-		gradingProfile = nextProfile;
-		if (!browser) return;
-		try {
-			const raw = localStorage.getItem('duro:ui-prefs:v1');
-			const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-			localStorage.setItem(
-				'duro:ui-prefs:v1',
-				JSON.stringify({ ...existing, gradingProfile: nextProfile })
-			);
-		} catch {
-			// Ignore
-		}
+		uiPrefs.setGradingProfile(nextProfile);
 	}
 
 	function triggerSingleStrokeFlash() {
@@ -580,107 +566,113 @@
 		});
 	}
 
+	async function commitAcceptedStroke(committedPath: string, effectiveStrokeScore: number) {
+		if (!activeCell || strokes.length === 0) return;
+
+		consecutiveMisses = 0;
+		activeStrokeMisses = 0;
+		feedbackToast = null;
+
+		const nextPaths = [...activeUserPaths, committedPath];
+		const nextScores = [...activeStrokeScores, effectiveStrokeScore];
+		activeUserPaths = nextPaths;
+		activeStrokeScores = nextScores;
+		currentStrokeIdx += 1;
+
+		if (typeof navigator !== 'undefined' && 'vibrate' in navigator && currentStrokeIdx >= strokes.length) {
+			try {
+				navigator.vibrate(10);
+			} catch {
+				// Ignore
+			}
+		}
+
+		// Cell completed!
+		if (currentStrokeIdx >= strokes.length) {
+			const avgCellScore = Math.round(
+				nextScores.reduce((acc, s) => acc + s, 0) / Math.max(nextScores.length, 1)
+			);
+
+			let nextCells = cells.map((c, idx) =>
+				idx === activeCellIdx
+					? {
+							...c,
+							userPaths: nextPaths,
+							strokeScores: nextScores,
+							avgScore: avgCellScore,
+							usedHint: activeCellUsedHint,
+							completed: true
+						}
+					: c
+			);
+
+			// Contextual ja-JP Web Speech Audio Priming
+			if (autoSpeakOnCellDone) {
+				if (activeCell.stage === 3 && activeCell.clozePrompt) {
+					speakJapaneseText(activeCell.clozePrompt.word);
+				} else {
+					const primaryReading =
+						profile.onyomi[0] ??
+						profile.kunyomi[0]?.replace(/\./g, '') ??
+						profile.clozePrompts[0]?.word ??
+						profile.char;
+					const primaryWord = profile.clozePrompts[0]?.word ?? '';
+					speakJapaneseText(primaryWord ? `${primaryReading}、${primaryWord}` : primaryReading);
+				}
+			}
+
+			// Zen Infinite mode: append 5 more cells whenever fewer than 2 incomplete cells remain
+			const remainingIncomplete = nextCells.filter((c) => !c.completed).length;
+			if (cellCountMode === 'infinite' && remainingIncomplete <= 1) {
+				const startIdx = nextCells.length;
+				const appended: CopybookCellItem[] = Array.from({ length: 5 }, (_, k) => ({
+					index: startIdx + k,
+					stage: 2,
+					ghostOpacity: zenGhostOpacity,
+					showNumbers: false,
+					showArrow: false,
+					userPaths: [],
+					strokeScores: [],
+					avgScore: 0,
+					usedHint: false,
+					completed: false
+				}));
+				nextCells = [...nextCells, ...appended];
+			}
+
+			cells = nextCells;
+
+			const nextIncompleteAfter = nextCells.findIndex(
+				(c, idx) => idx > activeCellIdx && !c.completed
+			);
+			const firstIncompleteAny =
+				nextIncompleteAfter !== -1 ? nextIncompleteAfter : nextCells.findIndex((c) => !c.completed);
+
+			if (firstIncompleteAny !== -1) {
+				clearTransientHints();
+				activeCellIdx = firstIncompleteAny;
+				currentStrokeIdx = 0;
+				activeUserPaths = [];
+				activeStrokeScores = [];
+				activeCellUsedHint = false;
+				activeStrokeMisses = 0;
+				consecutiveMisses = 0;
+				scrollActiveDirectCellIntoView();
+			} else {
+				await finalizeEntireRow(nextCells);
+			}
+		}
+	}
+
 	async function handleStrokeGraded(res: StrokeGradeResult) {
 		if (!activeCell || strokes.length === 0) return;
 
 		if (res.passed) {
 			const missPenalty = Math.min(35, activeStrokeMisses * 15);
 			const effectiveStrokeScore = Math.max(40, res.score - missPenalty);
-			consecutiveMisses = 0;
-			activeStrokeMisses = 0;
-			feedbackToast = null;
 			const committedPath =
 				gradingProfile === 'lenient' && expectedStroke ? expectedStroke.svgPath : res.userSvgPath;
-
-			const nextPaths = [...activeUserPaths, committedPath];
-			const nextScores = [...activeStrokeScores, effectiveStrokeScore];
-			activeUserPaths = nextPaths;
-			activeStrokeScores = nextScores;
-			currentStrokeIdx += 1;
-
-			if (typeof navigator !== 'undefined' && 'vibrate' in navigator && currentStrokeIdx >= strokes.length) {
-				try {
-					navigator.vibrate(10);
-				} catch {
-					// Ignore
-				}
-			}
-
-			// Cell completed!
-			if (currentStrokeIdx >= strokes.length) {
-				const avgCellScore = Math.round(
-					nextScores.reduce((acc, s) => acc + s, 0) / Math.max(nextScores.length, 1)
-				);
-
-				let nextCells = cells.map((c, idx) =>
-					idx === activeCellIdx
-						? {
-								...c,
-								userPaths: nextPaths,
-								strokeScores: nextScores,
-								avgScore: avgCellScore,
-								usedHint: activeCellUsedHint,
-								completed: true
-							}
-						: c
-				);
-
-				// Contextual ja-JP Web Speech Audio Priming
-				if (autoSpeakOnCellDone) {
-					if (activeCell.stage === 3 && activeCell.clozePrompt) {
-						speakJapaneseText(activeCell.clozePrompt.word);
-					} else {
-						const primaryReading =
-							profile.onyomi[0] ??
-							profile.kunyomi[0]?.replace(/\./g, '') ??
-							profile.clozePrompts[0]?.word ??
-							profile.char;
-						const primaryWord = profile.clozePrompts[0]?.word ?? '';
-						speakJapaneseText(primaryWord ? `${primaryReading}、${primaryWord}` : primaryReading);
-					}
-				}
-
-				// Zen Infinite mode: append 5 more cells whenever fewer than 2 incomplete cells remain
-				const remainingIncomplete = nextCells.filter((c) => !c.completed).length;
-				if (cellCountMode === 'infinite' && remainingIncomplete <= 1) {
-					const startIdx = nextCells.length;
-					const appended: CopybookCellItem[] = Array.from({ length: 5 }, (_, k) => ({
-						index: startIdx + k,
-						stage: 2,
-						ghostOpacity: zenGhostOpacity,
-						showNumbers: false,
-						showArrow: false,
-						userPaths: [],
-						strokeScores: [],
-						avgScore: 0,
-						usedHint: false,
-						completed: false
-					}));
-					nextCells = [...nextCells, ...appended];
-				}
-
-				cells = nextCells;
-
-				const nextIncompleteAfter = nextCells.findIndex(
-					(c, idx) => idx > activeCellIdx && !c.completed
-				);
-				const firstIncompleteAny =
-					nextIncompleteAfter !== -1 ? nextIncompleteAfter : nextCells.findIndex((c) => !c.completed);
-
-				if (firstIncompleteAny !== -1) {
-					clearTransientHints();
-					activeCellIdx = firstIncompleteAny;
-					currentStrokeIdx = 0;
-					activeUserPaths = [];
-					activeStrokeScores = [];
-					activeCellUsedHint = false;
-					activeStrokeMisses = 0;
-					consecutiveMisses = 0;
-					scrollActiveDirectCellIntoView();
-				} else {
-					await finalizeEntireRow(nextCells);
-				}
-			}
+			await commitAcceptedStroke(committedPath, effectiveStrokeScore);
 		} else {
 			consecutiveMisses += 1;
 			activeStrokeMisses += 1;
@@ -728,6 +720,29 @@
 		scrollActiveDirectCellIntoView();
 	}
 
+	async function skipCurrentStroke() {
+		if (isRowCompleted || !activeCell || !expectedStroke || strokes.length === 0) return;
+		const skippedNum = currentStrokeIdx + 1;
+		activeCellUsedHint = true;
+		if (activeCell.stage === 3 || (cellCountMode === 'infinite' && zenGhostOpacity === 0)) {
+			stage3HintsUsed += 1;
+		}
+		await commitAcceptedStroke(expectedStroke.svgPath, 55);
+		if (!isRowCompleted) {
+			feedbackToast = {
+				kind: 'warn',
+				message: `Đã tự điền nét #${skippedNum} để bạn tiếp tục luyện các nét còn lại.`
+			};
+		}
+	}
+
+	function handleWindowKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			clearTransientHints();
+			feedbackToast = null;
+		}
+	}
+
 	function openAiMnemonicHelper() {
 		aiDrawer.openExplain({
 			mode: 'micro_tutor',
@@ -761,6 +776,8 @@
 		}
 	}
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 {#snippet gridGuideLines(style: GenkouyoushiGridStyle)}
 	{#if style === 'ta' || style === 'kome'}
@@ -884,7 +901,7 @@
 				class="flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors {colorByPart
 					? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 					: 'border-border-default bg-bg-subtle text-text-secondary hover:text-text-primary'}"
-				title="Tô màu phân tách Bộ thủ (#B47B00) và Thanh phù (#9A3412)"
+				title="Tô màu phân tách Bộ thủ (vàng hổ phách) và Thanh phù (chu sa ấm)"
 			>
 				<Palette class="h-3.5 w-3.5" strokeWidth={1.8} />
 				Bộ thủ & Thanh phù
@@ -1130,11 +1147,11 @@
 				<div class="flex items-center gap-3 text-[11px] font-semibold">
 					<span class="flex items-center gap-1 text-[#854D0E]">
 						<span class="inline-block h-2.5 w-2.5 rounded-full bg-[#B47B00]"></span>
-						Bộ thủ (#B47B00)
+						Bộ thủ (Vàng hổ phách)
 					</span>
 					<span class="flex items-center gap-1 text-[#9A3412]">
 						<span class="inline-block h-2.5 w-2.5 rounded-full bg-[#9A3412]"></span>
-						Thanh phù (#9A3412)
+						Thanh phù (Chu sa ấm)
 					</span>
 				</div>
 			{/if}
@@ -1392,7 +1409,7 @@
 						<div class="rounded-2xl border border-border-default bg-bg-subtle p-4">
 							<div class="flex flex-wrap items-center justify-between gap-2">
 								<span class="text-xs font-bold text-text-primary">
-									Chế độ chấm 5 Cổng Hình học (Fréchet 32×32):
+									Chế độ chấm nét chữ viết:
 								</span>
 								<div
 									class="inline-flex rounded-xl border border-border-default bg-bg-surface p-0.5"
@@ -1463,6 +1480,18 @@
 										Gợi ý nét #{currentStrokeIdx + 1}
 									{/if}
 								</button>
+
+								{#if expectedStroke && (activeStrokeMisses >= 1 || gradingProfile === 'strict')}
+									<button
+										type="button"
+										onclick={skipCurrentStroke}
+										class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-yellow/70 bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary transition-colors hover:bg-bg-yellow-tint"
+										title="Tự điền nét đang bị kẹt để tiếp tục các nét sau"
+									>
+										<SkipForward class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+										Bỏ qua nét này
+									</button>
+								{/if}
 
 								<button
 									type="button"
@@ -1579,6 +1608,16 @@
 								Gợi ý
 							{/if}
 						</button>
+						{#if !isRowCompleted && expectedStroke && (activeStrokeMisses >= 1 || gradingProfile === 'strict')}
+							<button
+								type="button"
+								onclick={skipCurrentStroke}
+								class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-brand-yellow/70 bg-bg-surface px-2.5 py-1 font-bold text-text-primary hover:bg-bg-yellow-tint"
+							>
+								<SkipForward class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+								Bỏ qua nét này
+							</button>
+						{/if}
 						{#if cellCountMode === 'infinite' && !isRowCompleted && completedCellsCount >= 1}
 							<button
 								type="button"

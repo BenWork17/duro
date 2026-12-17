@@ -25,6 +25,8 @@
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import AiSenseiDrawer from '$components/ai/AiSenseiDrawer.svelte';
+	import FreeModeBanner from '$components/billing/FreeModeBanner.svelte';
+	import UpgradePromptModal from '$components/billing/UpgradePromptModal.svelte';
 	import QuickLookupPopover from '$components/dictionary/QuickLookupPopover.svelte';
 	import AdaptiveRightRail from '$components/shell/AdaptiveRightRail.svelte';
 	import LeftNavRail from '$components/shell/LeftNavRail.svelte';
@@ -41,15 +43,86 @@
 
 	let { children }: Props = $props();
 
+	let mainEl = $state<HTMLElement | null>(null);
+	let examFocusActive = $state(false);
+
 	const currentPath = $derived(stripBasePath(page.url.pathname, base));
 	const isWideAdminStage = $derived(
 		currentPath === '/admin' || currentPath.startsWith('/admin/')
+	);
+	const isUltraWideStudioStage = $derived(
+		currentPath === '/jlpt' ||
+			currentPath.startsWith('/jlpt/') ||
+			currentPath === '/ai-sensei' ||
+			currentPath.startsWith('/ai-sensei/') ||
+			currentPath === '/kanji-studio' ||
+			currentPath.startsWith('/kanji-studio/')
+	);
+	const isJlptExamRoute = $derived(currentPath.startsWith('/jlpt/') && currentPath.length > 6);
+
+	const mainMaxWidthClass = $derived(
+		isUltraWideStudioStage ? 'max-w-[1360px]' : isWideAdminStage ? 'max-w-6xl' : 'max-w-5xl'
 	);
 
 	$effect(() => {
 		if (browser) {
 			void authStore.init();
 		}
+	});
+
+	// Detect Exam Focus Mode via [data-jlpt-exam-active] on root/body/main OR mounted JlptTimerHeader on /jlpt/[examId]
+	$effect(() => {
+		if (!browser) return;
+		const onExamSubroute = isJlptExamRoute;
+		const mainNode = mainEl;
+
+		const checkExamFocus = () => {
+			const htmlFlag = document.documentElement.getAttribute('data-jlpt-exam-active');
+			const bodyFlag = document.body.getAttribute('data-jlpt-exam-active');
+			if (
+				(htmlFlag !== null && htmlFlag !== 'false') ||
+				(bodyFlag !== null && bodyFlag !== 'false')
+			) {
+				examFocusActive = true;
+				return;
+			}
+			const flaggedChild = mainNode?.querySelector(
+				'[data-jlpt-exam-active]:not([data-jlpt-exam-active="false"])'
+			);
+			if (flaggedChild) {
+				examFocusActive = true;
+				return;
+			}
+			if (onExamSubroute && mainNode?.querySelector('header.sticky')) {
+				examFocusActive = true;
+				return;
+			}
+			examFocusActive = false;
+		};
+
+		checkExamFocus();
+
+		const observer = new MutationObserver(checkExamFocus);
+		observer.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['data-jlpt-exam-active']
+		});
+		observer.observe(document.body, {
+			attributes: true,
+			attributeFilter: ['data-jlpt-exam-active']
+		});
+		if (mainNode) {
+			observer.observe(mainNode, {
+				childList: true,
+				subtree: true,
+				attributes: true,
+				attributeFilter: ['data-jlpt-exam-active']
+			});
+		}
+
+		return () => {
+			observer.disconnect();
+		};
 	});
 
 	function handleShellKeydown(e: KeyboardEvent) {
@@ -88,14 +161,16 @@
 	<!-- Zone 1: Collapsible Left Navigation Rail (232px ⇄ 72px) -->
 	<LeftNavRail />
 
-	<!-- Zone 2: Center Workspace (Sticky Omni-Search + Main Stage) -->
+	<!-- Zone 2: Center Workspace (Sticky Omni-Search + Free/Announcement Banner + Main Stage) -->
 	<div class="relative z-10 flex min-w-0 flex-1 flex-col pb-20 md:pb-6">
-		<StickyOmniSearch />
+		{#if !examFocusActive}
+			<StickyOmniSearch />
+			<FreeModeBanner />
+		{/if}
 
 		<main
-			class="mx-auto w-full flex-1 px-3 py-5 sm:px-6 {isWideAdminStage
-				? 'max-w-6xl'
-				: 'max-w-5xl'}"
+			bind:this={mainEl}
+			class="mx-auto w-full flex-1 px-3 py-5 sm:px-6 {mainMaxWidthClass}"
 		>
 			{@render children()}
 		</main>
@@ -108,6 +183,7 @@
 <!-- Mobile Bottom Navigation Bar (< 768px) -->
 <MobileBottomNav />
 
-<!-- Global Cross-Pillar Overlays: Highlight Quick-Lookup & Duro AI Sensei Drawer -->
+<!-- Global Cross-Pillar Overlays: Highlight Quick-Lookup, Duro AI Sensei Drawer & Billing Upgrade Modal -->
 <QuickLookupPopover />
 <AiSenseiDrawer />
+<UpgradePromptModal />

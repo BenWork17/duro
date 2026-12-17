@@ -23,6 +23,17 @@
 	});
 
 	const visibleForms = $derived(expanded ? forms : forms.slice(0, 6));
+
+	function formatPosGroupVi(group: string): string {
+		const key = group.trim().toLowerCase();
+		if (key === 'ichidan') return 'Nhóm II (Ichidan)';
+		if (key === 'godan' || key.startsWith('godan_')) return 'Nhóm I (Godan)';
+		if (key === 'suru') return 'Nhóm III (する)';
+		if (key === 'kuru') return 'Nhóm III (来る)';
+		if (key === 'adj-i' || key === 'adj_i') return 'Tính từ đuôi -i';
+		if (key === 'adj-na' || key === 'adj_na') return 'Tính từ đuôi -na';
+		return group;
+	}
 </script>
 
 {#if forms.length > 0}
@@ -36,7 +47,7 @@
 					<span
 						class="rounded-full border border-border-strong bg-bg-surface px-2 py-0.5 text-[11px] font-medium text-text-secondary"
 					>
-						Nhóm: {posGroup}
+						{formatPosGroupVi(posGroup)}
 					</span>
 				{/if}
 			</div>

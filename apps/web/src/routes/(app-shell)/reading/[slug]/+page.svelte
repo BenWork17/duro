@@ -2,12 +2,13 @@
 	import { browser } from '$app/environment';
 	import { base, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { ArrowLeft, BookOpen, ChevronRight, Newspaper } from '@lucide/svelte';
+	import { ArrowLeft, BookOpen, ChevronRight, Lock, Newspaper, Sparkles } from '@lucide/svelte';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import ArticleReader from '$components/reading/ArticleReader.svelte';
 	import {
 		FALLBACK_READING_ARTICLES,
 		fetchReadingArticleBySlug,
+		getFreeSampleReadingSlugs,
 		getJlptBadgeStyle,
 		resolveNewsImageSrc
 	} from '$components/reading/reading-data';
@@ -15,6 +16,7 @@
 		createReadingProgressMapLive,
 		updateArticleReadingProgress
 	} from '$components/reading/reading-progress.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import type { ReadingArticle } from '$types/contracts';
 
 	const slug = $derived(page.params.slug ?? '');
@@ -27,6 +29,16 @@
 	);
 	const activeArticle = $derived<ReadingArticle | null>(
 		remoteArticle && remoteArticle.slug === slug ? remoteArticle : localMatch
+	);
+
+	const freeSampleSlugs = $derived(getFreeSampleReadingSlugs(FALLBACK_READING_ARTICLES));
+	const isLockedProArticle = $derived(
+		Boolean(
+			activeArticle &&
+				entitlements.showBillingUI &&
+				!entitlements.can('readingAllArticles') &&
+				!freeSampleSlugs.has(activeArticle.slug)
+		)
 	);
 
 	const progressLive = createReadingProgressMapLive();
@@ -97,7 +109,55 @@
 	</nav>
 
 	{#if activeArticle}
-		<ArticleReader article={activeArticle} progress={currentProgress} />
+		{#if isLockedProArticle}
+			<section
+				class="space-y-4 rounded-2xl border border-brand-yellow bg-bg-surface p-6 text-center shadow-[var(--shadow-card)] sm:p-8"
+			>
+				<div
+					class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow"
+				>
+					<Lock class="h-6 w-6 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+				</div>
+				<div class="space-y-1.5">
+					<span
+						class="inline-flex items-center rounded-full bg-brand-yellow px-2.5 py-0.5 text-[11px] font-extrabold text-text-on-yellow"
+					>
+						DURO PRO · JLPT {activeArticle.jlptLevel}
+					</span>
+					<h1 class="font-jp text-xl font-bold text-text-primary leading-[2.05] sm:text-2xl">
+						<StreamingRubyText text={activeArticle.titleRuby} class="jp-prose-ruby leading-[2.05]" />
+					</h1>
+					<p class="text-sm font-medium text-text-secondary">{activeArticle.titleVi}</p>
+				</div>
+				<p class="mx-auto max-w-lg text-xs leading-relaxed text-text-secondary sm:text-sm">
+					Gói miễn phí bao gồm 5 bài đọc mẫu (3 Easy + 2 Hard). Nâng cấp Duro Pro để mở khóa toàn bộ thư viện báo song ngữ có Audio Shadowing và mổ xẻ ngữ pháp AI.
+				</p>
+				<div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+					<a
+						href={resolve('/reading')}
+						class="inline-flex items-center gap-1.5 rounded-xl border border-border-default bg-bg-canvas px-4 py-2.5 text-xs font-semibold text-text-primary hover:bg-bg-subtle sm:text-sm"
+					>
+						<ArrowLeft class="h-4 w-4" strokeWidth={1.8} />
+						<span>Xem 5 bài đọc miễn phí</span>
+					</a>
+					<button
+						type="button"
+						onclick={() =>
+							entitlements.openUpgradeModal({
+								feature: 'readingAllArticles',
+								titleVi: 'Mở khóa toàn bộ 18 bài báo song ngữ',
+								descVi: `Nâng cấp Duro Pro để đọc bài "${activeArticle.titleVi}" cùng Audio Shadowing đầy đủ.`
+							})}
+						class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2.5 text-xs font-bold text-text-on-yellow hover:bg-brand-yellow-hover sm:text-sm"
+					>
+						<Sparkles class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} />
+						<span>Nâng cấp Duro Pro</span>
+					</button>
+				</div>
+			</section>
+		{:else}
+			<ArticleReader article={activeArticle} progress={currentProgress} />
+		{/if}
 
 		<!-- Gợi ý bài đọc tiếp theo (Có thumbnail báo chí 16:9) -->
 		{#if relatedArticles.length > 0}

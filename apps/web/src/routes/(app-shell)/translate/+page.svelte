@@ -1,7 +1,9 @@
 <script lang="ts">
 	import {
+		AlertTriangle,
 		Check,
 		Copy,
+		Crown,
 		Eraser,
 		Languages,
 		Scale,
@@ -10,13 +12,13 @@
 		Star,
 		Volume2
 	} from '@lucide/svelte';
-	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { searchDictionary, tokenizeJapaneseText } from '$api/client';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import { saveItemToSrs } from '$db/duro-db';
 	import { cancelJapaneseSpeech, speakJapaneseText } from '$japanese/tts';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
 	import { quickLookup } from '$runes/quick-lookup.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
@@ -82,6 +84,15 @@
 	let debounceId: ReturnType<typeof setTimeout> | null = null;
 	let tokenizeSeq = 0;
 
+	const trimmedLength = $derived(inputText.trim().length);
+	const hasInput = $derived(trimmedLength > 0);
+	const translateLimit = $derived(entitlements.checkLimit('translateChars', trimmedLength));
+	const effectiveMaxChars = $derived(
+		entitlements.billingEnabled && translateLimit.limit > 0 ? translateLimit.limit : 5000
+	);
+	const exceedsPlanCharLimit = $derived(entitlements.billingEnabled && !translateLimit.allowed);
+	const exceedsAiWindow = $derived(trimmedLength > 1500);
+
 	async function runTokenize(text: string) {
 		const trimmed = text.trim();
 		const seq = ++tokenizeSeq;
@@ -98,16 +109,23 @@
 		abortCtrl = ctrl;
 		isAnalyzing = true;
 
+		const sliceCap =
+			entitlements.billingEnabled && translateLimit.limit > 0
+				? Math.min(5000, translateLimit.limit)
+				: 5000;
+		const effectiveSlice = trimmed.slice(0, sliceCap);
+
 		try {
 			const res = await tokenizeJapaneseText(
-				{ text: trimmed.slice(0, 5000), includeDictPreview: true },
+				{ text: effectiveSlice, includeDictPreview: true },
 				{ signal: ctrl.signal }
 			);
 			if (seq !== tokenizeSeq || ctrl.signal.aborted) return;
 			analysis = res;
 
-			// Fetch accurate per-character strokeCount & Sino-Vietnamese metadata for ContextualStudyRail
-			const kanjiChars = Array.from(trimmed).filter((c) => /[\u4e00-\u9fff\u3400-\u4dbf]/.test(c));
+			const kanjiChars = Array.from(effectiveSlice).filter((c) =>
+				/[\u4e00-\u9fff\u3400-\u4dbf]/.test(c)
+			);
 			const uniqueKanji = [...new SvelteSet(kanjiChars)].slice(0, 6);
 			if (uniqueKanji.length > 0) {
 				const kanjiRes = await searchDictionary({
@@ -193,7 +211,7 @@
 		if (isNonWordToken(token) || !token.surface.trim()) return;
 		const el = event.currentTarget as HTMLElement;
 		quickLookup.openAt({
-			text: token.surface,
+			text: token.baseForm && token.baseForm !== '*' ? token.baseForm : token.surface,
 			rect: el.getBoundingClientRect(),
 			token
 		});
@@ -217,14 +235,25 @@
 		return 'border-border-default bg-bg-surface text-text-primary';
 	}
 
-	const contentTokens = $derived(
-		(analysis?.tokens ?? []).filter(
-			(t) =>
-				t.surface.trim().length > 0 &&
-				!isNonWordToken(t) &&
-				(Boolean(t.shortGlossVi) || /[\u4e00-\u9fff\u3400-\u4dbf]/.test(t.surface))
-		)
-	);
+	// Deduplicate extracted content tokens by baseForm (fallback surface)
+	const contentTokens = $derived.by(() => {
+		const seen = new SvelteSet<string>();
+		const unique: TokenInfo[] = [];
+		for (const t of analysis?.tokens ?? []) {
+			if (
+				t.surface.trim().length === 0 ||
+				isNonWordToken(t) ||
+				(!t.shortGlossVi && !/[\u4e00-\u9fff\u3400-\u4dbf]/.test(t.surface))
+			) {
+				continue;
+			}
+			const dedupKey = (t.baseForm && t.baseForm !== '*' ? t.baseForm : t.surface).trim();
+			if (!dedupKey || seen.has(dedupKey)) continue;
+			seen.add(dedupKey);
+			unique.push(t);
+		}
+		return unique;
+	});
 
 	async function handleCopyRuby() {
 		if (!analysis) return;
@@ -241,7 +270,7 @@
 	}
 
 	async function handleSaveToken(tok: TokenInfo) {
-		const key = tok.baseForm || tok.surface;
+		const key = tok.baseForm && tok.baseForm !== '*' ? tok.baseForm : tok.surface;
 		await saveItemToSrs({
 			targetType: 'vocab',
 			targetId: tok.dictEntryId ?? `nlp:${key}`,
@@ -253,9 +282,22 @@
 		savedTokenSet = { ...savedTokenSet, [key]: true };
 	}
 
+	function openTranslateUpgradePrompt() {
+		entitlements.openUpgradeModal({
+			feature: 'translate5000Chars',
+			requiredTier: 'pro',
+			titleVi: 'Mở khóa Dịch & Phân tích văn bản dài 5.000 ký tự',
+			descVi: `Gói hiện tại hỗ trợ tối đa ${effectiveMaxChars.toLocaleString('vi-VN')} ký tự mỗi lần phân tích. Nâng cấp Pro hoặc Ultra Vĩnh viễn để dịch trọn email và bài báo dài tới 5.000 ký tự.`
+		});
+	}
+
 	function triggerDeepAiTranslate() {
+		if (!hasInput) return;
+		if (exceedsPlanCharLimit) {
+			openTranslateUpgradePrompt();
+			return;
+		}
 		activeMode = 'ai_deep';
-		if (!inputText.trim()) return;
 		aiDrawer.openExplain({
 			mode: 'deep_translate',
 			targetType: 'sentence',
@@ -265,14 +307,18 @@
 	}
 
 	function triggerRegisterCheck() {
+		if (!hasInput) return;
+		if (exceedsPlanCharLimit) {
+			openTranslateUpgradePrompt();
+			return;
+		}
 		activeMode = 'register_3';
-		if (!inputText.trim()) return;
 		aiDrawer.openRegisterCheck(inputText.trim().slice(0, 1500));
 	}
 </script>
 
 <svelte:head>
-	<title>Dịch & Phân Tích Văn Bản Kagome v2 + Văn Phong 3 Lớp | Duro</title>
+	<title>Dịch &amp; Phân Tích Văn Bản Kagome v2 + Văn Phong 3 Lớp | Duro</title>
 </svelte:head>
 
 <div class="space-y-5">
@@ -288,7 +334,7 @@
 			</span>
 			<div>
 				<h1 class="text-base font-extrabold text-text-primary sm:text-lg">
-					Dịch & Phân Tích Hình Thái Học Tiếng Nhật (0–5.000 ký tự)
+					Dịch &amp; Phân Tích Hình Thái Học Tiếng Nhật (0–{effectiveMaxChars.toLocaleString('vi-VN')} ký tự)
 				</h1>
 				<p class="text-xs text-text-secondary">
 					Tách từng từ bằng Go Kagome v2 (&lt; 4ms), chạm vào từ bất kỳ để tra nhanh, hoặc chấm văn phong 3 lớp với Duro AI.
@@ -300,18 +346,24 @@
 			<button
 				type="button"
 				onclick={() => (activeMode = 'tokenize')}
+				aria-pressed={activeMode === 'tokenize'}
 				class="rounded-xl px-3 py-2 text-xs font-extrabold transition-colors {activeMode ===
 				'tokenize'
-					? 'bg-brand-yellow text-text-on-yellow'
-					: 'bg-bg-subtle text-text-secondary hover:text-text-primary'}"
+					? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
+					: 'border border-border-strong bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 			>
 				Tách từ Kagome
 			</button>
 
 			<button
 				type="button"
+				disabled={!hasInput}
 				onclick={triggerDeepAiTranslate}
-				class="inline-flex items-center gap-1.5 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-2 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+				aria-pressed={activeMode === 'ai_deep'}
+				class="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-45 {activeMode ===
+				'ai_deep'
+					? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
+					: 'border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow hover:bg-brand-yellow'}"
 			>
 				<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Dịch sâu Duro AI
@@ -319,14 +371,53 @@
 
 			<button
 				type="button"
+				disabled={!hasInput}
 				onclick={triggerRegisterCheck}
-				class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
+				aria-pressed={activeMode === 'register_3'}
+				class="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 {activeMode ===
+				'register_3'
+					? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
+					: 'border border-border-strong bg-bg-surface text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 			>
 				<Scale class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 				Chấm văn phong 3 lớp
 			</button>
 		</div>
 	</div>
+
+	<!-- Plan / AI Char Limit Warnings -->
+	{#if exceedsPlanCharLimit}
+		<div
+			role="alert"
+			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-yellow bg-bg-yellow-soft px-4 py-3 text-xs text-text-on-yellow"
+		>
+			<div class="flex items-start gap-2">
+				<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+				<p class="leading-relaxed font-medium">
+					Văn bản hiện có <strong>{trimmedLength.toLocaleString('vi-VN')} ký tự</strong>, vượt ngưỡng
+					<strong>{effectiveMaxChars.toLocaleString('vi-VN')} ký tự</strong> của gói hiện tại. Hệ thống chỉ phân tích {effectiveMaxChars.toLocaleString('vi-VN')} ký tự đầu tiên.
+				</p>
+			</div>
+			<button
+				type="button"
+				onclick={openTranslateUpgradePrompt}
+				class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-yellow px-3.5 py-2 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
+			>
+				<Crown class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+				<span>Mở khóa 5.000 ký tự</span>
+			</button>
+		</div>
+	{:else if exceedsAiWindow}
+		<div
+			role="status"
+			class="flex items-start gap-2 rounded-2xl border border-brand-yellow/60 bg-bg-yellow-tint/70 px-4 py-2.5 text-xs font-medium text-text-on-yellow"
+		>
+			<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+			<p>
+				Văn bản dài <strong>{trimmedLength.toLocaleString('vi-VN')} ký tự</strong>: Bộ tách từ Kagome v2 xử lý đủ 5.000 ký tự, còn Dịch sâu AI &amp; Chấm văn phong 3 lớp sẽ tập trung phân tích <strong>1.500 ký tự đầu tiên</strong> để đảm bảo độ chính xác cao nhất.
+			</p>
+		</div>
+	{/if}
 
 	<!-- Sample Presets -->
 	<div class="flex flex-wrap items-center gap-2">
@@ -344,14 +435,18 @@
 
 	<!-- 2-Column Morphological Analyzer & Translator -->
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-		<!-- Left Column: Source Input (0 - 5,000 chars) -->
+		<!-- Left Column: Source Input -->
 		<section class="flex flex-col rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 			<div class="flex items-center justify-between border-b border-border-default pb-2.5">
 				<label for="translate-source-input" class="text-xs font-extrabold text-text-secondary uppercase">
 					Văn bản tiếng Nhật đầu vào
 				</label>
-				<span class="text-xs font-semibold text-text-muted">
-					{inputText.length} / 5.000 ký tự
+				<span
+					class="text-xs font-semibold {exceedsPlanCharLimit
+						? 'font-extrabold text-error-fg'
+						: 'text-text-muted'}"
+				>
+					{inputText.length.toLocaleString('vi-VN')} / {effectiveMaxChars.toLocaleString('vi-VN')} ký tự
 				</span>
 			</div>
 
@@ -361,7 +456,7 @@
 				maxlength="5000"
 				rows="8"
 				placeholder="Dán đoạn email, tin tức, hoặc câu tiếng Nhật cần tách Furigana & phân tích ngữ pháp..."
-				class="mt-3 w-full flex-1 resize-y rounded-xl border border-border-default bg-bg-canvas p-3.5 font-jp text-base text-text-primary leading-relaxed placeholder:font-sans placeholder:text-sm placeholder:text-text-muted focus:border-brand-yellow focus:outline-none"
+				class="mt-3 w-full flex-1 resize-y rounded-xl border border-border-default bg-bg-canvas p-3.5 font-jp text-base leading-relaxed text-text-primary placeholder:font-sans placeholder:text-sm placeholder:text-text-muted focus:border-brand-yellow focus:outline-none"
 			></textarea>
 
 			<div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -369,8 +464,8 @@
 					<button
 						type="button"
 						onclick={handleToggleSpeakParagraph}
-						disabled={!inputText.trim() && !isSpeaking}
-						class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-40 {isSpeaking
+						disabled={!hasInput && !isSpeaking}
+						class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 {isSpeaking
 							? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 							: 'border-border-default bg-bg-subtle text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft'}"
 					>
@@ -391,7 +486,7 @@
 							inputText = '';
 						}}
 						disabled={!inputText}
-						class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary disabled:opacity-40"
+						class="inline-flex items-center gap-1 rounded-xl border border-border-default bg-bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						<Eraser class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
 						Xóa
@@ -400,15 +495,19 @@
 
 				<button
 					type="button"
-					onclick={() => void runTokenize(inputText)}
-					class="rounded-xl bg-brand-yellow px-4 py-1.5 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
+					disabled={!hasInput || isAnalyzing}
+					onclick={() => {
+						activeMode = 'tokenize';
+						void runTokenize(inputText);
+					}}
+					class="rounded-xl bg-brand-yellow px-4 py-1.5 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-45"
 				>
 					{isAnalyzing ? 'Đang tách từ...' : 'Phân tích ngay'}
 				</button>
 			</div>
 		</section>
 
-		<!-- Right Column: Interactive Click-to-Lookup Token Stream + Furigana + Romaji -->
+		<!-- Right Column: Interactive Click-to-Lookup Token Stream + Romaji + POS -->
 		<section class="flex flex-col rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-border-default pb-2.5">
 				<span class="text-xs font-extrabold text-text-secondary uppercase">
@@ -418,17 +517,9 @@
 				<div class="flex items-center gap-1.5">
 					<button
 						type="button"
-						onclick={() => uiPrefs.toggleFurigana()}
-						class="rounded-lg border px-2 py-1 text-[11px] font-bold {uiPrefs.furigana
-							? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
-							: 'border-border-default bg-bg-canvas text-text-muted'}"
-					>
-						あ Furigana
-					</button>
-					<button
-						type="button"
+						aria-pressed={showRomaji}
 						onclick={() => (showRomaji = !showRomaji)}
-						class="rounded-lg border px-2 py-1 text-[11px] font-bold {showRomaji
+						class="rounded-lg border px-2.5 py-1 text-[11px] font-bold {showRomaji
 							? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 							: 'border-border-default bg-bg-canvas text-text-muted'}"
 					>
@@ -436,8 +527,9 @@
 					</button>
 					<button
 						type="button"
+						aria-pressed={colorizePos}
 						onclick={() => (colorizePos = !colorizePos)}
-						class="rounded-lg border px-2 py-1 text-[11px] font-bold {colorizePos
+						class="rounded-lg border px-2.5 py-1 text-[11px] font-bold {colorizePos
 							? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
 							: 'border-border-default bg-bg-canvas text-text-muted'}"
 					>
@@ -463,7 +555,7 @@
 										? ` — ${tok.shortGlossVi}`
 										: ''}"
 								>
-									<span class="jp-prose-ruby text-base font-semibold leading-[1.95]">
+									<span class="jp-prose-ruby text-base leading-[1.95] font-semibold">
 										<StreamingRubyText
 											text={tok.rubyNotation || tok.surface}
 											segments={tok.rubySegments}
@@ -509,11 +601,12 @@
 
 						<button
 							type="button"
+							disabled={!hasInput}
 							onclick={triggerDeepAiTranslate}
-							class="inline-flex items-center gap-1 rounded-lg bg-brand-yellow px-3 py-1 font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover"
+							class="inline-flex items-center gap-1 rounded-lg bg-brand-yellow px-3 py-1 font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-45"
 						>
 							<Sparkles class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-							Mổ xẻ câu & Dịch AI
+							Mổ xẻ câu &amp; Dịch AI
 						</button>
 					</div>
 				</div>
@@ -527,31 +620,32 @@
 		</section>
 	</div>
 
-	<!-- Extracted Vocabulary List from Paragraph -->
+	<!-- Deduplicated Extracted Vocabulary List from Paragraph -->
 	{#if contentTokens.length > 0}
 		<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
-			<div class="flex items-center justify-between">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h2 class="text-sm font-extrabold text-text-primary">
-					Từ vựng & Hán tự trích xuất từ đoạn văn ({contentTokens.length})
+					Từ vựng &amp; Hán tự trích xuất từ đoạn văn ({contentTokens.length})
 				</h2>
 				<span class="text-xs text-text-muted">Bấm vào thẻ để mở tra nhanh hoặc lưu thẳng SRS</span>
 			</div>
 
 			<div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-				{#each contentTokens as tok, idx (`${tok.surface}:${idx}`)}
-					{@const key = tok.baseForm || tok.surface}
+				{#each contentTokens as tok (tok.baseForm && tok.baseForm !== '*' ? tok.baseForm : tok.surface)}
+					{@const key = tok.baseForm && tok.baseForm !== '*' ? tok.baseForm : tok.surface}
 					{@const isSaved = Boolean(savedTokenSet[key])}
 					<div
-						class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas p-3"
+						class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas p-3 transition-colors hover:border-brand-yellow"
 					>
-						<div class="min-w-0">
+						<button
+							type="button"
+							onclick={(e) => handleTokenClick(tok, e)}
+							class="min-w-0 flex-1 text-left"
+						>
 							<div class="flex flex-wrap items-baseline gap-1.5">
-								<a
-									href={resolve(`/search?q=${encodeURIComponent(key)}&tab=vocab`)}
-									class="font-jp text-sm font-bold text-text-primary hover:underline"
-								>
+								<span class="font-jp text-sm font-bold text-text-primary hover:underline">
 									{key}
-								</a>
+								</span>
 								{#if tok.readingHira && tok.readingHira !== key}
 									<span class="font-jp text-xs text-text-secondary">({tok.readingHira})</span>
 								{/if}
@@ -567,7 +661,7 @@
 							<p class="mt-0.5 truncate text-xs text-text-secondary">
 								{tok.shortGlossVi ?? formatPosLabelVi(tok.pos)}
 							</p>
-						</div>
+						</button>
 
 						<button
 							type="button"

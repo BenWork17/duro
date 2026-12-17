@@ -159,7 +159,7 @@
 					<p class="flex items-start gap-1.5 text-sm font-semibold text-error-fg">
 						<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
 						<span>
-							Cảnh báo điểm liệt: Phần <strong>{evaluation.failedSectionTitles.join(', ')}</strong> chưa đạt mức tối thiểu quy định (`minPassScore`).
+							Cảnh báo điểm liệt: Phần <strong>{evaluation.failedSectionTitles.join(', ')}</strong> chưa đạt ngưỡng điểm liệt từng phần quy định.
 						</span>
 					</p>
 				{:else if evaluation.isPassed}
@@ -186,7 +186,7 @@
 			</div>
 		</div>
 
-		<!-- Bảng Điểm từng phần & Kiểm tra Điểm liệt (minPassScore) -->
+		<!-- Bảng Điểm từng phần & Kiểm tra ngưỡng điểm liệt -->
 		<div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
 			{#each evaluation.sectionResults as sec (sec.sectionId)}
 				{@const pct = sec.maxScore > 0 ? Math.round((sec.score / sec.maxScore) * 100) : 0}
@@ -248,16 +248,23 @@
 					<p class="flex items-start gap-2 text-sm font-bold text-text-on-yellow">
 						<Ghost class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<span>
-							Đã tự động đẩy {ghostPushedCount} câu làm sai vào Hàng đợi Ghost Reviews (+4h) & Error Bank!
+							Đã tự động đẩy {ghostPushedCount} mục Từ vựng / Ngữ pháp làm sai vào Hàng đợi Ghost Reviews (+4h)!
 						</span>
 					</p>
 					<p class="text-xs text-text-on-yellow/90">
-						Các câu sai sẽ tự động tái xuất hiện trong chu trình "15 Phút Chống Quên" và Phòng Đặc trị Leech Clinic để bạn không bao giờ mắc lại bẫy này.
+						Các mục sai sẽ tự động tái xuất hiện trong chu trình "15 Phút Chống Quên" và Phòng Đặc trị Leech Clinic để bạn không bao giờ mắc lại bẫy này.
 					</p>
-				{:else}
+				{:else if evaluation.wrongCount + evaluation.unansweredCount === 0}
 					<p class="flex items-start gap-2 text-sm font-bold text-text-on-yellow">
 						<Trophy class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 						<span>Tuyệt đối 100%! Bạn không mắc lỗi câu nào trong đề thi này.</span>
+					</p>
+				{:else}
+					<p class="flex items-start gap-2 text-sm font-bold text-text-on-yellow">
+						<BookOpen class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>
+							Bạn hoàn thành tốt phần Từ vựng & Ngữ pháp — hãy rà soát lại các câu Đọc hiểu / Nghe hiểu bên dưới nhé!
+						</span>
 					</p>
 				{/if}
 			</div>
@@ -350,7 +357,7 @@
 							class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow"
 						>
 							<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-							Chính xác (+{question.points}đ raw)
+							Chính xác (+{question.points} điểm thô)
 						</span>
 					{:else}
 						<span

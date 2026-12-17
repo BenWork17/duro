@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Eye, EyeOff, Sparkles, UserPlus, X } from '@lucide/svelte';
+	import { Check, Copy, Eye, EyeOff, Sparkles, UserPlus, X } from '@lucide/svelte';
 	import { browser } from '$app/environment';
 	import PasswordStrengthMeter from '$components/auth/PasswordStrengthMeter.svelte';
 	import type { AdminCreateUserRequest, JlptLevel, UserRole } from '$types/contracts';
@@ -26,6 +26,7 @@
 	let role = $state<UserRole>('user');
 	let targetJlptLevel = $state<JlptLevel>('N3');
 	let showPassword = $state(false);
+	let copied = $state(false);
 	let localValidationVi = $state<string | null>(null);
 
 	let nameInputEl = $state<HTMLInputElement | null>(null);
@@ -42,6 +43,7 @@
 			role = 'user';
 			targetJlptLevel = 'N3';
 			showPassword = false;
+			copied = false;
 			localValidationVi = null;
 			previousFocusEl = document.activeElement as HTMLElement | null;
 			queueMicrotask(() => {
@@ -63,7 +65,7 @@
 		const digits = '23456789';
 		const specials = '!@#$%*?';
 		const all = upper + lower + digits + specials;
-		const rnd = new Uint32Array(14);
+		const rnd = new Uint32Array(28);
 		crypto.getRandomValues(rnd);
 		const chars = [
 			upper[rnd[0] % upper.length],
@@ -74,9 +76,30 @@
 		for (let i = 4; i < 14; i += 1) {
 			chars.push(all[rnd[i] % all.length]);
 		}
+		// Fisher-Yates shuffle using CSPRNG so character classes aren't predictably ordered
+		for (let i = chars.length - 1; i > 0; i -= 1) {
+			const j = rnd[14 + i] % (i + 1);
+			const tmp = chars[i];
+			chars[i] = chars[j];
+			chars[j] = tmp;
+		}
 		password = chars.join('');
 		showPassword = true;
+		copied = false;
 		localValidationVi = null;
+	}
+
+	async function copyPassword() {
+		if (!password || !browser || !navigator.clipboard) return;
+		try {
+			await navigator.clipboard.writeText(password);
+			copied = true;
+			setTimeout(() => {
+				copied = false;
+			}, 1800);
+		} catch {
+			copied = false;
+		}
 	}
 
 	async function handleFormSubmit(e: SubmitEvent) {
@@ -85,8 +108,8 @@
 
 		const cleanName = displayName.trim();
 		const cleanEmail = email.trim().toLowerCase();
-		if (!cleanName) {
-			localValidationVi = 'Vui lòng nhập họ tên hiển thị của người dùng.';
+		if (cleanName.length < 2) {
+			localValidationVi = 'Họ tên hiển thị cần có tối thiểu 2 ký tự.';
 			return;
 		}
 		if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -184,6 +207,7 @@
 						data-testid="create-user-name-input"
 						type="text"
 						required
+						minlength={2}
 						autocomplete="name"
 						bind:value={displayName}
 						placeholder="VD: Lê Thu Hà"
@@ -243,18 +267,36 @@
 				</div>
 
 				<div>
-					<div class="mb-1 flex items-center justify-between gap-2">
+					<div class="mb-1 flex flex-wrap items-center justify-between gap-2">
 						<label for="create-user-password" class="text-xs font-bold text-text-primary">
 							Mật khẩu khởi tạo
 						</label>
-						<button
-							type="button"
-							onclick={generateStrongPassword}
-							class="inline-flex items-center gap-1 text-[11px] font-bold text-brand-yellow-text hover:underline"
-						>
-							<Sparkles class="h-3 w-3" aria-hidden="true" />
-							<span>Sinh mật khẩu mạnh</span>
-						</button>
+						<div class="flex items-center gap-2.5">
+							<button
+								type="button"
+								onclick={generateStrongPassword}
+								class="inline-flex items-center gap-1 text-[11px] font-bold text-brand-yellow-text hover:underline"
+							>
+								<Sparkles class="h-3 w-3" aria-hidden="true" />
+								<span>Sinh mật khẩu mạnh</span>
+							</button>
+
+							{#if password}
+								<button
+									type="button"
+									onclick={copyPassword}
+									class="inline-flex items-center gap-1 text-[11px] font-bold text-text-primary hover:underline"
+								>
+									{#if copied}
+										<Check class="h-3 w-3 text-success-fg" aria-hidden="true" />
+										<span class="text-success-fg">Đã chép</span>
+									{:else}
+										<Copy class="h-3 w-3" aria-hidden="true" />
+										<span>Sao chép</span>
+									{/if}
+								</button>
+							{/if}
+						</div>
 					</div>
 
 					<div class="relative flex items-center">

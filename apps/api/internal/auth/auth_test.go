@@ -64,7 +64,7 @@ func TestPasswordArgon2idAndPBKDF2Fallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HashPasswordArgon2id: %v", err)
 	}
-	if !strings.HasPrefix(argonPHC, "$argon2id$v=19$m=65536,t=2,p=4$") {
+	if !strings.HasPrefix(argonPHC, "$argon2id$v=19$m=32768,t=2,p=1$") {
 		t.Fatalf("unexpected Argon2id PHC prefix: %s", argonPHC)
 	}
 	ok, err := auth.VerifyPassword(pw, argonPHC)
@@ -74,6 +74,23 @@ func TestPasswordArgon2idAndPBKDF2Fallback(t *testing.T) {
 	bad, err := auth.VerifyPassword("WrongPass!2026", argonPHC)
 	if err != nil || bad {
 		t.Fatalf("VerifyPassword wrong password expected false, got (%v, %v)", bad, err)
+	}
+
+	// Oversized password (> MaxPasswordLength*4) MUST return false rather than truncating and matching prefix (M5)
+	longPrefix := strings.Repeat("a", auth.MaxPasswordLength)
+	prefixHash, err := auth.HashPasswordArgon2id(longPrefix)
+	if err != nil {
+		t.Fatalf("hash prefix: %v", err)
+	}
+	oversized := longPrefix + strings.Repeat("b", auth.MaxPasswordLength*4)
+	if match, err := auth.VerifyPassword(oversized, prefixHash); err != nil || match {
+		t.Fatalf("oversized password must NOT verify, got (%v, %v)", match, err)
+	}
+
+	// Excessive Argon2id PHC memory/iterations/threads bounds MUST be rejected (C2)
+	evilPHC := "$argon2id$v=19$m=262144,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	if match, err := auth.VerifyPassword(pw, evilPHC); err == nil || match {
+		t.Fatalf("expected excessive Argon2id PHC memory bound rejection, got (%v, %v)", match, err)
 	}
 
 	// Go 1.24 crypto/pbkdf2 fallback verification
@@ -372,8 +389,19 @@ func TestGoogleOAuthPKCEAndOneTimeTicketFlow(t *testing.T) {
 		t.Fatalf("missing PKCE S256 parameters in redirect URL: %s", loc.String())
 	}
 
-	// Step 2: /google/callback -> 302 to SPA /duro/auth/google/callback?ticket=...
+	// Step 2a: /google/callback WITHOUT state-binding cookie MUST be rejected without consuming state (C3)
+	cbNoCookieReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google/callback?code=auth_code_xyz&state="+url.QueryEscape(stateID), nil)
+	cbNoCookieRec := httptest.NewRecorder()
+	router.ServeHTTP(cbNoCookieRec, cbNoCookieReq)
+	if cbNoCookieRec.Code != http.StatusFound || !strings.Contains(cbNoCookieRec.Header().Get("Location"), "error=invalid_or_expired_state") {
+		t.Fatalf("expected missing OAuth state cookie rejected, got code=%d loc=%q", cbNoCookieRec.Code, cbNoCookieRec.Header().Get("Location"))
+	}
+
+	// Step 2b: /google/callback WITH duro_oauth_state cookie -> 302 to SPA /duro/auth/google/callback?ticket=...
 	cbReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google/callback?code=auth_code_xyz&state="+url.QueryEscape(stateID), nil)
+	for _, c := range startRec.Result().Cookies() {
+		cbReq.AddCookie(c)
+	}
 	cbRec := httptest.NewRecorder()
 	router.ServeHTTP(cbRec, cbReq)
 	if cbRec.Code != http.StatusFound {
@@ -425,4 +453,95 @@ func TestGoogleOAuthPKCEAndOneTimeTicketFlow(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestAuthHardeningRegressions_C1_C3_M4_H2_H3(t *testing.T) {
+	store, router, cleanup := setupTestAuthEnv(t, auth.GoogleOAuthConfig{})
+	defer cleanup()
+	ctx := context.Background()
+
+	// 1. Register user + C1 check: ValidateSession updates BOTH auth_sessions.last_seen_at AND users.last_active_at!
+	t0 := time.Date(2026, 12, 17, 1, 0, 0, 0, time.UTC)
+	sess, err := store.RegisterUser(ctx, contracts.AuthRegisterRequest{
+		Email:           "hardening@duro.local",
+		Password:        "HardPass!2026",
+		DisplayName:     "Lê Văn Cường",
+		TargetJlptLevel: "N3",
+	}, "127.0.0.1", "test", t0)
+	if err != nil {
+		t.Fatalf("RegisterUser: %v", err)
+	}
+
+	t1 := t0.Add(10 * time.Minute)
+	if _, err := store.ValidateSession(ctx, sess.SessionToken, t1); err != nil {
+		t.Fatalf("ValidateSession: %v", err)
+	}
+	var lastActive string
+	if err := store.Reader().QueryRow(`SELECT COALESCE(last_active_at, '') FROM users WHERE id = ?`, sess.User.ID).Scan(&lastActive); err != nil {
+		t.Fatalf("query last_active_at: %v", err)
+	}
+	if lastActive != auth.FormatISO(t1) {
+		t.Fatalf("[C1] users.last_active_at = %q, want %q", lastActive, auth.FormatISO(t1))
+	}
+
+	// 2. [M4] AvatarURL validation rejects javascript: and cleartext http://evil.com
+	badAvatar := "javascript:alert(1)"
+	badBody, _ := json.Marshal(contracts.AuthUpdateProfileRequest{AvatarURL: &badAvatar})
+	badReq := httptest.NewRequest(http.MethodPatch, "/api/v1/auth/profile", bytes.NewReader(badBody))
+	badReq.Header.Set("Authorization", "Bearer "+sess.SessionToken)
+	badRec := httptest.NewRecorder()
+	router.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("[M4] javascript: avatar URL = %d, want 400", badRec.Code)
+	}
+
+	// 3. [H2] Cookie CSRF guard blocks cross-site Sec-Fetch-Site for cookie-authenticated POST, allows Bearer!
+	csrfReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	csrfReq.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: sess.SessionToken})
+	csrfReq.Header.Set("Sec-Fetch-Site", "cross-site")
+	csrfRec := httptest.NewRecorder()
+	router.ServeHTTP(csrfRec, csrfReq)
+	if csrfRec.Code != http.StatusForbidden {
+		t.Fatalf("[H2] cross-site cookie POST = %d, want 403", csrfRec.Code)
+	}
+
+	// 4. [C3] Unverified Google email rejected; linking onto existing unverified password account revokes old sessions & clears password_hash
+	if _, err := store.UpsertGoogleOAuthUser(ctx, "sub-unver", "hardening@duro.local", "Hacker", "", false, "/", "127.0.0.1", "test", t1); err == nil {
+		t.Fatalf("[C3] expected unverified Google email to be rejected")
+	}
+	if _, err := store.UpsertGoogleOAuthUser(ctx, "sub-verified", "hardening@duro.local", "Verified", "https://example.com/ok.png", true, "/", "127.0.0.1", "test", t1); err != nil {
+		t.Fatalf("verified Google link failed: %v", err)
+	}
+	var nonEmptyOAuthSess int
+	_ = store.Reader().QueryRow(`SELECT COUNT(*) FROM oauth_states WHERE session_token != ''`).Scan(&nonEmptyOAuthSess)
+	if nonEmptyOAuthSess != 0 {
+		t.Fatalf("[C3] plaintext session_token must NEVER be stored in oauth_states, found %d", nonEmptyOAuthSess)
+	}
+	// Pre-hijacking protection: previous session must be revoked & password_hash cleared!
+	if _, err := store.ValidateSession(ctx, sess.SessionToken, t1.Add(time.Minute)); err == nil {
+		t.Fatalf("[C3] expected pre-existing unverified session to be revoked on verified OAuth email link")
+	}
+	var pwHash string
+	_ = store.Reader().QueryRow(`SELECT password_hash FROM users WHERE id = ?`, sess.User.ID).Scan(&pwHash)
+	if pwHash != "" {
+		t.Fatalf("[C3] expected password_hash cleared when verified OAuth links unverified email account")
+	}
+
+	// 5. [H3] Security headers present on responses
+	secReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/session", nil)
+	secRec := httptest.NewRecorder()
+	router.ServeHTTP(secRec, secReq)
+	if secRec.Header().Get("X-Content-Type-Options") != "nosniff" || secRec.Header().Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("[L1] missing security headers: %+v", secRec.Header())
+	}
+
+	// 6. [H3] Per-account brute-force lockout triggers across rotating IPs after 20 failures
+	bf := auth.NewBruteForceGuard(5, 10*time.Minute, 5*time.Minute)
+	now := time.Now().UTC()
+	for i := 0; i < 20; i++ {
+		bf.RecordFailure("victim@duro.local", "198.51.100."+string(rune('0'+i%10))+string(rune('0'+i/10)), now)
+	}
+	if locked, retry := bf.Check("victim@duro.local", "203.0.113.250", now); !locked || retry <= 0 {
+		t.Fatalf("[H3] expected per-account lockout across rotating IPs after 20 failures, got locked=%v retry=%d", locked, retry)
+	}
 }

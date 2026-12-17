@@ -5,18 +5,29 @@ import {
 	duroDb,
 	toPlainCloneable,
 	type LocalAdminAuditLogRecord,
+	type LocalBillingEventRecord,
+	type LocalRedemptionCodeRecord,
 	type LocalVaultAccount,
 	type StudyDatasetSnapshot
 } from '$db/duro-db';
 import {
+	BILLING_CONFIG_SETTING_KEY,
 	createVaultAccountRecord,
 	ensureLocalVaultSeeded,
+	generateLocalRedeemCode,
+	getLocalBillingSettingsRecord,
+	getLocalUsageSnapshot,
 	hashPasswordPbkdf2,
 	localVaultSaveAccountSnapshot,
+	makeVaultId,
 	makeVaultProblemError,
+	normalizeBillingSettings,
 	normalizeJlptLevel,
+	normalizeRedeemCode,
 	normalizeVaultEmail,
-	toAuthUserFromVaultAccount
+	sha256Hex,
+	toAuthUserFromVaultAccount,
+	validateDisplayName
 } from '$db/local-auth-vault';
 import {
 	computeUserStudySummary,
@@ -24,29 +35,40 @@ import {
 	createEmptyUserStudySummary
 } from '$db/study-sync-merger';
 import { authStore } from '$runes/auth-sync.svelte';
+import { entitlements } from '$runes/entitlements.svelte';
 import type {
 	AccountStatus,
 	AdminAuditAction,
 	AdminAuditFilterParams,
 	AdminAuditLogEntry,
 	AdminAuditLogListResponse,
+	AdminBillingSettingsResponse,
+	AdminCreateRedeemCodeRequest,
 	AdminCreateUserRequest,
 	AdminDailyStatPoint,
 	AdminExamAttemptSummary,
 	AdminKanjiLogSummary,
 	AdminNotebookSummary,
 	AdminOverview,
+	AdminPlanBreakdown,
 	AdminResetPasswordRequest,
 	AdminSrsCardPreview,
+	AdminUpdateBillingSettingsRequest,
 	AdminUpdateRoleRequest,
 	AdminUpdateStatusRequest,
+	AdminUpdateUserPlanRequest,
 	AdminUpdateUserRequest,
 	AdminUserDetail,
 	AdminUserFilterParams,
 	AdminUserListItem,
 	AdminUserListResponse,
+	BillingEventItem,
+	BillingSettings,
 	JlptLevel,
 	MasteryVisualCounts,
+	PlanStatus,
+	PlanTier,
+	RedemptionCodeItem,
 	UserRole,
 	UserStudySummary
 } from '$types/contracts';
@@ -75,6 +97,8 @@ function normalizeSummary(summary: Partial<UserStudySummary> | undefined | null)
 function normalizeUserListItem(raw: AdminUserListItem): AdminUserListItem {
 	return {
 		...raw,
+		planTier: raw.planTier ?? 'free',
+		planStatus: raw.planStatus ?? 'active',
 		authProviders: Array.isArray(raw.authProviders) ? raw.authProviders : ['password'],
 		studySummary: normalizeSummary(raw.studySummary)
 	};
@@ -83,8 +107,10 @@ function normalizeUserListItem(raw: AdminUserListItem): AdminUserListItem {
 function normalizeOverview(raw: Partial<AdminOverview>, mode: AdminOverview['mode']): AdminOverview {
 	const totalUsers = raw.totalUsers ?? 0;
 	const adminUsersCount = raw.adminUsersCount ?? 0;
+	const activeAdminsCount = raw.activeAdminsCount ?? adminUsersCount;
 	const activeAccountsCount = raw.activeAccountsCount ?? 0;
-	const suspendedUsersCount = raw.suspendedUsersCount ?? Math.max(0, totalUsers - activeAccountsCount);
+	const suspendedUsersCount =
+		raw.suspendedUsersCount ?? Math.max(0, totalUsers - activeAccountsCount);
 	const learnerUsersCount =
 		raw.learnerUsersCount ?? Math.max(0, totalUsers - adminUsersCount);
 
@@ -116,6 +142,7 @@ function normalizeOverview(raw: Partial<AdminOverview>, mode: AdminOverview['mod
 		activeAccountsCount,
 		suspendedUsersCount,
 		adminUsersCount,
+		activeAdminsCount,
 		learnerUsersCount,
 		totalSyncedSrsCards: raw.totalSyncedSrsCards ?? 0,
 		totalSyncedNotebooks: raw.totalSyncedNotebooks ?? 0,
@@ -130,6 +157,18 @@ function normalizeOverview(raw: Partial<AdminOverview>, mode: AdminOverview['mod
 			adminUsers: adminUsersCount,
 			learnerUsers: learnerUsersCount
 		},
+		billingEnabled: raw.billingEnabled ?? false,
+		planBreakdown: raw.planBreakdown ?? {
+			free: 0,
+			proActive: 0,
+			proExpired: 0,
+			ultra: 0
+		},
+		aiCreditsTodayTotal: raw.aiCreditsTodayTotal ?? 0,
+		aiCreditsMonthTotal: raw.aiCreditsMonthTotal ?? 0,
+		aiBackendMode: raw.aiBackendMode ?? (mode === 'local_vault' ? 'local_demo' : 'unknown'),
+		aiCacheEntries: raw.aiCacheEntries ?? 0,
+		activeSessionsTotal: raw.activeSessionsTotal ?? 0,
 		generatedAt: raw.generatedAt ?? new Date().toISOString()
 	};
 }
@@ -151,7 +190,10 @@ function normalizeUserDetail(raw: AdminUserDetail): AdminUserDetail {
 		kanjiCopyLogs: Array.isArray(raw.kanjiCopyLogs) ? raw.kanjiCopyLogs : [],
 		examAttempts: Array.isArray(raw.examAttempts) ? raw.examAttempts : [],
 		dailyStats14d: Array.isArray(raw.dailyStats14d) ? raw.dailyStats14d : [],
-		recentAuditLogs: Array.isArray(raw.recentAuditLogs) ? raw.recentAuditLogs : []
+		recentAuditLogs: Array.isArray(raw.recentAuditLogs) ? raw.recentAuditLogs : [],
+		billingEvents: Array.isArray(raw.billingEvents) ? raw.billingEvents : [],
+		aiCreditsToday: raw.aiCreditsToday ?? 0,
+		aiCreditsMonth: raw.aiCreditsMonth ?? 0
 	};
 }
 
@@ -172,7 +214,49 @@ function toAuditEntry(rec: LocalAdminAuditLogRecord): AdminAuditLogEntry {
 	};
 }
 
-async function requireLocalVaultAdminActor(): Promise<LocalVaultAccount> {
+function toRedeemCodeItem(rec: LocalRedemptionCodeRecord): RedemptionCodeItem {
+	return {
+		code: rec.code,
+		planTier: rec.planTier,
+		durationDays: rec.durationDays,
+		maxUses: rec.maxUses,
+		usedCount: rec.usedCount,
+		noteVi: rec.noteVi,
+		expiresAt: rec.expiresAt ?? null,
+		revokedAt: rec.revokedAt ?? null,
+		createdBy: rec.createdBy,
+		createdAt: rec.createdAt
+	};
+}
+
+function toBillingEventItem(rec: LocalBillingEventRecord): BillingEventItem {
+	return {
+		id: rec.id,
+		userId: rec.userId,
+		userEmail: rec.userEmail,
+		eventType: rec.eventType,
+		fromTier: rec.fromTier,
+		toTier: rec.toTier,
+		provider: rec.provider,
+		externalRef: rec.externalRef,
+		amountVnd: rec.amountVnd,
+		actorUserId: rec.actorUserId,
+		actorEmail: rec.actorEmail,
+		noteVi: rec.noteVi,
+		createdAt: rec.createdAt
+	};
+}
+
+interface VerifiedLocalAdminContext {
+	actor: LocalVaultAccount;
+	sessionTokenHash: string;
+}
+
+/**
+ * Verifies BOTH the active session token in `localVaultSessions` (unrevoked, unexpired, matching
+ * `authStore.user.id`) AND that the backing `localAccounts` row is active with `role === 'admin'`.
+ */
+async function requireLocalVaultAdminActor(): Promise<VerifiedLocalAdminContext> {
 	await ensureLocalVaultSeeded();
 	if (authStore.status !== 'authenticated' || !authStore.user) {
 		throw makeVaultProblemError(
@@ -183,7 +267,34 @@ async function requireLocalVaultAdminActor(): Promise<LocalVaultAccount> {
 		);
 	}
 
-	const actor = await duroDb.localAccounts.get(authStore.user.id);
+	const rawToken = authStore.getLocalVaultTokenForVerification();
+	if (!rawToken) {
+		throw makeVaultProblemError(
+			401,
+			'AUTH_SESSION_EXPIRED',
+			'Phiên đăng nhập hết hạn',
+			'Không tìm thấy mã phiên quản trị hợp lệ. Vui lòng đăng nhập lại.'
+		);
+	}
+
+	const sessionTokenHash = await sha256Hex(rawToken);
+	const session = await duroDb.localVaultSessions.get(sessionTokenHash);
+	if (
+		!session ||
+		session.revokedNum === 1 ||
+		Boolean(session.revokedAt) ||
+		Date.parse(session.expiresAt) <= Date.now() ||
+		session.accountId !== authStore.user.id
+	) {
+		throw makeVaultProblemError(
+			401,
+			'AUTH_SESSION_EXPIRED',
+			'Phiên đăng nhập hết hạn',
+			'Phiên quản trị của bạn đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.'
+		);
+	}
+
+	const actor = await duroDb.localAccounts.get(session.accountId);
 	if (!actor) {
 		throw makeVaultProblemError(
 			401,
@@ -208,7 +319,7 @@ async function requireLocalVaultAdminActor(): Promise<LocalVaultAccount> {
 			'Bạn cần quyền Quản trị viên (Admin) để truy cập khu vực này.'
 		);
 	}
-	return actor;
+	return { actor, sessionTokenHash };
 }
 
 async function syncCurrentActorLiveSnapshotIfLocal(): Promise<void> {
@@ -244,6 +355,49 @@ async function buildLocalAdminUserItem(
 function cleanFilterValue<T extends string>(val: T | 'all' | '' | undefined): string | undefined {
 	if (!val || val === 'all') return undefined;
 	return val;
+}
+
+function classifyAccountPlanState(
+	acc: LocalVaultAccount,
+	nowMs: number
+): 'free' | 'pro_active' | 'pro_expired' | 'ultra' {
+	const tier = acc.planTier ?? 'free';
+	const status = acc.planStatus ?? 'active';
+	if (tier === 'ultra' && status === 'active') return 'ultra';
+	if (tier === 'pro') {
+		if (status !== 'active') return 'pro_expired';
+		if (acc.planExpiresAt) {
+			const expMs = Date.parse(acc.planExpiresAt);
+			if (Number.isFinite(expMs) && expMs <= nowMs) return 'pro_expired';
+		}
+		return 'pro_active';
+	}
+	return 'free';
+}
+
+function matchesPlanFilter(
+	acc: LocalVaultAccount,
+	planFilter: string,
+	nowMs: number
+): boolean {
+	const state = classifyAccountPlanState(acc, nowMs);
+	switch (planFilter) {
+		case 'free':
+			return state === 'free';
+		case 'ultra':
+			return state === 'ultra';
+		case 'pro':
+			return state === 'pro_active';
+		case 'pro_expired':
+			return state === 'pro_expired';
+		case 'pro_expiring': {
+			if (state !== 'pro_active' || !acc.planExpiresAt) return false;
+			const expMs = Date.parse(acc.planExpiresAt);
+			return Number.isFinite(expMs) && expMs > nowMs && expMs <= nowMs + 7 * 86_400_000;
+		}
+		default:
+			return true;
+	}
 }
 
 function createAuditRecord(params: {
@@ -285,24 +439,37 @@ class DualModeAdminClient {
 		await requireLocalVaultAdminActor();
 		await syncCurrentActorLiveSnapshotIfLocal();
 
-		const [accounts, snapshots] = await Promise.all([
+		const [accounts, snapshots, sessions, billingRec] = await Promise.all([
 			duroDb.localAccounts.toArray(),
-			duroDb.localAccountSnapshots.toArray()
+			duroDb.localAccountSnapshots.toArray(),
+			duroDb.localVaultSessions.toArray(),
+			getLocalBillingSettingsRecord()
 		]);
 		const snapMap = new Map(snapshots.map((s) => [s.accountId, s]));
 
 		const now = new Date();
-		const sevenDaysAgoMs = now.getTime() - 7 * 86_400_000;
+		const nowMs = now.getTime();
+		const sevenDaysAgoMs = nowMs - 7 * 86_400_000;
 
 		let activeUsers7d = 0;
 		let newRegistrations7d = 0;
 		let activeAccountsCount = 0;
 		let suspendedUsersCount = 0;
 		let adminUsersCount = 0;
+		let activeAdminsCount = 0;
 		let totalSyncedSrsCards = 0;
 		let totalSyncedNotebooks = 0;
 		let totalKanjiCopySessions = 0;
 		let totalJlptAttempts = 0;
+		let aiCreditsTodayTotal = 0;
+		let aiCreditsMonthTotal = 0;
+
+		const planBreakdown: AdminPlanBreakdown = {
+			free: 0,
+			proActive: 0,
+			proExpired: 0,
+			ultra: 0
+		};
 
 		const masteryDistribution = createEmptyMasteryCounts();
 		const fsrsDistribution = {
@@ -319,7 +486,20 @@ class DualModeAdminClient {
 			if (acc.status === 'active') activeAccountsCount += 1;
 			else suspendedUsersCount += 1;
 
-			if (acc.role === 'admin') adminUsersCount += 1;
+			if (acc.role === 'admin') {
+				adminUsersCount += 1;
+				if (acc.status === 'active') activeAdminsCount += 1;
+			}
+
+			const planClass = classifyAccountPlanState(acc, nowMs);
+			if (planClass === 'ultra') planBreakdown.ultra += 1;
+			else if (planClass === 'pro_active') planBreakdown.proActive += 1;
+			else if (planClass === 'pro_expired') planBreakdown.proExpired += 1;
+			else planBreakdown.free += 1;
+
+			const usage = getLocalUsageSnapshot(acc.id, now);
+			aiCreditsTodayTotal += usage.aiCreditsToday;
+			aiCreditsMonthTotal += usage.aiCreditsMonth;
 
 			jlptDistribution[acc.targetJlptLevel] =
 				(jlptDistribution[acc.targetJlptLevel] ?? 0) + 1;
@@ -356,6 +536,10 @@ class DualModeAdminClient {
 			}
 		}
 
+		const activeSessionsTotal = sessions.filter(
+			(s) => s.revokedNum === 0 && !s.revokedAt && Date.parse(s.expiresAt) > nowMs
+		).length;
+
 		return normalizeOverview(
 			{
 				mode: 'local_vault',
@@ -365,6 +549,7 @@ class DualModeAdminClient {
 				activeAccountsCount,
 				suspendedUsersCount,
 				adminUsersCount,
+				activeAdminsCount,
 				learnerUsersCount: Math.max(0, accounts.length - adminUsersCount),
 				totalSyncedSrsCards,
 				totalSyncedNotebooks,
@@ -373,6 +558,13 @@ class DualModeAdminClient {
 				masteryDistribution,
 				fsrsDistribution,
 				jlptDistribution,
+				billingEnabled: billingRec.settings.billingEnabled,
+				planBreakdown,
+				aiCreditsTodayTotal,
+				aiCreditsMonthTotal,
+				aiBackendMode: 'local_demo',
+				aiCacheEntries: 0,
+				activeSessionsTotal,
 				generatedAt: now.toISOString()
 			},
 			'local_vault'
@@ -389,11 +581,12 @@ class DualModeAdminClient {
 		const role = cleanFilterValue(filter.role);
 		const status = cleanFilterValue(filter.status);
 		const jlpt = cleanFilterValue(filter.jlpt);
+		const plan = cleanFilterValue(filter.plan);
 		const sort = filter.sort || 'created_desc';
 
 		if (authStore.mode === 'cloud_api') {
 			const res = await apiGet<AdminUserListResponse>('/api/v1/admin/users', {
-				params: { q, role, status, jlpt, sort, page, pageSize }
+				params: { q, role, status, jlpt, plan, sort, page, pageSize }
 			});
 			return {
 				...res,
@@ -411,12 +604,14 @@ class DualModeAdminClient {
 		]);
 		const snapMap = new Map(snapshots.map((s) => [s.accountId, s]));
 		const now = new Date();
+		const nowMs = now.getTime();
 
 		const foldedQuery = q ? foldVietnamese(q) : '';
 		const filteredAccounts = accounts.filter((acc) => {
 			if (role && acc.role !== role) return false;
 			if (status && acc.status !== status) return false;
 			if (jlpt && acc.targetJlptLevel !== jlpt) return false;
+			if (plan && !matchesPlanFilter(acc, plan, nowMs)) return false;
 			if (foldedQuery) {
 				const haystack = foldVietnamese(`${acc.displayName} ${acc.email} ${acc.id}`);
 				if (!haystack.includes(foldedQuery)) return false;
@@ -474,14 +669,12 @@ class DualModeAdminClient {
 		await requireLocalVaultAdminActor();
 		await syncCurrentActorLiveSnapshotIfLocal();
 
-		const [account, snap, sessions, auditRecords] = await Promise.all([
+		const [account, snap, sessions, auditRecords, billingEventRecords] = await Promise.all([
 			duroDb.localAccounts.get(userId),
 			duroDb.localAccountSnapshots.get(userId),
 			duroDb.localVaultSessions.where('accountId').equals(userId).toArray(),
-			duroDb.localAuditLogs
-				.where('targetUserIdKey')
-				.equals(userId)
-				.toArray()
+			duroDb.localAuditLogs.where('targetUserIdKey').equals(userId).toArray(),
+			duroDb.localBillingEvents.where('userId').equals(userId).toArray()
 		]);
 
 		if (!account) {
@@ -498,6 +691,7 @@ class DualModeAdminClient {
 		const dataset = snap?.dataset ?? createEmptyStudyDatasetSnapshot();
 		const summary = computeUserStudySummary(dataset, now);
 		const userItem = await buildLocalAdminUserItem(account, dataset, summary);
+		const usage = getLocalUsageSnapshot(userId, now);
 
 		const activeCards = (dataset.srsCards ?? []).filter((c) => !c.deletedAt);
 		const activeNotebooks = (dataset.notebooks ?? []).filter((f) => !f.deletedAt);
@@ -584,6 +778,11 @@ class DualModeAdminClient {
 			.slice(0, 10)
 			.map(toAuditEntry);
 
+		const billingEvents = [...billingEventRecords]
+			.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+			.slice(0, 20)
+			.map(toBillingEventItem);
+
 		return {
 			user: userItem,
 			activeSessionsCount,
@@ -595,7 +794,10 @@ class DualModeAdminClient {
 			kanjiCopyLogs,
 			examAttempts,
 			dailyStats14d,
-			recentAuditLogs
+			recentAuditLogs,
+			billingEvents,
+			aiCreditsToday: usage.aiCreditsToday,
+			aiCreditsMonth: usage.aiCreditsMonth
 		};
 	};
 
@@ -606,7 +808,7 @@ class DualModeAdminClient {
 			return normalizeUserListItem(created);
 		}
 
-		const actor = await requireLocalVaultAdminActor();
+		const { actor } = await requireLocalVaultAdminActor();
 		const emailNorm = normalizeVaultEmail(req.email ?? '');
 		const preExisting = await duroDb.localAccounts
 			.where('emailNormalized')
@@ -680,7 +882,9 @@ class DualModeAdminClient {
 			return normalizeUserListItem(updated);
 		}
 
-		const actor = await requireLocalVaultAdminActor();
+		const { actor } = await requireLocalVaultAdminActor();
+		const validatedName =
+			req.displayName !== undefined ? validateDisplayName(req.displayName) : undefined;
 		const nowIso = new Date().toISOString();
 		let updatedAccount!: LocalVaultAccount;
 
@@ -697,16 +901,7 @@ class DualModeAdminClient {
 						'Tài khoản người dùng yêu cầu không tồn tại.'
 					);
 				}
-				const nextName =
-					req.displayName !== undefined ? req.displayName.trim() : target.displayName;
-				if (nextName.length < 2) {
-					throw makeVaultProblemError(
-						400,
-						'AUTH_INVALID_INPUT',
-						'Tên hiển thị không hợp lệ',
-						'Tên hiển thị cần có tối thiểu 2 ký tự.'
-					);
-				}
+				const nextName = validatedName ?? target.displayName;
 				const nextJlpt: JlptLevel =
 					req.targetJlptLevel !== undefined
 						? normalizeJlptLevel(req.targetJlptLevel, target.targetJlptLevel)
@@ -753,14 +948,14 @@ class DualModeAdminClient {
 			return normalizeUserListItem(updated);
 		}
 
-		const actor = await requireLocalVaultAdminActor();
+		const { actor } = await requireLocalVaultAdminActor();
 		const nextRole: UserRole = req.role === 'admin' ? 'admin' : 'user';
 		const nowIso = new Date().toISOString();
 		let updatedAccount!: LocalVaultAccount;
 
 		await duroDb.transaction(
 			'rw',
-			[duroDb.localAccounts, duroDb.localAuditLogs],
+			[duroDb.localAccounts, duroDb.localVaultSessions, duroDb.localAuditLogs],
 			async () => {
 				const target = await duroDb.localAccounts.get(userId);
 				if (!target) {
@@ -803,6 +998,22 @@ class DualModeAdminClient {
 				};
 				await duroDb.localAccounts.put(updatedAccount);
 
+				// Align with Go backend: revoke all active sessions when demoting an admin to user
+				if (target.role === 'admin' && nextRole === 'user') {
+					const sessions = await duroDb.localVaultSessions
+						.where('accountId')
+						.equals(userId)
+						.toArray();
+					for (const s of sessions) {
+						if (s.revokedNum === 0) {
+							await duroDb.localVaultSessions.update(s.id, {
+								revokedNum: 1,
+								revokedAt: nowIso
+							});
+						}
+					}
+				}
+
 				await duroDb.localAuditLogs.add(
 					createAuditRecord({
 						actor,
@@ -837,7 +1048,7 @@ class DualModeAdminClient {
 			return normalizeUserListItem(updated);
 		}
 
-		const actor = await requireLocalVaultAdminActor();
+		const { actor } = await requireLocalVaultAdminActor();
 		const nextStatus: AccountStatus = req.status === 'suspended' ? 'suspended' : 'active';
 		const nowIso = new Date().toISOString();
 		let updatedAccount!: LocalVaultAccount;
@@ -943,7 +1154,7 @@ class DualModeAdminClient {
 			return;
 		}
 
-		const actor = await requireLocalVaultAdminActor();
+		const { actor, sessionTokenHash } = await requireLocalVaultAdminActor();
 		if (!req.newPassword || req.newPassword.length < 8) {
 			throw makeVaultProblemError(
 				400,
@@ -987,18 +1198,18 @@ class DualModeAdminClient {
 					updatedAt: nowIso
 				});
 
-				if (userId !== actor.id) {
-					const sessions = await duroDb.localVaultSessions
-						.where('accountId')
-						.equals(userId)
-						.toArray();
-					for (const s of sessions) {
-						if (s.revokedNum === 0) {
-							await duroDb.localVaultSessions.update(s.id, {
-								revokedNum: 1,
-								revokedAt: nowIso
-							});
-						}
+				// Align with Go backend: revoke all other sessions (keep only current session if resetting own password)
+				const sessions = await duroDb.localVaultSessions
+					.where('accountId')
+					.equals(userId)
+					.toArray();
+				for (const s of sessions) {
+					if (userId === actor.id && s.id === sessionTokenHash) continue;
+					if (s.revokedNum === 0) {
+						await duroDb.localVaultSessions.update(s.id, {
+							revokedNum: 1,
+							revokedAt: nowIso
+						});
 					}
 				}
 
@@ -1031,7 +1242,7 @@ class DualModeAdminClient {
 			return;
 		}
 
-		const actor = await requireLocalVaultAdminActor();
+		const { actor } = await requireLocalVaultAdminActor();
 		const nowIso = new Date().toISOString();
 
 		await duroDb.transaction(
@@ -1094,6 +1305,437 @@ class DualModeAdminClient {
 				);
 			}
 		);
+	};
+
+	// =========================================================================
+	// Billing, Kill-Switch, User Plans, Redeem Codes & System Controls
+	// =========================================================================
+
+	getBillingSettings = async (): Promise<AdminBillingSettingsResponse> => {
+		await authStore.init();
+		if (authStore.mode === 'cloud_api') {
+			return apiGet<AdminBillingSettingsResponse>('/api/v1/admin/settings/billing');
+		}
+
+		await requireLocalVaultAdminActor();
+		const rec = await getLocalBillingSettingsRecord();
+		return {
+			configVersion: rec.configVersion,
+			updatedAt: rec.updatedAt,
+			updatedBy: rec.updatedBy,
+			settings: rec.settings
+		};
+	};
+
+	updateBillingSettings = async (
+		req: AdminUpdateBillingSettingsRequest
+	): Promise<AdminBillingSettingsResponse> => {
+		await authStore.init();
+		if (authStore.mode === 'cloud_api') {
+			const res = await apiPatch<AdminBillingSettingsResponse>(
+				'/api/v1/admin/settings/billing',
+				req
+			);
+			await entitlements.refresh({ broadcast: true });
+			return res;
+		}
+
+		const { actor } = await requireLocalVaultAdminActor();
+		const nowIso = new Date().toISOString();
+		const current = await getLocalBillingSettingsRecord();
+
+		const mergedSettings: BillingSettings = normalizeBillingSettings({
+			...current.settings,
+			...(req.billingEnabled !== undefined ? { billingEnabled: req.billingEnabled } : {}),
+			...(req.freeModeBannerEnabled !== undefined
+				? { freeModeBannerEnabled: req.freeModeBannerEnabled }
+				: {}),
+			...(req.freeModeBannerTextVi !== undefined
+				? { freeModeBannerTextVi: req.freeModeBannerTextVi }
+				: {}),
+			...(req.freeModeGlobalAiDailyCap !== undefined
+				? { freeModeGlobalAiDailyCap: req.freeModeGlobalAiDailyCap }
+				: {}),
+			...(req.maintenanceMode !== undefined ? { maintenanceMode: req.maintenanceMode } : {}),
+			...(req.maintenanceMessageVi !== undefined
+				? { maintenanceMessageVi: req.maintenanceMessageVi }
+				: {}),
+			...(req.globalAnnouncementEnabled !== undefined
+				? { globalAnnouncementEnabled: req.globalAnnouncementEnabled }
+				: {}),
+			...(req.globalAnnouncementTextVi !== undefined
+				? { globalAnnouncementTextVi: req.globalAnnouncementTextVi }
+				: {}),
+			...(req.registrationEnabled !== undefined
+				? { registrationEnabled: req.registrationEnabled }
+				: {}),
+			...(req.plans ? { plans: req.plans } : {}),
+			...(req.pricing ? { pricing: req.pricing } : {})
+		});
+
+		const nextVersion = current.configVersion + 1;
+		const billingToggled =
+			req.billingEnabled !== undefined &&
+			req.billingEnabled !== current.settings.billingEnabled;
+
+		const action: AdminAuditAction = billingToggled
+			? 'billing.toggle_enabled'
+			: 'billing.config_update';
+		const summaryVi = billingToggled
+			? mergedSettings.billingEnabled
+				? 'Bật chế độ phân tầng Gói Free / Pro / Ultra (billingEnabled = true).'
+				: 'Tắt thu phí — bật chế độ Mở Toàn quyền Miễn phí All-Access (billingEnabled = false).'
+			: `Cập nhật cấu hình gói cước & hệ thống (configVersion v${nextVersion}).`;
+
+		await duroDb.transaction(
+			'rw',
+			[duroDb.localSystemSettings, duroDb.localAuditLogs],
+			async () => {
+				await duroDb.localSystemSettings.put({
+					key: BILLING_CONFIG_SETTING_KEY,
+					valueJson: JSON.stringify(mergedSettings),
+					configVersion: nextVersion,
+					updatedBy: actor.email,
+					updatedAt: nowIso
+				});
+
+				await duroDb.localAuditLogs.add(
+					createAuditRecord({
+						actor,
+						action,
+						target: {
+							id: BILLING_CONFIG_SETTING_KEY,
+							displayName: 'Cấu hình Billing & Hệ thống',
+							email: 'system@duro.local'
+						},
+						summaryVi,
+						reasonVi: req.reasonVi,
+						metadata: {
+							previousBillingEnabled: current.settings.billingEnabled,
+							newBillingEnabled: mergedSettings.billingEnabled,
+							configVersion: nextVersion
+						},
+						nowIso
+					})
+				);
+			}
+		);
+
+		await entitlements.refresh({ broadcast: true });
+
+		return {
+			configVersion: nextVersion,
+			updatedAt: nowIso,
+			updatedBy: actor.email,
+			settings: mergedSettings
+		};
+	};
+
+	updateUserPlan = async (
+		userId: string,
+		req: AdminUpdateUserPlanRequest
+	): Promise<AdminUserListItem> => {
+		await authStore.init();
+		if (authStore.mode === 'cloud_api') {
+			const updated = await apiPatch<AdminUserListItem>(
+				`/api/v1/admin/users/${encodeURIComponent(userId)}/plan`,
+				req
+			);
+			if (authStore.user?.id === userId) {
+				await authStore.refreshSession();
+			}
+			await entitlements.refresh({ broadcast: true });
+			return normalizeUserListItem(updated);
+		}
+
+		const { actor } = await requireLocalVaultAdminActor();
+		const planTier: PlanTier =
+			req.planTier === 'ultra' ? 'ultra' : req.planTier === 'pro' ? 'pro' : 'free';
+		const planStatus: PlanStatus =
+			req.planStatus === 'expired' || req.planStatus === 'revoked'
+				? req.planStatus
+				: 'active';
+
+		const now = new Date();
+		const nowIso = now.toISOString();
+		let updatedAccount!: LocalVaultAccount;
+
+		await duroDb.transaction(
+			'rw',
+			[duroDb.localAccounts, duroDb.localBillingEvents, duroDb.localAuditLogs],
+			async () => {
+				const target = await duroDb.localAccounts.get(userId);
+				if (!target) {
+					throw makeVaultProblemError(
+						404,
+						'ADMIN_USER_NOT_FOUND',
+						'Không tìm thấy người dùng',
+						'Tài khoản người dùng yêu cầu không tồn tại.'
+					);
+				}
+
+				const fromTier: PlanTier = target.planTier ?? 'free';
+				let nextExpiresAt: string | null = null;
+				if (planTier === 'pro') {
+					if (req.planExpiresAt !== undefined) {
+						nextExpiresAt = req.planExpiresAt || null;
+					} else if (typeof req.durationDays === 'number' && req.durationDays > 0) {
+						nextExpiresAt = new Date(
+							now.getTime() + req.durationDays * 86_400_000
+						).toISOString();
+					} else {
+						nextExpiresAt = new Date(now.getTime() + 30 * 86_400_000).toISOString();
+					}
+				}
+
+				updatedAccount = {
+					...target,
+					planTier,
+					planStatus,
+					planStartedAt: nowIso,
+					planExpiresAt: nextExpiresAt,
+					planSource: 'admin_grant',
+					planGrantedBy: actor.email,
+					planNote: req.note?.trim() ?? req.reasonVi?.trim() ?? target.planNote,
+					updatedAt: nowIso
+				};
+				await duroDb.localAccounts.put(updatedAccount);
+
+				const billingEvent: LocalBillingEventRecord = {
+					id: makeVaultId('bevt'),
+					userId: target.id,
+					userEmail: target.email,
+					eventType: 'admin_plan_change',
+					fromTier,
+					toTier: planTier,
+					provider: 'admin',
+					amountVnd: 0,
+					actorUserId: actor.id,
+					actorEmail: actor.email,
+					noteVi: req.note?.trim() || req.reasonVi?.trim() || `Cấp gói ${planTier.toUpperCase()}`,
+					createdAt: nowIso
+				};
+				await duroDb.localBillingEvents.put(billingEvent);
+
+				await duroDb.localAuditLogs.add(
+					createAuditRecord({
+						actor,
+						action: 'user.plan_change',
+						target: updatedAccount,
+						summaryVi: `Đổi gói cước cho ${updatedAccount.displayName} (${updatedAccount.email}): ${fromTier.toUpperCase()} -> ${planTier.toUpperCase()} (${planStatus}).`,
+						reasonVi: req.reasonVi ?? req.note,
+						metadata: {
+							fromTier,
+							toTier: planTier,
+							planStatus,
+							planExpiresAt: nextExpiresAt
+						},
+						nowIso
+					})
+				);
+			}
+		);
+
+		if (authStore.user?.id === userId) {
+			await authStore.refreshSession();
+		} else {
+			entitlements.broadcastConfigChanged();
+		}
+
+		const snap = await duroDb.localAccountSnapshots.get(userId);
+		return buildLocalAdminUserItem(updatedAccount, snap?.dataset, snap?.summary);
+	};
+
+	listRedeemCodes = async (): Promise<RedemptionCodeItem[]> => {
+		await authStore.init();
+		if (authStore.mode === 'cloud_api') {
+			const raw = await apiGet<RedemptionCodeItem[] | { items?: RedemptionCodeItem[] }>(
+				'/api/v1/admin/billing/codes'
+			);
+			return Array.isArray(raw) ? raw : (raw?.items ?? []);
+		}
+
+		await requireLocalVaultAdminActor();
+		const rows = await duroDb.localRedemptionCodes.orderBy('createdAt').reverse().toArray();
+		return rows.map(toRedeemCodeItem);
+	};
+
+	createRedeemCode = async (
+		req: AdminCreateRedeemCodeRequest
+	): Promise<RedemptionCodeItem> => {
+		await authStore.init();
+		if (authStore.mode === 'cloud_api') {
+			return apiPost<RedemptionCodeItem>('/api/v1/admin/billing/codes', req);
+		}
+
+		const { actor } = await requireLocalVaultAdminActor();
+		const planTier: PlanTier = req.planTier === 'ultra' ? 'ultra' : 'pro';
+		const code = req.code?.trim()
+			? normalizeRedeemCode(req.code)
+			: generateLocalRedeemCode(planTier);
+
+		if (code.length < 4 || code.length > 48) {
+			throw makeVaultProblemError(
+				400,
+				'BILLING_INVALID_CODE',
+				'Mã kích hoạt không hợp lệ',
+				'Mã kích hoạt cần có độ dài từ 4 đến 48 ký tự.'
+			);
+		}
+
+		const durationDays =
+			planTier === 'ultra' ? 0 : Math.max(1, Math.round(req.durationDays ?? 30));
+		const maxUses = Math.max(1, Math.min(10000, Math.round(req.maxUses ?? 1)));
+		const nowIso = new Date().toISOString();
+
+		const record: LocalRedemptionCodeRecord = {
+			code,
+			planTier,
+			durationDays,
+			maxUses,
+			usedCount: 0,
+			noteVi: req.noteVi?.trim() || undefined,
+			expiresAt: req.expiresAt ?? null,
+			revokedAt: null,
+			createdBy: actor.email,
+			createdAt: nowIso,
+			isActiveNum: 1
+		};
+
+		await duroDb.transaction(
+			'rw',
+			[duroDb.localRedemptionCodes, duroDb.localAuditLogs],
+			async () => {
+				const existing = await duroDb.localRedemptionCodes.get(code);
+				if (existing) {
+					throw makeVaultProblemError(
+						409,
+						'BILLING_CODE_EXISTS',
+						'Mã kích hoạt đã tồn tại',
+						`Mã ${code} đã tồn tại trong hệ thống. Vui lòng chọn mã khác.`
+					);
+				}
+				await duroDb.localRedemptionCodes.add(record);
+				await duroDb.localAuditLogs.add(
+					createAuditRecord({
+						actor,
+						action: 'billing.code_create',
+						target: {
+							id: code,
+							displayName: `Mã ${code}`,
+							email: 'billing@duro.local'
+						},
+						summaryVi: `Tạo mã nâng cấp ${code} (${planTier.toUpperCase()}${planTier === 'pro' ? ` ${durationDays} ngày` : ' Vĩnh viễn'}, tối đa ${maxUses} lượt).`,
+						reasonVi: req.noteVi,
+						metadata: { code, planTier, durationDays, maxUses },
+						nowIso
+					})
+				);
+			}
+		);
+
+		return toRedeemCodeItem(record);
+	};
+
+	revokeRedeemCode = async (code: string, reasonVi?: string): Promise<void> => {
+		await authStore.init();
+		const normalized = normalizeRedeemCode(code);
+		const cleanReason = reasonVi?.trim() || undefined;
+
+		if (authStore.mode === 'cloud_api') {
+			await apiDelete<{ ok: boolean }>(
+				`/api/v1/admin/billing/codes/${encodeURIComponent(normalized)}`,
+				{
+					params: cleanReason ? { reasonVi: cleanReason } : undefined,
+					body: cleanReason ? { reasonVi: cleanReason } : undefined
+				}
+			);
+			return;
+		}
+
+		const { actor } = await requireLocalVaultAdminActor();
+		const nowIso = new Date().toISOString();
+
+		await duroDb.transaction(
+			'rw',
+			[duroDb.localRedemptionCodes, duroDb.localAuditLogs],
+			async () => {
+				const existing = await duroDb.localRedemptionCodes.get(normalized);
+				if (!existing) {
+					throw makeVaultProblemError(
+						404,
+						'BILLING_CODE_NOT_FOUND',
+						'Không tìm thấy mã nâng cấp',
+						'Mã nâng cấp không tồn tại.'
+					);
+				}
+				await duroDb.localRedemptionCodes.update(normalized, {
+					revokedAt: nowIso,
+					isActiveNum: 0
+				});
+				await duroDb.localAuditLogs.add(
+					createAuditRecord({
+						actor,
+						action: 'billing.code_revoke',
+						target: {
+							id: normalized,
+							displayName: `Mã ${normalized}`,
+							email: 'billing@duro.local'
+						},
+						summaryVi: `Thu hồi mã nâng cấp ${normalized}.`,
+						reasonVi: cleanReason,
+						nowIso
+					})
+				);
+			}
+		);
+	};
+
+	purgeAiCache = async (): Promise<{
+		ok: boolean;
+		purgedCount?: number;
+		clearedEntries?: number;
+		messageVi?: string;
+	}> => {
+		await authStore.init();
+		if (authStore.mode === 'cloud_api') {
+			const res = await apiPost<{
+				ok: boolean;
+				purgedCount?: number;
+				clearedEntries?: number;
+				messageVi?: string;
+			}>('/api/v1/admin/ai/cache/purge', {});
+			const count = res.purgedCount ?? res.clearedEntries ?? 0;
+			return {
+				ok: res.ok,
+				purgedCount: count,
+				clearedEntries: count,
+				messageVi:
+					res.messageVi ?? `Đã xóa sạch ${count} bản ghi bộ nhớ đệm giải thích AI.`
+			};
+		}
+
+		const { actor } = await requireLocalVaultAdminActor();
+		const nowIso = new Date().toISOString();
+		await duroDb.localAuditLogs.add(
+			createAuditRecord({
+				actor,
+				action: 'ai.cache_purge',
+				target: {
+					id: 'ai_cache',
+					displayName: 'Bộ nhớ đệm AI Sensei',
+					email: 'system@duro.local'
+				},
+				summaryVi: 'Làm sạch bộ nhớ đệm phản hồi AI Sensei.',
+				nowIso
+			})
+		);
+		return {
+			ok: true,
+			purgedCount: 0,
+			clearedEntries: 0,
+			messageVi: 'Đã làm sạch bộ nhớ đệm phản hồi AI Sensei.'
+		};
 	};
 
 	listAuditLogs = async (

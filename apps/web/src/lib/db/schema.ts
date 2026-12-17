@@ -2,9 +2,12 @@ import type {
 	AccountStatus,
 	AdminAuditAction,
 	AuthRuntimeMode,
+	BillingEventItem,
 	JlptLevel,
 	MasteryVisualCounts,
 	MasteryVisualState,
+	PlanStatus,
+	PlanTier,
 	UserRole,
 	UserStudySummary
 } from '$types/contracts';
@@ -13,9 +16,12 @@ export type {
 	AccountStatus,
 	AdminAuditAction,
 	AuthRuntimeMode,
+	BillingEventItem,
 	JlptLevel,
 	MasteryVisualCounts,
 	MasteryVisualState,
+	PlanStatus,
+	PlanTier,
 	UserRole,
 	UserStudySummary
 };
@@ -85,6 +91,8 @@ export interface SyncMetadata {
 	activeNum?: 0 | 1;
 	/** W3C IndexedDB numeric key: 1 = pending cloud sync (syncedAt === null), 0 = synced */
 	syncPending?: 0 | 1;
+	/** True for untouched first-visit demo seed records so they never pollute brand-new real accounts */
+	isDemoSeed?: boolean;
 }
 
 export interface OptionalSyncMetadata {
@@ -96,6 +104,7 @@ export interface OptionalSyncMetadata {
 	version?: number;
 	activeNum?: 0 | 1;
 	syncPending?: 0 | 1;
+	isDemoSeed?: boolean;
 }
 
 // =============================================================================
@@ -503,6 +512,7 @@ export interface SyncedUIPrefsRecord extends UserUnifiedSettings {
 	hanViet?: boolean;
 	pitchAccent?: boolean;
 	quickLookup?: boolean;
+	sakuraEnabled?: boolean;
 	sidebarCollapsed?: boolean;
 	ttsRate?: number;
 	ttsVoiceURI?: string | null;
@@ -552,6 +562,14 @@ export interface LocalVaultAccount {
 	passwordHashB64: string;
 	authProviders: string[];
 	emailVerified: boolean;
+	/** Billing tier fields (Dexie v4, non-destructive across billingEnabled toggle) */
+	planTier?: PlanTier;
+	planStatus?: PlanStatus;
+	planStartedAt?: string | null;
+	planExpiresAt?: string | null;
+	planSource?: string;
+	planGrantedBy?: string;
+	planNote?: string;
 	/** W3C IndexedDB numeric key: 1 = demo seeded account, 0 = user-created */
 	isDemoAccountNum: 0 | 1;
 	/** W3C IndexedDB numeric key: 1 = active, 0 = suspended */
@@ -604,6 +622,37 @@ export interface LocalAdminAuditLogRecord {
 	summaryVi: string;
 	reasonVi?: string;
 	metadataJson?: string;
+	createdAt: string;
+}
+
+// =============================================================================
+// 18–20. Dexie v4 Local System Settings, Billing Events & Redemption Codes
+// =============================================================================
+
+export interface LocalSystemSettingRecord {
+	key: string;
+	valueJson: string;
+	configVersion: number;
+	updatedBy?: string;
+	updatedAt: string;
+}
+
+export interface LocalBillingEventRecord extends BillingEventItem {
+	userId: string;
+}
+
+export interface LocalRedemptionCodeRecord {
+	code: string;
+	planTier: PlanTier;
+	durationDays: number;
+	maxUses: number;
+	usedCount: number;
+	/** W3C IndexedDB numeric key: 1 = active, 0 = revoked/inactive */
+	isActiveNum: 0 | 1;
+	noteVi?: string;
+	expiresAt: string | null;
+	revokedAt: string | null;
+	createdBy?: string;
 	createdAt: string;
 }
 

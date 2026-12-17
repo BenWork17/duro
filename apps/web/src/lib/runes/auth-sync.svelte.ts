@@ -1,10 +1,12 @@
 import { browser } from '$app/environment';
 import {
+	ApiClientError,
 	apiGet,
 	apiPatch,
 	apiPost,
 	buildApiUrl,
 	getApiOrigin,
+	notifyApiConfigVersion,
 	setApiAuthTokenGetter,
 	setApiDeviceIdGetter
 } from '$api/client';
@@ -14,6 +16,8 @@ import {
 	duroDb,
 	ensureInitialDemoStudyData,
 	hasIndexedDb,
+	isUntouchedDemoRecord,
+	mergeRemoteChangesIntoActiveWorkspace,
 	onStudyWorkspaceMutated,
 	replaceActiveWorkspaceWithDataset,
 	resetActiveWorkspaceToCleanGuest,
@@ -43,6 +47,7 @@ import {
 	datasetToSyncPayload,
 	hasMeaningfulGuestActivity,
 	mergeStudyDatasetsWithReport,
+	stripUntouchedDemoSeed,
 	syncPayloadToDataset
 } from '$db/study-sync-merger';
 import type {
@@ -61,10 +66,12 @@ import type {
 	SyncResponse
 } from '$types/contracts';
 import { useLiveDexie, type LiveDexieResult } from './dexie-live.svelte';
+import { entitlements, registerEntitlementsAuthProvider } from './entitlements.svelte';
 
 const CLOUD_TOKEN_STORAGE_KEY = 'duro:auth-token:cloud_api:v1';
 const LOCAL_VAULT_TOKEN_STORAGE_KEY = 'duro:auth-token:local_vault:v1';
 const DEVICE_ID_STORAGE_KEY = 'duro:device-id:v1';
+const AUTH_BROADCAST_CHANNEL = 'duro-auth-sync';
 const AUTO_SYNC_DEBOUNCE_MS = 2_500;
 
 const INITIAL_GUEST_PREVIEW: GuestWorkspacePreview = {
@@ -91,7 +98,8 @@ function createDefaultPublicConfig(mode: AuthRuntimeMode): AuthPublicConfigRespo
 					: 'Máy chủ chưa cấu hình GOOGLE_CLIENT_ID.'
 		},
 		demoAdminEnabled: mode === 'local_vault',
-		demoAdminEmail: mode === 'local_vault' ? DEMO_ADMIN_EMAIL : undefined
+		demoAdminEmail: mode === 'local_vault' ? DEMO_ADMIN_EMAIL : undefined,
+		registrationEnabled: true
 	};
 }
 
@@ -114,6 +122,39 @@ function writeSafeStorage(key: string, value: string | null): void {
 		}
 	} catch {
 		// Ignore private browsing quota errors
+	}
+}
+
+function readSafeSessionStorage(key: string): string | null {
+	if (typeof sessionStorage === 'undefined') return null;
+	try {
+		return sessionStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
+function writeSafeSessionStorage(key: string, value: string | null): void {
+	if (typeof sessionStorage === 'undefined') return;
+	try {
+		if (value === null) {
+			sessionStorage.removeItem(key);
+		} else {
+			sessionStorage.setItem(key, value);
+		}
+	} catch {
+		// Ignore private browsing quota errors
+	}
+}
+
+function isCrossOriginCloudApi(): boolean {
+	const apiOrigin = getApiOrigin();
+	if (!apiOrigin) return false;
+	if (typeof window === 'undefined') return false;
+	try {
+		return new URL(apiOrigin, window.location.origin).origin !== window.location.origin;
+	} catch {
+		return false;
 	}
 }
 
@@ -151,18 +192,39 @@ class AuthSyncController {
 	#deviceId = 'dev_duro_local';
 	#initPromise: Promise<void> | null = null;
 	#syncInFlight: Promise<SyncResponse | null> | null = null;
+	#syncAbortController: AbortController | null = null;
+	#resyncNeeded = false;
+	#authEpoch = 0;
 	#debounceTimer: ReturnType<typeof setTimeout> | null = null;
 	#forcedModeForTest: AuthRuntimeMode | null = null;
+	#broadcastChannel: BroadcastChannel | null = null;
+	#onOnlineHandler: (() => void) | null = null;
+	#onStorageHandler: ((e: StorageEvent) => void) | null = null;
 
 	constructor() {
-		this.#cloudToken = readSafeStorage(CLOUD_TOKEN_STORAGE_KEY);
+		// On same-origin cloud_api, rely on HttpOnly cookie and purge any legacy localStorage cloud token
+		if (isCrossOriginCloudApi()) {
+			this.#cloudToken = readSafeSessionStorage(CLOUD_TOKEN_STORAGE_KEY);
+		} else {
+			this.#cloudToken = null;
+			writeSafeStorage(CLOUD_TOKEN_STORAGE_KEY, null);
+		}
 		this.#localVaultToken = readSafeStorage(LOCAL_VAULT_TOKEN_STORAGE_KEY);
 		this.#deviceId = getOrCreateDeviceId();
 
-		setApiAuthTokenGetter(() =>
-			this.mode === 'cloud_api' ? this.#cloudToken : this.#localVaultToken
-		);
+		// STRICT [C8]: NEVER send #localVaultToken over HTTP; only attach cloud token in cloud_api mode
+		setApiAuthTokenGetter(() => (this.mode === 'cloud_api' ? this.#cloudToken : null));
 		setApiDeviceIdGetter(() => this.#deviceId);
+
+		registerEntitlementsAuthProvider({
+			getMode: () => this.mode,
+			getUser: () => this.user,
+			onUserUpdated: (updated) => {
+				if (this.user && this.user.id === updated.id) {
+					this.user = updated;
+				}
+			}
+		});
 
 		this.guestPreview = useLiveDexie<GuestWorkspacePreview>(async () => {
 			if (!hasIndexedDb()) return INITIAL_GUEST_PREVIEW;
@@ -180,15 +242,22 @@ class AuthSyncController {
 				return INITIAL_GUEST_PREVIEW;
 			}
 
-			const activeCards = cards.filter((c) => !c.deletedAt);
-			const activeFolders = folders.filter((f) => !f.deletedAt);
+			// Exclude untouched first-visit demo seed so guests aren't shown fake cards/streak to merge
+			const activeCards = cards.filter((c) => !c.deletedAt && !isUntouchedDemoRecord(c));
+			const activeFolders = folders.filter(
+				(f) => !f.deletedAt && (f.id === SYSTEM_DEFAULT_FOLDER_ID || !isUntouchedDemoRecord(f))
+			);
 			const customFolders = activeFolders.filter(
 				(f) => !f.isSystemDefault && f.id !== SYSTEM_DEFAULT_FOLDER_ID
 			);
-			const activeKanji = kanjiLogs.filter((k) => !k.deletedAt);
-			const activeExams = exams.filter((e) => !e.deletedAt);
+			const activeKanji = kanjiLogs.filter((k) => !k.deletedAt && !isUntouchedDemoRecord(k));
+			const activeExams = exams.filter((e) => !e.deletedAt && !isUntouchedDemoRecord(e));
 			const activeNotes = notes.filter(
-				(n) => !n.deletedAt && typeof n.content === 'string' && n.content.trim().length > 0
+				(n) =>
+					!n.deletedAt &&
+					!isUntouchedDemoRecord(n) &&
+					typeof n.content === 'string' &&
+					n.content.trim().length > 0
 			);
 
 			const hasGuestData =
@@ -205,7 +274,10 @@ class AuthSyncController {
 				customNotebookCount: customFolders.length,
 				kanjiSessionCount: activeKanji.length,
 				examAttemptCount: activeExams.length,
-				streakDays: settingsRow?.streakDays ?? 0
+				streakDays:
+					settingsRow && !isUntouchedDemoRecord(settingsRow)
+						? (settingsRow.streakDays ?? 0)
+						: 0
 			};
 		}, INITIAL_GUEST_PREVIEW);
 
@@ -213,13 +285,7 @@ class AuthSyncController {
 			this.#scheduleBackgroundSync();
 		});
 
-		if (browser && typeof window !== 'undefined') {
-			window.addEventListener('online', () => {
-				if (this.status === 'authenticated' && this.mode === 'cloud_api') {
-					void this.syncNow();
-				}
-			});
-		}
+		this.#initCrossTabAndNetworkListeners();
 	}
 
 	get visualSyncState(): CloudSyncVisualState {
@@ -258,10 +324,35 @@ class AuthSyncController {
 		return buildGoogleOAuthStartUrl(returnTo);
 	};
 
+	/**
+	 * Internal helper used strictly by `adminClient` in `local_vault` mode to verify that the
+	 * active admin session token exists, is unrevoked, and is unexpired in `localVaultSessions`.
+	 */
+	getLocalVaultTokenForVerification(): string | null {
+		return this.mode === 'local_vault' ? this.#localVaultToken : null;
+	}
+
+	#bumpAuthEpoch(): number {
+		this.#authEpoch += 1;
+		this.#resyncNeeded = false;
+		if (this.#syncAbortController) {
+			this.#syncAbortController.abort();
+			this.#syncAbortController = null;
+		}
+		return this.#authEpoch;
+	}
+
 	#setToken(mode: AuthRuntimeMode, token: string | null): void {
 		if (mode === 'cloud_api') {
+			// Keep token in memory for the current tab; never persist long-lived cloud token to localStorage!
+			// Same-origin reloads rely on HttpOnly cookie; cross-origin static hosts use sessionStorage.
 			this.#cloudToken = token;
-			writeSafeStorage(CLOUD_TOKEN_STORAGE_KEY, token);
+			if (isCrossOriginCloudApi()) {
+				writeSafeSessionStorage(CLOUD_TOKEN_STORAGE_KEY, token);
+			} else {
+				writeSafeSessionStorage(CLOUD_TOKEN_STORAGE_KEY, null);
+			}
+			writeSafeStorage(CLOUD_TOKEN_STORAGE_KEY, null);
 		} else {
 			this.#localVaultToken = token;
 			writeSafeStorage(LOCAL_VAULT_TOKEN_STORAGE_KEY, token);
@@ -281,6 +372,9 @@ class AuthSyncController {
 
 	#scheduleBackgroundSync(): void {
 		if (this.status !== 'authenticated' || !this.user) return;
+		if (this.#syncInFlight) {
+			this.#resyncNeeded = true;
+		}
 		this.#clearDebounceTimer();
 		if (this.mode === 'cloud_api') {
 			this.syncState = 'offline_pending';
@@ -291,6 +385,72 @@ class AuthSyncController {
 				void this.syncNow();
 			}
 		}, AUTO_SYNC_DEBOUNCE_MS);
+	}
+
+	#initCrossTabAndNetworkListeners(): void {
+		if (!browser || typeof window === 'undefined') return;
+
+		this.#onOnlineHandler = () => {
+			if (this.status === 'authenticated' && this.mode === 'cloud_api') {
+				void this.syncNow();
+			}
+		};
+		window.addEventListener('online', this.#onOnlineHandler);
+
+		this.#onStorageHandler = (event: StorageEvent) => {
+			if (
+				event.key === LOCAL_VAULT_TOKEN_STORAGE_KEY &&
+				this.mode === 'local_vault'
+			) {
+				this.#localVaultToken = event.newValue;
+				void this.#syncAuthStateFromOtherTab();
+			}
+		};
+		window.addEventListener('storage', this.#onStorageHandler);
+
+		if (typeof BroadcastChannel !== 'undefined') {
+			try {
+				this.#broadcastChannel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+				this.#broadcastChannel.onmessage = (event: MessageEvent) => {
+					const msg = event.data as { type?: string } | null;
+					if (msg?.type === 'auth_changed') {
+						if (this.mode === 'local_vault') {
+							this.#localVaultToken = readSafeStorage(LOCAL_VAULT_TOKEN_STORAGE_KEY);
+						}
+						void this.#syncAuthStateFromOtherTab();
+					}
+				};
+			} catch {
+				this.#broadcastChannel = null;
+			}
+		}
+	}
+
+	#broadcastAuthChanged(): void {
+		if (!this.#broadcastChannel) return;
+		try {
+			this.#broadcastChannel.postMessage({
+				type: 'auth_changed',
+				userId: this.user?.id ?? null,
+				mode: this.mode
+			});
+		} catch {
+			// Ignore BroadcastChannel errors
+		}
+	}
+
+	async #syncAuthStateFromOtherTab(): Promise<void> {
+		const prevUserId = this.user?.id ?? null;
+		const refreshed = await this.refreshSession();
+		const nextUserId = refreshed?.id ?? null;
+		if (prevUserId === nextUserId) return;
+
+		this.#bumpAuthEpoch();
+		if (refreshed) {
+			await this.#ensureWorkspaceAlignedOnBoot(refreshed);
+		} else {
+			await this.#ensureGuestWorkspaceOnBoot();
+		}
 	}
 
 	#shouldBypassNetworkForStaticGithubPages(): boolean {
@@ -318,7 +478,7 @@ class AuthSyncController {
 			return this.#initPromise;
 		}
 
-		this.#initPromise = (async () => {
+		const run = (async () => {
 			if (!hasIndexedDb() && typeof window === 'undefined') {
 				this.status = 'guest';
 				this.user = null;
@@ -332,11 +492,32 @@ class AuthSyncController {
 
 			const cloudBooted = await this.#tryBootCloudApiMode();
 			if (!cloudBooted) {
+				// If PUBLIC_API_BASE_URL is explicitly configured (or forced to cloud_api),
+				// do NOT silently fall back to local_vault on transient network/timeout errors!
+				if (this.#forcedModeForTest === 'cloud_api' || getApiOrigin() !== '') {
+					this.mode = 'cloud_api';
+					this.publicConfig = createDefaultPublicConfig('cloud_api');
+					this.status = this.user ? 'authenticated' : 'guest';
+					this.syncState = 'error';
+					this.syncErrorVi =
+						'Không thể kết nối máy chủ Duro Cloud. Vui lòng kiểm tra kết nối và thử lại.';
+					await entitlements.refresh();
+					return;
+				}
 				await this.#bootLocalVaultMode();
 			}
 		})();
 
-		return this.#initPromise;
+		this.#initPromise = run;
+		try {
+			await run;
+		} catch (err) {
+			// Reset #initPromise on failure so future retries can recover cleanly
+			if (this.#initPromise === run) {
+				this.#initPromise = null;
+			}
+			throw err;
+		}
 	};
 
 	async #tryBootCloudApiMode(): Promise<boolean> {
@@ -356,6 +537,9 @@ class AuthSyncController {
 				signal: controller.signal
 			});
 
+			const cfgVer = res.headers.get('X-Duro-Config-Version');
+			if (cfgVer) notifyApiConfigVersion(cfgVer);
+
 			if (!res.ok) {
 				return false;
 			}
@@ -374,8 +558,11 @@ class AuthSyncController {
 					configured: Boolean(sessionStatus.googleOAuthEnabled),
 					provider: 'google'
 				},
-				demoAdminEnabled: Boolean(sessionStatus.demoAdminAvailable),
-				demoAdminEmail: sessionStatus.demoAdminEmail
+				demoAdminEnabled: Boolean(
+					sessionStatus.demoAdminEnabled ?? sessionStatus.demoAdminAvailable
+				),
+				demoAdminEmail: sessionStatus.demoAdminEmail,
+				registrationEnabled: sessionStatus.entitlements?.registrationEnabled ?? true
 			};
 
 			if (sessionStatus.authenticated && sessionStatus.user) {
@@ -384,12 +571,22 @@ class AuthSyncController {
 				this.lastSyncedAt = sessionStatus.user.lastSyncAt ?? null;
 				this.syncState = 'synced';
 				this.syncErrorVi = null;
+				if (sessionStatus.entitlements) {
+					entitlements.hydrate(sessionStatus.entitlements);
+				} else {
+					await entitlements.refresh();
+				}
 				await this.#ensureWorkspaceAlignedOnBoot(sessionStatus.user);
 			} else {
 				if (this.#cloudToken) {
 					this.#setToken('cloud_api', null);
 				}
 				await this.#ensureGuestWorkspaceOnBoot();
+				if (sessionStatus.entitlements) {
+					entitlements.hydrate(sessionStatus.entitlements);
+				} else {
+					await entitlements.refresh();
+				}
 			}
 			return true;
 		} catch {
@@ -411,6 +608,11 @@ class AuthSyncController {
 			this.lastSyncedAt = resolved.user.lastSyncAt ?? null;
 			this.syncState = 'synced';
 			this.syncErrorVi = null;
+			entitlements.hydrate(resolved.entitlements);
+			this.publicConfig = {
+				...this.publicConfig,
+				registrationEnabled: resolved.entitlements.registrationEnabled
+			};
 			await this.#ensureWorkspaceAlignedOnBoot(resolved.user);
 			return;
 		}
@@ -419,6 +621,11 @@ class AuthSyncController {
 			this.#setToken('local_vault', null);
 		}
 		await this.#ensureGuestWorkspaceOnBoot();
+		const guestEnt = await entitlements.refresh();
+		this.publicConfig = {
+			...this.publicConfig,
+			registrationEnabled: guestEnt.registrationEnabled
+		};
 	}
 
 	async #ensureGuestWorkspaceOnBoot(): Promise<void> {
@@ -471,6 +678,31 @@ class AuthSyncController {
 		}
 	}
 
+	async #expireSessionCleanly(reasonVi: string): Promise<void> {
+		const activeUser = this.user ? ($state.snapshot(this.user) as AuthUser) : null;
+		const activeMode = this.mode;
+		this.#clearDebounceTimer();
+		this.#bumpAuthEpoch();
+
+		if (activeUser && hasIndexedDb()) {
+			const curDataset = await captureActiveWorkspaceSnapshot();
+			await localVaultSaveAccountSnapshot(activeUser.id, curDataset, activeMode, {
+				dirtySync: true
+			});
+		}
+
+		this.#setToken(activeMode, null);
+		this.user = null;
+		this.status = 'guest';
+		this.syncState = 'idle';
+		this.lastSyncedAt = null;
+		this.syncErrorVi = reasonVi;
+
+		await resetActiveWorkspaceToCleanGuest();
+		await entitlements.refresh({ broadcast: true });
+		this.#broadcastAuthChanged();
+	}
+
 	login = async (input: AuthLoginRequest): Promise<AuthUser> => {
 		await this.init();
 		const sessionRes =
@@ -520,13 +752,17 @@ class AuthSyncController {
 				email: DEMO_LEARNER_EMAIL,
 				password: DEMO_LEARNER_PASSWORD
 			});
-		} catch {
-			return await this.register({
-				email: DEMO_LEARNER_EMAIL,
-				password: DEMO_LEARNER_PASSWORD,
-				displayName: 'Nguyễn Minh Anh',
-				targetJlptLevel: 'N3'
-			});
+		} catch (err) {
+			// Only auto-register demo learner when server confirms credentials don't exist (401)
+			if (err instanceof ApiClientError && err.status === 401) {
+				return await this.register({
+					email: DEMO_LEARNER_EMAIL,
+					password: DEMO_LEARNER_PASSWORD,
+					displayName: 'Nguyễn Minh Anh',
+					targetJlptLevel: 'N3'
+				});
+			}
+			throw err;
 		}
 	};
 
@@ -550,6 +786,7 @@ class AuthSyncController {
 
 	async #activateAuthenticatedSession(sessionRes: AuthSessionResponse): Promise<void> {
 		this.#clearDebounceTimer();
+		const epoch = this.#bumpAuthEpoch();
 		const targetUser = sessionRes.user;
 
 		let guestDatasetToMerge: StudyDatasetSnapshot | null = null;
@@ -566,18 +803,26 @@ class AuthSyncController {
 			} else if (previousOwnerId === targetUser.id) {
 				sameAccountWorkspace = await captureActiveWorkspaceSnapshot();
 			} else {
-				// Transition Guest -> Authenticated: check meaningful Guest study data (#94 point 6)
+				// Transition Guest -> Authenticated: exclude untouched demo seed (#C3/UX + #94 point 6)
 				const capturedGuest = await captureActiveWorkspaceSnapshot();
 				if (hasMeaningfulGuestActivity(capturedGuest)) {
-					guestDatasetToMerge = capturedGuest;
+					guestDatasetToMerge = stripUntouchedDemoSeed(capturedGuest);
 				}
 			}
 		}
+
+		if (epoch !== this.#authEpoch) return;
 
 		this.#setToken(this.mode, sessionRes.sessionToken);
 		this.user = targetUser;
 		this.status = 'authenticated';
 		this.syncErrorVi = null;
+
+		if (sessionRes.entitlements) {
+			entitlements.hydrate(sessionRes.entitlements, { broadcast: true });
+		} else {
+			await entitlements.refresh({ broadcast: true });
+		}
 
 		const existingAccountSnap = await localVaultGetAccountSnapshot(targetUser.id);
 		const accountBaseDataset =
@@ -587,6 +832,7 @@ class AuthSyncController {
 
 		if (guestDatasetToMerge) {
 			await this.mergeGuestProgress(guestDatasetToMerge, targetUser, accountBaseDataset);
+			this.#broadcastAuthChanged();
 			return;
 		}
 
@@ -598,7 +844,9 @@ class AuthSyncController {
 				targetJlptLevel: jlpt,
 				syncedAt: existingAccountSnap?.savedAt ?? null
 			});
-			await this.syncNow({ forceFullPull: (existingAccountSnap?.serverSeq ?? 0) === 0 });
+			if (epoch === this.#authEpoch) {
+				await this.syncNow({ forceFullPull: (existingAccountSnap?.serverSeq ?? 0) === 0 });
+			}
 		} else {
 			const nowIso = new Date().toISOString();
 			await replaceActiveWorkspaceWithDataset(accountBaseDataset, {
@@ -614,10 +862,13 @@ class AuthSyncController {
 				'local_vault',
 				{ dirtySync: false }
 			);
-			this.lastSyncedAt = saved.savedAt;
-			this.syncState = 'synced';
-			this.user = { ...targetUser, lastSyncAt: saved.savedAt, syncSeq: saved.serverSeq };
+			if (epoch === this.#authEpoch) {
+				this.lastSyncedAt = saved.savedAt;
+				this.syncState = 'synced';
+				this.user = { ...targetUser, lastSyncAt: saved.savedAt, syncSeq: saved.serverSeq };
+			}
 		}
+		this.#broadcastAuthChanged();
 	}
 
 	/**
@@ -629,14 +880,17 @@ class AuthSyncController {
 		targetUser: AuthUser,
 		baseAccountDataset?: StudyDatasetSnapshot
 	): Promise<void> => {
-		const plainGuest = $state.snapshot(guestSnapshot) as StudyDatasetSnapshot;
+		const plainGuest = stripUntouchedDemoSeed(
+			$state.snapshot(guestSnapshot) as StudyDatasetSnapshot
+		);
 		const existingSnap = baseAccountDataset
 			? ($state.snapshot(baseAccountDataset) as StudyDatasetSnapshot)
 			: ((await localVaultGetAccountSnapshot(targetUser.id))?.dataset ??
 				createEmptyStudyDatasetSnapshot());
 
 		const mergedReport = mergeStudyDatasetsWithReport(existingSnap, plainGuest, {
-			ownerUserId: targetUser.id
+			ownerUserId: targetUser.id,
+			isGuestMerge: true
 		});
 		const jlpt = normalizeJlptLevel(targetUser.targetJlptLevel);
 		const nowIso = new Date().toISOString();
@@ -666,40 +920,56 @@ class AuthSyncController {
 
 	/**
 	 * Performs 1-RTT 2-way synchronization (`POST /api/v1/sync` in `cloud_api`, or atomic
-	 * per-user snapshot persistence in `local_vault`).
+	 * per-user snapshot persistence in `local_vault`) with auth-epoch fencing and non-destructive
+	 * in-transaction delta merging so concurrent local reviews are never overwritten.
 	 */
 	syncNow = async (
 		opts: { isGuestMerge?: boolean; forceFullPull?: boolean; timeoutMs?: number } = {}
 	): Promise<SyncResponse | null> => {
 		if (this.status !== 'authenticated' || !this.user) return null;
-		if (this.#syncInFlight) return this.#syncInFlight;
+		if (this.#syncInFlight) {
+			this.#resyncNeeded = true;
+			return this.#syncInFlight;
+		}
 
 		this.#clearDebounceTimer();
+		const epoch = this.#authEpoch;
 		const activeUser = $state.snapshot(this.user) as AuthUser;
+		const activeMode = this.mode;
+		const syncStartedAtIso = new Date().toISOString();
+		const abortController = new AbortController();
+		this.#syncAbortController = abortController;
+		let hasPendingLocalChanges = false;
 
-		this.#syncInFlight = (async (): Promise<SyncResponse | null> => {
+		const isStillCurrentOwner = (): boolean =>
+			epoch === this.#authEpoch &&
+			this.status === 'authenticated' &&
+			this.user?.id === activeUser.id;
+
+		const run = (async (): Promise<SyncResponse | null> => {
 			this.syncState = 'syncing';
 			this.syncErrorVi = null;
 
 			try {
 				const localDataset = await captureActiveWorkspaceSnapshot();
+				if (!isStillCurrentOwner()) return null;
 
-				if (this.mode === 'local_vault') {
+				if (activeMode === 'local_vault') {
 					const saved = await localVaultSaveAccountSnapshot(
 						activeUser.id,
 						localDataset,
 						'local_vault',
 						{ dirtySync: false }
 					);
+					if (!isStillCurrentOwner()) return null;
+
 					this.lastSyncedAt = saved.savedAt;
 					this.syncState = 'synced';
-					if (this.user?.id === activeUser.id) {
-						this.user = {
-							...this.user,
-							lastSyncAt: saved.savedAt,
-							syncSeq: saved.serverSeq
-						};
-					}
+					this.user = {
+						...this.user!,
+						lastSyncAt: saved.savedAt,
+						syncSeq: saved.serverSeq
+					};
 					return {
 						serverSeq: saved.serverSeq,
 						syncedAt: saved.savedAt,
@@ -714,6 +984,8 @@ class AuthSyncController {
 				}
 
 				const prevSnap = await localVaultGetAccountSnapshot(activeUser.id);
+				if (!isStillCurrentOwner()) return null;
+
 				const sinceSeq = opts.forceFullPull ? 0 : (prevSnap?.serverSeq ?? 0);
 				const reqPayload: SyncRequest = {
 					sinceSeq,
@@ -722,73 +994,96 @@ class AuthSyncController {
 					changes: datasetToSyncPayload(localDataset)
 				};
 
-				const controller = opts.timeoutMs ? new AbortController() : undefined;
-				const timer =
-					controller && opts.timeoutMs
-						? setTimeout(() => controller.abort(), opts.timeoutMs)
-						: null;
+				const timer = opts.timeoutMs
+					? setTimeout(() => abortController.abort(), opts.timeoutMs)
+					: null;
 
 				let syncRes: SyncResponse;
 				try {
 					syncRes = await apiPost<SyncResponse>('/api/v1/sync', reqPayload, {
-						signal: controller?.signal
+						signal: abortController.signal
 					});
 				} finally {
 					if (timer) clearTimeout(timer);
 				}
 
+				// CRITICAL [C4]: Abort stale sync response if user switched/logged out while HTTP was in flight
+				if (!isStillCurrentOwner()) return null;
+
 				const remoteDataset = syncPayloadToDataset(
 					syncRes.remoteChanges,
 					normalizeJlptLevel(activeUser.targetJlptLevel)
 				);
-				const hasRemoteChanges =
-					remoteDataset.srsCards.length > 0 ||
-					remoteDataset.notebooks.length > 0 ||
-					remoteDataset.notebookItems.length > 0 ||
-					remoteDataset.kanjiCopyLogs.length > 0 ||
-					remoteDataset.examAttempts.length > 0 ||
-					remoteDataset.dailyStats.length > 0 ||
-					remoteDataset.uiPrefs !== null ||
-					remoteDataset.srsReviewLogs.length > 0 ||
-					remoteDataset.ghostReviews.length > 0 ||
-					remoteDataset.errorBank.length > 0 ||
-					remoteDataset.readingProgress.length > 0;
 
-				const finalDataset = hasRemoteChanges
-					? mergeStudyDatasetsWithReport(localDataset, remoteDataset, {
-							ownerUserId: activeUser.id
-						}).dataset
-					: localDataset;
+				// Atomic in-transaction delta merge preserves any local reviews/notes created while HTTP was in flight
+				const mergeOutcome = await mergeRemoteChangesIntoActiveWorkspace(remoteDataset, {
+					ownerUserId: activeUser.id,
+					syncStartedAtIso,
+					syncedAtIso: syncRes.syncedAt,
+					displayName: this.user!.displayName,
+					targetJlptLevel: normalizeJlptLevel(this.user!.targetJlptLevel),
+					mergeDatasets: mergeStudyDatasetsWithReport
+				});
 
-				if (this.user?.id === activeUser.id) {
-					await replaceActiveWorkspaceWithDataset(finalDataset, {
-						ownerUserId: activeUser.id,
-						displayName: this.user.displayName,
-						targetJlptLevel: normalizeJlptLevel(this.user.targetJlptLevel),
-						syncedAt: syncRes.syncedAt
-					});
-				}
+				if (!isStillCurrentOwner()) return null;
+				hasPendingLocalChanges = mergeOutcome.hasPendingLocalChanges;
 
-				await localVaultSaveAccountSnapshot(activeUser.id, finalDataset, 'cloud_api', {
-					dirtySync: false,
+				await localVaultSaveAccountSnapshot(activeUser.id, mergeOutcome.dataset, 'cloud_api', {
+					dirtySync: hasPendingLocalChanges,
 					serverSeq: syncRes.serverSeq
 				});
 
+				if (!isStillCurrentOwner()) return null;
+
 				this.lastSyncedAt = syncRes.syncedAt;
-				this.syncState = 'synced';
-				if (this.user?.id === activeUser.id) {
-					this.user = {
-						...this.user,
-						lastSyncAt: syncRes.syncedAt,
-						syncSeq: syncRes.serverSeq
-					};
-				}
+				this.syncState = hasPendingLocalChanges ? 'offline_pending' : 'synced';
+				this.user = {
+					...this.user!,
+					lastSyncAt: syncRes.syncedAt,
+					syncSeq: syncRes.serverSeq
+				};
 				return syncRes;
 			} catch (err) {
+				// Never write stale workspace snapshot or flip state if auth epoch changed
+				if (!isStillCurrentOwner()) return null;
+
+				// Handle expired session or suspended account cleanly instead of infinite retry
+				if (
+					err instanceof ApiClientError &&
+					(err.status === 401 ||
+						(err.status === 403 &&
+							(err.code === 'AUTH_ACCOUNT_SUSPENDED' ||
+								err.code === 'AUTH_SESSION_EXPIRED')))
+				) {
+					await this.#expireSessionCleanly(
+						err.message || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+					);
+					return null;
+				}
+
+				// Handle 402 BILLING_CLOUD_SYNC_REQUIRED softly (no scary red error state)
+				if (err instanceof ApiClientError && err.status === 402) {
+					const curDataset = await captureActiveWorkspaceSnapshot();
+					if (isStillCurrentOwner()) {
+						await localVaultSaveAccountSnapshot(activeUser.id, curDataset, activeMode, {
+							dirtySync: true
+						});
+						this.syncState = 'idle';
+						this.syncErrorVi =
+							err.message ||
+							'Đồng bộ đám mây khả dụng từ gói Pro. Dữ liệu học tập vẫn được lưu an toàn trên thiết bị này.';
+					}
+					return null;
+				}
+
 				const curDataset = await captureActiveWorkspaceSnapshot();
-				await localVaultSaveAccountSnapshot(activeUser.id, curDataset, this.mode, {
+				if (!isStillCurrentOwner()) return null;
+
+				await localVaultSaveAccountSnapshot(activeUser.id, curDataset, activeMode, {
 					dirtySync: true
 				});
+				if (!isStillCurrentOwner()) return null;
+
 				this.syncState = 'error';
 				this.syncErrorVi =
 					err instanceof Error
@@ -797,10 +1092,18 @@ class AuthSyncController {
 				return null;
 			}
 		})().finally(() => {
+			if (this.#syncAbortController === abortController) {
+				this.#syncAbortController = null;
+			}
 			this.#syncInFlight = null;
+			if ((this.#resyncNeeded || hasPendingLocalChanges) && isStillCurrentOwner()) {
+				this.#resyncNeeded = false;
+				this.#scheduleBackgroundSync();
+			}
 		});
 
-		return this.#syncInFlight;
+		this.#syncInFlight = run;
+		return run;
 	};
 
 	updateProfile = async (patch: AuthUpdateProfileRequest): Promise<AuthUser> => {
@@ -808,7 +1111,7 @@ class AuthSyncController {
 			throw makeVaultProblemError(
 				401,
 				'AUTH_REQUIRED',
-				'Yui lòng đăng nhập',
+				'Vui lòng đăng nhập',
 				'Vui lòng đăng nhập để cập nhật hồ sơ cá nhân.'
 			);
 		}
@@ -854,6 +1157,9 @@ class AuthSyncController {
 
 		this.#setToken(this.mode, rotated.sessionToken);
 		this.user = rotated.user;
+		if (rotated.entitlements) {
+			entitlements.hydrate(rotated.entitlements, { broadcast: true });
+		}
 	};
 
 	logout = async (): Promise<void> => {
@@ -862,19 +1168,24 @@ class AuthSyncController {
 		const activeMode = this.mode;
 		const rawToken = this.#getToken(activeMode);
 
+		let preLogoutSyncOk = true;
 		if (activeUser && hasIndexedDb()) {
 			if (activeMode === 'cloud_api') {
 				try {
-					await this.syncNow({ timeoutMs: 2_500 });
+					const res = await this.syncNow({ timeoutMs: 2_500 });
+					if (!res) preLogoutSyncOk = false;
 				} catch {
-					// Snapshot already saved locally
+					preLogoutSyncOk = false;
 				}
 			}
 			const finalSnapshot = await captureActiveWorkspaceSnapshot();
 			await localVaultSaveAccountSnapshot(activeUser.id, finalSnapshot, activeMode, {
-				dirtySync: false
+				dirtySync: activeMode === 'cloud_api' ? !preLogoutSyncOk : false
 			});
 		}
+
+		// Bump epoch AFTER pre-logout flush so any late in-flight sync is aborted and discarded
+		this.#bumpAuthEpoch();
 
 		if (activeMode === 'local_vault') {
 			await localVaultLogout(rawToken);
@@ -894,16 +1205,23 @@ class AuthSyncController {
 		this.syncErrorVi = null;
 
 		await resetActiveWorkspaceToCleanGuest();
+		await entitlements.refresh({ broadcast: true });
+		this.#broadcastAuthChanged();
 	};
 
 	/**
-	 * Refresh current user profile from server or local vault.
+	 * Refresh current user profile & entitlements from server or local vault.
 	 */
 	refreshSession = async (): Promise<AuthUser | null> => {
 		if (this.mode === 'local_vault') {
 			const resolved = await localVaultResolveSession(this.#localVaultToken);
 			this.user = resolved?.user ?? null;
 			this.status = resolved ? 'authenticated' : 'guest';
+			if (resolved) {
+				entitlements.hydrate(resolved.entitlements);
+			} else {
+				await entitlements.refresh();
+			}
 			return this.user;
 		}
 		try {
@@ -911,21 +1229,54 @@ class AuthSyncController {
 			if (res.authenticated && res.user) {
 				this.user = res.user;
 				this.status = 'authenticated';
+				if (res.entitlements) {
+					entitlements.hydrate(res.entitlements);
+				} else {
+					await entitlements.refresh();
+				}
 				return res.user;
 			}
 			this.user = null;
 			this.status = 'guest';
+			if (res.entitlements) {
+				entitlements.hydrate(res.entitlements);
+			} else {
+				await entitlements.refresh();
+			}
 			return null;
 		} catch {
 			return this.user;
 		}
 	};
 
+	dispose(): void {
+		this.#clearDebounceTimer();
+		if (this.#syncAbortController) {
+			this.#syncAbortController.abort();
+			this.#syncAbortController = null;
+		}
+		if (this.#broadcastChannel) {
+			this.#broadcastChannel.close();
+			this.#broadcastChannel = null;
+		}
+		if (typeof window !== 'undefined') {
+			if (this.#onOnlineHandler) {
+				window.removeEventListener('online', this.#onOnlineHandler);
+				this.#onOnlineHandler = null;
+			}
+			if (this.#onStorageHandler) {
+				window.removeEventListener('storage', this.#onStorageHandler);
+				this.#onStorageHandler = null;
+			}
+		}
+	}
+
 	/**
 	 * Test helper allowing Vitest suites to pin `local_vault` or `cloud_api` deterministically.
 	 */
 	setRuntimeModeForTesting = async (mode: AuthRuntimeMode | null): Promise<void> => {
 		this.#clearDebounceTimer();
+		this.#bumpAuthEpoch();
 		this.#forcedModeForTest = mode;
 		this.#initPromise = null;
 		if (mode) {
@@ -935,3 +1286,9 @@ class AuthSyncController {
 }
 
 export const authStore = new AuthSyncController();
+
+if (import.meta.hot) {
+	import.meta.hot.dispose(() => {
+		authStore.dispose();
+	});
+}

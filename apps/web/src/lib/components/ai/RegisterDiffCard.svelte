@@ -25,8 +25,14 @@
 		onSpeak
 	}: Props = $props();
 
+	let copyTimer: ReturnType<typeof setTimeout> | null = null;
+
 	$effect(() => {
 		return () => {
+			if (copyTimer !== null) {
+				clearTimeout(copyTimer);
+				copyTimer = null;
+			}
 			if (!onSpeak) {
 				cancelJapaneseSpeech();
 			}
@@ -134,7 +140,11 @@
 		try {
 			await navigator.clipboard.writeText(plain);
 			copiedRegister = regKey;
-			setTimeout(() => {
+			if (copyTimer !== null) {
+				clearTimeout(copyTimer);
+			}
+			copyTimer = setTimeout(() => {
+				copyTimer = null;
 				if (copiedRegister === regKey) copiedRegister = null;
 			}, 1800);
 		} catch {

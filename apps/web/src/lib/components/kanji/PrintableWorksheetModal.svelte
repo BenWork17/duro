@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import { Check, FileText, Printer, X } from '@lucide/svelte';
+	import { Check, Crown, FileText, Printer, X } from '@lucide/svelte';
 	import type { KanjiPracticeProfile } from '$lib/kanji/kanjivg-client';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import type { GenkouyoushiGridStyle } from './GenkouyoushiCopybook.svelte';
 
 	export type WorksheetTemplateMode = 'standard_8' | 'deep_5' | 'dictation_test';
@@ -45,6 +46,20 @@
 		templateMode === 'standard_8' ? 8 : templateMode === 'deep_5' ? 5 : 10
 	);
 	const paginatedProfiles = $derived(chunkArray(profiles, itemsPerPage));
+	const totalPrintablePages = $derived(
+		templateMode === 'dictation_test' && includeAnswerKey
+			? paginatedProfiles.length * 2
+			: paginatedProfiles.length
+	);
+	const pdfQuotaCheck = $derived(entitlements.checkLimit('kanjiPdfPagesDaily'));
+	const pdfQuotaBlocked = $derived(
+		entitlements.showBillingUI &&
+			(!pdfQuotaCheck.allowed ||
+				(pdfQuotaCheck.limit >= 0 && pdfQuotaCheck.used + totalPrintablePages > pdfQuotaCheck.limit))
+	);
+	const showSubtleWatermark = $derived(
+		entitlements.billingEnabled && !entitlements.can('kanjiPdfClean')
+	);
 
 	function clearPrintingBodyClass() {
 		if (browser && typeof document !== 'undefined') {
@@ -60,6 +75,17 @@
 
 	function triggerPrintPdf() {
 		if (!browser || typeof document === 'undefined') return;
+		if (pdfQuotaBlocked) {
+			entitlements.openUpgradeModal({
+				feature: 'kanjiPdfClean',
+				titleVi: 'Xuất PDF Vở Tập Chép A4 không giới hạn',
+				descVi: `Bạn đã dùng ${pdfQuotaCheck.used}/${pdfQuotaCheck.limit} trang PDF miễn phí hôm nay. Nâng cấp Pro để in không giới hạn trang và bỏ dòng chân trang duro.vn.`
+			});
+			return;
+		}
+		if (entitlements.showBillingUI) {
+			entitlements.recordLocalUsage('kanjiPdfPages', totalPrintablePages);
+		}
 		document.body.classList.add('duro-printing-a4');
 		window.print();
 	}
@@ -393,6 +419,27 @@
 							{profiles.map((p) => p.char).join(' · ')}
 						</span>
 					</div>
+
+					{#if entitlements.showBillingUI}
+						<div class="rounded-xl border border-brand-yellow/60 bg-bg-yellow-tint px-3 py-2.5 text-[11px] text-text-on-yellow">
+							<div class="flex items-center justify-between gap-2 font-bold">
+								<span class="inline-flex items-center gap-1">
+									<Crown class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+									Hạn mức in PDF hôm nay
+								</span>
+								<span>
+									{pdfQuotaCheck.limit < 0
+										? 'Không giới hạn'
+										: `${pdfQuotaCheck.used}/${pdfQuotaCheck.limit} trang`}
+								</span>
+							</div>
+							{#if showSubtleWatermark}
+								<p class="mt-1 text-[10px] text-text-secondary">
+									Gói hiện tại đính kèm dòng chân trang nhỏ <strong>duro.vn</strong>. Nâng cấp Pro để in không giới hạn và bỏ chân trang.
+								</p>
+							{/if}
+						</div>
+					{/if}
 				</div>
 
 				<!-- Live A4 Preview Pane (Exact reuse of the Vector SVG pages below) -->
@@ -676,10 +723,14 @@
 		{/each}
 	{/if}
 
-	<!-- Clean Footer -->
+	<!-- Clean Footer (adds subtle duro.vn attribution only when billing is enabled on free tier) -->
 	<line x1="12" y1="286" x2="198" y2="286" stroke="#EDE6D6" stroke-width="0.25" />
 	<text x="12" y="290.5" font-size="2.2" fill="#78716C">
-		Duro Kanji Genkouyoushi Studio · Dữ liệu nét viết KanjiVG (CC BY-SA 3.0) & KANJIDIC2 (CC BY-SA 4.0)
+		{#if showSubtleWatermark}
+			duro.vn · Vở Tập Chép Kanji Duro · KanjiVG (CC BY-SA 3.0) & KANJIDIC2 (CC BY-SA 4.0)
+		{:else}
+			Duro Kanji Genkouyoushi Studio · Dữ liệu nét viết KanjiVG (CC BY-SA 3.0) & KANJIDIC2 (CC BY-SA 4.0)
+		{/if}
 	</text>
 	<text x="198" y="290.5" text-anchor="end" font-size="2.2" font-weight="700" fill="#57534E">
 		Điểm tự chấm: ______ / {pageItems.length * 10}

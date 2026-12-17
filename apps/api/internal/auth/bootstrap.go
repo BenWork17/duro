@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/BenWork17/duro/apps/api/internal/dict"
 )
 
 const (
@@ -189,12 +191,13 @@ func upsertBootstrapAdmin(
 	if existingID == "" {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO users (
-				id, email, display_name, avatar_url, password_hash,
+				id, email, display_name, display_name_folded, avatar_url, password_hash,
 				role, status, target_jlpt_level, auth_providers, email_verified,
+				plan_tier, plan_status, plan_started_at, plan_expires_at, plan_source, plan_granted_by, plan_note,
 				suspended_reason, last_login_at, last_active_at, last_sync_at,
 				sync_seq, created_at, updated_at
-			) VALUES (?, ?, ?, '', ?, 'admin', 'active', 'N2', ?, 1, '', NULL, NULL, NULL, 0, ?, ?)
-		`, userID, email, displayName, pwHash, providersJSON, nowISO, nowISO); err != nil {
+			) VALUES (?, ?, ?, ?, '', ?, 'admin', 'active', 'N2', ?, 1, 'ultra', 'active', ?, '', 'system', 'system', 'Quản trị viên hệ thống', '', NULL, NULL, NULL, 0, ?, ?)
+		`, userID, email, displayName, dict.FoldVietnamese(displayName), pwHash, providersJSON, nowISO, nowISO, nowISO); err != nil {
 			return false, fmt.Errorf("auth.upsertBootstrapAdmin insert: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `

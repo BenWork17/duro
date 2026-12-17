@@ -22,16 +22,17 @@ ENV DURO_ADAPTER=static \
 RUN pnpm --filter @duro/web run build
 
 # ==============================================================================
-# Stage 2: Lightweight Production Nginx Runtime (Unprivileged Port 8080)
+# Stage 2: Lightweight Production Nginx Runtime (Non-Root UID 101, Port 8080)
 # ==============================================================================
-FROM nginx:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
-COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=builder /workspace/apps/web/build /usr/share/nginx/html
+COPY --chown=101:101 apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=builder --chown=101:101 /workspace/apps/web/build /usr/share/nginx/html
 
 ENV NGINX_ENVSUBST_FILTER="API_UPSTREAM" \
     API_UPSTREAM="http://api:8080"
 
 EXPOSE 8080
+USER 101
 
 CMD ["nginx", "-g", "daemon off;"]

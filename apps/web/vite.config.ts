@@ -64,6 +64,31 @@ const apiProxy: Record<string, string | ProxyOptions> = {
 	}
 };
 
+/**
+ * Resolves Vite dev/preview `allowedHosts` safely against DNS rebinding:
+ * - Defaults to local loopback hosts (`localhost`, `.localhost`, `127.0.0.1`) so local dev
+ *   and Playwright preview (`http://localhost:4173`) work out of the box.
+ * - Operators using tunnels or sandbox reverse proxies can opt in via
+ *   `VITE_ALLOWED_HOSTS="example.trycloudflare.com,.internal.test"` (or `"true"` / `"*"`).
+ */
+function resolveAllowedHosts(): string[] | true {
+	const raw = (process.env.VITE_ALLOWED_HOSTS ?? '').trim();
+	if (raw === 'true' || raw === '*') {
+		return true;
+	}
+	const defaults = ['localhost', '.localhost', '127.0.0.1'];
+	if (!raw) {
+		return defaults;
+	}
+	const extra = raw
+		.split(',')
+		.map((host) => host.trim())
+		.filter(Boolean);
+	return Array.from(new Set([...defaults, ...extra]));
+}
+
+const allowedHosts = resolveAllowedHosts();
+
 export default defineConfig({
 	plugins: [
 		normalizeProxyRequestUrl(),
@@ -76,13 +101,13 @@ export default defineConfig({
 	server: {
 		port: 5173,
 		strictPort: true,
-		allowedHosts: true,
+		allowedHosts,
 		proxy: apiProxy
 	},
 	preview: {
 		port: 4173,
 		strictPort: true,
-		allowedHosts: true,
+		allowedHosts,
 		proxy: apiProxy
 	},
 	build: {

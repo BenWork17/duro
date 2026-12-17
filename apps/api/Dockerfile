@@ -12,7 +12,7 @@ RUN go mod download && go mod verify
 COPY . .
 
 # Build seed-builder and compile Milestone 1 curated dictionary DB if present
-RUN mkdir -p /out/data && \
+RUN mkdir -p /out/data /out/runtime-data && \
     if [ -d "./cmd/seed-builder" ]; then \
       CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/seed-builder ./cmd/seed-builder && \
       /out/seed-builder --input=./data/seed --output=/out/data/duro_dict.db --skip-web; \
@@ -34,6 +34,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=builder /out/duro-api /app/duro-api
 COPY --from=builder --chown=nonroot:nonroot /out/data/duro_dict.db /app/seed/duro_dict.db
+# Pre-create /data owned by nonroot:nonroot so mounted Docker named volumes initialize writable
+COPY --from=builder --chown=nonroot:nonroot /out/runtime-data /data
 
 ENV PORT=8080 \
     DURO_ENV=production \

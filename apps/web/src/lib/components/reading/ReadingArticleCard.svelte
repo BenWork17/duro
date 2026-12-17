@@ -6,6 +6,7 @@
 		CheckCircle2,
 		ChevronRight,
 		Clock,
+		Crown,
 		Headphones,
 		Newspaper,
 		Star
@@ -19,9 +20,17 @@
 		article: ReadingArticle;
 		progress?: ReadingProgressView;
 		variant?: 'default' | 'featured';
+		lockedPro?: boolean;
+		onLockedClick?: (article: ReadingArticle) => void;
 	}
 
-	let { article, progress, variant = 'default' }: Props = $props();
+	let {
+		article,
+		progress,
+		variant = 'default',
+		lockedPro = false,
+		onLockedClick
+	}: Props = $props();
 
 	const status = $derived(progress?.status ?? 'unread');
 	const isBookmarked = $derived(Boolean(progress?.isBookmarked));
@@ -37,6 +46,12 @@
 		event.stopPropagation();
 		await toggleArticleBookmark(article.slug);
 	}
+
+	function handleArticleLinkClick(event: MouseEvent) {
+		if (!lockedPro || !onLockedClick) return;
+		event.preventDefault();
+		onLockedClick(article);
+	}
 </script>
 
 {#if variant === 'featured'}
@@ -48,6 +63,7 @@
 			<!-- Khung ảnh báo chí 16:9 sắc nét -->
 			<a
 				href={resolve(`/reading/${article.slug}`)}
+				onclick={handleArticleLinkClick}
 				tabindex="-1"
 				aria-hidden="true"
 				class="block overflow-hidden rounded-xl border border-border-default bg-bg-subtle"
@@ -69,6 +85,14 @@
 							<Newspaper class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
 							BÀI TIÊU ĐIỂM
 						</span>
+						{#if lockedPro}
+							<span
+								class="inline-flex items-center gap-1 rounded-full bg-[#1C1917] px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#F5B800] shadow-xs"
+							>
+								<Crown class="h-3 w-3" strokeWidth={2} />
+								PRO
+							</span>
+						{/if}
 					</div>
 				</div>
 				{#if article.imageCaptionVi}
@@ -143,6 +167,7 @@
 
 					<a
 						href={resolve(`/reading/${article.slug}`)}
+						onclick={handleArticleLinkClick}
 						class="block rounded-lg focus-visible:outline-2 focus-visible:outline-brand-yellow"
 					>
 						<h2
@@ -188,16 +213,22 @@
 
 						<a
 							href={resolve(`/reading/${article.slug}`)}
+							onclick={handleArticleLinkClick}
 							class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-[#1C1917] transition-colors hover:bg-brand-yellow-hover"
 						>
-							<span>
-								{status === 'reading'
-									? 'Đọc tiếp bài tiêu điểm'
-									: status === 'completed'
-										? 'Đọc lại bài tiêu điểm'
-										: 'Đọc bài tiêu điểm'}
-							</span>
-							<ChevronRight class="h-4 w-4 text-[#1C1917]" strokeWidth={1.8} />
+							{#if lockedPro}
+								<Crown class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+								<span>Mở khóa đọc (Pro)</span>
+							{:else}
+								<span>
+									{status === 'reading'
+										? 'Đọc tiếp bài tiêu điểm'
+										: status === 'completed'
+											? 'Đọc lại bài tiêu điểm'
+											: 'Đọc bài tiêu điểm'}
+								</span>
+								<ChevronRight class="h-4 w-4 text-[#1C1917]" strokeWidth={1.8} />
+							{/if}
 						</a>
 					</div>
 				</div>
@@ -213,6 +244,7 @@
 			<!-- Thumbnail 16:9 bo góc tinh tế -->
 			<a
 				href={resolve(`/reading/${article.slug}`)}
+				onclick={handleArticleLinkClick}
 				tabindex="-1"
 				aria-hidden="true"
 				class="mb-3.5 block overflow-hidden rounded-xl border border-border-default bg-bg-subtle"
@@ -233,6 +265,14 @@
 						<Newspaper class="h-3 w-3 text-brand-yellow-text" strokeWidth={1.8} />
 						{article.categoryVi}
 					</span>
+					{#if lockedPro}
+						<span
+							class="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-brand-yellow px-2.5 py-0.5 text-[10px] font-extrabold text-[#1C1917] shadow-xs"
+						>
+							<Crown class="h-3 w-3 text-[#1C1917]" strokeWidth={2} />
+							PRO
+						</span>
+					{/if}
 				</div>
 			</a>
 
@@ -300,6 +340,7 @@
 			<!-- Tiêu đề tiếng Nhật có Furigana line-height: 2.05 -->
 			<a
 				href={resolve(`/reading/${article.slug}`)}
+				onclick={handleArticleLinkClick}
 				class="block rounded-lg focus-visible:outline-2 focus-visible:outline-brand-yellow"
 			>
 				<h2
@@ -343,12 +384,18 @@
 
 				<a
 					href={resolve(`/reading/${article.slug}`)}
+					onclick={handleArticleLinkClick}
 					class="inline-flex items-center gap-1 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-bold text-[#1C1917] transition-colors hover:bg-brand-yellow"
 				>
-					<span>
-						{status === 'reading' ? 'Đọc tiếp' : status === 'completed' ? 'Đọc lại' : 'Đọc & Shadowing'}
-					</span>
-					<ChevronRight class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+					{#if lockedPro}
+						<Crown class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+						<span>Mở khóa Pro</span>
+					{:else}
+						<span>
+							{status === 'reading' ? 'Đọc tiếp' : status === 'completed' ? 'Đọc lại' : 'Đọc & Shadowing'}
+						</span>
+						<ChevronRight class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
+					{/if}
 				</a>
 			</div>
 		</div>

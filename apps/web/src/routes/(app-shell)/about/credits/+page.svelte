@@ -33,13 +33,13 @@
 	const CORPUS_HIGHLIGHTS = [
 		{
 			key: 'vocab',
-			metric: '1.200+',
+			metric: '1.481',
 			label: 'Từ vựng Nhật–Việt (N5–N1)',
 			source: 'JMdict & biên soạn gốc Duro'
 		},
 		{
 			key: 'kanji',
-			metric: '360+',
+			metric: '440',
 			label: 'Chữ Hán KanjiVG thật',
 			source: 'KanjiVG CC BY-SA 3.0 & KANJIDIC2'
 		},
@@ -51,20 +51,20 @@
 		},
 		{
 			key: 'grammar',
-			metric: '120+ · 12 trục',
+			metric: '137 · 12 trục',
 			label: 'Ngữ pháp & Bản đồ Tri thức',
 			source: 'Ma trận đối chiếu sư phạm Duro'
 		},
 		{
 			key: 'examples',
-			metric: '400+',
+			metric: '466',
 			label: 'Câu ví dụ song ngữ Ruby',
 			source: 'Tatoeba CC BY 2.0 & Duro'
 		},
 		{
 			key: 'news-jlpt',
-			metric: '18 báo · 6 đề',
-			label: 'DURO 新聞 & Đề CBT N5–N1',
+			metric: '18 báo · 14 đề',
+			label: 'DURO 新聞 & Đề CBT N5–N1 / JFT',
 			source: 'Biên soạn gốc độc lập bởi Duro'
 		}
 	] as const;
@@ -75,7 +75,7 @@
 			maintainer: 'Ulrich Apel & KanjiVG Contributors',
 			license: 'CC BY-SA 3.0',
 			url: 'https://kanjivg.tagaini.net/',
-			coverageVi: 'Nét viết chuẩn MEXT cho 360+ chữ Hán trong gói kanjivg-bundle.json',
+			coverageVi: 'Nét viết chuẩn MEXT cho 440 chữ Hán trong gói kanjivg-bundle.json',
 			usageVi:
 				'Cung cấp dữ liệu đường cong Vector SVG hệ tọa độ 109×109, thứ tự nét chuẩn MEXT và cấu trúc bộ thủ/thanh phù cho Vở tập chép Genkouyoushi, chấm nét 5 cổng Fréchet, nhận dạng chữ viết tay 1-vs-N và Xuất PDF A4.'
 		},
@@ -84,7 +84,7 @@
 			maintainer: 'Electronic Dictionary Research and Development Group (Founded by Prof. Jim Breen)',
 			license: 'CC BY-SA 4.0',
 			url: 'https://www.edrdg.org/edrdg/licence.html',
-			coverageVi: '1.200+ mục từ vựng, 360+ Hán tự & ma trận 214 bộ thủ Kangxi',
+			coverageVi: '1.481 mục từ vựng, 440 Hán tự & ma trận 214 bộ thủ Kangxi',
 			usageVi:
 				'Nguồn dữ liệu nền tảng cho mục từ vựng tiếng Nhật, phân loại từ loại (Ichidan/Godan/Suru/Tính từ), thông tin chữ Hán (số nét, âm On/Kun, phân cấp) và ma trận phân rã trọn bộ 214 bộ thủ Kangxi.'
 		},
@@ -120,7 +120,7 @@
 			maintainer: 'Tatoeba Community Contributors',
 			license: 'CC BY 2.0 FR',
 			url: 'https://tatoeba.org/en/terms_of_use',
-			coverageVi: 'Nguồn tham chiếu kho 400+ câu ví dụ ngữ cảnh',
+			coverageVi: 'Nguồn tham chiếu kho 466 câu ví dụ ngữ cảnh',
 			usageVi:
 				'Kho câu ví dụ đa ngữ cảnh thực tế kết hợp cùng bộ câu mẫu có Furigana Ruby biên soạn gốc bởi đội ngũ sư phạm Duro.'
 		},
@@ -139,12 +139,22 @@
 		name: 'Kho Việt–Nhật, Báo chí DURO 新聞 & Đề thi thử JLPT',
 		maintainer: 'Đội ngũ Sư phạm & Biên soạn Gốc Duro',
 		license: 'Original Content · Duro',
-		coverageVi: '18 bài báo minh họa, 12 trục Ngữ pháp (120+ mẫu) & 6 đề CBT N5–N1 / JFT-Basic A2',
+		coverageVi: '18 bài báo minh họa, 12 trục Ngữ pháp (137 mẫu) & 14 đề CBT N5–N1 / JFT-Basic A2',
 		usageVi:
-			'Toàn bộ phần giải nghĩa tiếng Việt sư phạm, lỗi sai thường gặp, Ma trận 12 trục đối chiếu ngữ pháp, 18 bài báo đọc hiểu DURO 新聞 (Easy & Hard News) kèm ảnh minh họa và 6 đề luyện tập mô phỏng CBT đều do Duro biên soạn gốc độc lập.'
+			'Toàn bộ phần giải nghĩa tiếng Việt sư phạm, lỗi sai thường gặp, Ma trận 12 trục đối chiếu ngữ pháp, 18 bài báo đọc hiểu DURO 新聞 (Easy & Hard News) kèm ảnh minh họa và 14 đề luyện tập mô phỏng CBT đều do Duro biên soạn gốc độc lập.'
 	};
 
 	const OPEN_SOURCE_ENGINES: EngineCredit[] = [
+		{
+			name: 'Go 1.24 & SQLite FTS5 (WAL Mode)',
+			license: 'BSD-3-Clause / Public Domain',
+			roleVi: 'Máy chủ API hiệu năng cao, chỉ mục tìm kiếm toàn văn FTS5 dưới 3ms, đồng bộ 2 chiều và quản trị RBAC.'
+		},
+		{
+			name: 'Google Gemini API & Vertex AI Express',
+			license: 'Google AI Platform',
+			roleVi: 'Nền tảng mô hình ngôn ngữ lớn phục vụ Gia sư Duro AI Sensei, giải thích ngữ cảnh, chấm văn phong 3 lớp & BYOK.'
+		},
 		{
 			name: 'Kagome v2 + MeCab-IPADIC',
 			license: 'MIT / IPADIC',
@@ -163,13 +173,13 @@
 		{
 			name: 'Svelte 5, SvelteKit 2, Tailwind CSS v4, Dexie.js & Lucide Icons',
 			license: 'MIT / ISC',
-			roleVi: 'Kiến trúc Static SPA + Offline-first IndexedDB, Web Workers tra cứu < 5ms và bộ biểu tượng vector đồng nhất.'
+			roleVi: 'Kiến trúc Offline-first IndexedDB, Web Workers tra cứu tức thì và bộ biểu tượng vector đồng nhất.'
 		}
 	];
 </script>
 
 <svelte:head>
-	<title>Bản Quyền & Ghi Công Dữ Liệu Mở | Duro</title>
+	<title>Bản Quyền &amp; Ghi Công Dữ Liệu Mở | Duro</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -179,15 +189,15 @@
 			<DuroPenguinLogo size={44} class="shrink-0 rounded-2xl shadow-xs" />
 			<div>
 				<h1 class="text-lg font-extrabold text-text-primary sm:text-xl">
-					Ghi Công Bản Quyền & Cam Kết Dữ Liệu Mở Minh Bạch
+					Ghi Công Bản Quyền &amp; Cam Kết Dữ Liệu Mở Minh Bạch
 				</h1>
 				<p class="mt-1 text-xs leading-relaxed text-text-secondary sm:text-sm">
-					Duro được xây dựng trên nền tảng tri thức mở hợp pháp của cộng đồng ngôn ngữ học Nhật Bản quốc tế (KanjiVG, EDRDG JMdict/KANJIDIC2/KRADFILE, Unicode Unihan, Kagome IPADIC, FSRS v5) kết hợp cùng Kho Việt–Nhật, Báo chí <strong class="font-jp text-text-primary">DURO 新聞</strong>, Ma trận 12 trục Ngữ pháp và Đề thi thử JLPT biên soạn gốc bởi Duro. Chúng tôi trân trọng cảm ơn và tuân thủ đầy đủ điều khoản ghi công của từng nguồn dữ liệu.
+					Duro được xây dựng trên nền tảng tri thức mở hợp pháp của cộng đồng ngôn ngữ học Nhật Bản quốc tế (KanjiVG, EDRDG JMdict/KANJIDIC2/KRADFILE, Unicode Unihan, Kagome IPADIC, FSRS v5) kết hợp cùng Kho Việt–Nhật, Báo chí <strong class="font-jp text-text-primary">DURO 新聞</strong>, Ma trận 12 trục Ngữ pháp và 14 Đề thi thử JLPT/JFT biên soạn gốc bởi Duro. Chúng tôi trân trọng cảm ơn và tuân thủ đầy đủ điều khoản ghi công của từng nguồn dữ liệu.
 				</p>
 			</div>
 		</div>
 
-		<!-- Corpus Scale Summary Grid (Zero Raw Emojis, Lucide strokeWidth=1.8) -->
+		<!-- Corpus Scale Summary Grid -->
 		<div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
 			{#each CORPUS_HIGHLIGHTS as item (item.key)}
 				<div class="rounded-xl border border-border-default bg-bg-canvas p-3">
@@ -219,7 +229,7 @@
 		<div class="flex items-center gap-2 px-1">
 			<Scale class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			<h2 class="text-sm font-extrabold tracking-wide text-text-primary uppercase">
-				Các Bộ Dữ Liệu Mở & Học Liệu Biên Soạn Gốc
+				Các Bộ Dữ Liệu Mở &amp; Học Liệu Biên Soạn Gốc
 			</h2>
 		</div>
 
@@ -293,7 +303,7 @@
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
 			<Cpu class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-			<h2>Thư Viện Mã Nguồn Mở (NLP, FSRS v5 & Tra Cứu Ngoại Tuyến)</h2>
+			<h2>Nền Tảng Công Nghệ &amp; Thư Viện Mã Nguồn Mở (Go, SQLite, Gemini, FSRS v5)</h2>
 		</div>
 
 		<ul class="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -312,10 +322,10 @@
 			{/each}
 		</ul>
 
-		<div class="mt-4 flex items-start gap-2.5 rounded-xl border border-brand-yellow/40 bg-bg-yellow-tint/60 p-3.5 text-xs font-medium leading-relaxed text-text-on-yellow">
+		<div class="mt-4 flex items-start gap-2.5 rounded-xl border border-brand-yellow/40 bg-bg-yellow-tint/60 p-3.5 text-xs leading-relaxed font-medium text-text-on-yellow">
 			<BookCheck class="mt-0.5 h-4 w-4 shrink-0 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
 			<p>
-				<strong>Chính sách Chia sẻ Tương đồng (ShareAlike):</strong> Các phần dữ liệu từ điển phái sinh từ EDRDG JMdict / KANJIDIC2 / KRADFILE (CC BY-SA 4.0) và dữ liệu vector nét viết 360+ chữ Hán từ KanjiVG (CC BY-SA 3.0) tiếp tục được Duro bảo toàn quyền ghi công và chia sẻ theo đúng giấy phép tương ứng. JLPT là nhãn hiệu đã đăng ký của Japan Foundation và JEES; toàn bộ bài đọc <strong class="font-jp">DURO 新聞</strong> và đề thi thử CBT N5–N1 trên Duro là học liệu mô phỏng biên soạn độc lập phục vụ người tự học.
+				<strong>Chính sách Chia sẻ Tương đồng (ShareAlike):</strong> Các phần dữ liệu từ điển phái sinh từ EDRDG JMdict / KANJIDIC2 / KRADFILE (CC BY-SA 4.0) và dữ liệu vector nét viết 440 chữ Hán từ KanjiVG (CC BY-SA 3.0) tiếp tục được Duro bảo toàn quyền ghi công và chia sẻ theo đúng giấy phép tương ứng. JLPT là nhãn hiệu đã đăng ký của Japan Foundation và JEES; toàn bộ bài đọc <strong class="font-jp">DURO 新聞</strong> và 14 đề thi thử CBT N5–N1 / JFT-Basic A2 trên Duro là học liệu mô phỏng biên soạn độc lập phục vụ người tự học.
 			</p>
 		</div>
 	</section>

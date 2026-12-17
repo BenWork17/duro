@@ -341,3 +341,69 @@ func TestAdminRBACGuardsCRUDDetailAndAuditTrail(t *testing.T) {
 		t.Fatalf("unexpected user.delete audit entry: %+v", entry)
 	}
 }
+
+func TestAdminReviewFixes_AuditNoOpFoldedSearchLikeEscapeAndOverview(t *testing.T) {
+	rig := setupAdminRig(t)
+	defer rig.cleanup()
+
+	// 1. ActiveAdminsCount populated accurately in AdminOverview
+	ovRec := doJSONReq(t, rig.router, http.MethodGet, "/api/v1/admin/overview", rig.adminToken, nil)
+	var ov contracts.AdminOverview
+	_ = json.Unmarshal(ovRec.Body.Bytes(), &ov)
+	if ov.ActiveAdminsCount != 1 || ov.PlanBreakdown == nil {
+		t.Fatalf("expected ActiveAdminsCount=1 & non-nil PlanBreakdown, got %+v", ov)
+	}
+
+	// 2. PATCH /admin/users/{id} records user.update audit log & updates display_name_folded
+	newName := "Nguyễn Thị Hồng Nhung"
+	updRec := doJSONReq(t, rig.router, http.MethodPatch, "/api/v1/admin/users/"+rig.learnerUser.ID, rig.adminToken, contracts.AdminUpdateUserRequest{
+		DisplayName: &newName,
+	})
+	if updRec.Code != http.StatusOK {
+		t.Fatalf("PATCH /admin/users/{id} = %d: %s", updRec.Code, updRec.Body.String())
+	}
+	audUpd := doJSONReq(t, rig.router, http.MethodGet, "/api/v1/admin/audit-logs?action=user.update", rig.adminToken, nil)
+	var audResp contracts.AdminAuditLogListResponse
+	_ = json.Unmarshal(audUpd.Body.Bytes(), &audResp)
+	if audResp.Total != 1 {
+		t.Fatalf("expected 1 user.update audit log, got %d", audResp.Total)
+	}
+
+	// 3. Vietnamese accent-insensitive search via display_name_folded AND LIKE wildcard escaping
+	foldedRec := doJSONReq(t, rig.router, http.MethodGet, "/api/v1/admin/users?q=nguyen+thi+hong", rig.adminToken, nil)
+	var listResp contracts.AdminUserListResponse
+	_ = json.Unmarshal(foldedRec.Body.Bytes(), &listResp)
+	if listResp.Total != 1 || listResp.Items[0].ID != rig.learnerUser.ID {
+		t.Fatalf("accent-insensitive folded search failed: %+v", listResp)
+	}
+	wildRec := doJSONReq(t, rig.router, http.MethodGet, "/api/v1/admin/users?q=%25", rig.adminToken, nil)
+	_ = json.Unmarshal(wildRec.Body.Bytes(), &listResp)
+	if listResp.Total != 0 {
+		t.Fatalf("LIKE wildcard %% must be escaped and return 0 users, got %d", listResp.Total)
+	}
+
+	// 4. UpdateStatus idempotent no-op guard: activating an already-active user MUST NOT write an audit log
+	noopRec := doJSONReq(t, rig.router, http.MethodPatch, "/api/v1/admin/users/"+rig.learnerUser.ID+"/status", rig.adminToken, contracts.AdminUpdateStatusRequest{
+		Status: "active",
+	})
+	if noopRec.Code != http.StatusOK {
+		t.Fatalf("same-status PATCH = %d", noopRec.Code)
+	}
+	audAct := doJSONReq(t, rig.router, http.MethodGet, "/api/v1/admin/audit-logs?action=user.activate", rig.adminToken, nil)
+	_ = json.Unmarshal(audAct.Body.Bytes(), &audResp)
+	if audResp.Total != 0 {
+		t.Fatalf("same-status no-op must NOT record duplicate user.activate audit log, got %d", audResp.Total)
+	}
+
+	// 5. ?plan=free vs ?plan=ultra filter
+	freeList := doJSONReq(t, rig.router, http.MethodGet, "/api/v1/admin/users?plan=free", rig.adminToken, nil)
+	_ = json.Unmarshal(freeList.Body.Bytes(), &listResp)
+	if listResp.Total != 1 || listResp.Items[0].ID != rig.learnerUser.ID {
+		t.Fatalf("?plan=free filter unexpected: %+v", listResp)
+	}
+	ultraList := doJSONReq(t, rig.router, http.MethodGet, "/api/v1/admin/users?plan=ultra", rig.adminToken, nil)
+	_ = json.Unmarshal(ultraList.Body.Bytes(), &listResp)
+	if listResp.Total != 1 || listResp.Items[0].ID != rig.adminUser.ID {
+		t.Fatalf("?plan=ultra filter unexpected: %+v", listResp)
+	}
+}

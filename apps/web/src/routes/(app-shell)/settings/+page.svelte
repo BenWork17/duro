@@ -1,12 +1,17 @@
 <script lang="ts">
 	import {
+		AlertTriangle,
+		BookCheck,
 		BrainCircuit,
 		CheckCircle2,
 		Cloud,
+		Crown,
+		Database,
 		Eye,
 		EyeOff,
 		Flower2,
 		HardDrive,
+		Info,
 		KeyRound,
 		LogIn,
 		LogOut,
@@ -14,7 +19,10 @@
 		RefreshCw,
 		Settings,
 		ShieldCheck,
+		Sparkles,
 		Target,
+		Ticket,
+		Trash2,
 		User,
 		UserPlus,
 		Volume2
@@ -23,12 +31,16 @@
 	import { resolve } from '$app/paths';
 	import GuestMergeNoticeCard from '$components/auth/GuestMergeNoticeCard.svelte';
 	import PasswordStrengthMeter from '$components/auth/PasswordStrengthMeter.svelte';
+	import FeatureGate from '$components/billing/FeatureGate.svelte';
+	import PlanBadge from '$components/billing/PlanBadge.svelte';
+	import { clearDemoSeedData } from '$db/duro-db';
 	import {
 		cancelJapaneseSpeech,
 		getJapaneseVoices,
 		isJapaneseTtsSupported
 	} from '$japanese/tts';
 	import { authStore } from '$runes/auth-sync.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 	import {
 		uiPrefs,
 		type FsrsRetentionPreset,
@@ -71,6 +83,7 @@
 	];
 
 	let jaVoices = $state<SpeechSynthesisVoice[]>([]);
+	let ttsSupported = $state(true);
 	let savedNotice = $state(false);
 	let savedNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -88,6 +101,27 @@
 	let accountMessageVi = $state<string | null>(null);
 	let accountErrorVi = $state<string | null>(null);
 
+	// Billing Redeem & BYOK State
+	let redeemCode = $state('');
+	let redeemingCode = $state(false);
+	let redeemFeedbackVi = $state<string | null>(null);
+	let redeemErrorVi = $state<string | null>(null);
+
+	let byokInput = $state(entitlements.byokKey);
+	let showByokKey = $state(false);
+	let verifyingByok = $state(false);
+	let byokFeedbackVi = $state<string | null>(null);
+	let byokErrorVi = $state<string | null>(null);
+
+	// Demo Data Reset State
+	let confirmClearDemo = $state(false);
+	let clearingDemo = $state(false);
+	let clearDemoResultVi = $state<string | null>(null);
+
+	const hasPasswordProvider = $derived(
+		(authStore.user?.authProviders ?? ['password']).includes('password')
+	);
+
 	$effect(() => {
 		const uid = authStore.user?.id ?? '';
 		if (uid && uid !== lastLoadedUserId) {
@@ -101,7 +135,8 @@
 
 	$effect(() => {
 		void uiPrefs.syncWithDexie();
-		if (!isJapaneseTtsSupported()) return;
+		ttsSupported = isJapaneseTtsSupported();
+		if (!ttsSupported) return;
 		const loadVoices = () => {
 			jaVoices = getJapaneseVoices();
 		};
@@ -119,7 +154,7 @@
 		if (savedNoticeTimer) clearTimeout(savedNoticeTimer);
 		savedNoticeTimer = setTimeout(() => {
 			savedNotice = false;
-		}, 1600);
+		}, 1800);
 	}
 
 	async function handleSaveDisplayName(e: SubmitEvent) {
@@ -127,8 +162,8 @@
 		const clean = editDisplayName.trim();
 		accountErrorVi = null;
 		accountMessageVi = null;
-		if (!clean) {
-			accountErrorVi = 'Tên hiển thị không được để trống.';
+		if (clean.length < 2) {
+			accountErrorVi = 'Tên hiển thị cần có tối thiểu 2 ký tự.';
 			return;
 		}
 		savingProfile = true;
@@ -152,9 +187,15 @@
 		accountErrorVi = null;
 		accountMessageVi = null;
 		try {
-			await authStore.syncNow();
-			accountMessageVi = 'Đã đồng bộ dữ liệu học tập FSRS thành công.';
-			flashSaved();
+			const res = await authStore.syncNow();
+			if (res && !authStore.syncErrorVi) {
+				accountMessageVi = 'Đã đồng bộ dữ liệu học tập FSRS thành công.';
+				flashSaved();
+			} else if (authStore.syncErrorVi) {
+				accountErrorVi = authStore.syncErrorVi;
+			} else {
+				accountErrorVi = 'Chưa thể đồng bộ lúc này. Vui lòng kiểm tra kết nối mạng và thử lại.';
+			}
 		} catch (err) {
 			accountErrorVi = err instanceof Error ? err.message : 'Đồng bộ không thành công.';
 		} finally {
@@ -197,6 +238,72 @@
 		await goto(resolve('/'));
 	}
 
+	async function handleRedeemCode(e: SubmitEvent) {
+		e.preventDefault();
+		const clean = redeemCode.trim();
+		if (!clean || redeemingCode) return;
+		redeemingCode = true;
+		redeemErrorVi = null;
+		redeemFeedbackVi = null;
+		try {
+			const res = await entitlements.redeemCode(clean);
+			redeemFeedbackVi = res.messageVi || 'Đã kích hoạt gói nâng cấp thành công!';
+			redeemCode = '';
+			flashSaved();
+		} catch (err) {
+			redeemErrorVi =
+				err instanceof Error ? err.message : 'Mã kích hoạt không hợp lệ hoặc đã hết lượt.';
+		} finally {
+			redeemingCode = false;
+		}
+	}
+
+	async function handleVerifyAndSaveByok(e: SubmitEvent) {
+		e.preventDefault();
+		const key = byokInput.trim();
+		byokErrorVi = null;
+		byokFeedbackVi = null;
+		if (!key) {
+			byokErrorVi = 'Vui lòng nhập khóa Gemini API (AIza...) hoặc Vertex AI Express (AQ...).';
+			return;
+		}
+		verifyingByok = true;
+		try {
+			const check = await entitlements.verifyByokKey(key);
+			if (!check.valid) {
+				byokErrorVi = check.messageVi;
+				return;
+			}
+			entitlements.setByokConfig({ key, enabled: true });
+			byokFeedbackVi = check.messageVi;
+			flashSaved();
+		} catch (err) {
+			byokErrorVi = err instanceof Error ? err.message : 'Không thể kiểm tra khóa API.';
+		} finally {
+			verifyingByok = false;
+		}
+	}
+
+	async function handleClearDemoData() {
+		if (!confirmClearDemo) {
+			confirmClearDemo = true;
+			return;
+		}
+		clearingDemo = true;
+		clearDemoResultVi = null;
+		try {
+			const result = await clearDemoSeedData();
+			clearDemoResultVi =
+				result.removedCards > 0 || result.removedFolders > 0
+					? `Đã dọn sạch ${result.removedCards} thẻ mẫu và ${result.removedFolders} sổ tay mẫu (giữ nguyên toàn bộ thẻ thật của bạn).`
+					: 'Không có dữ liệu mẫu chưa chạm nào cần dọn dẹp.';
+			confirmClearDemo = false;
+			flashSaved();
+		} finally {
+			clearingDemo = false;
+		}
+	}
+
 	function formatLastSyncVi(iso: string | null): string {
 		if (!iso) return 'Chưa có mốc đồng bộ';
 		const d = new Date(iso);
@@ -213,7 +320,7 @@
 </script>
 
 <svelte:head>
-	<title>Cài Đặt Học Tập, Tài Khoản Đồng Bộ &amp; Hiển Thị Furigana | Duro</title>
+	<title>Cài Đặt Học Tập, Tài Khoản Đồng Bộ, Hạn Mức AI &amp; Hiển Thị | Duro</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -230,13 +337,6 @@
 				</p>
 			</div>
 		</div>
-
-		{#if savedNotice}
-			<span class="inline-flex items-center gap-1.5 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-xs font-bold text-text-on-yellow">
-				<CheckCircle2 class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-				Đã áp dụng tức thì
-			</span>
-		{/if}
 	</div>
 
 	<!-- 0. Tài khoản, Đồng bộ Đám mây & Bảo mật -->
@@ -261,7 +361,7 @@
 			</span>
 		</div>
 
-		{#if accountMessageVi}
+		{#if accountMessageVi && !accountErrorVi && !authStore.syncErrorVi}
 			<p
 				role="status"
 				aria-live="polite"
@@ -295,6 +395,9 @@
 							<span class="rounded-full border border-border-strong bg-bg-subtle px-2.5 py-0.5 text-[10px] font-bold text-text-primary">
 								Học viên · JLPT {authStore.user.targetJlptLevel || 'N3'}
 							</span>
+						{/if}
+						{#if entitlements.showBillingUI}
+							<PlanBadge />
 						{/if}
 					</div>
 					<p class="text-xs text-text-secondary">{authStore.user.email}</p>
@@ -331,15 +434,17 @@
 						</a>
 					{/if}
 
-					<button
-						type="button"
-						onclick={() => (showPasswordPanel = !showPasswordPanel)}
-						aria-expanded={showPasswordPanel}
-						class="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
-					>
-						<KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
-						<span>Đổi mật khẩu</span>
-					</button>
+					{#if hasPasswordProvider}
+						<button
+							type="button"
+							onclick={() => (showPasswordPanel = !showPasswordPanel)}
+							aria-expanded={showPasswordPanel}
+							class="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
+						>
+							<KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+							<span>Đổi mật khẩu</span>
+						</button>
+					{/if}
 
 					<button
 						type="button"
@@ -357,11 +462,12 @@
 			<form onsubmit={handleSaveDisplayName} class="flex flex-col gap-2.5 sm:flex-row sm:items-end">
 				<div class="flex-1">
 					<label for="settings-display-name" class="mb-1 block text-xs font-bold text-text-secondary">
-						Tên hiển thị trên Hồ sơ Học tập
+						Tên hiển thị trên Hồ sơ Học tập (tối thiểu 2 ký tự)
 					</label>
 					<input
 						id="settings-display-name"
 						type="text"
+						minlength={2}
 						autocomplete="name"
 						bind:value={editDisplayName}
 						class="min-h-[40px] w-full max-w-md rounded-xl border border-border-strong bg-bg-canvas px-3 text-xs font-semibold text-text-primary focus:border-brand-yellow focus:outline-none"
@@ -377,7 +483,7 @@
 				</button>
 			</form>
 
-			{#if showPasswordPanel}
+			{#if hasPasswordProvider && showPasswordPanel}
 				<form
 					onsubmit={handlePasswordChange}
 					class="space-y-3 rounded-2xl border border-border-default bg-bg-subtle p-4"
@@ -417,7 +523,7 @@
 
 						<div>
 							<label for="settings-new-pw" class="mb-1 block text-xs font-bold text-text-primary">
-								Mật khẩu mới (>= 8 ký tự)
+								Mật khẩu mới (&ge; 8 ký tự)
 							</label>
 							<div class="relative flex items-center">
 								<input
@@ -471,7 +577,7 @@
 
 			<div class="flex flex-wrap items-center gap-2.5">
 				<a
-					href={resolve('/auth/login')}
+					href={resolve('/auth/login?returnTo=%2Fsettings')}
 					data-testid="settings-login-link"
 					class="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover active:bg-brand-yellow-active"
 				>
@@ -480,7 +586,7 @@
 				</a>
 
 				<a
-					href={resolve('/auth/register')}
+					href={resolve('/auth/register?returnTo=%2Fsettings')}
 					data-testid="settings-register-link"
 					class="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-border-strong bg-bg-canvas px-4 py-2 text-xs font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
 				>
@@ -489,6 +595,225 @@
 				</a>
 			</div>
 		{/if}
+	</section>
+
+	<!-- 0B. Gói cước, Hạn mức AI & Chìa khóa BYOK -->
+	<section
+		data-testid="settings-billing-byok-section"
+		class="space-y-4 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]"
+	>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
+				<Crown class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+				<h2>Gói cước, Hạn mức AI &amp; Chìa khóa BYOK</h2>
+			</div>
+
+			{#if entitlements.billingEnabled}
+				<a
+					href={resolve('/pricing')}
+					class="inline-flex items-center gap-1 rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3 py-1.5 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow"
+				>
+					<span>Xem bảng giá &amp; nâng cấp</span>
+				</a>
+			{/if}
+		</div>
+
+		<!-- Plan & AI Credits Summary -->
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+			<div class="rounded-xl border border-border-default bg-bg-canvas p-3.5">
+				<p class="text-[11px] font-bold text-text-secondary uppercase">Trạng thái gói hiện tại</p>
+				<div class="mt-1.5 flex flex-wrap items-center gap-2">
+					{#if !entitlements.billingEnabled}
+						<span class="inline-flex items-center gap-1 rounded-full border border-brand-yellow bg-bg-yellow-soft px-2.5 py-0.5 text-xs font-extrabold text-text-on-yellow">
+							<Sparkles class="h-3 w-3" aria-hidden="true" />
+							<span>Mở miễn phí 100%</span>
+						</span>
+					{:else}
+						<PlanBadge tier={entitlements.effectiveTier} planStatus={entitlements.data.storedPlanStatus} size="md" />
+					{/if}
+				</div>
+				{#if !entitlements.billingEnabled && (entitlements.storedTier === 'pro' || entitlements.storedTier === 'ultra')}
+					<p class="mt-1.5 text-[11px] text-text-secondary">
+						Gói lưu trữ: <strong>{entitlements.storedTier === 'ultra' ? 'Ultra Vĩnh viễn ∞' : 'Pro'}</strong> luôn được bảo toàn trong cơ sở dữ liệu.
+					</p>
+				{/if}
+			</div>
+
+			<div class="rounded-xl border border-border-default bg-bg-canvas p-3.5">
+				<p class="text-[11px] font-bold text-text-secondary uppercase">AI Credits còn hôm nay</p>
+				<p class="mt-1 text-lg font-extrabold text-text-primary">
+					{entitlements.aiRemainingToday < 0
+						? 'Không giới hạn'
+						: `${entitlements.aiRemainingToday} / ${entitlements.data.limits.aiCreditsDaily}`}
+				</p>
+				<p class="text-[11px] text-text-muted">
+					Đã dùng hôm nay: {entitlements.data.usage.aiCreditsToday ?? 0} (Cache Hit = 0 Credit)
+				</p>
+			</div>
+
+			<div class="rounded-xl border border-border-default bg-bg-canvas p-3.5">
+				<p class="text-[11px] font-bold text-text-secondary uppercase">AI Credits còn trong tháng</p>
+				<p class="mt-1 text-lg font-extrabold text-text-primary">
+					{entitlements.aiRemainingMonth < 0
+						? 'Không giới hạn'
+						: `${entitlements.aiRemainingMonth.toLocaleString('vi-VN')} / ${entitlements.data.limits.aiCreditsMonthly.toLocaleString('vi-VN')}`}
+				</p>
+				<p class="text-[11px] text-text-muted">
+					Đã dùng tháng này: {(entitlements.data.usage.aiCreditsMonth ?? 0).toLocaleString('vi-VN')}
+				</p>
+			</div>
+		</div>
+
+		<!-- Redeem Code Form (shown when billing is ON or user wants to activate a code while signed in) -->
+		{#if entitlements.billingEnabled || authStore.status === 'authenticated'}
+			<div class="rounded-xl border border-border-default bg-bg-subtle p-4">
+				<div class="flex items-center gap-1.5 text-xs font-extrabold text-text-primary">
+					<Ticket class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+					<span>Nhập Mã kích hoạt gói (Redeem Code)</span>
+				</div>
+
+				{#if authStore.status !== 'authenticated'}
+					<p class="mt-1.5 text-xs text-text-secondary">
+						Vui lòng đăng nhập tài khoản ở mục trên để kích hoạt mã Pro hoặc Ultra Vĩnh viễn.
+					</p>
+				{:else}
+					<form onsubmit={handleRedeemCode} class="mt-2.5 flex flex-col gap-2 sm:flex-row">
+						<input
+							type="text"
+							bind:value={redeemCode}
+							placeholder="DURO-PRO-XXXXXX hoặc DURO-ULTRA-XXXXXX"
+							aria-label="Mã kích hoạt gói nâng cấp"
+							class="min-h-[40px] flex-1 rounded-xl border border-border-strong bg-bg-surface px-3 font-mono text-xs font-bold uppercase text-text-primary placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-text-muted focus:border-brand-yellow focus:outline-none"
+						/>
+						<button
+							type="submit"
+							disabled={redeemingCode || !redeemCode.trim()}
+							class="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-brand-yellow px-4 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							{redeemingCode ? 'Đang kích hoạt...' : 'Kích hoạt mã'}
+						</button>
+					</form>
+					{#if redeemErrorVi}
+						<p role="alert" class="mt-2 text-xs font-semibold text-error-fg">{redeemErrorVi}</p>
+					{/if}
+					{#if redeemFeedbackVi}
+						<p role="status" class="mt-2 text-xs font-bold text-success-fg">{redeemFeedbackVi}</p>
+					{/if}
+				{/if}
+			</div>
+		{/if}
+
+		<!-- BYOK Gemini / Vertex API Key (Ultra feature — open in free-mode, gated when billing ON) -->
+		<FeatureGate
+			feature="byokAi"
+			requiredTier="ultra"
+			titleVi="Gắn khóa Gemini / Vertex API cá nhân (BYOK — Độc quyền Ultra ∞)"
+			descVi="Thành viên Ultra Vĩnh viễn có thể tự gắn API Key Google Gemini / Vertex AI để sử dụng Gia sư Duro AI không giới hạn Credit."
+		>
+			<div class="space-y-3 rounded-xl border border-border-default bg-bg-canvas p-4">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<p class="flex items-center gap-1.5 text-xs font-extrabold text-text-primary">
+							<KeyRound class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+							<span>Chìa khóa AI cá nhân (BYOK — Google Gemini / Vertex AI Express)</span>
+						</p>
+						<p class="mt-0.5 text-[11px] text-text-secondary">
+							Khi bật, yêu cầu AI sẽ gửi kèm header <code class="font-mono font-bold">X-Duro-Byok-Key</code> và không trừ AI Credit hệ thống.
+						</p>
+					</div>
+
+					<button
+						type="button"
+						role="switch"
+						aria-checked={entitlements.byokEnabled}
+						disabled={!entitlements.byokKey}
+						onclick={() => {
+							entitlements.setByokConfig({ enabled: !entitlements.byokEnabled });
+							flashSaved();
+						}}
+						class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-45 {entitlements.byokEnabled
+							? 'bg-brand-yellow text-text-on-yellow'
+							: 'border border-border-strong bg-bg-subtle text-text-secondary'}"
+					>
+						{entitlements.byokEnabled ? 'BYOK BẬT' : 'BYOK TẮT'}
+					</button>
+				</div>
+
+				<form onsubmit={handleVerifyAndSaveByok} class="flex flex-col gap-2 sm:flex-row">
+					<div class="relative flex flex-1 items-center">
+						<input
+							type={showByokKey ? 'text' : 'password'}
+							bind:value={byokInput}
+							autocomplete="off"
+							placeholder="AIza... (Gemini Developer API) hoặc AQ... (Vertex AI Express)"
+							aria-label="Khóa Google Gemini hoặc Vertex API cá nhân"
+							class="min-h-[40px] w-full rounded-xl border border-border-strong bg-bg-surface pr-10 pl-3 font-mono text-xs text-text-primary placeholder:font-sans placeholder:text-text-muted focus:border-brand-yellow focus:outline-none"
+						/>
+						<button
+							type="button"
+							onclick={() => (showByokKey = !showByokKey)}
+							aria-label={showByokKey ? 'Ẩn khóa API' : 'Hiện khóa API'}
+							class="absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-secondary hover:text-text-primary"
+						>
+							{#if showByokKey}
+								<EyeOff class="h-3.5 w-3.5" aria-hidden="true" />
+							{:else}
+								<Eye class="h-3.5 w-3.5" aria-hidden="true" />
+							{/if}
+						</button>
+					</div>
+
+					<button
+						type="submit"
+						disabled={verifyingByok || !byokInput.trim()}
+						class="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-brand-yellow px-4 text-xs font-extrabold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-50"
+					>
+						{verifyingByok ? 'Đang kiểm tra...' : 'Kiểm tra & Lưu khóa'}
+					</button>
+
+					{#if entitlements.byokKey}
+						<button
+							type="button"
+							onclick={() => {
+								entitlements.clearByokKey();
+								byokInput = '';
+								byokFeedbackVi = 'Đã xóa khóa BYOK khỏi trình duyệt.';
+								byokErrorVi = null;
+							}}
+							class="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl border border-error-fg/30 bg-error-bg px-3 text-xs font-bold text-error-fg hover:bg-error-fg hover:text-bg-surface"
+						>
+							Xóa khóa
+						</button>
+					{/if}
+				</form>
+
+				<!-- SessionStorage default vs localStorage opt-in warning -->
+				<label class="flex items-start gap-2 text-[11px] text-text-secondary">
+					<input
+						type="checkbox"
+						checked={entitlements.byokPersistLocal}
+						onchange={(e) => {
+							entitlements.setByokConfig({
+								persistLocal: (e.currentTarget as HTMLInputElement).checked
+							});
+							flashSaved();
+						}}
+						class="mt-0.5 h-3.5 w-3.5 accent-brand-yellow"
+					/>
+					<span>
+						Ghi nhớ khóa trong <code class="font-mono font-bold">localStorage</code> qua các phiên mở lại trình duyệt
+						<strong class="text-warning-fg">(Mặc định chỉ lưu tạm trong sessionStorage — chỉ bật tùy chọn này trên máy cá nhân tin cậy để tránh rủi ro lộ khóa).</strong>
+					</span>
+				</label>
+
+				{#if byokErrorVi}
+					<p role="alert" class="text-xs font-semibold text-error-fg">{byokErrorVi}</p>
+				{/if}
+				{#if byokFeedbackVi}
+					<p role="status" class="text-xs font-bold text-success-fg">{byokFeedbackVi}</p>
+				{/if}
+			</div>
+		</FeatureGate>
 	</section>
 
 	<!-- 1. JLPT Target Level -->
@@ -542,7 +867,7 @@
 						: 'border-border-default bg-bg-canvas text-text-primary hover:border-brand-yellow'}"
 				>
 					<p class="text-sm font-extrabold">{preset.title}</p>
-					<p class="mt-1 text-xs text-text-secondary leading-relaxed">{preset.note}</p>
+					<p class="mt-1 text-xs leading-relaxed text-text-secondary">{preset.note}</p>
 				</button>
 			{/each}
 		</div>
@@ -552,7 +877,7 @@
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
 			<Eye class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-			<h2>Hiển thị Tiếng Nhật & Tương tác Thông minh</h2>
+			<h2>Hiển thị Tiếng Nhật &amp; Tương tác Thông minh</h2>
 		</div>
 
 		<div class="mt-3 divide-y divide-border-default">
@@ -632,7 +957,7 @@
 				<div>
 					<p class="text-sm font-bold text-text-primary">Bôi đen chữ Nhật để Tra nhanh (Quick-Lookup)</p>
 					<p class="text-xs text-text-secondary">
-						Tự bật thanh nổi mini (Nghe · Lưu SRS · Hỏi AI · Tra chi tiết) khi bôi đen từ tiếng Nhật ở bất kỳ trang nào.
+						Tự bật thanh nổi mini (Nghe · Lưu SRS · Hỏi AI · Tra từ) khi bôi đen từ tiếng Nhật ở bất kỳ trang nào.
 					</p>
 				</div>
 				<button
@@ -659,7 +984,7 @@
 						<span>Hiệu ứng Hoa anh đào rơi trên nền</span>
 					</p>
 					<p class="text-xs text-text-secondary">
-						Hiển thị cánh hoa anh đào rơi nhẹ nhàng trên nền trang học tập. Tắt nếu bạn muốn không gian tối giản tuyệt đối.
+						Hiển thị cánh hoa anh đào rơi nhẹ nhàng (tự động tạm dừng trong Phòng thi JLPT, Vở chép Kanji &amp; chế độ Giảm chuyển động).
 					</p>
 				</div>
 				<button
@@ -720,7 +1045,7 @@
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
 				<Volume2 class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-				<h2>Giọng đọc & Tốc độ Phát âm Tiếng Nhật (ja-JP TTS)</h2>
+				<h2>Giọng đọc &amp; Tốc độ Phát âm Tiếng Nhật (ja-JP TTS)</h2>
 			</div>
 
 			<button
@@ -773,6 +1098,98 @@
 					{/each}
 				</select>
 			</div>
+		{:else}
+			<div class="mt-4 flex items-start gap-2 rounded-xl border border-border-default bg-bg-subtle p-3 text-xs text-text-secondary">
+				<Info class="mt-0.5 h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+				<p class="leading-relaxed">
+					{#if !ttsSupported}
+						Trình duyệt hiện tại chưa hỗ trợ Web Speech TTS. Hãy sử dụng Chrome, Edge hoặc Safari để nghe phát âm tiếng Nhật.
+					{:else}
+						Thiết bị chưa cài gói giọng đọc tiếng Nhật (<code class="font-mono font-bold text-text-primary">ja-JP</code>). Trên Windows/macOS/Android/iOS, bạn có thể vào <strong>Cài đặt hệ thống → Ngôn ngữ / Giọng nói</strong> để tải thêm giọng Nhật (Kyoko, Nanami hoặc Google 日本語) giúp phát âm tự nhiên hơn.
+					{/if}
+				</p>
+			</div>
 		{/if}
 	</section>
+
+	<!-- 5. Quản lý Dữ liệu & Bản quyền -->
+	<section class="space-y-3 rounded-2xl border border-border-default bg-bg-surface p-5 shadow-[var(--shadow-card)]">
+		<div class="flex items-center gap-2 text-sm font-extrabold text-text-primary">
+			<Database class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+			<h2>Quản lý Dữ liệu &amp; Bản quyền</h2>
+		</div>
+
+		<div class="flex flex-col gap-3 rounded-xl border border-border-default bg-bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between">
+			<div class="min-w-0">
+				<p class="text-xs font-extrabold text-text-primary">
+					Dọn dẹp dữ liệu mẫu trải nghiệm ban đầu
+				</p>
+				<p class="mt-0.5 text-xs text-text-secondary">
+					Xóa các thẻ FSRS và sổ tay mẫu tự tạo lúc lần đầu mở ứng dụng mà bạn chưa chỉnh sửa. Toàn bộ thẻ tự lưu của bạn vẫn an toàn.
+				</p>
+			</div>
+
+			<div class="flex shrink-0 items-center gap-2">
+				{#if confirmClearDemo}
+					<button
+						type="button"
+						onclick={() => (confirmClearDemo = false)}
+						class="rounded-xl border border-border-strong bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary"
+					>
+						Hủy
+					</button>
+					<button
+						type="button"
+						disabled={clearingDemo}
+						onclick={() => void handleClearDemoData()}
+						class="inline-flex items-center gap-1.5 rounded-xl bg-error-fg px-3.5 py-2 text-xs font-extrabold text-bg-surface"
+					>
+						<AlertTriangle class="h-3.5 w-3.5" aria-hidden="true" />
+						<span>{clearingDemo ? 'Đang dọn...' : 'Xác nhận xóa dữ liệu mẫu'}</span>
+					</button>
+				{:else}
+					<button
+						type="button"
+						data-testid="settings-clear-demo-btn"
+						onclick={() => void handleClearDemoData()}
+						class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-bold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
+					>
+						<Trash2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+						<span>Xóa dữ liệu mẫu</span>
+					</button>
+				{/if}
+			</div>
+		</div>
+
+		{#if clearDemoResultVi}
+			<p role="status" class="rounded-xl border border-brand-yellow bg-bg-yellow-soft px-3.5 py-2 text-xs font-bold text-text-on-yellow">
+				{clearDemoResultVi}
+			</p>
+		{/if}
+
+		<div class="flex flex-wrap items-center justify-between gap-2 border-t border-border-default pt-3 text-xs text-text-secondary">
+			<span class="inline-flex items-center gap-1.5">
+				<BookCheck class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+				<span>Duro tuân thủ đầy đủ bản quyền dữ liệu mở JMdict, KanjiVG, Unihan &amp; Tatoeba.</span>
+			</span>
+			<a
+				href={resolve('/about/credits')}
+				class="font-extrabold text-brand-yellow-text hover:underline"
+			>
+				Xem trang Bản quyền &amp; Ghi công →
+			</a>
+		</div>
+	</section>
 </div>
+
+<!-- Floating Bottom-Right Toast for Instant Settings Save -->
+{#if savedNotice}
+	<div
+		role="status"
+		aria-live="polite"
+		class="no-print fixed right-4 bottom-20 z-50 inline-flex items-center gap-1.5 rounded-full border border-brand-yellow bg-brand-yellow px-4 py-2 text-xs font-extrabold text-text-on-yellow shadow-lg md:bottom-5"
+	>
+		<CheckCircle2 class="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+		<span>Đã áp dụng tức thì</span>
+	</div>
+{/if}

@@ -6,10 +6,14 @@
 		BookMarked,
 		BookOpen,
 		CheckCircle2,
+		ChevronDown,
+		ChevronUp,
 		Layers,
+		Library,
 		PenTool,
 		Plus,
 		Printer,
+		Search,
 		Sparkles
 	} from '@lucide/svelte';
 	import GenkouyoushiCopybook from '$components/kanji/GenkouyoushiCopybook.svelte';
@@ -19,12 +23,15 @@
 		cancelJapaneseSpeech,
 		createFallbackKanjiProfile,
 		EMBEDDED_KANJI_PROFILES,
+		getAvailableKanjiCatalog,
 		getKanjiProfileSync,
+		loadAvailableKanjiCatalog,
 		loadKanjiPracticeProfile,
 		parseKanjiQueryList,
 		preloadCoreSeedProfiles,
 		preloadKanjiVgBundle,
 		PRESET_KANJI_DECKS,
+		type KanjiCatalogItem,
 		type KanjiPracticeProfile
 	} from '$lib/kanji/kanjivg-client';
 
@@ -37,6 +44,15 @@
 	let printModalOpen = $state<boolean>(false);
 	let savedToast = $state<string | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+	// Offline 440-Kanji Catalog Explorer state
+	let catalogOpen = $state<boolean>(false);
+	let catalogLoading = $state<boolean>(false);
+	let catalogReady = $state<boolean>(false);
+	let catalogTotalCount = $state<number>(EMBEDDED_KANJI_PROFILES.size);
+	let catalogJlptFilter = $state<'ALL' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1'>('ALL');
+	let catalogSearchQuery = $state<string>('');
+	let catalogVersion = $state<number>(0);
 
 	// Cache loaded KanjiPracticeProfiles for activeChars so switching & PDF export are instant
 	let loadedProfilesMap = $state<Record<string, KanjiPracticeProfile>>(
@@ -55,9 +71,20 @@
 		}
 	});
 
-	// Warm static 60-Kanji bundle & core-seed metadata + load saved Kanji from Sổ tay FSRS on mount
+	// Warm static KanjiVG bundle & core-seed metadata (440+ offline Kanji) + load saved Kanji from Sổ tay FSRS on mount
 	$effect(() => {
 		if (!browser) return;
+		catalogLoading = true;
+		void loadAvailableKanjiCatalog({ onlyWithStrokes: true })
+			.then((allItems) => {
+				catalogTotalCount = allItems.length;
+				catalogReady = true;
+				catalogVersion += 1;
+			})
+			.finally(() => {
+				catalogLoading = false;
+			});
+
 		void preloadKanjiVgBundle();
 		void preloadCoreSeedProfiles();
 
@@ -89,6 +116,16 @@
 			if (toastTimer) clearTimeout(toastTimer);
 			cancelJapaneseSpeech();
 		};
+	});
+
+	const filteredCatalogItems = $derived.by<KanjiCatalogItem[]>(() => {
+		// Re-evaluate once static bundles finish hydrating
+		void catalogVersion;
+		return getAvailableKanjiCatalog({
+			jlpt: catalogJlptFilter === 'ALL' ? undefined : catalogJlptFilter,
+			query: catalogSearchQuery,
+			onlyWithStrokes: true
+		});
 	});
 
 	// Ensure all activeChars have their full KanjiPracticeProfile hydrated
@@ -127,6 +164,27 @@
 		activeDeckId = deckId;
 		activeChars = Array.from(new Set(chars));
 		activeCharIdx = 0;
+	}
+
+	function handlePickCatalogKanji(item: KanjiCatalogItem) {
+		const existingIdx = activeChars.indexOf(item.char);
+		if (existingIdx !== -1) {
+			activeCharIdx = existingIdx;
+		} else {
+			activeDeckId = 'catalog';
+			const next = [...activeChars, item.char];
+			activeChars = next;
+			activeCharIdx = next.length - 1;
+		}
+	}
+
+	function handleLoadCatalogBatch() {
+		const batch = filteredCatalogItems.slice(0, 8).map((it) => it.char);
+		if (batch.length === 0) return;
+		activeDeckId = 'catalog';
+		activeChars = batch;
+		activeCharIdx = 0;
+		catalogOpen = false;
 	}
 
 	function handleApplyCustomKanji(e: SubmitEvent) {
@@ -190,7 +248,7 @@
 					<span
 						class="rounded-full border border-border-strong bg-bg-surface/85 px-2.5 py-0.5 text-[11px] font-bold text-text-primary"
 					>
-						Chấm nét 5 Cổng Fréchet · Chống chép vẹt Rèm che Trí nhớ
+						Chấm nét thông minh · Rèm che Trí nhớ chống chép vẹt
 					</span>
 				</div>
 				<h1 class="text-xl font-extrabold tracking-tight text-text-on-yellow sm:text-2xl">
@@ -237,7 +295,7 @@
 		{/if}
 	</section>
 
-	<!-- Deck Selector Bar (Preset JLPT N5-N3, Sổ tay FSRS, URL ?kanji=..., & Custom Word Input) -->
+	<!-- Deck Selector Bar (Preset JLPT N5-N3, Offline 440 Kanji Catalog, Sổ tay FSRS, URL ?kanji=..., & Custom Input) -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-card">
 		<div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
 			<div class="flex flex-wrap items-center gap-2">
@@ -288,6 +346,23 @@
 						Chữ trong Sổ tay ({notebookKanjiChars.length})
 					</button>
 				{/if}
+
+				<button
+					type="button"
+					aria-expanded={catalogOpen}
+					onclick={() => (catalogOpen = !catalogOpen)}
+					class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors {catalogOpen
+						? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+						: 'border-border-strong bg-bg-canvas text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-tint'}"
+				>
+					<Library class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} />
+					<span>Kho {catalogReady ? catalogTotalCount : '440+'} Kanji offline</span>
+					{#if catalogOpen}
+						<ChevronUp class="h-3.5 w-3.5" strokeWidth={1.8} />
+					{:else}
+						<ChevronDown class="h-3.5 w-3.5" strokeWidth={1.8} />
+					{/if}
+				</button>
 			</div>
 
 			<!-- Custom Kanji / Word Input -->
@@ -308,6 +383,95 @@
 				</button>
 			</form>
 		</div>
+
+		<!-- Expandable Offline 440 Kanji Catalog Picker -->
+		{#if catalogOpen}
+			<div class="mt-3.5 rounded-2xl border border-brand-yellow/60 bg-bg-canvas p-4">
+				<div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+					<div class="flex flex-wrap items-center gap-1.5">
+						{#each ['ALL', 'N5', 'N4', 'N3', 'N2', 'N1'] as lv (lv)}
+							<button
+								type="button"
+								onclick={() => (catalogJlptFilter = lv as typeof catalogJlptFilter)}
+								class="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-colors {catalogJlptFilter ===
+								lv
+									? 'bg-brand-yellow text-text-on-yellow'
+									: 'border border-border-default bg-bg-surface text-text-secondary hover:border-brand-yellow hover:text-text-primary'}"
+							>
+								{lv === 'ALL' ? `Tất cả (${catalogTotalCount})` : lv}
+							</button>
+						{/each}
+					</div>
+
+					<div class="flex flex-wrap items-center gap-2">
+						<div class="relative flex-1 sm:w-60">
+							<Search
+								class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+								strokeWidth={1.8}
+							/>
+							<input
+								type="text"
+								bind:value={catalogSearchQuery}
+								placeholder="Tìm Hán Việt, Kana, nghĩa..."
+								aria-label="Tìm trong kho Kanji offline"
+								class="w-full rounded-xl border border-border-strong bg-bg-surface py-1.5 pr-3 pl-8 text-xs text-text-primary focus:border-brand-yellow focus:outline-none"
+							/>
+						</div>
+						<button
+							type="button"
+							disabled={filteredCatalogItems.length === 0}
+							onclick={handleLoadCatalogBatch}
+							class="shrink-0 cursor-pointer rounded-xl bg-brand-yellow px-3 py-1.5 text-xs font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover disabled:opacity-45"
+						>
+							Nạp 8 chữ đầu vào vở
+						</button>
+					</div>
+				</div>
+
+				<div class="mt-2.5 flex items-center justify-between text-[11px] text-text-secondary">
+					<span>
+						{#if catalogLoading}
+							Đang nạp kho Kanji ngoại tuyến...
+						{:else}
+							Tìm thấy <strong class="text-text-primary">{filteredCatalogItems.length}</strong> chữ có đủ dữ liệu nét chuẩn MEXT — chạm để đưa ngay vào vở tập chép:
+						{/if}
+					</span>
+				</div>
+
+				{#if filteredCatalogItems.length === 0}
+					<div class="mt-3 rounded-xl border border-dashed border-border-strong bg-bg-surface p-4 text-center text-xs text-text-secondary">
+						Không tìm thấy chữ Kanji nào khớp "{catalogSearchQuery}" ở cấp độ đang chọn.
+					</div>
+				{:else}
+					<div class="mt-3 grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-6 md:grid-cols-8">
+						{#each filteredCatalogItems.slice(0, 120) as item (item.char)}
+							{@const inQueue = activeChars.includes(item.char)}
+							<button
+								type="button"
+								onclick={() => handlePickCatalogKanji(item)}
+								title="{item.char} ({item.sinoVietnamese}) · {item.meaningVi} · {item.jlptLevel} · {item.strokeCount} nét"
+								class="flex cursor-pointer flex-col items-center rounded-xl border px-2 py-2 text-center transition-all hover:border-brand-yellow hover:bg-bg-yellow-tint {inQueue
+									? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+									: 'border-border-default bg-bg-surface text-text-primary'}"
+							>
+								<span class="font-jp text-xl font-bold leading-tight">{item.char}</span>
+								<span class="mt-0.5 line-clamp-1 text-[10px] font-extrabold text-brand-yellow-text">
+									{item.sinoVietnamese}
+								</span>
+								<span class="text-[9px] font-semibold text-text-muted">
+									{item.jlptLevel} · {item.strokeCount}n
+								</span>
+							</button>
+						{/each}
+					</div>
+					{#if filteredCatalogItems.length > 120}
+						<p class="mt-2 text-center text-[11px] text-text-muted">
+							Đang hiển thị 120/{filteredCatalogItems.length} chữ đầu — hãy lọc theo JLPT hoặc gõ Hán Việt/Kana để tìm nhanh hơn.
+						</p>
+					{/if}
+				{/if}
+			</div>
+		{/if}
 
 		<!-- Character Queue Strip -->
 		<div class="mt-3.5 flex flex-wrap items-center gap-2 border-t border-border-default pt-3">
@@ -345,7 +509,7 @@
 		</div>
 	</section>
 
-	<!-- Main 3-Stage Genkouyoushi Copybook Workspace -->
+	<!-- Main 3-Stage Genkouyoushi Copybook Workspace (PDF button lives once in Hero header above) -->
 	<GenkouyoushiCopybook
 		profile={currentProfile}
 		hasNextKanji={activeCharIdx + 1 < activeChars.length}
@@ -354,7 +518,6 @@
 				activeCharIdx += 1;
 			}
 		}}
-		onOpenPrintModal={() => (printModalOpen = true)}
 		onRowCompleted={(summary) => {
 			completedSet = { ...completedSet, [summary.kanji]: summary.overallAccuracy };
 		}}

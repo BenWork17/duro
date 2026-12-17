@@ -10,17 +10,19 @@ import (
 	"time"
 
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
+	"github.com/BenWork17/duro/apps/api/internal/dict"
 )
 
 var (
-	ErrEmailExists        = errors.New("email already registered")
-	ErrUserNotFound       = errors.New("user not found")
-	ErrInvalidCredentials = errors.New("invalid email or password")
-	ErrSessionExpired     = errors.New("session expired or revoked")
-	ErrAccountSuspended   = errors.New("account is suspended")
-	ErrInvalidInput       = errors.New("invalid input")
-	ErrInvalidOAuthState  = errors.New("invalid or expired oauth state")
-	ErrInvalidOAuthTicket = errors.New("invalid or expired oauth ticket")
+	ErrEmailExists          = errors.New("email already registered")
+	ErrUserNotFound         = errors.New("user not found")
+	ErrInvalidCredentials   = errors.New("invalid email or password")
+	ErrSessionExpired       = errors.New("session expired or revoked")
+	ErrAccountSuspended     = errors.New("account is suspended")
+	ErrInvalidInput         = errors.New("invalid input")
+	ErrInvalidOAuthState    = errors.New("invalid or expired oauth state")
+	ErrInvalidOAuthTicket   = errors.New("invalid or expired oauth ticket")
+	ErrOAuthEmailUnverified = errors.New("oauth email is not verified")
 )
 
 // UserRecord wraps contracts.AuthUser with internal security fields stored in SQLite.
@@ -41,9 +43,10 @@ type SessionInfo struct {
 // Store manages persistence for users, SHA-256 sessions, and Google OAuth PKCE states/tickets
 // on duro_runtime.db (1-Writer / N-Readers WAL pool).
 type Store struct {
-	writer     *sql.DB
-	reader     *sql.DB
-	sessionTTL time.Duration
+	writer         *sql.DB
+	reader         *sql.DB
+	sessionTTL     time.Duration
+	allowLocalHTTP bool
 }
 
 // NewStore creates an Auth Store over the duro_runtime.db writer and reader pools.
@@ -55,6 +58,13 @@ func NewStore(writer, reader *sql.DB) *Store {
 		writer:     writer,
 		reader:     reader,
 		sessionTTL: DefaultSessionTTL,
+	}
+}
+
+// SetAllowLocalHTTP configures whether http://localhost avatar URLs are accepted in local/dev environments.
+func (s *Store) SetAllowLocalHTTP(allow bool) {
+	if s != nil {
+		s.allowLocalHTTP = allow
 	}
 }
 
@@ -71,6 +81,8 @@ type rowScanner interface {
 const userSelectCols = `
 	u.id, u.email, u.display_name, u.avatar_url, u.password_hash,
 	u.role, u.status, u.target_jlpt_level, u.auth_providers, u.email_verified,
+	u.plan_tier, u.plan_status, u.plan_started_at, u.plan_expires_at,
+	u.plan_source, u.plan_granted_by, u.plan_note,
 	u.suspended_reason, COALESCE(u.last_login_at, ''), COALESCE(u.last_active_at, ''),
 	COALESCE(u.last_sync_at, ''), u.sync_seq, u.created_at, u.updated_at
 `
@@ -92,6 +104,13 @@ func scanUserRecord(sc rowScanner) (UserRecord, error) {
 		&rec.User.TargetJlptLevel,
 		&providersJSON,
 		&emailVerified,
+		&rec.User.PlanTier,
+		&rec.User.PlanStatus,
+		&rec.User.PlanStartedAt,
+		&rec.User.PlanExpiresAt,
+		&rec.User.PlanSource,
+		&rec.User.PlanGrantedBy,
+		&rec.User.PlanNote,
 		&rec.SuspendedReason,
 		&rec.User.LastLoginAt,
 		&rec.LastActiveAt,
@@ -105,6 +124,12 @@ func scanUserRecord(sc rowScanner) (UserRecord, error) {
 	}
 	rec.User.EmailVerified = emailVerified != 0
 	rec.User.AuthProviders = parseProvidersJSON(providersJSON)
+	if rec.User.PlanTier == "" {
+		rec.User.PlanTier = "free"
+	}
+	if rec.User.PlanStatus == "" {
+		rec.User.PlanStatus = "active"
+	}
 	return rec, nil
 }
 
@@ -187,7 +212,7 @@ func (s *Store) RegisterUser(
 		return contracts.AuthSessionResponse{}, fmt.Errorf("%w: email", ErrInvalidInput)
 	}
 	if err := ValidatePasswordLength(req.Password); err != nil {
-		return contracts.AuthSessionResponse{}, fmt.Errorf("%w: %v", ErrInvalidInput, err)
+		return contracts.AuthSessionResponse{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 	}
 	displayName := strings.TrimSpace(req.DisplayName)
 	if displayName == "" || len([]rune(displayName)) > 80 {
@@ -220,6 +245,7 @@ func (s *Store) RegisterUser(
 	expiresISO := FormatISO(now.Add(s.sessionTTL))
 	providers := []string{"password"}
 	providersJSON := encodeProvidersJSON(providers)
+	foldedName := dict.FoldVietnamese(displayName)
 
 	tx, err := s.writer.BeginTx(ctx, nil)
 	if err != nil {
@@ -229,12 +255,13 @@ func (s *Store) RegisterUser(
 
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO users (
-			id, email, display_name, avatar_url, password_hash,
+			id, email, display_name, display_name_folded, avatar_url, password_hash,
 			role, status, target_jlpt_level, auth_providers, email_verified,
+			plan_tier, plan_status, plan_started_at, plan_expires_at, plan_source, plan_granted_by, plan_note,
 			suspended_reason, last_login_at, last_active_at, last_sync_at,
 			sync_seq, created_at, updated_at
-		) VALUES (?, ?, ?, '', ?, 'user', 'active', ?, ?, 0, '', ?, ?, NULL, 0, ?, ?)
-	`, userID, normEmail, displayName, pwHash, jlpt, providersJSON, nowISO, nowISO, nowISO, nowISO)
+		) VALUES (?, ?, ?, ?, '', ?, 'user', 'active', ?, ?, 0, 'free', 'active', ?, '', 'system', '', '', '', ?, ?, NULL, 0, ?, ?)
+	`, userID, normEmail, displayName, foldedName, pwHash, jlpt, providersJSON, nowISO, nowISO, nowISO, nowISO, nowISO)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
 			return contracts.AuthSessionResponse{}, ErrEmailExists
@@ -272,6 +299,10 @@ func (s *Store) RegisterUser(
 			TargetJlptLevel: jlpt,
 			AuthProviders:   providers,
 			EmailVerified:   false,
+			PlanTier:        "free",
+			PlanStatus:      "active",
+			PlanStartedAt:   nowISO,
+			PlanSource:      "system",
 			LastLoginAt:     nowISO,
 			SyncSeq:         0,
 			CreatedAt:       nowISO,
@@ -398,6 +429,8 @@ func (s *Store) ValidateSession(ctx context.Context, rawToken string, now time.T
 		&sessionID, &expiresAt, &revokedAt, &lastSeen,
 		&rec.User.ID, &rec.User.Email, &rec.User.DisplayName, &rec.User.AvatarURL, &rec.PasswordHash,
 		&rec.User.Role, &rec.User.Status, &rec.User.TargetJlptLevel, &provJSON, &emailVer,
+		&rec.User.PlanTier, &rec.User.PlanStatus, &rec.User.PlanStartedAt, &rec.User.PlanExpiresAt,
+		&rec.User.PlanSource, &rec.User.PlanGrantedBy, &rec.User.PlanNote,
 		&rec.SuspendedReason, &rec.User.LastLoginAt, &rec.LastActiveAt, &rec.User.LastSyncAt,
 		&rec.User.SyncSeq, &rec.User.CreatedAt, &rec.User.UpdatedAt,
 	)
@@ -418,13 +451,26 @@ func (s *Store) ValidateSession(ctx context.Context, rawToken string, now time.T
 
 	rec.User.EmailVerified = emailVer != 0
 	rec.User.AuthProviders = parseProvidersJSON(provJSON)
+	if rec.User.PlanTier == "" {
+		rec.User.PlanTier = "free"
+	}
+	if rec.User.PlanStatus == "" {
+		rec.User.PlanStatus = "active"
+	}
 
 	// Throttle activity writes to at most once every 60 seconds per session to keep GET latency sub-millisecond.
+	// C1: Execute as two separate statements inside a short transaction to avoid modernc.org/sqlite
+	// multi-statement parameter re-binding corruption.
 	if prev, ok := ParseISO(lastSeen); !ok || now.Sub(prev) >= 60*time.Second {
-		_, _ = s.writer.ExecContext(ctx, `
-			UPDATE auth_sessions SET last_seen_at = ? WHERE id = ?;
-			UPDATE users SET last_active_at = ? WHERE id = ?;
-		`, nowISO, sessionID, nowISO, rec.User.ID)
+		if tx, txErr := s.writer.BeginTx(ctx, nil); txErr == nil {
+			_, err1 := tx.ExecContext(ctx, `UPDATE auth_sessions SET last_seen_at = ? WHERE id = ?`, nowISO, sessionID)
+			_, err2 := tx.ExecContext(ctx, `UPDATE users SET last_active_at = ? WHERE id = ?`, nowISO, rec.User.ID)
+			if err1 == nil && err2 == nil {
+				_ = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+		}
 	}
 
 	return SessionInfo{
@@ -489,19 +535,20 @@ func (s *Store) UpdateProfile(
 
 	avatarURL := rec.User.AvatarURL
 	if req.AvatarURL != nil {
-		trimmed := strings.TrimSpace(*req.AvatarURL)
-		if len(trimmed) > 512 {
+		validURL, ok := ValidateAvatarURL(*req.AvatarURL, s.allowLocalHTTP)
+		if !ok {
 			return contracts.AuthUser{}, fmt.Errorf("%w: avatarUrl", ErrInvalidInput)
 		}
-		avatarURL = trimmed
+		avatarURL = validURL
 	}
 
 	nowISO := FormatISO(now)
+	foldedName := dict.FoldVietnamese(displayName)
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE users
-		SET display_name = ?, target_jlpt_level = ?, avatar_url = ?, updated_at = ?, last_active_at = ?
+		SET display_name = ?, display_name_folded = ?, target_jlpt_level = ?, avatar_url = ?, updated_at = ?, last_active_at = ?
 		WHERE id = ?
-	`, displayName, jlpt, avatarURL, nowISO, nowISO, userID); err != nil {
+	`, displayName, foldedName, jlpt, avatarURL, nowISO, nowISO, userID); err != nil {
 		return contracts.AuthUser{}, err
 	}
 
@@ -527,7 +574,7 @@ func (s *Store) ChangePassword(
 	now time.Time,
 ) (contracts.AuthSessionResponse, error) {
 	if err := ValidatePasswordLength(req.NewPassword); err != nil {
-		return contracts.AuthSessionResponse{}, fmt.Errorf("%w: %v", ErrInvalidInput, err)
+		return contracts.AuthSessionResponse{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 	}
 
 	rec, err := s.GetUserByID(ctx, userID)
@@ -670,9 +717,10 @@ func (s *Store) ConsumePKCEState(ctx context.Context, stateID string, now time.T
 	return codeVerifier, redirectTo, nil
 }
 
-// UpsertGoogleOAuthUser links or creates a Duro user from verified Google OIDC claims,
-// creates a SHA-256 session, and stores a 60-second one-time exchange ticket so raw session
-// tokens are never exposed in cross-origin redirect URLs.
+// UpsertGoogleOAuthUser links or creates a Duro user from verified Google OIDC claims
+// and stores a 60-second SHA-256 hashed one-time exchange ticket referencing user_id.
+// No plaintext session token is ever stored in oauth_states; the auth_sessions row is
+// created ONLY when ConsumeOAuthTicket succeeds.
 func (s *Store) UpsertGoogleOAuthUser(
 	ctx context.Context,
 	googleSub, email, displayName, avatarURL string,
@@ -680,6 +728,11 @@ func (s *Store) UpsertGoogleOAuthUser(
 	redirectTo, clientIP, userAgent string,
 	now time.Time,
 ) (ticket string, err error) {
+	_ = clientIP
+	_ = userAgent
+	if !emailVerified {
+		return "", ErrOAuthEmailUnverified
+	}
 	normEmail := NormalizeEmail(email)
 	if googleSub == "" || !IsValidEmail(normEmail) {
 		return "", ErrInvalidInput
@@ -692,19 +745,16 @@ func (s *Store) UpsertGoogleOAuthUser(
 			cleanName = "Học viên Duro"
 		}
 	}
+	safeAvatar, okAvatar := ValidateAvatarURL(avatarURL, s.allowLocalHTTP)
+	if !okAvatar {
+		safeAvatar = ""
+	}
 
-	sessionID, err := NewID("ses")
-	if err != nil {
-		return "", err
-	}
-	rawSessionToken, tokenSHA, err := GenerateSessionToken()
-	if err != nil {
-		return "", err
-	}
 	ticketID, err := GenerateRandomToken(OAuthTicketPref, 32)
 	if err != nil {
 		return "", err
 	}
+	ticketHash := HashSessionToken(ticketID)
 	oauthRowID, err := NewID("oa")
 	if err != nil {
 		return "", err
@@ -715,12 +765,8 @@ func (s *Store) UpsertGoogleOAuthUser(
 	}
 
 	nowISO := FormatISO(now)
-	sessionExpiresISO := FormatISO(now.Add(s.sessionTTL))
 	ticketExpiresISO := FormatISO(now.Add(60 * time.Second))
-	verifiedInt := 0
-	if emailVerified {
-		verifiedInt = 1
-	}
+	foldedName := dict.FoldVietnamese(cleanName)
 
 	tx, err := s.writer.BeginTx(ctx, nil)
 	if err != nil {
@@ -729,6 +775,7 @@ func (s *Store) UpsertGoogleOAuthUser(
 	defer func() { _ = tx.Rollback() }()
 
 	var userID string
+	linkedByEmail := false
 	// 1. Check existing oauth_accounts link
 	err = tx.QueryRowContext(ctx, `
 		SELECT user_id FROM oauth_accounts WHERE provider = 'google' AND provider_user_id = ?
@@ -737,11 +784,14 @@ func (s *Store) UpsertGoogleOAuthUser(
 		return "", err
 	}
 
-	// 2. Fallback: link to existing user with same verified email
-	if userID == "" {
+	// 2. Fallback: link to existing user with same email (only allowed because emailVerified == true)
+	if userID == "" && emailVerified {
 		err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE email = ?`, normEmail).Scan(&userID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return "", err
+		}
+		if userID != "" {
+			linkedByEmail = true
 		}
 	}
 
@@ -750,12 +800,13 @@ func (s *Store) UpsertGoogleOAuthUser(
 		providersJSON := encodeProvidersJSON([]string{"google"})
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO users (
-				id, email, display_name, avatar_url, password_hash,
+				id, email, display_name, display_name_folded, avatar_url, password_hash,
 				role, status, target_jlpt_level, auth_providers, email_verified,
+				plan_tier, plan_status, plan_started_at, plan_expires_at, plan_source, plan_granted_by, plan_note,
 				suspended_reason, last_login_at, last_active_at, last_sync_at,
 				sync_seq, created_at, updated_at
-			) VALUES (?, ?, ?, ?, '', 'user', 'active', 'N3', ?, ?, '', ?, ?, NULL, 0, ?, ?)
-		`, userID, normEmail, cleanName, avatarURL, providersJSON, verifiedInt, nowISO, nowISO, nowISO, nowISO); err != nil {
+			) VALUES (?, ?, ?, ?, ?, '', 'user', 'active', 'N3', ?, 1, 'free', 'active', ?, '', 'system', '', '', '', ?, ?, NULL, 0, ?, ?)
+		`, userID, normEmail, cleanName, foldedName, safeAvatar, providersJSON, nowISO, nowISO, nowISO, nowISO, nowISO); err != nil {
 			return "", err
 		}
 		if _, err := tx.ExecContext(ctx, `
@@ -773,22 +824,40 @@ func (s *Store) UpsertGoogleOAuthUser(
 		if existing.User.Status == "suspended" {
 			return "", ErrAccountSuspended
 		}
-		mergedProviders := encodeProvidersJSON(append(existing.User.AuthProviders, "google"))
+
 		nextAvatar := existing.User.AvatarURL
-		if nextAvatar == "" && avatarURL != "" {
-			nextAvatar = avatarURL
+		if nextAvatar == "" && safeAvatar != "" {
+			nextAvatar = safeAvatar
 		}
-		nextVerified := verifiedInt
-		if existing.User.EmailVerified {
-			nextVerified = 1
-		}
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE users
-			SET auth_providers = ?, avatar_url = ?, email_verified = ?,
-			    last_login_at = ?, last_active_at = ?, updated_at = ?
-			WHERE id = ?
-		`, mergedProviders, nextAvatar, nextVerified, nowISO, nowISO, nowISO, userID); err != nil {
-			return "", err
+
+		// C3 Pre-hijacking protection: when linking via verified Google email onto an existing account
+		// that had email_verified == 0, revoke all prior sessions and clear password_hash so an attacker
+		// who pre-registered the victim's unverified email loses all access!
+		if linkedByEmail && !existing.User.EmailVerified {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL
+			`, nowISO, userID); err != nil {
+				return "", err
+			}
+			googleOnlyProviders := encodeProvidersJSON([]string{"google"})
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE users
+				SET password_hash = '', auth_providers = ?, avatar_url = ?, email_verified = 1,
+				    last_login_at = ?, last_active_at = ?, updated_at = ?
+				WHERE id = ?
+			`, googleOnlyProviders, nextAvatar, nowISO, nowISO, nowISO, userID); err != nil {
+				return "", err
+			}
+		} else {
+			mergedProviders := encodeProvidersJSON(append(existing.User.AuthProviders, "google"))
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE users
+				SET auth_providers = ?, avatar_url = ?, email_verified = 1,
+				    last_login_at = ?, last_active_at = ?, updated_at = ?
+				WHERE id = ?
+			`, mergedProviders, nextAvatar, nowISO, nowISO, nowISO, userID); err != nil {
+				return "", err
+			}
 		}
 	}
 
@@ -800,25 +869,17 @@ func (s *Store) UpsertGoogleOAuthUser(
 			provider_email = excluded.provider_email,
 			avatar_url     = excluded.avatar_url,
 			updated_at     = excluded.updated_at
-	`, oauthRowID, userID, googleSub, normEmail, avatarURL, nowISO, nowISO); err != nil {
+	`, oauthRowID, userID, googleSub, normEmail, safeAvatar, nowISO, nowISO); err != nil {
 		return "", err
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO auth_sessions (
-			id, user_id, token_sha256, client_ip, user_agent,
-			expires_at, revoked_at, last_seen_at, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)
-	`, sessionID, userID, tokenSHA, truncateStr(clientIP, 64), truncateStr(userAgent, 256), sessionExpiresISO, nowISO, nowISO); err != nil {
-		return "", err
-	}
-
+	// Store only SHA-256(ticketID) + user_id with empty session_token; mint session on ConsumeOAuthTicket.
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO oauth_states (
 			state_id, kind, provider, code_verifier, redirect_to,
 			user_id, session_token, expires_at, created_at
-		) VALUES (?, 'ticket', 'google', '', ?, ?, ?, ?, ?)
-	`, ticketID, redirectTo, userID, rawSessionToken, ticketExpiresISO, nowISO); err != nil {
+		) VALUES (?, 'ticket', 'google', '', ?, ?, '', ?, ?)
+	`, ticketHash, redirectTo, userID, ticketExpiresISO, nowISO); err != nil {
 		return "", err
 	}
 
@@ -828,13 +889,29 @@ func (s *Store) UpsertGoogleOAuthUser(
 	return ticketID, nil
 }
 
-// ConsumeOAuthTicket atomically exchanges and deletes a 60s one-time OAuth ticket for an AuthSessionResponse.
-func (s *Store) ConsumeOAuthTicket(ctx context.Context, ticket string, now time.Time) (contracts.AuthSessionResponse, error) {
+// ConsumeOAuthTicket atomically exchanges and deletes a 60s single-use OAuth ticket,
+// creating a fresh SHA-256 auth_sessions row ONLY when the ticket exchange succeeds.
+func (s *Store) ConsumeOAuthTicket(
+	ctx context.Context,
+	ticket, clientIP, userAgent string,
+	now time.Time,
+) (contracts.AuthSessionResponse, error) {
 	trimmed := strings.TrimSpace(ticket)
 	if trimmed == "" {
 		return contracts.AuthSessionResponse{}, ErrInvalidOAuthTicket
 	}
+	ticketHash := HashSessionToken(trimmed)
 	nowISO := FormatISO(now)
+
+	sessionID, err := NewID("ses")
+	if err != nil {
+		return contracts.AuthSessionResponse{}, err
+	}
+	rawSessionToken, tokenSHA, err := GenerateSessionToken()
+	if err != nil {
+		return contracts.AuthSessionResponse{}, err
+	}
+	sessionExpiresISO := FormatISO(now.Add(s.sessionTTL))
 
 	tx, err := s.writer.BeginTx(ctx, nil)
 	if err != nil {
@@ -843,15 +920,14 @@ func (s *Store) ConsumeOAuthTicket(ctx context.Context, ticket string, now time.
 	defer func() { _ = tx.Rollback() }()
 
 	var (
-		userID          string
-		rawSessionToken string
-		ticketExpires   string
+		userID        string
+		ticketExpires string
 	)
 	err = tx.QueryRowContext(ctx, `
-		SELECT user_id, session_token, expires_at
+		SELECT user_id, expires_at
 		FROM oauth_states
 		WHERE state_id = ? AND kind = 'ticket'
-	`, trimmed).Scan(&userID, &rawSessionToken, &ticketExpires)
+	`, ticketHash).Scan(&userID, &ticketExpires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return contracts.AuthSessionResponse{}, ErrInvalidOAuthTicket
 	}
@@ -860,11 +936,11 @@ func (s *Store) ConsumeOAuthTicket(ctx context.Context, ticket string, now time.
 	}
 
 	// Strictly single-use: delete ticket immediately before checking expiry.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_states WHERE state_id = ?`, trimmed); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_states WHERE state_id = ?`, ticketHash); err != nil {
 		return contracts.AuthSessionResponse{}, err
 	}
 
-	if ticketExpires <= nowISO || rawSessionToken == "" {
+	if ticketExpires <= nowISO || userID == "" {
 		_ = tx.Commit()
 		return contracts.AuthSessionResponse{}, ErrInvalidOAuthTicket
 	}
@@ -872,6 +948,7 @@ func (s *Store) ConsumeOAuthTicket(ctx context.Context, ticket string, now time.
 	row := tx.QueryRowContext(ctx, `SELECT `+userSelectCols+` FROM users u WHERE u.id = ?`, userID)
 	rec, err := scanUserRecord(row)
 	if err != nil {
+		_ = tx.Commit()
 		return contracts.AuthSessionResponse{}, ErrInvalidOAuthTicket
 	}
 	if rec.User.Status == "suspended" {
@@ -879,23 +956,59 @@ func (s *Store) ConsumeOAuthTicket(ctx context.Context, ticket string, now time.
 		return contracts.AuthSessionResponse{}, ErrAccountSuspended
 	}
 
-	var sessionExpires string
-	tokenSHA := HashSessionToken(rawSessionToken)
-	if err := tx.QueryRowContext(ctx, `
-		SELECT expires_at FROM auth_sessions WHERE token_sha256 = ? AND revoked_at IS NULL
-	`, tokenSHA).Scan(&sessionExpires); err != nil {
-		return contracts.AuthSessionResponse{}, ErrInvalidOAuthTicket
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE users SET last_login_at = ?, last_active_at = ? WHERE id = ?
+	`, nowISO, nowISO, userID); err != nil {
+		return contracts.AuthSessionResponse{}, err
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO auth_sessions (
+			id, user_id, token_sha256, client_ip, user_agent,
+			expires_at, revoked_at, last_seen_at, created_at
+		) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)
+	`, sessionID, userID, tokenSHA, truncateStr(clientIP, 64), truncateStr(userAgent, 256), sessionExpiresISO, nowISO, nowISO); err != nil {
+		return contracts.AuthSessionResponse{}, err
 	}
 
 	if err := tx.Commit(); err != nil {
 		return contracts.AuthSessionResponse{}, err
 	}
+	rec.User.LastLoginAt = nowISO
 
 	return contracts.AuthSessionResponse{
 		User:         rec.User,
 		SessionToken: rawSessionToken,
-		ExpiresAt:    sessionExpires,
+		ExpiresAt:    sessionExpiresISO,
 	}, nil
+}
+
+// CleanupExpired purges expired/revoked auth_sessions older than 7 days and expired oauth_states.
+func (s *Store) CleanupExpired(ctx context.Context, now time.Time) error {
+	if s == nil || s.writer == nil {
+		return nil
+	}
+	nowISO := FormatISO(now)
+	sevenDaysAgoISO := FormatISO(now.Add(-7 * 24 * time.Hour))
+
+	tx, err := s.writer.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM auth_sessions
+		WHERE expires_at <= ? OR (revoked_at IS NOT NULL AND revoked_at <= ?)
+	`, sevenDaysAgoISO, sevenDaysAgoISO); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM oauth_states WHERE expires_at <= ?
+	`, nowISO); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func truncateStr(s string, maxLen int) string {

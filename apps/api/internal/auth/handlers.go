@@ -1,11 +1,12 @@
 package auth
 
 import (
+	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,12 +19,19 @@ import (
 	"github.com/go-chi/httprate"
 )
 
+// EntitlementProvider bridges internal/billing into auth handlers without introducing circular imports.
+type EntitlementProvider interface {
+	ResolveForRequest(ctx context.Context, r *http.Request, user *contracts.AuthUser) *contracts.EffectiveEntitlements
+	IsRegistrationEnabled() bool
+}
+
 // HandlerConfig configures the /api/v1/auth/* HTTP handler suite.
 type HandlerConfig struct {
 	ForceSecureCookies     bool
 	DemoAdminEnabled       bool
 	DemoAdminEmail         string
 	GoogleOAuth            GoogleOAuthConfig
+	Entitlements           EntitlementProvider
 	SensitiveRatePerMinute int // Default: 12 in production, 120 in dev/test
 	ReadRatePerMinute      int // Default: 120 in production, 300 in dev/test
 	OAuthRatePerMinute     int // Default: 30 in production, 120 in dev/test
@@ -76,6 +84,9 @@ func NewHandler(
 			cfg.OAuthRatePerMinute = 120
 		}
 	}
+	if store != nil {
+		store.SetAllowLocalHTTP(!cfg.ForceSecureCookies)
+	}
 	return &Handler{
 		store:      store,
 		mw:         mw,
@@ -85,7 +96,7 @@ func NewHandler(
 	}
 }
 
-// Middleware exposes the shared auth Middleware instance for mounting /sync and /admin.
+// Middleware exposes the shared auth Middleware instance for mounting /sync, /ai, /nlp, and /admin.
 func (h *Handler) Middleware() *Middleware {
 	return h.mw
 }
@@ -163,31 +174,24 @@ func ClientIPKey(req *http.Request) (string, error) {
 	return ExtractClientIP(req), nil
 }
 
-// ExtractClientIP extracts the resolved client IP from Chi context or RemoteAddr.
+// ExtractClientIP extracts the resolved client IP without falling back to shared proxy RemoteAddr.
 func ExtractClientIP(req *http.Request) string {
-	if req == nil {
-		return "local"
-	}
-	if ip := middleware.GetClientIP(req.Context()); ip != "" {
-		return ip
-	}
-	if host, _, err := net.SplitHostPort(req.RemoteAddr); err == nil && host != "" {
-		return host
-	}
-	if req.RemoteAddr != "" {
-		return req.RemoteAddr
-	}
-	return "local"
+	return httpx.ClientIPFromRequest(req)
 }
 
 // HandleConfig serves GET /api/v1/auth/config (always 200 OK).
 func (h *Handler) HandleConfig(w http.ResponseWriter, _ *http.Request) {
 	oauthStatus := h.cfg.GoogleOAuth.Status()
+	regEnabled := true
+	if h.cfg.Entitlements != nil {
+		regEnabled = h.cfg.Entitlements.IsRegistrationEnabled()
+	}
 	resp := contracts.AuthPublicConfigResponse{
-		AuthMode:          "cloud_api",
-		PasswordMinLength: MinPasswordLength,
-		GoogleOAuth:       oauthStatus,
-		DemoAdminEnabled:  h.cfg.DemoAdminEnabled,
+		AuthMode:            "cloud_api",
+		PasswordMinLength:   MinPasswordLength,
+		GoogleOAuth:         oauthStatus,
+		DemoAdminEnabled:    h.cfg.DemoAdminEnabled,
+		RegistrationEnabled: regEnabled,
 	}
 	if h.cfg.DemoAdminEnabled {
 		resp.DemoAdminEmail = h.cfg.DemoAdminEmail
@@ -214,19 +218,38 @@ func (h *Handler) HandleSessionStatus(w http.ResponseWriter, r *http.Request) {
 		resp.DemoAdminEmail = h.cfg.DemoAdminEmail
 	}
 
+	var userPtr *contracts.AuthUser
 	if info, ok := SessionFromContext(r.Context()); ok {
 		userCopy := info.User
+		userPtr = &userCopy
 		resp.Authenticated = true
-		resp.User = &userCopy
+		resp.User = userPtr
 		resp.SessionExpiresAt = info.ExpiresAt
+	}
+	if h.cfg.Entitlements != nil {
+		resp.Entitlements = h.cfg.Entitlements.ResolveForRequest(r.Context(), r, userPtr)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
 // HandleRegister serves POST /api/v1/auth/register.
 func (h *Handler) HandleRegister(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.Entitlements != nil && !h.cfg.Entitlements.IsRegistrationEnabled() {
+		httpx.WriteProblem(
+			w, r, http.StatusForbidden,
+			"AUTH_REGISTRATION_DISABLED",
+			"Tạm ngừng đăng ký tài khoản mới",
+			"Hệ thống đang tạm khóa chức năng đăng ký mới. Vui lòng thử lại sau hoặc liên hệ quản trị viên.",
+			0,
+		)
+		return
+	}
+
 	var req contracts.AuthRegisterRequest
 	if err := decodeJSONBody(r, &req); err != nil {
+		if writeMaxBytesAuth(w, r, err) {
+			return
+		}
 		httpx.WriteProblem(
 			w, r, http.StatusBadRequest,
 			"AUTH_INVALID_INPUT",
@@ -277,10 +300,13 @@ func (h *Handler) HandleRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleLogin serves POST /api/v1/auth/login with constant-time password verification
-// and (email, clientIP) brute-force temporary lockouts.
+// and (email, clientIP) + per-account brute-force temporary lockouts.
 func (h *Handler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	var req contracts.AuthLoginRequest
 	if err := decodeJSONBody(r, &req); err != nil {
+		if writeMaxBytesAuth(w, r, err) {
+			return
+		}
 		httpx.WriteProblem(
 			w, r, http.StatusBadRequest,
 			"AUTH_INVALID_INPUT",
@@ -310,7 +336,7 @@ func (h *Handler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 			w, r, http.StatusTooManyRequests,
 			"AUTH_BRUTE_FORCE_LOCKED",
 			"Tạm khóa bảo vệ mật khẩu",
-			"Nhập sai mật khẩu quá 5 lần liên tiếp. Vui lòng thử lại sau 5 phút.",
+			"Nhập sai mật khẩu quá 5 lần liên tiếp. Vui lòng thử lại sau ít phút.",
 			retrySec,
 		)
 		return
@@ -378,10 +404,15 @@ func (h *Handler) HandleMe(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
-	writeJSON(w, http.StatusOK, contracts.AuthMeResponse{
+	resp := contracts.AuthMeResponse{
 		User:             info.User,
 		SessionExpiresAt: info.ExpiresAt,
-	})
+	}
+	if h.cfg.Entitlements != nil {
+		uCopy := info.User
+		resp.Entitlements = h.cfg.Entitlements.ResolveForRequest(r.Context(), r, &uCopy)
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // HandleUpdateProfile serves PATCH /api/v1/auth/profile (RequireAuth).
@@ -394,6 +425,9 @@ func (h *Handler) HandleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 	var req contracts.AuthUpdateProfileRequest
 	if err := decodeJSONBody(r, &req); err != nil {
+		if writeMaxBytesAuth(w, r, err) {
+			return
+		}
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "AUTH_INVALID_INPUT", "Dữ liệu hồ sơ không hợp lệ", "Vui lòng kiểm tra lại tên hiển thị và mục tiêu JLPT.", 0)
 		return
 	}
@@ -401,7 +435,7 @@ func (h *Handler) HandleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	updated, err := h.store.UpdateProfile(r.Context(), user.ID, req, time.Now().UTC())
 	if err != nil {
 		if errors.Is(err, ErrInvalidInput) {
-			httpx.WriteProblem(w, r, http.StatusBadRequest, "AUTH_INVALID_INPUT", "Dữ liệu hồ sơ không hợp lệ", "Tên hiển thị không được để trống và mục tiêu JLPT phải từ N5 đến N1.", 0)
+			httpx.WriteProblem(w, r, http.StatusBadRequest, "AUTH_INVALID_INPUT", "Dữ liệu hồ sơ không hợp lệ", "Tên hiển thị không được để trống, ảnh đại diện phải dùng URL HTTPS hợp lệ và mục tiêu JLPT phải từ N5 đến N1.", 0)
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "auth update profile failed", slog.String("error", err.Error()))
@@ -411,7 +445,8 @@ func (h *Handler) HandleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, updated)
 }
 
-// HandleChangePassword serves POST /api/v1/auth/password (RequireAuth), rotating the session token.
+// HandleChangePassword serves POST /api/v1/auth/password (RequireAuth), rotating the session token
+// and enforcing BruteForceGuard lockouts against current-password guessing.
 func (h *Handler) HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 	user, ok := UserFromContext(r.Context())
 	if !ok {
@@ -421,14 +456,31 @@ func (h *Handler) HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 
 	var req contracts.AuthChangePasswordRequest
 	if err := decodeJSONBody(r, &req); err != nil {
+		if writeMaxBytesAuth(w, r, err) {
+			return
+		}
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "AUTH_INVALID_INPUT", "Dữ liệu mật khẩu không hợp lệ", "Vui lòng nhập mật khẩu hiện tại và mật khẩu mới (tối thiểu 8 ký tự).", 0)
 		return
 	}
 
-	sess, err := h.store.ChangePassword(r.Context(), user.ID, req, ExtractClientIP(r), r.UserAgent(), time.Now().UTC())
+	now := time.Now().UTC()
+	clientIP := ExtractClientIP(r)
+	if locked, retrySec := h.bruteForce.Check(user.Email, clientIP, now); locked {
+		httpx.WriteProblem(
+			w, r, http.StatusTooManyRequests,
+			"AUTH_BRUTE_FORCE_LOCKED",
+			"Tạm khóa bảo vệ mật khẩu",
+			"Nhập sai mật khẩu quá nhiều lần liên tiếp. Vui lòng thử lại sau ít phút.",
+			retrySec,
+		)
+		return
+	}
+
+	sess, err := h.store.ChangePassword(r.Context(), user.ID, req, clientIP, r.UserAgent(), now)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrInvalidCredentials):
+			h.bruteForce.RecordFailure(user.Email, clientIP, now)
 			httpx.WriteProblem(w, r, http.StatusUnauthorized, "AUTH_INVALID_CREDENTIALS", "Mật khẩu hiện tại không đúng", "Mật khẩu hiện tại bạn nhập chưa chính xác.", 0)
 		case errors.Is(err, ErrInvalidInput), errors.Is(err, ErrPasswordTooShort), errors.Is(err, ErrPasswordTooLong):
 			httpx.WriteProblem(w, r, http.StatusBadRequest, "AUTH_INVALID_INPUT", "Mật khẩu mới chưa hợp lệ", "Mật khẩu mới cần có ít nhất 8 ký tự.", 0)
@@ -439,6 +491,7 @@ func (h *Handler) HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.bruteForce.Reset(user.Email, clientIP)
 	if expTime, ok := ParseISO(sess.ExpiresAt); ok {
 		SetSessionCookie(w, r, sess.SessionToken, expTime, h.cfg.ForceSecureCookies)
 	}
@@ -450,7 +503,7 @@ func (h *Handler) HandleGoogleStatus(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, h.cfg.GoogleOAuth.Status())
 }
 
-// HandleGoogleStart serves GET /api/v1/auth/google/start (302 PKCE S256 redirect or 503 if unconfigured).
+// HandleGoogleStart serves GET /api/v1/auth/google/start (302 PKCE S256 redirect + HttpOnly state binding cookie).
 func (h *Handler) HandleGoogleStart(w http.ResponseWriter, r *http.Request) {
 	if !h.cfg.GoogleOAuth.Configured() {
 		httpx.WriteProblem(
@@ -486,6 +539,8 @@ func (h *Handler) HandleGoogleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	SetOAuthStateCookie(w, r, stateID, h.cfg.ForceSecureCookies)
+
 	authEndpoint := h.cfg.GoogleOAuth.AuthEndpoint
 	if authEndpoint == "" {
 		authEndpoint = defaultGoogleAuthEndpoint
@@ -503,8 +558,8 @@ func (h *Handler) HandleGoogleStart(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, authEndpoint+"?"+q.Encode(), http.StatusFound)
 }
 
-// HandleGoogleCallback serves GET /api/v1/auth/google/callback, exchanging the authorization code
-// + PKCE verifier server-side and redirecting back to the SPA with a 60s one-time ticket.
+// HandleGoogleCallback serves GET /api/v1/auth/google/callback, verifying browser state cookie binding
+// in constant time BEFORE consuming PKCE state, rejecting unverified emails, and issuing a 60s ticket.
 func (h *Handler) HandleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	if !h.cfg.GoogleOAuth.Configured() {
 		httpx.WriteProblem(
@@ -517,6 +572,9 @@ func (h *Handler) HandleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Always clear the temporary OAuth state cookie on callback.
+	ClearOAuthStateCookie(w, r, h.cfg.ForceSecureCookies)
+
 	if oauthErr := strings.TrimSpace(r.URL.Query().Get("error")); oauthErr != "" {
 		params := url.Values{"error": {oauthErr}}
 		http.Redirect(w, r, h.cfg.GoogleOAuth.buildSPACallbackRedirect("/", params), http.StatusFound)
@@ -527,6 +585,17 @@ func (h *Handler) HandleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	stateID := strings.TrimSpace(r.URL.Query().Get("state"))
 	if code == "" || stateID == "" {
 		params := url.Values{"error": {"missing_code_or_state"}}
+		http.Redirect(w, r, h.cfg.GoogleOAuth.buildSPACallbackRedirect("/", params), http.StatusFound)
+		return
+	}
+
+	// C3: Verify HttpOnly state binding cookie in constant time BEFORE consuming PKCE state!
+	stateCookie, cookieErr := r.Cookie(OAuthStateCookieName)
+	expectedStateHash := HashSessionToken(stateID)
+	if cookieErr != nil ||
+		len(stateCookie.Value) != len(expectedStateHash) ||
+		subtle.ConstantTimeCompare([]byte(stateCookie.Value), []byte(expectedStateHash)) != 1 {
+		params := url.Values{"error": {"invalid_or_expired_state"}}
 		http.Redirect(w, r, h.cfg.GoogleOAuth.buildSPACallbackRedirect("/", params), http.StatusFound)
 		return
 	}
@@ -551,6 +620,12 @@ func (h *Handler) HandleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, h.cfg.GoogleOAuth.buildSPACallbackRedirect(returnTo, params), http.StatusFound)
 		return
 	}
+	if !profile.EmailVerified {
+		h.logger.WarnContext(r.Context(), "rejected unverified google oauth email")
+		params := url.Values{"error": {"email_not_verified"}}
+		http.Redirect(w, r, h.cfg.GoogleOAuth.buildSPACallbackRedirect(returnTo, params), http.StatusFound)
+		return
+	}
 
 	ticket, err := h.store.UpsertGoogleOAuthUser(
 		r.Context(),
@@ -568,6 +643,8 @@ func (h *Handler) HandleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		errCode := "oauth_account_error"
 		if errors.Is(err, ErrAccountSuspended) {
 			errCode = "account_suspended"
+		} else if errors.Is(err, ErrOAuthEmailUnverified) {
+			errCode = "email_not_verified"
 		}
 		params := url.Values{"error": {errCode}}
 		http.Redirect(w, r, h.cfg.GoogleOAuth.buildSPACallbackRedirect(returnTo, params), http.StatusFound)
@@ -584,7 +661,20 @@ func (h *Handler) HandleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 // HandleOAuthExchange serves POST /api/v1/auth/oauth/exchange, consuming a 60s single-use ticket.
 func (h *Handler) HandleOAuthExchange(w http.ResponseWriter, r *http.Request) {
 	var req contracts.AuthOAuthExchangeRequest
-	if err := decodeJSONBody(r, &req); err != nil || strings.TrimSpace(req.Ticket) == "" {
+	if err := decodeJSONBody(r, &req); err != nil {
+		if writeMaxBytesAuth(w, r, err) {
+			return
+		}
+		httpx.WriteProblem(
+			w, r, http.StatusBadRequest,
+			"AUTH_INVALID_INPUT",
+			"Vé đăng nhập OAuth không hợp lệ",
+			"Thiếu mã vé xác thực một lần (ticket). Vui lòng thử đăng nhập Google lại.",
+			0,
+		)
+		return
+	}
+	if strings.TrimSpace(req.Ticket) == "" {
 		httpx.WriteProblem(
 			w, r, http.StatusBadRequest,
 			"AUTH_INVALID_INPUT",
@@ -595,7 +685,7 @@ func (h *Handler) HandleOAuthExchange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess, err := h.store.ConsumeOAuthTicket(r.Context(), req.Ticket, time.Now().UTC())
+	sess, err := h.store.ConsumeOAuthTicket(r.Context(), req.Ticket, ExtractClientIP(r), r.UserAgent(), time.Now().UTC())
 	if err != nil {
 		if errors.Is(err, ErrAccountSuspended) {
 			httpx.WriteProblem(w, r, http.StatusForbidden, "AUTH_ACCOUNT_SUSPENDED", "Tài khoản đang bị tạm khóa", "Tài khoản của bạn đã bị quản trị viên tạm khóa.", 0)
@@ -615,6 +705,21 @@ func (h *Handler) HandleOAuthExchange(w http.ResponseWriter, r *http.Request) {
 		SetSessionCookie(w, r, sess.SessionToken, expTime, h.cfg.ForceSecureCookies)
 	}
 	writeJSON(w, http.StatusOK, sess)
+}
+
+func writeMaxBytesAuth(w http.ResponseWriter, r *http.Request, err error) bool {
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		httpx.WriteProblem(
+			w, r, http.StatusRequestEntityTooLarge,
+			"PAYLOAD_TOO_LARGE",
+			"Dữ liệu gửi lên quá lớn",
+			"Kích thước yêu cầu xác thực vượt quá giới hạn 32 KiB cho phép.",
+			0,
+		)
+		return true
+	}
+	return false
 }
 
 func decodeJSONBody(r *http.Request, dst any) error {

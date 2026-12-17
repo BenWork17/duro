@@ -285,64 +285,103 @@ func StepReview(card Card, rating Rating, now time.Time, params Parameters) (Car
 		next.Stability = p.InitialStability(r)
 		next.Difficulty = p.InitialDifficulty(r)
 
-		switch r {
-		case RatingAgain:
-			next.State = StateLearning
-			next.ScheduledDays = 0
-			next.Due = now.Add(1 * time.Minute)
-		case RatingHard:
-			next.State = StateLearning
-			next.ScheduledDays = 0
-			next.Due = now.Add(5 * time.Minute)
-		case RatingGood:
-			if p.EnableShortTerm {
+		if !p.EnableShortTerm {
+			// ts-fsrs long-term scheduler: all 4 ratings graduate directly to StateReview.
+			goodIvl := NextInterval(p.InitialStability(RatingGood), p.RequestRetention, p.MaximumInterval)
+			hardIvl := min(NextInterval(p.InitialStability(RatingHard), p.RequestRetention, p.MaximumInterval), goodIvl)
+			easyIvl := NextInterval(p.InitialStability(RatingEasy), p.RequestRetention, p.MaximumInterval)
+			if easyIvl <= goodIvl && goodIvl < p.MaximumInterval {
+				easyIvl = goodIvl + 1
+			}
+			var ivl int
+			switch r {
+			case RatingAgain:
+				ivl = NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
+			case RatingHard:
+				ivl = hardIvl
+			case RatingGood:
+				ivl = goodIvl
+			case RatingEasy:
+				ivl = easyIvl
+			}
+			next.State = StateReview
+			next.ScheduledDays = ivl
+			next.Due = now.UTC().Add(time.Duration(ivl) * 24 * time.Hour)
+		} else {
+			switch r {
+			case RatingAgain:
 				next.State = StateLearning
 				next.ScheduledDays = 0
-				next.Due = now.Add(10 * time.Minute)
-			} else {
+				next.Due = now.UTC().Add(1 * time.Minute)
+			case RatingHard:
+				next.State = StateLearning
+				next.ScheduledDays = 0
+				next.Due = now.UTC().Add(5 * time.Minute)
+			case RatingGood:
+				next.State = StateLearning
+				next.ScheduledDays = 0
+				next.Due = now.UTC().Add(10 * time.Minute)
+			case RatingEasy:
 				ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
 				next.State = StateReview
 				next.ScheduledDays = ivl
-				next.Due = now.AddDate(0, 0, ivl)
+				next.Due = now.UTC().Add(time.Duration(ivl) * 24 * time.Hour)
 			}
-		case RatingEasy:
-			ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
-			next.State = StateReview
-			next.ScheduledDays = ivl
-			next.Due = now.AddDate(0, 0, ivl)
 		}
 
 	case StateLearning, StateRelearning:
 		next.Difficulty = p.NextDifficulty(card.Difficulty, r)
 		if p.EnableShortTerm {
 			next.Stability = p.ShortTermStability(card.Stability, r)
-		} else if elapsedDays > 0 {
-			ret := Retrievability(elapsedDays, card.Stability)
-			if r == RatingAgain {
-				next.Stability = p.NextForgetStability(card.Difficulty, card.Stability, ret)
-			} else {
-				next.Stability = p.NextRecallStability(card.Difficulty, card.Stability, ret, r)
-			}
-		}
-
-		switch r {
-		case RatingAgain:
-			next.ScheduledDays = 0
-			next.Due = now.Add(5 * time.Minute)
-		case RatingHard:
-			next.ScheduledDays = 0
-			next.Due = now.Add(10 * time.Minute)
-		case RatingGood, RatingEasy:
-			ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
-			if r == RatingEasy {
-				goodIvl := NextInterval(p.ShortTermStability(card.Stability, RatingGood), p.RequestRetention, p.MaximumInterval)
-				if ivl <= goodIvl && goodIvl < p.MaximumInterval {
-					ivl = goodIvl + 1
+			switch r {
+			case RatingAgain:
+				next.ScheduledDays = 0
+				next.Due = now.UTC().Add(5 * time.Minute)
+			case RatingHard:
+				next.ScheduledDays = 0
+				next.Due = now.UTC().Add(10 * time.Minute)
+			case RatingGood, RatingEasy:
+				ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
+				if r == RatingEasy {
+					goodIvl := NextInterval(p.ShortTermStability(card.Stability, RatingGood), p.RequestRetention, p.MaximumInterval)
+					if ivl <= goodIvl && goodIvl < p.MaximumInterval {
+						ivl = goodIvl + 1
+					}
 				}
+				next.State = StateReview
+				next.ScheduledDays = ivl
+				next.Due = now.UTC().Add(time.Duration(ivl) * 24 * time.Hour)
 			}
-			next.State = StateReview
-			next.ScheduledDays = ivl
-			next.Due = now.AddDate(0, 0, ivl)
+		} else {
+			// Long-term scheduler: never invoke ShortTermStability; transition straight to StateReview.
+			ret := Retrievability(elapsedDays, card.Stability)
+			sGood := card.Stability
+			if elapsedDays > 0 {
+				sGood = p.NextRecallStability(card.Difficulty, card.Stability, ret, RatingGood)
+			}
+			if r == RatingAgain {
+				if elapsedDays > 0 {
+					next.Stability = p.NextForgetStability(card.Difficulty, card.Stability, ret)
+				}
+				ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
+				next.State = StateReview
+				next.ScheduledDays = ivl
+				next.Due = now.UTC().Add(time.Duration(ivl) * 24 * time.Hour)
+			} else {
+				if elapsedDays > 0 {
+					next.Stability = p.NextRecallStability(card.Difficulty, card.Stability, ret, r)
+				}
+				ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
+				if r == RatingEasy {
+					goodIvl := NextInterval(sGood, p.RequestRetention, p.MaximumInterval)
+					if ivl <= goodIvl && goodIvl < p.MaximumInterval {
+						ivl = goodIvl + 1
+					}
+				}
+				next.State = StateReview
+				next.ScheduledDays = ivl
+				next.Due = now.UTC().Add(time.Duration(ivl) * 24 * time.Hour)
+			}
 		}
 
 	case StateReview:
@@ -351,9 +390,16 @@ func StepReview(card Card, rating Rating, now time.Time, params Parameters) (Car
 		if r == RatingAgain {
 			next.Stability = p.NextForgetStability(card.Difficulty, card.Stability, ret)
 			next.Lapses++
-			next.State = StateRelearning
-			next.ScheduledDays = 0
-			next.Due = now.Add(5 * time.Minute)
+			if p.EnableShortTerm {
+				next.State = StateRelearning
+				next.ScheduledDays = 0
+				next.Due = now.UTC().Add(5 * time.Minute)
+			} else {
+				ivl := NextInterval(next.Stability, p.RequestRetention, p.MaximumInterval)
+				next.State = StateReview
+				next.ScheduledDays = ivl
+				next.Due = now.UTC().Add(time.Duration(ivl) * 24 * time.Hour)
+			}
 		} else {
 			sHard := p.NextRecallStability(card.Difficulty, card.Stability, ret, RatingHard)
 			sGood := p.NextRecallStability(card.Difficulty, card.Stability, ret, RatingGood)
@@ -379,7 +425,7 @@ func StepReview(card Card, rating Rating, now time.Time, params Parameters) (Car
 			}
 			next.State = StateReview
 			next.ScheduledDays = ivl
-			next.Due = now.AddDate(0, 0, ivl)
+			next.Due = now.UTC().Add(time.Duration(ivl) * 24 * time.Hour)
 		}
 	}
 

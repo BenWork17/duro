@@ -28,6 +28,12 @@ type DictLookup interface {
 	LookupTerm(ctx context.Context, term string) (*contracts.VocabEntry, error)
 }
 
+// BatchDictLookup is optionally implemented by DictLookup providers (such as *dict.Repository)
+// to resolve all unique content-word previews in a single batch SQL query.
+type BatchDictLookup interface {
+	LookupTermPreviewsBatch(ctx context.Context, terms []string) (map[string]*contracts.VocabEntry, error)
+}
+
 // Tokenizer wraps an immutable, goroutine-safe Kagome v2 IPADIC tokenizer singleton.
 type Tokenizer struct {
 	engine *tokenizer.Tokenizer
@@ -61,6 +67,9 @@ func (t *Tokenizer) Ready() bool {
 // generates Hepburn Romaji, and optionally enriches tokens via DictLookup.
 func (t *Tokenizer) Tokenize(ctx context.Context, req contracts.TokenizeRequest, dict DictLookup) (*contracts.TokenizeResponse, error) {
 	start := time.Now()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(req.Text) == "" {
 		return nil, ErrEmptyText
 	}
@@ -72,35 +81,96 @@ func (t *Tokenizer) Tokenize(ctx context.Context, req contracts.TokenizeRequest,
 	tokens := t.AnalyzeText(req.Text)
 
 	if req.IncludeDictPreview && dict != nil {
-		cache := make(map[string]*contracts.VocabEntry, 32)
-		lookupCached := func(term string) *contracts.VocabEntry {
-			if term == "" {
-				return nil
-			}
-			if v, seen := cache[term]; seen {
-				return v
-			}
-			v, err := dict.LookupTerm(ctx, term)
-			if err != nil {
-				v = nil
-			}
-			cache[term] = v
-			return v
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
+		if batchDict, ok := dict.(BatchDictLookup); ok {
+			seen := make(map[string]struct{}, 64)
+			terms := make([]string, 0, 64)
+			for i := range tokens {
+				tk := &tokens[i]
+				if !isContentPOS(tk.POS) {
+					continue
+				}
+				if tk.BaseForm != "" {
+					if _, exists := seen[tk.BaseForm]; !exists {
+						seen[tk.BaseForm] = struct{}{}
+						terms = append(terms, tk.BaseForm)
+					}
+				}
+				if tk.Surface != "" && tk.Surface != tk.BaseForm {
+					if _, exists := seen[tk.Surface]; !exists {
+						seen[tk.Surface] = struct{}{}
+						terms = append(terms, tk.Surface)
+					}
+				}
+			}
+			if len(terms) > 0 {
+				previews, err := batchDict.LookupTermPreviewsBatch(ctx, terms)
+				if err != nil && ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				if err == nil && len(previews) > 0 {
+					for i := range tokens {
+						tk := &tokens[i]
+						if !isContentPOS(tk.POS) {
+							continue
+						}
+						entry := previews[tk.BaseForm]
+						if entry == nil && tk.Surface != tk.BaseForm {
+							entry = previews[tk.Surface]
+						}
+						if entry != nil {
+							tk.DictEntryID = entry.ID
+							tk.SinoVi = entry.SinoVietnamese
+							tk.ShortGlossVi = extractShortGloss(entry)
+						}
+					}
+				}
+			}
+		} else {
+			cache := make(map[string]*contracts.VocabEntry, 32)
+			lookupCached := func(term string) (*contracts.VocabEntry, error) {
+				if term == "" {
+					return nil, nil
+				}
+				if v, seen := cache[term]; seen {
+					return v, nil
+				}
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				v, err := dict.LookupTerm(ctx, term)
+				if err != nil {
+					if ctx.Err() != nil {
+						return nil, ctx.Err()
+					}
+					v = nil
+				}
+				cache[term] = v
+				return v, nil
+			}
 
-		for i := range tokens {
-			tk := &tokens[i]
-			if !isContentPOS(tk.POS) {
-				continue
-			}
-			entry := lookupCached(tk.BaseForm)
-			if entry == nil && tk.Surface != tk.BaseForm {
-				entry = lookupCached(tk.Surface)
-			}
-			if entry != nil {
-				tk.DictEntryID = entry.ID
-				tk.SinoVi = entry.SinoVietnamese
-				tk.ShortGlossVi = extractShortGloss(entry)
+			for i := range tokens {
+				tk := &tokens[i]
+				if !isContentPOS(tk.POS) {
+					continue
+				}
+				entry, err := lookupCached(tk.BaseForm)
+				if err != nil {
+					return nil, err
+				}
+				if entry == nil && tk.Surface != tk.BaseForm {
+					entry, err = lookupCached(tk.Surface)
+					if err != nil {
+						return nil, err
+					}
+				}
+				if entry != nil {
+					tk.DictEntryID = entry.ID
+					tk.SinoVi = entry.SinoVietnamese
+					tk.ShortGlossVi = extractShortGloss(entry)
+				}
 			}
 		}
 	}

@@ -567,6 +567,13 @@ type AuthUser struct {
 	TargetJlptLevel string   `json:"targetJlptLevel"` // "N5".."N1"
 	AuthProviders   []string `json:"authProviders"`   // ["password"] | ["google"] | ["demo"]
 	EmailVerified   bool     `json:"emailVerified"`
+	PlanTier        string   `json:"planTier"`                // "free" | "pro" | "ultra"
+	PlanStatus      string   `json:"planStatus"`              // "active" | "expired" | "revoked"
+	PlanStartedAt   string   `json:"planStartedAt,omitempty"` // ISO-8601 UTC
+	PlanExpiresAt   string   `json:"planExpiresAt,omitempty"` // ISO-8601 UTC (empty for free / ultra lifetime)
+	PlanSource      string   `json:"planSource,omitempty"`    // "system" | "admin_grant" | "redeem_code" | "payment"
+	PlanGrantedBy   string   `json:"planGrantedBy,omitempty"`
+	PlanNote        string   `json:"planNote,omitempty"`
 	LastLoginAt     string   `json:"lastLoginAt,omitempty"`
 	LastSyncAt      string   `json:"lastSyncAt,omitempty"`
 	SyncSeq         int64    `json:"syncSeq"`
@@ -582,11 +589,12 @@ type GoogleOAuthStatusResponse struct {
 }
 
 type AuthPublicConfigResponse struct {
-	AuthMode          string                    `json:"authMode"` // "cloud_api"
-	PasswordMinLength int                       `json:"passwordMinLength"`
-	GoogleOAuth       GoogleOAuthStatusResponse `json:"googleOAuth"`
-	DemoAdminEnabled  bool                      `json:"demoAdminEnabled"`
-	DemoAdminEmail    string                    `json:"demoAdminEmail,omitempty"`
+	AuthMode            string                    `json:"authMode"` // "cloud_api"
+	PasswordMinLength   int                       `json:"passwordMinLength"`
+	GoogleOAuth         GoogleOAuthStatusResponse `json:"googleOAuth"`
+	DemoAdminEnabled    bool                      `json:"demoAdminEnabled"`
+	DemoAdminEmail      string                    `json:"demoAdminEmail,omitempty"`
+	RegistrationEnabled bool                      `json:"registrationEnabled"`
 }
 
 // AuthSessionStatusResponse is returned with 200 OK by GET /api/v1/auth/session
@@ -603,6 +611,7 @@ type AuthSessionStatusResponse struct {
 	DemoAdminAvailable bool                      `json:"demoAdminAvailable"`
 	DemoAdminEnabled   bool                      `json:"demoAdminEnabled"`
 	DemoAdminEmail     string                    `json:"demoAdminEmail,omitempty"`
+	Entitlements       *EffectiveEntitlements    `json:"entitlements,omitempty"`
 }
 
 type AuthRegisterRequest struct {
@@ -639,8 +648,9 @@ type AuthSessionResponse struct {
 }
 
 type AuthMeResponse struct {
-	User             AuthUser `json:"user"`
-	SessionExpiresAt string   `json:"sessionExpiresAt"`
+	User             AuthUser               `json:"user"`
+	SessionExpiresAt string                 `json:"sessionExpiresAt"`
+	Entitlements     *EffectiveEntitlements `json:"entitlements,omitempty"`
 }
 
 // =============================================================================
@@ -744,6 +754,7 @@ type AdminOverview struct {
 	ActiveAccountsCount    int                       `json:"activeAccountsCount"`
 	SuspendedUsersCount    int                       `json:"suspendedUsersCount"`
 	AdminUsersCount        int                       `json:"adminUsersCount"`
+	ActiveAdminsCount      int                       `json:"activeAdminsCount"`
 	LearnerUsersCount      int                       `json:"learnerUsersCount"`
 	TotalSyncedSrsCards    int                       `json:"totalSyncedSrsCards"`
 	TotalSyncedNotebooks   int                       `json:"totalSyncedNotebooks"`
@@ -753,6 +764,13 @@ type AdminOverview struct {
 	FsrsDistribution       AdminFsrsDistribution     `json:"fsrsDistribution"`
 	JlptDistribution       map[string]int            `json:"jlptDistribution"` // N5..N1 -> count
 	RoleStatusBreakdown    *AdminRoleStatusBreakdown `json:"roleStatusBreakdown,omitempty"`
+	BillingEnabled         bool                      `json:"billingEnabled"`
+	PlanBreakdown          *AdminPlanBreakdown       `json:"planBreakdown,omitempty"`
+	AiCreditsTodayTotal    int                       `json:"aiCreditsTodayTotal"`
+	AiCreditsMonthTotal    int                       `json:"aiCreditsMonthTotal"`
+	AiBackendMode          string                    `json:"aiBackendMode,omitempty"`
+	AiCacheEntries         int                       `json:"aiCacheEntries"`
+	ActiveSessionsTotal    int                       `json:"activeSessionsTotal"`
 	GeneratedAt            string                    `json:"generatedAt"`
 }
 
@@ -853,6 +871,9 @@ type AdminUserDetail struct {
 	ExamAttempts        []AdminExamAttemptSummary `json:"examAttempts"`
 	DailyStats14d       []AdminDailyStatPoint     `json:"dailyStats14d"`
 	RecentAuditLogs     []AdminAuditLogEntry      `json:"recentAuditLogs"`
+	BillingEvents       []BillingEventItem        `json:"billingEvents"`
+	AiCreditsToday      int                       `json:"aiCreditsToday"`
+	AiCreditsMonth      int                       `json:"aiCreditsMonth"`
 }
 
 type AdminCreateUserRequest struct {
@@ -889,5 +910,190 @@ type AdminAuditLogListResponse struct {
 	Page       int                  `json:"page"`
 	PageSize   int                  `json:"pageSize"`
 	TotalPages int                  `json:"totalPages"`
+}
+
+// =============================================================================
+// 13. Free / Pro / Ultra (Vĩnh viễn) Billing, Entitlements & System Settings
+// =============================================================================
+
+type PlanLimits struct {
+	MaxSrsCards             int `json:"maxSrsCards"`             // -1 = unlimited
+	MaxNotebooks            int `json:"maxNotebooks"`            // -1 = unlimited
+	AiCreditsDaily          int `json:"aiCreditsDaily"`          // -1 = unlimited
+	AiCreditsMonthly        int `json:"aiCreditsMonthly"`        // -1 = unlimited
+	MaxTranslateChars       int `json:"maxTranslateChars"`       // e.g. 800 (Free) vs 5000 (Pro/Ultra)
+	KanjiPdfPagesDaily      int `json:"kanjiPdfPagesDaily"`      // -1 = unlimited
+	LeechSessionsWeekly     int `json:"leechSessionsWeekly"`     // -1 = unlimited
+	SrsRecallSessionsWeekly int `json:"srsRecallSessionsWeekly"` // -1 = unlimited
+	ByodMaxEntries          int `json:"byodMaxEntries"`          // -1 = unlimited
+	ReadingArticlesVisible  int `json:"readingArticlesVisible"`  // -1 = unlimited
+	JlptExamsPerLevel       int `json:"jlptExamsPerLevel"`       // -1 = unlimited
+}
+
+type TierPlansConfig struct {
+	Guest PlanLimits `json:"guest"`
+	Free  PlanLimits `json:"free"`
+	Pro   PlanLimits `json:"pro"`
+	Ultra PlanLimits `json:"ultra"`
+}
+
+type PricingDisplay struct {
+	Currency         string `json:"currency"` // "VND"
+	ProMonthlyVnd    int    `json:"proMonthlyVnd"`
+	ProYearlyVnd     int    `json:"proYearlyVnd"`
+	UltraLifetimeVnd int    `json:"ultraLifetimeVnd"`
+	SupportEmail     string `json:"supportEmail,omitempty"`
+	SupportUrl       string `json:"supportUrl,omitempty"`
+	UpgradeNoteVi    string `json:"upgradeNoteVi,omitempty"`
+}
+
+type BillingSettings struct {
+	BillingEnabled            bool            `json:"billingEnabled"`
+	FreeModeBannerEnabled     bool            `json:"freeModeBannerEnabled"`
+	FreeModeBannerTextVi      string          `json:"freeModeBannerTextVi"`
+	FreeModeGlobalAiDailyCap  int             `json:"freeModeGlobalAiDailyCap"`
+	MaintenanceMode           bool            `json:"maintenanceMode"`
+	MaintenanceMessageVi      string          `json:"maintenanceMessageVi"`
+	GlobalAnnouncementEnabled bool            `json:"globalAnnouncementEnabled"`
+	GlobalAnnouncementTextVi  string          `json:"globalAnnouncementTextVi"`
+	RegistrationEnabled       bool            `json:"registrationEnabled"`
+	Plans                     TierPlansConfig `json:"plans"`
+	Pricing                   PricingDisplay  `json:"pricing"`
+}
+
+type UsageSnapshot struct {
+	AiCreditsToday        int `json:"aiCreditsToday"`
+	AiCreditsMonth        int `json:"aiCreditsMonth"`
+	KanjiPdfPagesToday    int `json:"kanjiPdfPagesToday"`
+	LeechSessionsWeek     int `json:"leechSessionsWeek"`
+	SrsRecallSessionsWeek int `json:"srsRecallSessionsWeek"`
+}
+
+type EffectiveEntitlements struct {
+	BillingEnabled            bool            `json:"billingEnabled"`
+	AllAccessMode             bool            `json:"allAccessMode"`
+	ConfigVersion             int64           `json:"configVersion"`
+	StoredTier                string          `json:"storedTier"`       // "guest" | "free" | "pro" | "ultra"
+	StoredPlanStatus          string          `json:"storedPlanStatus"` // "active" | "expired" | "revoked"
+	PlanExpiresAt             string          `json:"planExpiresAt,omitempty"`
+	EffectiveTier             string          `json:"effectiveTier"` // "guest" | "free" | "pro" | "ultra"
+	Features                  map[string]bool `json:"features"`
+	Limits                    PlanLimits      `json:"limits"`
+	Usage                     UsageSnapshot   `json:"usage"`
+	FreeModeBannerEnabled     bool            `json:"freeModeBannerEnabled"`
+	FreeModeBannerTextVi      string          `json:"freeModeBannerTextVi,omitempty"`
+	MaintenanceMode           bool            `json:"maintenanceMode"`
+	MaintenanceMessageVi      string          `json:"maintenanceMessageVi,omitempty"`
+	GlobalAnnouncementEnabled bool            `json:"globalAnnouncementEnabled"`
+	GlobalAnnouncementTextVi  string          `json:"globalAnnouncementTextVi,omitempty"`
+	RegistrationEnabled       bool            `json:"registrationEnabled"`
+}
+
+type BillingPlansResponse struct {
+	BillingEnabled        bool            `json:"billingEnabled"`
+	AllAccessMode         bool            `json:"allAccessMode"`
+	ConfigVersion         int64           `json:"configVersion"`
+	FreeModeBannerEnabled bool            `json:"freeModeBannerEnabled"`
+	FreeModeBannerTextVi  string          `json:"freeModeBannerTextVi,omitempty"`
+	Plans                 TierPlansConfig `json:"plans"`
+	Pricing               PricingDisplay  `json:"pricing"`
+}
+
+type AdminPlanBreakdown struct {
+	Free       int `json:"free"`
+	ProActive  int `json:"proActive"`
+	ProExpired int `json:"proExpired"`
+	Ultra      int `json:"ultra"`
+}
+
+type AdminBillingSettingsResponse struct {
+	ConfigVersion int64           `json:"configVersion"`
+	UpdatedAt     string          `json:"updatedAt"`
+	UpdatedBy     string          `json:"updatedBy,omitempty"`
+	Settings      BillingSettings `json:"settings"`
+}
+
+type AdminUpdateBillingSettingsRequest struct {
+	BillingEnabled            *bool            `json:"billingEnabled,omitempty"`
+	FreeModeBannerEnabled     *bool            `json:"freeModeBannerEnabled,omitempty"`
+	FreeModeBannerTextVi      *string          `json:"freeModeBannerTextVi,omitempty"`
+	FreeModeGlobalAiDailyCap  *int             `json:"freeModeGlobalAiDailyCap,omitempty"`
+	MaintenanceMode           *bool            `json:"maintenanceMode,omitempty"`
+	MaintenanceMessageVi      *string          `json:"maintenanceMessageVi,omitempty"`
+	GlobalAnnouncementEnabled *bool            `json:"globalAnnouncementEnabled,omitempty"`
+	GlobalAnnouncementTextVi  *string          `json:"globalAnnouncementTextVi,omitempty"`
+	RegistrationEnabled       *bool            `json:"registrationEnabled,omitempty"`
+	Plans                     *TierPlansConfig `json:"plans,omitempty"`
+	Pricing                   *PricingDisplay  `json:"pricing,omitempty"`
+	ReasonVi                  string           `json:"reasonVi,omitempty"`
+}
+
+type AdminUpdateUserPlanRequest struct {
+	PlanTier      string  `json:"planTier"`                // "free" | "pro" | "ultra"
+	PlanStatus    string  `json:"planStatus,omitempty"`    // "active" | "expired" | "revoked"
+	DurationDays  int     `json:"durationDays,omitempty"`  // e.g. 30, 365 for pro
+	PlanExpiresAt *string `json:"planExpiresAt,omitempty"` // explicit ISO-8601 expiry or ""
+	Note          string  `json:"note,omitempty"`
+	ReasonVi      string  `json:"reasonVi,omitempty"`
+}
+
+type BillingEventItem struct {
+	ID          string `json:"id"`
+	UserID      string `json:"userId,omitempty"`
+	UserEmail   string `json:"userEmail"`
+	EventType   string `json:"eventType"`
+	FromTier    string `json:"fromTier"`
+	ToTier      string `json:"toTier"`
+	Provider    string `json:"provider"`
+	ExternalRef string `json:"externalRef,omitempty"`
+	AmountVnd   int    `json:"amountVnd"`
+	ActorUserID string `json:"actorUserId,omitempty"`
+	ActorEmail  string `json:"actorEmail,omitempty"`
+	NoteVi      string `json:"noteVi,omitempty"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+type RedemptionCodeItem struct {
+	Code         string `json:"code"`
+	PlanTier     string `json:"planTier"`     // "pro" | "ultra"
+	DurationDays int    `json:"durationDays"` // 0 for ultra lifetime
+	MaxUses      int    `json:"maxUses"`
+	UsedCount    int    `json:"usedCount"`
+	NoteVi       string `json:"noteVi,omitempty"`
+	ExpiresAt    string `json:"expiresAt,omitempty"`
+	RevokedAt    string `json:"revokedAt,omitempty"`
+	CreatedBy    string `json:"createdBy,omitempty"`
+	CreatedAt    string `json:"createdAt"`
+}
+
+type AdminCreateRedeemCodeRequest struct {
+	Code         string `json:"code,omitempty"`
+	PlanTier     string `json:"planTier"`               // "pro" | "ultra"
+	DurationDays int    `json:"durationDays,omitempty"` // >0 for pro, 0 for ultra
+	MaxUses      int    `json:"maxUses,omitempty"`      // default 1
+	ExpiresAt    string `json:"expiresAt,omitempty"`    // optional ISO-8601
+	NoteVi       string `json:"noteVi,omitempty"`
+}
+
+type RedeemCodeRequest struct {
+	Code string `json:"code"`
+}
+
+type RedeemCodeResponse struct {
+	OK           bool                   `json:"ok"`
+	Code         string                 `json:"code"`
+	MessageVi    string                 `json:"messageVi"`
+	User         AuthUser               `json:"user"`
+	Entitlements *EffectiveEntitlements `json:"entitlements,omitempty"`
+}
+
+type ByokVerifyRequest struct {
+	ApiKey string `json:"apiKey,omitempty"`
+}
+
+type ByokVerifyResponse struct {
+	Valid       bool   `json:"valid"`
+	BackendMode string `json:"backendMode"`
+	MessageVi   string `json:"messageVi"`
 }
 

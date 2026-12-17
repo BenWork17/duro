@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import { base } from '$app/paths';
+	import { page } from '$app/state';
+	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 
 	interface SakuraPetal {
@@ -22,6 +25,31 @@
 	const SAKURA_PALETTE = ['#FBCFE8', '#F9A8D4', '#FCE7F3'] as const;
 
 	let canvasEl = $state<HTMLCanvasElement | null>(null);
+	let prefersReducedMotion = $state(false);
+
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
+	const isDistractionFreeStudio = $derived(
+		currentPath === '/jlpt' ||
+			currentPath.startsWith('/jlpt/') ||
+			currentPath === '/kanji-studio' ||
+			currentPath.startsWith('/kanji-studio/')
+	);
+	const isEffectivelyActive = $derived(
+		uiPrefs.sakuraEnabled && !prefersReducedMotion && !isDistractionFreeStudio
+	);
+
+	$effect(() => {
+		if (!browser || typeof window.matchMedia !== 'function') return;
+		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+		prefersReducedMotion = mq.matches;
+		const onChange = (e: MediaQueryListEvent) => {
+			prefersReducedMotion = e.matches;
+		};
+		mq.addEventListener?.('change', onChange);
+		return () => {
+			mq.removeEventListener?.('change', onChange);
+		};
+	});
 
 	function createPetal(width: number, height: number, scatterVertically: boolean): SakuraPetal {
 		const size = 8.5 + Math.random() * 6.5;
@@ -30,7 +58,7 @@
 			y: scatterVertically ? Math.random() * Math.max(height, 480) : -size * 2 - Math.random() * 60,
 			size,
 			color: SAKURA_PALETTE[Math.floor(Math.random() * SAKURA_PALETTE.length)] ?? '#FBCFE8',
-			alpha: 0.27 + Math.random() * 0.18, // Strictly within 0.26 - 0.46 subtle range
+			alpha: 0.27 + Math.random() * 0.18,
 			speedY: 0.42 + Math.random() * 0.48,
 			driftX: 0.18 + Math.random() * 0.36,
 			swayAmp: 0.35 + Math.random() * 0.65,
@@ -43,10 +71,6 @@
 		};
 	}
 
-	/**
-	 * Draws a Japanese sakura blossom petal with a soft V-notch cleft at the tip
-	 * using smooth cubic & quadratic Bezier curves around local origin (0, 0).
-	 */
 	function drawSakuraPetalShape(ctx: CanvasRenderingContext2D, petal: SakuraPetal): void {
 		const s = petal.size;
 		const tiltScaleY = 0.38 + 0.62 * Math.abs(Math.cos(petal.tiltPhase));
@@ -61,19 +85,14 @@
 		ctx.fillStyle = petal.color;
 
 		ctx.beginPath();
-		// Pointed stem base of the sakura petal
 		ctx.moveTo(0, s);
-		// Right petal lobe curving smoothly upward
 		ctx.bezierCurveTo(s * 0.78, s * 0.5, s * 0.92, -s * 0.42, s * 0.28, -s * 0.96);
-		// Signature soft V-notch cleft at the top of the sakura petal
 		ctx.quadraticCurveTo(s * 0.12, -s * 1.02, 0, -s * 0.72);
 		ctx.quadraticCurveTo(-s * 0.12, -s * 1.02, -s * 0.28, -s * 0.96);
-		// Left petal lobe curving symmetrically back to the stem base
 		ctx.bezierCurveTo(-s * 0.92, -s * 0.42, -s * 0.78, s * 0.5, 0, s);
 		ctx.closePath();
 		ctx.fill();
 
-		// Delicate center vein highlight
 		ctx.globalAlpha = petal.alpha * 0.45;
 		ctx.strokeStyle = '#F472B6';
 		ctx.lineWidth = 0.65;
@@ -87,9 +106,8 @@
 
 	$effect(() => {
 		if (!browser || !canvasEl) return;
-		const enabled = uiPrefs.sakuraEnabled;
+		const enabled = isEffectivelyActive;
 		const canvas = canvasEl;
-		// Explicitly use alpha: true so the canvas remains 100% transparent over #FFFDF7
 		const ctx = canvas.getContext('2d', { alpha: true });
 		if (!ctx) return;
 
@@ -162,7 +180,7 @@
 		};
 
 		const tick = (ts: number) => {
-			if (!uiPrefs.sakuraEnabled || document.hidden) {
+			if (!isEffectivelyActive || document.hidden) {
 				stopLoopAndClear();
 				return;
 			}
@@ -173,12 +191,11 @@
 		};
 
 		const startIfVisible = () => {
-			if (!uiPrefs.sakuraEnabled || document.hidden) {
+			if (!isEffectivelyActive || document.hidden) {
 				stopLoopAndClear();
 				return;
 			}
 			if (rafId === null) {
-				// Paint initial frame immediately so first paint already displays delicate sakura petals
 				renderFrame(0);
 				rafId = window.requestAnimationFrame(tick);
 			}
@@ -194,7 +211,7 @@
 
 		const handleResize = () => {
 			syncCanvasSize();
-			if (!uiPrefs.sakuraEnabled || document.hidden) {
+			if (!isEffectivelyActive || document.hidden) {
 				stopLoopAndClear();
 			} else {
 				renderFrame(0);
@@ -215,9 +232,9 @@
 
 <div
 	data-testid="sakura-falling-background"
-	data-sakura-enabled={uiPrefs.sakuraEnabled ? 'true' : 'false'}
+	data-sakura-enabled={isEffectivelyActive ? 'true' : 'false'}
 	aria-hidden="true"
-	class="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden {uiPrefs.sakuraEnabled
+	class="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden {isEffectivelyActive
 		? ''
 		: 'hidden'}"
 >

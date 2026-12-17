@@ -96,9 +96,11 @@ func ExtractRecordID(collection string, doc map[string]any) (string, error) {
 // ExtractNaturalKey returns the natural uniqueness key matching Dexie v3 compound unique indexes
 // (e.g. &[targetType+targetId], &articleSlug, studyDateLocal::sessionMode) so records created
 // independently offline with different UUIDs merge cleanly without IndexedDB ConstraintError.
+// Note: ColGhostReviews is intentionally excluded because multiple historical/resolved ghosts
+// may share the same (targetType, targetId) with distinct UUIDs.
 func ExtractNaturalKey(collection string, doc map[string]any) string {
 	switch collection {
-	case ColSrsCards, ColNotebookItems, ColErrorBank, ColGhostReviews:
+	case ColSrsCards, ColNotebookItems, ColErrorBank:
 		tt := strings.TrimSpace(strField(doc, "targetType"))
 		tid := strings.TrimSpace(strField(doc, "targetId"))
 		if tt != "" && tid != "" {
@@ -124,13 +126,13 @@ func ExtractNaturalKey(collection string, doc map[string]any) string {
 
 // MergeOutcome describes the result of merging an incoming document with an existing server document.
 type MergeOutcome struct {
-	Doc         map[string]any
-	UpdatedAt   string
-	DeletedAt   string // empty if active
-	Version     int
-	Changed     bool // server state changed and needs a new server_seq
-	Conflict    bool // concurrent divergent edit resolved via CRDT/LWW
-	EchoToPush  bool // merged server result differs from incoming payload -> return in RemoteChanges
+	Doc        map[string]any
+	UpdatedAt  string
+	DeletedAt  string // empty if active
+	Version    int
+	Changed    bool // server state changed and needs a new server_seq
+	Conflict   bool // concurrent divergent edit resolved via CRDT/LWW
+	EchoToPush bool // merged server result differs from incoming payload -> return in RemoteChanges
 }
 
 // MergeRecord performs deterministic FSRS-aware CRDT + Last-Write-Wins merging while
@@ -141,6 +143,7 @@ func MergeRecord(
 	existingDoc map[string]any,
 	incomingDoc map[string]any,
 	isConcurrent bool,
+	isGuestMerge bool,
 	userID string,
 	syncedAtISO string,
 ) MergeOutcome {
@@ -149,6 +152,7 @@ func MergeRecord(
 		merged := cloneMap(incomingDoc)
 		idRewritten := strField(merged, "id") != canonicalID
 		merged["id"] = canonicalID
+		normalizeStandaloneFields(collection, merged)
 		stampServerMetadata(collection, merged, userID, syncedAtISO)
 		return MergeOutcome{
 			Doc:        merged,
@@ -181,6 +185,39 @@ func MergeRecord(
 	incNewer := compareISO(incUpdated, existUpdated) > 0 ||
 		(compareISO(incUpdated, existUpdated) == 0 && intField(incomingDoc, "version") >= intField(existingDoc, "version"))
 
+	// Resolve tombstone soft-deletion (deletedAt vs latest active mutation/review).
+	deletedAt := resolveTombstone(collection, canonicalID, existingDoc, incomingDoc)
+	existDel := strField(existingDoc, "deletedAt")
+
+	// Resurrecting a previously deleted tombstone with a strictly newer incoming active record:
+	// start cleanly from incomingDoc so stale DSR/tags/folders/mnemonics from the tombstone do not leak.
+	if existDel != "" && deletedAt == "" {
+		merged := cloneMap(incomingDoc)
+		merged["id"] = canonicalID
+		merged["deletedAt"] = nil
+		if collection != ColSrsReviewLogs && collection != ColUIPrefs {
+			merged["activeNum"] = 1
+		}
+		normalizeStandaloneFields(collection, merged)
+		bestUpdated := maxISO(incUpdated, syncedAtISO)
+		if bestUpdated == "" {
+			bestUpdated = syncedAtISO
+		}
+		merged["updatedAt"] = bestUpdated
+		merged["version"] = max(1, max(intField(existingDoc, "version")+1, intField(incomingDoc, "version")))
+		stampServerMetadata(collection, merged, userID, syncedAtISO)
+		echo := !mapsSemanticallyEqual(incomingDoc, merged)
+		return MergeOutcome{
+			Doc:        merged,
+			UpdatedAt:  bestUpdated,
+			DeletedAt:  "",
+			Version:    intField(merged, "version"),
+			Changed:    true,
+			Conflict:   false,
+			EchoToPush: echo,
+		}
+	}
+
 	var merged map[string]any
 	if incNewer {
 		merged = overlayMaps(existingDoc, incomingDoc)
@@ -189,14 +226,19 @@ func MergeRecord(
 	}
 	merged["id"] = canonicalID
 
-	// Resolve tombstone soft-deletion (deletedAt vs latest active mutation/review).
-	deletedAt := resolveTombstone(collection, canonicalID, existingDoc, incomingDoc)
+	unionSets := isConcurrent || isGuestMerge
 
 	switch collection {
 	case ColSrsCards:
-		mergeSrsCardFields(merged, existingDoc, incomingDoc, incNewer)
+		mergeSrsCardFields(merged, existingDoc, incomingDoc, incNewer, unionSets)
 	case ColNotebooks:
-		merged["tags"] = unionStringSlices(stringSliceField(existingDoc, "tags"), stringSliceField(incomingDoc, "tags"))
+		if unionSets {
+			merged["tags"] = unionStringSlices(stringSliceField(existingDoc, "tags"), stringSliceField(incomingDoc, "tags"))
+		} else if incNewer {
+			merged["tags"] = nonNilStringSlice(stringSliceField(incomingDoc, "tags"))
+		} else {
+			merged["tags"] = nonNilStringSlice(stringSliceField(existingDoc, "tags"))
+		}
 		if pid := strField(merged, "parentFolderId"); pid == "" {
 			merged["parentFolderId"] = nil
 			merged["parentFolderKey"] = ""
@@ -212,9 +254,13 @@ func MergeRecord(
 	case ColErrorBank:
 		merged["occurrenceCount"] = max(intField(existingDoc, "occurrenceCount"), intField(incomingDoc, "occurrenceCount"))
 		merged["sourceHistory"] = unionStringSlices(stringSliceField(existingDoc, "sourceHistory"), stringSliceField(incomingDoc, "sourceHistory"))
-		if boolField(existingDoc, "isLeech") || boolField(incomingDoc, "isLeech") {
+		// Use LWW winner (merged) for isLeech so cured leeches stay cured instead of monotonic OR.
+		if boolField(merged, "isLeech") {
 			merged["isLeech"] = true
 			merged["leechNum"] = 1
+		} else {
+			merged["isLeech"] = false
+			merged["leechNum"] = 0
 		}
 	case ColReadingProgress:
 		if boolField(merged, "isBookmarked") || intField(merged, "isBookmarked") == 1 {
@@ -243,7 +289,7 @@ func MergeRecord(
 	stampServerMetadata(collection, merged, userID, syncedAtISO)
 
 	changed := !mapsSemanticallyEqual(existingDoc, merged)
-	echo := !mapsSemanticallyEqual(incomingDoc, merged) && (isConcurrent || !incNewer || strField(incomingDoc, "id") != canonicalID || deletedAt != strField(incomingDoc, "deletedAt"))
+	echo := !mapsSemanticallyEqual(incomingDoc, merged)
 	conflict := isConcurrent && changed && echo
 
 	return MergeOutcome{
@@ -254,6 +300,48 @@ func MergeRecord(
 		Changed:    changed,
 		Conflict:   conflict,
 		EchoToPush: echo,
+	}
+}
+
+func normalizeStandaloneFields(collection string, doc map[string]any) {
+	switch collection {
+	case ColSrsCards:
+		folders := nonNilStringSlice(stringSliceField(doc, "folderIds"))
+		if len(folders) == 0 {
+			folders = []string{SystemDefaultFolderID}
+		}
+		doc["folderIds"] = folders
+		if boolField(doc, "isLeech") {
+			doc["leechNum"] = 1
+		} else {
+			doc["leechNum"] = 0
+		}
+		if boolField(doc, "isSuspended") {
+			doc["suspendedNum"] = 1
+		} else {
+			doc["suspendedNum"] = 0
+		}
+	case ColNotebooks:
+		if pid := strField(doc, "parentFolderId"); pid == "" {
+			doc["parentFolderId"] = nil
+			doc["parentFolderKey"] = ""
+		} else {
+			doc["parentFolderKey"] = pid
+		}
+	case ColErrorBank:
+		if boolField(doc, "isLeech") {
+			doc["isLeech"] = true
+			doc["leechNum"] = 1
+		} else {
+			doc["isLeech"] = false
+			doc["leechNum"] = 0
+		}
+	case ColReadingProgress:
+		if boolField(doc, "isBookmarked") || intField(doc, "isBookmarked") == 1 {
+			doc["isBookmarked"] = 1
+		} else {
+			doc["isBookmarked"] = 0
+		}
 	}
 }
 
@@ -291,7 +379,7 @@ func resolveTombstone(collection, canonicalID string, existingDoc, incomingDoc m
 	return existDel
 }
 
-func mergeSrsCardFields(merged, existingDoc, incomingDoc map[string]any, incMetaNewer bool) {
+func mergeSrsCardFields(merged, existingDoc, incomingDoc map[string]any, incMetaNewer, unionSets bool) {
 	existReps := intField(existingDoc, "reps")
 	incReps := intField(incomingDoc, "reps")
 	existLastRev := strField(existingDoc, "lastReviewAt")
@@ -333,31 +421,53 @@ func mergeSrsCardFields(merged, existingDoc, incomingDoc map[string]any, incMeta
 	}
 	for _, k := range fsrsDSRFields {
 		if val, exists := dsrSource[k]; exists {
-			merged[k] = val
+			merged[k] = deepCopyValue(val)
 		}
 	}
 
-	folders := unionStringSlices(stringSliceField(existingDoc, "folderIds"), stringSliceField(incomingDoc, "folderIds"))
-	if len(folders) == 0 {
-		folders = []string{SystemDefaultFolderID}
+	if unionSets {
+		folders := unionStringSlices(stringSliceField(existingDoc, "folderIds"), stringSliceField(incomingDoc, "folderIds"))
+		if len(folders) == 0 {
+			folders = []string{SystemDefaultFolderID}
+		}
+		merged["folderIds"] = folders
+		merged["tags"] = unionStringSlices(stringSliceField(existingDoc, "tags"), stringSliceField(incomingDoc, "tags"))
+		merged["confusedWithIds"] = unionStringSlices(stringSliceField(existingDoc, "confusedWithIds"), stringSliceField(incomingDoc, "confusedWithIds"))
+
+		// Preserve non-empty personalMnemonicVi only during concurrent edits or guest merges.
+		if strField(merged, "personalMnemonicVi") == "" {
+			if mnem := strField(existingDoc, "personalMnemonicVi"); mnem != "" {
+				merged["personalMnemonicVi"] = mnem
+			} else if mnem := strField(incomingDoc, "personalMnemonicVi"); mnem != "" {
+				merged["personalMnemonicVi"] = mnem
+			}
+		}
+	} else {
+		// Sequential update: respect intentional removal of folders, tags, confusedWithIds, or mnemonic.
+		winner := existingDoc
+		if incMetaNewer {
+			winner = incomingDoc
+		}
+		folders := nonNilStringSlice(stringSliceField(winner, "folderIds"))
+		if len(folders) == 0 {
+			folders = []string{SystemDefaultFolderID}
+		}
+		merged["folderIds"] = folders
+		if _, hasTags := winner["tags"]; hasTags {
+			merged["tags"] = nonNilStringSlice(stringSliceField(winner, "tags"))
+		}
+		if _, hasConfused := winner["confusedWithIds"]; hasConfused {
+			merged["confusedWithIds"] = nonNilStringSlice(stringSliceField(winner, "confusedWithIds"))
+		}
+		if val, hasMnem := winner["personalMnemonicVi"]; hasMnem {
+			merged["personalMnemonicVi"] = deepCopyValue(val)
+		}
 	}
-	merged["folderIds"] = folders
-	merged["tags"] = unionStringSlices(stringSliceField(existingDoc, "tags"), stringSliceField(incomingDoc, "tags"))
-	merged["confusedWithIds"] = unionStringSlices(stringSliceField(existingDoc, "confusedWithIds"), stringSliceField(incomingDoc, "confusedWithIds"))
 
 	merged["kanjiWriteMasteryScore"] = math.Max(floatField(existingDoc, "kanjiWriteMasteryScore"), floatField(incomingDoc, "kanjiWriteMasteryScore"))
 	merged["aiUsageVerifiedCount"] = max(intField(existingDoc, "aiUsageVerifiedCount"), intField(incomingDoc, "aiUsageVerifiedCount"))
 	merged["totalWrongCount"] = max(intField(existingDoc, "totalWrongCount"), intField(incomingDoc, "totalWrongCount"))
 	merged["leechResolvedCount"] = max(intField(existingDoc, "leechResolvedCount"), intField(incomingDoc, "leechResolvedCount"))
-
-	// Preserve non-empty personalMnemonicVi if newer record left it nil without explicit deletion
-	if strField(merged, "personalMnemonicVi") == "" {
-		if mnem := strField(existingDoc, "personalMnemonicVi"); mnem != "" {
-			merged["personalMnemonicVi"] = mnem
-		} else if mnem := strField(incomingDoc, "personalMnemonicVi"); mnem != "" {
-			merged["personalMnemonicVi"] = mnem
-		}
-	}
 
 	if boolField(merged, "isLeech") {
 		merged["leechNum"] = 1
@@ -389,12 +499,12 @@ func mergeExamAttemptFields(merged, existingDoc, incomingDoc map[string]any, inc
 	switch {
 	case existDone && !incDone:
 		for k, v := range existingDoc {
-			merged[k] = v
+			merged[k] = deepCopyValue(v)
 		}
 		return
 	case incDone && !existDone:
 		for k, v := range incomingDoc {
-			merged[k] = v
+			merged[k] = deepCopyValue(v)
 		}
 		return
 	case !existDone && !incDone:
@@ -406,12 +516,12 @@ func mergeExamAttemptFields(merged, existingDoc, incomingDoc map[string]any, inc
 		}
 		if m, ok := older["answersMap"].(map[string]any); ok {
 			for k, v := range m {
-				ans[k] = v
+				ans[k] = deepCopyValue(v)
 			}
 		}
 		if m, ok := newer["answersMap"].(map[string]any); ok {
 			for k, v := range m {
-				ans[k] = v
+				ans[k] = deepCopyValue(v)
 			}
 		}
 		merged["answersMap"] = ans
@@ -446,10 +556,26 @@ func stampServerMetadata(collection string, doc map[string]any, userID, syncedAt
 	}
 }
 
+const (
+	maxFreezeOffsetMs      = 365.0 * 86_400_000.0 // 365 days in ms; prevents int64/Duration overflow
+	defaultMaxVacationDays = 30.0
+)
+
+func clampFreezeMs(raw float64) float64 {
+	if math.IsNaN(raw) || math.IsInf(raw, 0) || raw <= 0 {
+		return 0
+	}
+	if raw > maxFreezeOffsetMs {
+		return maxFreezeOffsetMs
+	}
+	return raw
+}
+
 // ComputeStudySummary aggregates FSRS 5-color MasteryVisualCounts, Retrievability retention %,
 // notebooks, kanji copybook accuracy, JLPT best score, and streak days across a user's active records.
 func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time) (contracts.UserStudySummary, int) {
-	nowISO := auth.FormatISO(now)
+	nowUTC := now.UTC()
+	nowISO := auth.FormatISO(nowUTC)
 	summary := contracts.UserStudySummary{
 		UpdatedAt: nowISO,
 	}
@@ -467,8 +593,10 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 			if pid := strField(g, "parentCardId"); pid != "" {
 				ghostCardIDs[pid] = true
 			}
-			if nk := ExtractNaturalKey(ColGhostReviews, g); nk != "" {
-				ghostTargetKeys[nk] = true
+			tt := strings.TrimSpace(strField(g, "targetType"))
+			tid := strings.TrimSpace(strField(g, "targetId"))
+			if tt != "" && tid != "" {
+				ghostTargetKeys[tt+"::"+tid] = true
 			}
 		}
 	}
@@ -479,12 +607,33 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 	var prefsLastDate string
 	for _, pref := range recordsByCol[ColUIPrefs] {
 		prefsStreak = max(prefsStreak, intField(pref, "streakDays"))
-		if ld := strField(pref, "lastStudyDateLocal"); ld > prefsLastDate {
+		if ld := strings.TrimSpace(strField(pref, "lastStudyDateLocal")); ld > prefsLastDate {
 			prefsLastDate = ld
 		}
 		if vf, ok := pref["vacationFreeze"].(map[string]any); ok {
 			if boolField(vf, "isActive") {
-				freezeOffsetMs = math.Max(0, floatField(vf, "freezeOffsetMs"))
+				stored := clampFreezeMs(floatField(vf, "freezeOffsetMs"))
+				maxDays := floatField(vf, "maxAllowedDays")
+				if math.IsNaN(maxDays) || math.IsInf(maxDays, 0) || maxDays <= 0 {
+					maxDays = defaultMaxVacationDays
+				}
+				maxAllowedMs := clampFreezeMs(maxDays * 86_400_000.0)
+				computed := stored
+				if startedAt := strField(vf, "startedAt"); startedAt != "" {
+					if startT, ok := auth.ParseISO(startedAt); ok {
+						elapsed := float64(nowUTC.Sub(startT).Milliseconds())
+						if elapsed > computed {
+							computed = elapsed
+						}
+					}
+				}
+				computed = clampFreezeMs(computed)
+				if maxAllowedMs > 0 && computed > maxAllowedMs {
+					computed = maxAllowedMs
+				}
+				if computed > freezeOffsetMs {
+					freezeOffsetMs = computed
+				}
 			}
 		}
 	}
@@ -503,11 +652,14 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 		state := intField(c, "state")
 		reps := intField(c, "reps")
 		stability := floatField(c, "stability")
+		if math.IsNaN(stability) || math.IsInf(stability, 0) {
+			stability = 0
+		}
 		dueAt := strField(c, "dueAt")
 		lastReviewAt := strField(c, "lastReviewAt")
 		isSuspended := boolField(c, "isSuspended") || intField(c, "suspendedNum") == 1
 		isLeech := boolField(c, "isLeech") || intField(c, "leechNum") == 1
-		pendingFreeze := math.Max(0, floatField(c, "pendingFreezeOffsetMs"))
+		pendingFreeze := clampFreezeMs(floatField(c, "pendingFreezeOffsetMs"))
 
 		if isLeech {
 			nk := ExtractNaturalKey(ColSrsCards, c)
@@ -533,8 +685,8 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 
 		isDue := false
 		if dueTime, ok := auth.ParseISO(dueAt); ok && state != 0 && reps > 0 {
-			effectiveDue := dueTime.Add(time.Duration(freezeOffsetMs) * time.Millisecond)
-			if !effectiveDue.After(now) {
+			effectiveDue := dueTime.Add(time.Duration(int64(freezeOffsetMs)) * time.Millisecond)
+			if !effectiveDue.After(nowUTC) {
 				isDue = true
 				if !isSuspended {
 					summary.DueCards++
@@ -551,7 +703,7 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 				rVal = 1.0
 			}
 		} else if lastTime, ok := auth.ParseISO(lastReviewAt); ok {
-			elapsedMs := float64(now.Sub(lastTime).Milliseconds()) - (freezeOffsetMs + pendingFreeze)
+			elapsedMs := float64(nowUTC.Sub(lastTime).Milliseconds()) - clampFreezeMs(freezeOffsetMs+pendingFreeze)
 			if elapsedMs <= 0 {
 				rVal = 1.0
 			} else {
@@ -567,11 +719,12 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 		}
 
 		// 5-Color MasteryVisualState matching fsrs-scheduler.ts:174-195
+		// Suspended cards are consistently excluded from FadingDue.
 		hasGhost := ghostCardIDs[strField(c, "id")] || ghostTargetKeys[ExtractNaturalKey(ColSrsCards, c)]
 		switch {
 		case state == 0 || reps == 0:
 			summary.MasteryCounts.Unseen++
-		case hasGhost || isDue || rVal < 0.88:
+		case !isSuspended && (hasGhost || isDue || rVal < 0.88):
 			summary.MasteryCounts.FadingDue++
 		case state == 1 || state == 3 || stability < 3:
 			summary.MasteryCounts.Learning++
@@ -621,7 +774,7 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 		}
 		summary.KanjiSessionsCount++
 		acc := floatField(kl, "stage3AvgAccuracy")
-		if acc > 0 {
+		if acc > 0 && !math.IsNaN(acc) && !math.IsInf(acc, 0) {
 			accSum += acc
 			accCount++
 		}
@@ -660,13 +813,32 @@ func ComputeStudySummary(recordsByCol map[string][]map[string]any, now time.Time
 		summary.LastStudyDateLocal = prefsLastDate
 	}
 
-	streakFromDaily := computeConsecutiveStreak(activeDatesMap)
+	streakFromDaily := computeConsecutiveStreak(activeDatesMap, nowUTC)
+	if prefsStreak > 0 && !isDateWithinStreakWindow(prefsLastDate, nowUTC) {
+		prefsStreak = 0
+	}
 	summary.StreakDays = max(streakFromDaily, prefsStreak)
 
 	return summary, activeGhostCount
 }
 
-func computeConsecutiveStreak(activeDates map[string]bool) int {
+// isDateWithinStreakWindow validates YYYY-MM-DD against [todayUTC-1d, todayUTC+1d]
+// (accounting for UTC-12..UTC+14 client time zones while resetting stale streaks to 0).
+func isDateWithinStreakWindow(dateStr string, now time.Time) bool {
+	if strings.TrimSpace(dateStr) == "" {
+		return false
+	}
+	d, err := time.Parse("2006-01-02", strings.TrimSpace(dateStr))
+	if err != nil {
+		return false
+	}
+	todayUTC := time.Date(now.UTC().Year(), now.UTC().Month(), now.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	minAllowed := todayUTC.AddDate(0, 0, -1)
+	maxAllowed := todayUTC.AddDate(0, 0, 1)
+	return !d.Before(minAllowed) && !d.After(maxAllowed)
+}
+
+func computeConsecutiveStreak(activeDates map[string]bool, now time.Time) int {
 	if len(activeDates) == 0 {
 		return 0
 	}
@@ -679,7 +851,10 @@ func computeConsecutiveStreak(activeDates map[string]bool) int {
 	latestStr := dates[len(dates)-1]
 	latestDate, err := time.Parse("2006-01-02", latestStr)
 	if err != nil {
-		return len(dates)
+		return 0
+	}
+	if !isDateWithinStreakWindow(latestStr, now) {
+		return 0
 	}
 
 	streak := 1
@@ -770,46 +945,215 @@ func compareISO(a, b string) int {
 	return strings.Compare(a, b)
 }
 
+func deepCopyValue(v any) any {
+	switch val := v.(type) {
+	case map[string]any:
+		if val == nil {
+			return nil
+		}
+		out := make(map[string]any, len(val))
+		for k, item := range val {
+			out[k] = deepCopyValue(item)
+		}
+		return out
+	case []any:
+		if val == nil {
+			return nil
+		}
+		out := make([]any, len(val))
+		for i, item := range val {
+			out[i] = deepCopyValue(item)
+		}
+		return out
+	case []string:
+		if val == nil {
+			return nil
+		}
+		out := make([]string, len(val))
+		copy(out, val)
+		return out
+	default:
+		return v
+	}
+}
+
 func cloneMap(src map[string]any) map[string]any {
 	if src == nil {
 		return make(map[string]any)
 	}
-	raw, err := json.Marshal(src)
-	if err != nil {
-		out := make(map[string]any, len(src))
-		for k, v := range src {
-			out[k] = v
-		}
-		return out
-	}
-	var dst map[string]any
-	_ = json.Unmarshal(raw, &dst)
-	if dst == nil {
-		dst = make(map[string]any)
-	}
-	return dst
-}
-
-func overlayMaps(base, top map[string]any) map[string]any {
-	out := cloneMap(base)
-	topCopy := cloneMap(top)
-	for k, v := range topCopy {
-		out[k] = v
+	out := make(map[string]any, len(src))
+	for k, v := range src {
+		out[k] = deepCopyValue(v)
 	}
 	return out
 }
 
+func overlayMaps(base, top map[string]any) map[string]any {
+	out := cloneMap(base)
+	for k, v := range top {
+		out[k] = deepCopyValue(v)
+	}
+	return out
+}
+
+func isEphemeralSyncKey(k string) bool {
+	return k == "syncedAt" || k == "syncPending"
+}
+
 func mapsSemanticallyEqual(a, b map[string]any) bool {
-	// Compare JSON excluding server-ephemeral syncedAt timestamp
-	ca := cloneMap(a)
-	cb := cloneMap(b)
-	delete(ca, "syncedAt")
-	delete(cb, "syncedAt")
-	delete(ca, "syncPending")
-	delete(cb, "syncPending")
-	ba, err1 := json.Marshal(ca)
-	bb, err2 := json.Marshal(cb)
-	return err1 == nil && err2 == nil && string(ba) == string(bb)
+	countNonEphemeral := func(m map[string]any) int {
+		n := 0
+		for k := range m {
+			if !isEphemeralSyncKey(k) {
+				n++
+			}
+		}
+		return n
+	}
+	if countNonEphemeral(a) != countNonEphemeral(b) {
+		return false
+	}
+	for k, va := range a {
+		if isEphemeralSyncKey(k) {
+			continue
+		}
+		vb, ok := b[k]
+		if !ok {
+			return false
+		}
+		if !deepEqualValue(va, vb) {
+			return false
+		}
+	}
+	return true
+}
+
+func isNilJSONValue(v any) bool {
+	if v == nil {
+		return true
+	}
+	switch x := v.(type) {
+	case map[string]any:
+		return x == nil
+	case []any:
+		return x == nil
+	case []string:
+		return x == nil
+	}
+	return false
+}
+
+func toNumber(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case float32:
+		return float64(n), true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case int32:
+		return float64(n), true
+	case uint:
+		return float64(n), true
+	case uint64:
+		return float64(n), true
+	case json.Number:
+		f, err := n.Float64()
+		return f, err == nil
+	}
+	return 0, false
+}
+
+func deepEqualValue(a, b any) bool {
+	if isNilJSONValue(a) || isNilJSONValue(b) {
+		return isNilJSONValue(a) && isNilJSONValue(b)
+	}
+	if fa, oka := toNumber(a); oka {
+		fb, okb := toNumber(b)
+		if !okb {
+			return false
+		}
+		if math.IsNaN(fa) && math.IsNaN(fb) {
+			return true
+		}
+		return fa == fb
+	}
+	switch va := a.(type) {
+	case string:
+		vb, ok := b.(string)
+		return ok && va == vb
+	case bool:
+		vb, ok := b.(bool)
+		return ok && va == vb
+	case map[string]any:
+		vb, ok := b.(map[string]any)
+		if !ok || len(va) != len(vb) {
+			return false
+		}
+		for k, elemA := range va {
+			elemB, exists := vb[k]
+			if !exists || !deepEqualValue(elemA, elemB) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		switch vb := b.(type) {
+		case []any:
+			if len(va) != len(vb) {
+				return false
+			}
+			for i := range va {
+				if !deepEqualValue(va[i], vb[i]) {
+					return false
+				}
+			}
+			return true
+		case []string:
+			if len(va) != len(vb) {
+				return false
+			}
+			for i := range va {
+				s, ok := va[i].(string)
+				if !ok || s != vb[i] {
+					return false
+				}
+			}
+			return true
+		default:
+			return false
+		}
+	case []string:
+		switch vb := b.(type) {
+		case []string:
+			if len(va) != len(vb) {
+				return false
+			}
+			for i := range va {
+				if va[i] != vb[i] {
+					return false
+				}
+			}
+			return true
+		case []any:
+			if len(va) != len(vb) {
+				return false
+			}
+			for i := range va {
+				s, ok := vb[i].(string)
+				if !ok || va[i] != s {
+					return false
+				}
+			}
+			return true
+		default:
+			return false
+		}
+	default:
+		return a == b
+	}
 }
 
 func strField(doc map[string]any, key string) string {
@@ -900,7 +1244,13 @@ func stringSliceField(doc map[string]any, key string) []string {
 	}
 	switch list := raw.(type) {
 	case []string:
-		return list
+		out := make([]string, 0, len(list))
+		for _, s := range list {
+			if t := strings.TrimSpace(s); t != "" {
+				out = append(out, t)
+			}
+		}
+		return out
 	case []any:
 		out := make([]string, 0, len(list))
 		for _, item := range list {
@@ -911,6 +1261,22 @@ func stringSliceField(doc map[string]any, key string) []string {
 		return out
 	}
 	return nil
+}
+
+func nonNilStringSlice(s []string) []string {
+	if len(s) == 0 {
+		return []string{}
+	}
+	seen := make(map[string]bool, len(s))
+	out := make([]string, 0, len(s))
+	for _, item := range s {
+		t := strings.TrimSpace(item)
+		if t != "" && !seen[t] {
+			seen[t] = true
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func unionStringSlices(a, b []string) []string {

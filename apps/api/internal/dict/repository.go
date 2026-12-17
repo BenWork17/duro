@@ -1191,7 +1191,7 @@ func (r *Repository) Search(
 	case "jaja":
 		var items []contracts.VocabEntry
 		var hint *contracts.DeinflectionChain
-		items, hint, err = r.searchVocab(ctx, trimmed, dir, script, romajiHira, jlptNorm, true, limit)
+		items, hint, err = r.searchVocab(ctx, trimmed, dir, script, romajiHira, jlptNorm, true, true, limit)
 		resp.VocabItems = items
 		resp.DeinflectionHint = hint
 		resp.Total = len(items)
@@ -1199,7 +1199,7 @@ func (r *Repository) Search(
 		resp.Tab = "vocab"
 		var items []contracts.VocabEntry
 		var hint *contracts.DeinflectionChain
-		items, hint, err = r.searchVocab(ctx, trimmed, dir, script, romajiHira, jlptNorm, false, limit)
+		items, hint, err = r.searchVocab(ctx, trimmed, dir, script, romajiHira, jlptNorm, false, true, limit)
 		resp.VocabItems = items
 		resp.DeinflectionHint = hint
 		resp.Total = len(items)
@@ -1226,18 +1226,34 @@ func (r *Repository) searchVocab(
 	ctx context.Context,
 	q, dir, script, romajiHira, jlpt string,
 	requireJaJa bool,
+	enrichConj bool,
 	limit int,
 ) ([]contracts.VocabEntry, *contracts.DeinflectionChain, error) {
 	// Empty query -> return popular curated entries sorted by JLPT / freq_rank
 	if q == "" {
-		return r.listDefaultVocab(ctx, jlpt, requireJaJa, limit)
+		return r.listDefaultVocab(ctx, jlpt, requireJaJa, enrichConj, limit)
 	}
 
 	candidates := make(map[string]*scoredVocab)
+	addCandidateEntry := func(entry contracts.VocabEntry, freq int, score float64) {
+		totalScore := score + 100.0/float64(freq+10)
+		if existing, ok := candidates[entry.ID]; ok {
+			if totalScore > existing.score {
+				existing.score = totalScore
+			}
+			return
+		}
+		candidates[entry.ID] = &scoredVocab{
+			entry: entry,
+			score: totalScore,
+			freq:  freq,
+		}
+	}
 	addCandidate := func(id string, freq int, payload string, score float64) {
+		totalScore := score + 100.0/float64(freq+10)
 		if existing, ok := candidates[id]; ok {
-			if score > existing.score {
-				existing.score = score
+			if totalScore > existing.score {
+				existing.score = totalScore
 			}
 			return
 		}
@@ -1247,7 +1263,7 @@ func (r *Repository) searchVocab(
 		}
 		candidates[id] = &scoredVocab{
 			entry: entry,
-			score: score + 100.0/float64(freq+10),
+			score: totalScore,
 			freq:  freq,
 		}
 	}
@@ -1455,8 +1471,7 @@ func (r *Repository) searchVocab(
 							chain.Surface = q
 						}
 						deinflectHint = chain
-						raw, _ := json.Marshal(baseEntry)
-						addCandidate(baseEntry.ID, baseEntry.FreqRank, string(raw), 880.0)
+						addCandidateEntry(*baseEntry, baseEntry.FreqRank, 880.0)
 					}
 				}
 			}
@@ -1483,13 +1498,15 @@ func (r *Repository) searchVocab(
 
 	out := make([]contracts.VocabEntry, 0, len(results))
 	for i := range results {
-		r.enrichVocabConjugations(&results[i].entry)
+		if enrichConj {
+			r.enrichVocabConjugations(&results[i].entry)
+		}
 		out = append(out, results[i].entry)
 	}
 	return out, deinflectHint, nil
 }
 
-func (r *Repository) listDefaultVocab(ctx context.Context, jlpt string, requireJaJa bool, limit int) ([]contracts.VocabEntry, *contracts.DeinflectionChain, error) {
+func (r *Repository) listDefaultVocab(ctx context.Context, jlpt string, requireJaJa bool, enrichConj bool, limit int) ([]contracts.VocabEntry, *contracts.DeinflectionChain, error) {
 	q := `SELECT payload_json FROM vocab_entries WHERE 1=1`
 	var args []any
 	if requireJaJa {
@@ -1514,7 +1531,9 @@ func (r *Repository) listDefaultVocab(ctx context.Context, jlpt string, requireJ
 		if err := rows.Scan(&payload); err == nil {
 			var v contracts.VocabEntry
 			if json.Unmarshal([]byte(payload), &v) == nil {
-				r.enrichVocabConjugations(&v)
+				if enrichConj {
+					r.enrichVocabConjugations(&v)
+				}
 				out = append(out, v)
 			}
 		}
@@ -1532,15 +1551,27 @@ func (r *Repository) searchKanji(
 	limit int,
 ) ([]contracts.KanjiEntry, error) {
 	var cleanRads []string
+	seenRads := make(map[string]struct{}, 12)
 	for _, rad := range radicals {
 		t := strings.TrimSpace(strings.ReplaceAll(rad, "\x00", ""))
-		if t != "" {
-			cleanRads = append(cleanRads, t)
+		if t == "" {
+			continue
+		}
+		if _, dup := seenRads[t]; dup {
+			continue
+		}
+		seenRads[t] = struct{}{}
+		cleanRads = append(cleanRads, t)
+		if len(cleanRads) >= 12 {
+			break
 		}
 	}
 
-	// Multi-Kanji extraction: e.g. user types "日本語" or "勉強する" on Kanji tab
+	// Multi-Kanji extraction: e.g. user types "日本語" or "勉強する" on Kanji tab (capped at 30)
 	extractedKanji := ExtractKanjiChars(q)
+	if len(extractedKanji) > 30 {
+		extractedKanji = extractedKanji[:30]
+	}
 	if len(extractedKanji) > 0 && len(cleanRads) == 0 {
 		placeholders := make([]string, len(extractedKanji))
 		args := make([]any, 0, len(extractedKanji)+2)
@@ -2031,7 +2062,7 @@ func (r *Repository) Suggest(ctx context.Context, query string, limit int) (*con
 	seen := make(map[string]struct{})
 
 	vocabLimit := max(4, limit-3)
-	vocabItems, deinflectHint, err := r.searchVocab(ctx, trimmed, "auto", script, romajiHira, "", false, vocabLimit)
+	vocabItems, deinflectHint, err := r.searchVocab(ctx, trimmed, "auto", script, romajiHira, "", false, false, vocabLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -2148,6 +2179,136 @@ func (r *Repository) LookupTerm(ctx context.Context, term string) (*contracts.Vo
 	}
 	r.enrichVocabConjugations(&entry)
 	return &entry, nil
+}
+
+// LookupTermPreviewsBatch resolves lightweight dictionary previews (ID, SinoVietnamese, ShortGloss)
+// for a batch of terms in a single SQL query (chunked safely under SQLite's bind parameter limit)
+// without JSON unmarshaling or 15-form conjugation enrichment.
+func (r *Repository) LookupTermPreviewsBatch(ctx context.Context, terms []string) (map[string]*contracts.VocabEntry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if len(terms) == 0 {
+		return map[string]*contracts.VocabEntry{}, nil
+	}
+
+	// Build deduplicated lookup keys (raw term + Hiragana normalization).
+	cleanTerms := make([]string, 0, len(terms))
+	seenClean := make(map[string]struct{}, len(terms))
+	lookupKeys := make([]string, 0, len(terms)*2)
+	seenKey := make(map[string]struct{}, len(terms)*2)
+	for _, raw := range terms {
+		t := strings.TrimSpace(raw)
+		if t == "" {
+			continue
+		}
+		if _, dup := seenClean[t]; !dup {
+			seenClean[t] = struct{}{}
+			cleanTerms = append(cleanTerms, t)
+		}
+		if _, dup := seenKey[t]; !dup {
+			seenKey[t] = struct{}{}
+			lookupKeys = append(lookupKeys, t)
+		}
+		if h := KatakanaToHiragana(t); h != "" && h != t {
+			if _, dup := seenKey[h]; !dup {
+				seenKey[h] = struct{}{}
+				lookupKeys = append(lookupKeys, h)
+			}
+		}
+	}
+	if len(lookupKeys) == 0 {
+		return map[string]*contracts.VocabEntry{}, nil
+	}
+
+	type previewHit struct {
+		entry *contracts.VocabEntry
+		freq  int
+	}
+	byHeadword := make(map[string]previewHit, len(lookupKeys))
+	byKana := make(map[string]previewHit, len(lookupKeys))
+
+	const chunkSize = 200
+	for start := 0; start < len(lookupKeys); start += chunkSize {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		end := min(start+chunkSize, len(lookupKeys))
+		chunk := lookupKeys[start:end]
+
+		ph := make([]string, len(chunk))
+		args := make([]any, 0, len(chunk)*2)
+		for i, k := range chunk {
+			ph[i] = "?"
+			args = append(args, k)
+		}
+		for _, k := range chunk {
+			args = append(args, k)
+		}
+		inClause := strings.Join(ph, ",")
+		query := `SELECT id, kanji_headword, kana_reading, sino_vietnamese, short_gloss_vi, freq_rank
+			FROM vocab_entries
+			WHERE kanji_headword IN (` + inClause + `) OR kana_reading IN (` + inClause + `)
+			ORDER BY freq_rank ASC`
+
+		rows, err := r.db.QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var id, hw, kana, sino, shortGloss string
+			var freq int
+			if scanErr := rows.Scan(&id, &hw, &kana, &sino, &shortGloss, &freq); scanErr != nil {
+				_ = rows.Close()
+				return nil, scanErr
+			}
+			var senses []contracts.VocabSense
+			if shortGloss != "" {
+				senses = []contracts.VocabSense{{Index: 1, GlossesVi: []string{shortGloss}}}
+			}
+			entry := &contracts.VocabEntry{
+				ID:             id,
+				KanjiHeadword:  hw,
+				KanaReading:    kana,
+				SinoVietnamese: sino,
+				FreqRank:       freq,
+				SensesVi:       senses,
+			}
+			if hw != "" {
+				if prev, exists := byHeadword[hw]; !exists || freq < prev.freq {
+					byHeadword[hw] = previewHit{entry: entry, freq: freq}
+				}
+			}
+			if kana != "" {
+				if prev, exists := byKana[kana]; !exists || freq < prev.freq {
+					byKana[kana] = previewHit{entry: entry, freq: freq}
+				}
+			}
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		_ = rows.Close()
+	}
+
+	out := make(map[string]*contracts.VocabEntry, len(cleanTerms))
+	for _, t := range cleanTerms {
+		if h, ok := byHeadword[t]; ok {
+			out[t] = h.entry
+			continue
+		}
+		if h, ok := byKana[t]; ok {
+			out[t] = h.entry
+			continue
+		}
+		if hira := KatakanaToHiragana(t); hira != t {
+			if h, ok := byKana[hira]; ok {
+				out[t] = h.entry
+			}
+		}
+	}
+	return out, nil
 }
 
 // GetVocabByID fetches a single VocabEntry by ID (with fallback to exact headword lookup).

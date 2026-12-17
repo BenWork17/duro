@@ -131,7 +131,7 @@
 						<p class="mt-1 text-xs leading-relaxed text-text-secondary">
 							Bạn có thể tạo <strong class="text-text-primary">Sổ tay lớn</strong> (VD:
 							<em>Chinh phục N3</em>) và các <strong class="text-text-primary">Bài học con</strong> bên
-							trong, hoặc nhập file CSV & Anki lên trong vài giây.
+							trong, hoặc nhập CSV/TSV xuất từ Excel hoặc Anki lên trong vài giây.
 						</p>
 					</div>
 
@@ -153,7 +153,7 @@
 								class="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-3 py-2 text-xs font-bold text-text-primary transition hover:border-brand-yellow hover:bg-bg-yellow-tint"
 							>
 								<Upload class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-								<span>Nhập file Anki / CSV</span>
+								<span>Nhập CSV/TSV xuất từ Excel hoặc Anki</span>
 							</button>
 						{/if}
 					</div>
@@ -208,7 +208,7 @@
 					</div>
 					<p class="mt-1 text-xs text-text-secondary">
 						Bấm <strong class="text-text-primary">Thêm mục mới</strong> để ghi nhanh từ vựng / ngữ pháp
-						kèm câu ví dụ Furigana, hoặc tải bảng từ Excel / Anki lên sổ này.
+						kèm câu ví dụ Furigana, hoặc nhập CSV/TSV xuất từ Excel hoặc Anki lên sổ này.
 					</p>
 					{#if onOpenCreateAction}
 						<button
@@ -240,7 +240,7 @@
 							class="mt-2.5 inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-surface px-3 py-1.5 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 						>
 							<Upload class="h-3.5 w-3.5 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-							<span>Tải bảng từ Anki / Excel</span>
+							<span>Nhập CSV/TSV xuất từ Excel hoặc Anki</span>
 						</button>
 					{/if}
 				</div>

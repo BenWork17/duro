@@ -598,6 +598,13 @@ export interface AuthUser {
 	targetJlptLevel: JlptLevel;
 	authProviders: string[];
 	emailVerified: boolean;
+	planTier?: PlanTier;
+	planStatus?: PlanStatus;
+	planStartedAt?: string | null;
+	planExpiresAt?: string | null;
+	planSource?: string;
+	planGrantedBy?: string;
+	planNote?: string;
 	lastLoginAt?: string | null;
 	lastSyncAt?: string | null;
 	syncSeq: number;
@@ -618,6 +625,7 @@ export interface AuthPublicConfigResponse {
 	googleOAuth: GoogleOAuthStatusResponse;
 	demoAdminEnabled: boolean;
 	demoAdminEmail?: string;
+	registrationEnabled?: boolean;
 }
 
 export interface AuthSessionStatusResponse {
@@ -629,7 +637,9 @@ export interface AuthSessionStatusResponse {
 	googleOAuth: GoogleOAuthStatusResponse;
 	googleOAuthEnabled: boolean;
 	demoAdminAvailable: boolean;
+	demoAdminEnabled?: boolean;
 	demoAdminEmail?: string;
+	entitlements?: EffectiveEntitlements;
 }
 
 export interface AuthRegisterRequest {
@@ -663,11 +673,13 @@ export interface AuthSessionResponse {
 	user: AuthUser;
 	sessionToken: string;
 	expiresAt: string;
+	entitlements?: EffectiveEntitlements;
 }
 
 export interface AuthMeResponse {
 	user: AuthUser;
 	sessionExpiresAt: string;
+	entitlements?: EffectiveEntitlements;
 }
 
 // =============================================================================
@@ -771,6 +783,7 @@ export interface AdminOverview {
 	activeAccountsCount: number;
 	suspendedUsersCount: number;
 	adminUsersCount: number;
+	activeAdminsCount?: number;
 	learnerUsersCount: number;
 	totalSyncedSrsCards: number;
 	totalSyncedNotebooks: number;
@@ -780,6 +793,13 @@ export interface AdminOverview {
 	fsrsDistribution?: AdminFsrsDistribution;
 	jlptDistribution: Record<string, number>;
 	roleStatusBreakdown?: AdminRoleStatusBreakdown;
+	billingEnabled?: boolean;
+	planBreakdown?: AdminPlanBreakdown;
+	aiCreditsTodayTotal?: number;
+	aiCreditsMonthTotal?: number;
+	aiBackendMode?: string;
+	aiCacheEntries?: number;
+	activeSessionsTotal?: number;
 	generatedAt: string;
 }
 
@@ -862,7 +882,14 @@ export type AdminAuditAction =
 	| 'user.activate'
 	| 'user.reactivate'
 	| 'user.password_reset'
-	| 'user.delete';
+	| 'user.delete'
+	| 'billing.toggle_enabled'
+	| 'billing.config_update'
+	| 'user.plan_change'
+	| 'billing.code_create'
+	| 'billing.code_revoke'
+	| 'ai.cache_purge'
+	| 'system.config_update';
 
 export interface AdminAuditLogEntry {
 	id: string;
@@ -900,6 +927,9 @@ export interface AdminUserDetail {
 	examAttempts: AdminExamAttemptSummary[];
 	dailyStats14d: AdminDailyStatPoint[];
 	recentAuditLogs: AdminAuditLogEntry[];
+	billingEvents?: BillingEventItem[];
+	aiCreditsToday?: number;
+	aiCreditsMonth?: number;
 }
 
 export interface AdminCreateUserRequest {
@@ -935,6 +965,7 @@ export interface AdminUserFilterParams {
 	role?: UserRole | 'all' | '';
 	status?: AccountStatus | 'all' | '';
 	jlpt?: JlptLevel | 'all' | '';
+	plan?: 'all' | '' | 'free' | 'pro' | 'pro_expiring' | 'pro_expired' | 'ultra';
 	sort?: 'created_desc' | 'created_asc' | 'active_desc' | 'name_asc' | 'cards_desc' | string;
 	page?: number;
 	pageSize?: number;
@@ -947,5 +978,215 @@ export interface AdminAuditFilterParams {
 	targetId?: string;
 	page?: number;
 	pageSize?: number;
+}
+
+// =============================================================================
+// 13. Free / Pro / Ultra (Vĩnh viễn) Billing, Entitlements & System Settings
+// =============================================================================
+
+export type PlanTier = 'free' | 'pro' | 'ultra';
+export type EffectiveTier = 'guest' | PlanTier;
+export type PlanStatus = 'active' | 'expired' | 'revoked';
+
+export type FeatureKey =
+	| 'cloudSync'
+	| 'unlimitedSrs'
+	| 'unlimitedNotebooks'
+	| 'fsrsCustomRetention'
+	| 'fullKnowledgeGraph'
+	| 'unlimitedLeechClinic'
+	| 'vacationFreeze'
+	| 'byodUnlimited'
+	| 'kanjiAllLevels'
+	| 'kanjiPdfClean'
+	| 'readingAllArticles'
+	| 'readingShadowingSpeeds'
+	| 'jlptAllExams'
+	| 'translate5000Chars'
+	| 'aiAllScenarios'
+	| 'aiRegisterUnlimited'
+	| 'aiSrsRecallUnlimited'
+	| 'byokAi';
+
+export interface PlanLimits {
+	/** -1 = unlimited */
+	maxSrsCards: number;
+	maxNotebooks: number;
+	aiCreditsDaily: number;
+	aiCreditsMonthly: number;
+	maxTranslateChars: number;
+	kanjiPdfPagesDaily: number;
+	leechSessionsWeekly: number;
+	srsRecallSessionsWeekly: number;
+	byodMaxEntries: number;
+	readingArticlesVisible: number;
+	jlptExamsPerLevel: number;
+}
+
+export interface TierPlansConfig {
+	guest: PlanLimits;
+	free: PlanLimits;
+	pro: PlanLimits;
+	ultra: PlanLimits;
+}
+
+export interface PricingDisplay {
+	currency: string;
+	proMonthlyVnd: number;
+	proYearlyVnd: number;
+	ultraLifetimeVnd: number;
+	supportEmail?: string;
+	supportUrl?: string;
+	upgradeNoteVi?: string;
+}
+
+export interface BillingSettings {
+	billingEnabled: boolean;
+	freeModeBannerEnabled: boolean;
+	freeModeBannerTextVi: string;
+	freeModeGlobalAiDailyCap: number;
+	maintenanceMode: boolean;
+	maintenanceMessageVi: string;
+	globalAnnouncementEnabled: boolean;
+	globalAnnouncementTextVi: string;
+	registrationEnabled: boolean;
+	plans: TierPlansConfig;
+	pricing: PricingDisplay;
+}
+
+export interface UsageSnapshot {
+	aiCreditsToday: number;
+	aiCreditsMonth: number;
+	kanjiPdfPagesToday: number;
+	leechSessionsWeek: number;
+	srsRecallSessionsWeek: number;
+}
+
+export interface EffectiveEntitlements {
+	billingEnabled: boolean;
+	allAccessMode: boolean;
+	configVersion: number;
+	storedTier: EffectiveTier;
+	storedPlanStatus: PlanStatus;
+	planExpiresAt?: string | null;
+	effectiveTier: EffectiveTier;
+	features: Record<FeatureKey, boolean>;
+	limits: PlanLimits;
+	usage: UsageSnapshot;
+	freeModeBannerEnabled: boolean;
+	freeModeBannerTextVi?: string;
+	maintenanceMode: boolean;
+	maintenanceMessageVi?: string;
+	globalAnnouncementEnabled: boolean;
+	globalAnnouncementTextVi?: string;
+	registrationEnabled: boolean;
+}
+
+export interface BillingPlansResponse {
+	billingEnabled: boolean;
+	allAccessMode: boolean;
+	configVersion: number;
+	freeModeBannerEnabled: boolean;
+	freeModeBannerTextVi?: string;
+	plans: TierPlansConfig;
+	pricing: PricingDisplay;
+}
+
+export interface AdminPlanBreakdown {
+	free: number;
+	proActive: number;
+	proExpired: number;
+	ultra: number;
+}
+
+export interface AdminBillingSettingsResponse {
+	configVersion: number;
+	updatedAt: string;
+	updatedBy?: string;
+	settings: BillingSettings;
+}
+
+export interface AdminUpdateBillingSettingsRequest {
+	billingEnabled?: boolean;
+	freeModeBannerEnabled?: boolean;
+	freeModeBannerTextVi?: string;
+	freeModeGlobalAiDailyCap?: number;
+	maintenanceMode?: boolean;
+	maintenanceMessageVi?: string;
+	globalAnnouncementEnabled?: boolean;
+	globalAnnouncementTextVi?: string;
+	registrationEnabled?: boolean;
+	plans?: TierPlansConfig;
+	pricing?: PricingDisplay;
+	reasonVi?: string;
+}
+
+export interface AdminUpdateUserPlanRequest {
+	planTier: PlanTier;
+	planStatus?: PlanStatus;
+	durationDays?: number;
+	planExpiresAt?: string | null;
+	note?: string;
+	reasonVi?: string;
+}
+
+export interface BillingEventItem {
+	id: string;
+	userId?: string;
+	userEmail: string;
+	eventType: string;
+	fromTier: string;
+	toTier: string;
+	provider: string;
+	externalRef?: string;
+	amountVnd: number;
+	actorUserId?: string;
+	actorEmail?: string;
+	noteVi?: string;
+	createdAt: string;
+}
+
+export interface RedemptionCodeItem {
+	code: string;
+	planTier: PlanTier;
+	durationDays: number;
+	maxUses: number;
+	usedCount: number;
+	noteVi?: string;
+	expiresAt?: string | null;
+	revokedAt?: string | null;
+	createdBy?: string;
+	createdAt: string;
+}
+
+export interface AdminCreateRedeemCodeRequest {
+	code?: string;
+	planTier: PlanTier;
+	durationDays?: number;
+	maxUses?: number;
+	expiresAt?: string | null;
+	noteVi?: string;
+}
+
+export interface RedeemCodeRequest {
+	code: string;
+}
+
+export interface RedeemCodeResponse {
+	ok: boolean;
+	code: string;
+	messageVi: string;
+	user: AuthUser;
+	entitlements?: EffectiveEntitlements;
+}
+
+export interface ByokVerifyRequest {
+	apiKey?: string;
+}
+
+export interface ByokVerifyResponse {
+	valid: boolean;
+	backendMode: string;
+	messageVi: string;
 }
 

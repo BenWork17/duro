@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { duroDb, hasIndexedDb, KANJI_CHAR_RE, saveItemToSrs, type SrsCard } from '$db/duro-db';
 	import { computeMasteryVisualState, MASTERY_STATE_META } from '$db/fsrs-scheduler';
@@ -141,7 +142,7 @@
 					Lưu cả cụm 「{activeCluster.phoneticRoot}」
 				</button>
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href="/kanji-studio?kanji={encodeURIComponent(activeCluster.members.map((m) => m.kanji).join(','))}"
+				<a href="{resolve('/kanji-studio')}?kanji={encodeURIComponent(activeCluster.members.map((m) => m.kanji).join(','))}"
 					class="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-bg-subtle px-3.5 py-2 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 				>
 					<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -257,7 +258,7 @@
 								Nghe
 							</button>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-							<a href="/kanji-studio?kanji={encodeURIComponent(m.kanji)}"
+							<a href="{resolve('/kanji-studio')}?kanji={encodeURIComponent(m.kanji)}"
 								class="inline-flex items-center gap-1 font-semibold text-text-secondary hover:text-text-primary"
 							>
 								<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -375,7 +376,7 @@
 				{@const cardHit = cardMapByKanji.get(k.kanji)}
 				{@const st = computeMasteryVisualState(cardHit)}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href="/search?tab=kanji&q={encodeURIComponent(k.kanji)}"
+				<a href="{resolve('/search')}?tab=kanji&q={encodeURIComponent(k.kanji)}"
 					class="flex flex-col items-center rounded-xl border p-3 text-center transition hover:shadow-xs {MASTERY_STATE_META[
 						st
 					].cssClass}"

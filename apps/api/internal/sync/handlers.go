@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/BenWork17/duro/apps/api/internal/auth"
+	"github.com/BenWork17/duro/apps/api/internal/billing"
 	"github.com/BenWork17/duro/apps/api/internal/contracts"
 	"github.com/BenWork17/duro/apps/api/internal/platform/httpx"
 	"github.com/go-chi/chi/v5"
@@ -22,6 +23,7 @@ const MaxSyncBodyBytes = 10 * 1024 * 1024 // 10 MB
 type HandlerConfig struct {
 	RatePerMinute int
 	MaxBodyBytes  int64
+	Billing       *billing.Store
 }
 
 // Handler serves POST /api/v1/sync, POST /api/v1/sync/push, and GET /api/v1/sync/pull.
@@ -33,7 +35,11 @@ type Handler struct {
 }
 
 // NewHandler creates a Cloud Sync HTTP handler guarded by auth.Middleware.RequireAuth.
+// Panics if authMW is nil to guarantee sync routes can never accidentally boot unauthenticated.
 func NewHandler(store *Store, authMW *auth.Middleware, cfg HandlerConfig, logger *slog.Logger) *Handler {
+	if authMW == nil {
+		panic("sync.NewHandler: authMW must not be nil")
+	}
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -55,9 +61,7 @@ func NewHandler(store *Store, authMW *auth.Middleware, cfg HandlerConfig, logger
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Use(auth.NoStore)
-	if h.authMW != nil {
-		r.Use(h.authMW.RequireAuth)
-	}
+	r.Use(h.authMW.RequireAuth)
 	r.Use(httprate.Limit(
 		h.cfg.RatePerMinute,
 		time.Minute,
@@ -91,6 +95,22 @@ func (h *Handler) HandleSync(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "AUTH_REQUIRED", "Yêu cầu đăng nhập", "Vui lòng đăng nhập để đồng bộ dữ liệu.", 0)
 		return
+	}
+
+	if h.cfg.Billing != nil {
+		snap := h.cfg.Billing.Snapshot()
+		uCopy := user
+		ent := billing.ResolveEntitlements(snap.Settings, snap.ConfigVersion, &uCopy, contracts.UsageSnapshot{}, time.Now().UTC())
+		if ent.BillingEnabled && !ent.Features[billing.FeatureCloudSync] {
+			httpx.WriteProblem(
+				w, r, http.StatusPaymentRequired,
+				"BILLING_CLOUD_SYNC_REQUIRED",
+				"Đồng bộ đám mây yêu cầu gói Pro hoặc Ultra",
+				"Tài khoản Free lưu dữ liệu học tập cục bộ trên thiết bị. Nâng cấp Pro hoặc Ultra để đồng bộ đám mây đa thiết bị; dữ liệu đã lưu trước đó vẫn luôn có thể tải về qua /sync/pull.",
+				0,
+			)
+			return
+		}
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, h.cfg.MaxBodyBytes)

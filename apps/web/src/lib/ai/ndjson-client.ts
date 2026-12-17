@@ -1,4 +1,10 @@
 import { env } from '$env/dynamic/public';
+import {
+	getApiAuthToken,
+	getApiDeviceId,
+	notifyApiConfigVersion
+} from '$api/client';
+import { entitlements } from '$runes/entitlements.svelte';
 import type {
 	AIChatRequest,
 	AIExplainRequest,
@@ -6,9 +12,12 @@ import type {
 	AIRegisterVariant,
 	AIStreamEvent,
 	AISuggestedReply,
+	FeatureKey,
 	ProblemDetail
 } from '$types/contracts';
 import { FALLBACK_SRS_TARGETS, KAIWA_SCENARIOS } from './scenarios';
+
+const MAX_NDJSON_LINE_BYTES = 1024 * 1024; // 1 MiB safety cap per NDJSON line
 
 function resolveAiEndpoint(path: '/api/v1/ai/explain' | '/api/v1/ai/chat'): string {
 	const rawBase = (env.PUBLIC_API_BASE_URL ?? '').trim().replace(/\/$/, '');
@@ -86,17 +95,27 @@ async function consumeNdjsonResponse(
 			if (done) break;
 			buffer += decoder.decode(value, { stream: true });
 
-			let newlineIdx = buffer.indexOf('\n');
-			while (newlineIdx !== -1) {
-				const line = buffer.slice(0, newlineIdx);
-				buffer = buffer.slice(newlineIdx + 1);
-				emitParsedLine(line);
-				newlineIdx = buffer.indexOf('\n');
+			if (buffer.includes('\n')) {
+				const lines = buffer.split('\n');
+				buffer = lines.pop() ?? '';
+				for (const line of lines) {
+					if (line.length > MAX_NDJSON_LINE_BYTES) {
+						throw new Error('Luồng phản hồi AI vượt quá kích thước dòng cho phép (1 MiB).');
+					}
+					emitParsedLine(line);
+				}
+			}
+
+			if (buffer.length > MAX_NDJSON_LINE_BYTES) {
+				throw new Error('Luồng phản hồi AI vượt quá kích thước dòng cho phép (1 MiB).');
 			}
 		}
 
 		buffer += decoder.decode();
 		if (buffer.trim()) {
+			if (buffer.length > MAX_NDJSON_LINE_BYTES) {
+				throw new Error('Luồng phản hồi AI vượt quá kích thước dòng cho phép (1 MiB).');
+			}
 			emitParsedLine(buffer);
 		}
 		return { emittedAny };
@@ -111,6 +130,26 @@ async function consumeNdjsonResponse(
 	}
 }
 
+function inferFeatureFromBillingCode(code: string | undefined): {
+	feature?: FeatureKey;
+	requiredTier: 'pro' | 'ultra';
+} {
+	const c = (code ?? '').toUpperCase();
+	if (c.includes('BYOK')) {
+		return { feature: 'byokAi', requiredTier: 'ultra' };
+	}
+	if (c.includes('SCENARIO')) {
+		return { feature: 'aiAllScenarios', requiredTier: 'pro' };
+	}
+	if (c.includes('REGISTER')) {
+		return { feature: 'aiRegisterUnlimited', requiredTier: 'pro' };
+	}
+	if (c.includes('RECALL')) {
+		return { feature: 'aiSrsRecallUnlimited', requiredTier: 'pro' };
+	}
+	return { requiredTier: 'pro' };
+}
+
 async function postNdjsonWithRetry(
 	path: '/api/v1/ai/explain' | '/api/v1/ai/chat',
 	payload: unknown,
@@ -120,17 +159,37 @@ async function postNdjsonWithRetry(
 	const primaryUrl = resolveAiEndpoint(path);
 	const urlsToTry = primaryUrl !== path ? [primaryUrl, path] : [path];
 
+	const headers: Record<string, string> = {
+		'Content-Type': 'application/json',
+		Accept: 'application/x-ndjson'
+	};
+	const authToken = getApiAuthToken();
+	if (authToken) {
+		headers.Authorization = `Bearer ${authToken}`;
+	}
+	const deviceId = getApiDeviceId();
+	if (deviceId) {
+		headers['X-Duro-Device-ID'] = deviceId;
+	}
+	const byokKey = entitlements.activeByokHeaderKey;
+	if (byokKey) {
+		headers['X-Duro-Byok-Key'] = byokKey;
+	}
+
 	for (const url of urlsToTry) {
 		try {
 			const res = await fetch(url, {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Accept: 'application/x-ndjson'
-				},
+				credentials: 'include',
+				headers,
 				body: JSON.stringify(payload),
 				signal
 			});
+
+			const cfgVer = res.headers.get('X-Duro-Config-Version');
+			if (cfgVer) notifyApiConfigVersion(cfgVer);
+			const aiRem = res.headers.get('X-Duro-AI-Remaining');
+			if (aiRem !== null) entitlements.notifyAiRemaining(aiRem);
 
 			if (res.ok && res.body) {
 				await consumeNdjsonResponse(res, onEvent, signal);
@@ -143,10 +202,21 @@ async function postNdjsonWithRetry(
 				continue;
 			}
 
-			// Structured RFC 9457 Problem Details from Duro Go API (e.g. 429 quota, 413 payload too large, 400 validation)
+			// Structured RFC 9457 Problem Details from Duro Go API (402 billing, 429 quota, 413, 400)
 			const contentType = res.headers.get('content-type') ?? '';
 			if (contentType.includes('json')) {
 				const problem = (await res.json()) as Partial<ProblemDetail>;
+				if (res.status === 402) {
+					const inferred = inferFeatureFromBillingCode(problem.code);
+					entitlements.openUpgradeModal({
+						feature: inferred.feature,
+						requiredTier: inferred.requiredTier,
+						titleVi: problem.title || 'Nâng cấp gói Duro Pro / Ultra',
+						descVi:
+							problem.detailVi ||
+							'Bạn đã chạm giới hạn AI của gói hiện tại. Nâng cấp để tiếp tục học cùng AI Sensei.'
+					});
+				}
 				onEvent({
 					type: 'error',
 					errorCode: problem.code ?? `HTTP_${res.status}`,
@@ -166,6 +236,13 @@ async function postNdjsonWithRetry(
 
 			if (res.status >= 400 && res.status < 500) {
 				await res.body?.cancel().catch(() => {});
+				if (res.status === 402) {
+					entitlements.openUpgradeModal({
+						requiredTier: 'pro',
+						titleVi: 'Nâng cấp gói Duro Pro / Ultra',
+						descVi: 'Tính năng AI này yêu cầu gói Pro hoặc Ultra.'
+					});
+				}
 				onEvent({
 					type: 'error',
 					errorCode: `HTTP_${res.status}`,
@@ -197,19 +274,58 @@ async function postNdjsonWithRetry(
 	return 'fallback';
 }
 
+const RUBY_TOKEN_RE = /\[[^\]\n]+\]\{[^}\n]+\}/g;
+
+function splitSafeStreamingChunks(fullText: string, targetChars = 18): string[] {
+	if (!fullText) return [];
+	const atomicPieces: string[] = [];
+	let lastIndex = 0;
+
+	for (const match of fullText.matchAll(RUBY_TOKEN_RE)) {
+		const idx = match.index ?? 0;
+		if (idx > lastIndex) {
+			atomicPieces.push(...Array.from(fullText.slice(lastIndex, idx)));
+		}
+		atomicPieces.push(match[0]);
+		lastIndex = idx + match[0].length;
+	}
+	if (lastIndex < fullText.length) {
+		atomicPieces.push(...Array.from(fullText.slice(lastIndex)));
+	}
+
+	const chunks: string[] = [];
+	let current = '';
+	let currentLen = 0;
+	for (const piece of atomicPieces) {
+		const pieceLen = piece.startsWith('[') ? 4 : 1;
+		if (current && currentLen + pieceLen > targetChars) {
+			chunks.push(current);
+			current = piece;
+			currentLen = pieceLen;
+		} else {
+			current += piece;
+			currentLen += pieceLen;
+		}
+	}
+	if (current) {
+		chunks.push(current);
+	}
+	return chunks;
+}
+
 async function streamTextChunks(
 	fullText: string,
 	onEvent: (event: AIStreamEvent) => void,
 	signal?: AbortSignal
 ): Promise<void> {
-	// Split cleanly outside `[漢字]{ふりがな}` tokens or in small ~18-char chunks to showcase smooth streaming
-	const step = 18;
-	for (let i = 0; i < fullText.length; i += step) {
+	// Split cleanly outside `[漢字]{ふりがな}` tokens and Unicode code points to showcase smooth streaming
+	const chunks = splitSafeStreamingChunks(fullText, 18);
+	for (const chunk of chunks) {
 		await sleepAbortable(12, signal);
 		onEvent({
 			type: 'reply_delta',
 			backendMode: 'local_demo',
-			deltaText: fullText.slice(i, i + step)
+			deltaText: chunk
 		});
 	}
 }

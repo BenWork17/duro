@@ -12,10 +12,11 @@ import (
 )
 
 const (
-	SessionCookieName = "duro_session"
-	SessionTokenPref  = "duro_st_"
-	OAuthTicketPref   = "duro_ot_"
-	DefaultSessionTTL = 30 * 24 * time.Hour
+	SessionCookieName    = "duro_session"
+	OAuthStateCookieName = "duro_oauth_state"
+	SessionTokenPref     = "duro_st_"
+	OAuthTicketPref      = "duro_ot_"
+	DefaultSessionTTL    = 30 * 24 * time.Hour
 )
 
 // GenerateSessionToken creates a 256-bit CSPRNG opaque bearer/cookie token
@@ -88,7 +89,7 @@ func SetSessionCookie(w http.ResponseWriter, r *http.Request, rawToken string, e
 		Expires:  expiresAt.UTC(),
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   forceSecure || isHTTPSRequest(r),
+		Secure:   forceSecure || IsHTTPSRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -102,12 +103,40 @@ func ClearSessionCookie(w http.ResponseWriter, r *http.Request, forceSecure bool
 		Expires:  time.Unix(0, 0).UTC(),
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   forceSecure || isHTTPSRequest(r),
+		Secure:   forceSecure || IsHTTPSRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func isHTTPSRequest(r *http.Request) bool {
+// SetOAuthStateCookie binds the Google OAuth PKCE state to the originating browser via SHA-256(stateID).
+func SetOAuthStateCookie(w http.ResponseWriter, r *http.Request, stateID string, forceSecure bool) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     OAuthStateCookieName,
+		Value:    HashSessionToken(stateID),
+		Path:     "/api/v1/auth/google",
+		MaxAge:   600,
+		HttpOnly: true,
+		Secure:   forceSecure || IsHTTPSRequest(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// ClearOAuthStateCookie expires the temporary OAuth state binding cookie after callback handling.
+func ClearOAuthStateCookie(w http.ResponseWriter, r *http.Request, forceSecure bool) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     OAuthStateCookieName,
+		Value:    "",
+		Path:     "/api/v1/auth/google",
+		Expires:  time.Unix(0, 0).UTC(),
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   forceSecure || IsHTTPSRequest(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// IsHTTPSRequest reports whether the HTTP request arrived over TLS directly or via an HTTPS reverse proxy.
+func IsHTTPSRequest(r *http.Request) bool {
 	if r == nil {
 		return false
 	}
@@ -116,4 +145,8 @@ func isHTTPSRequest(r *http.Request) bool {
 	}
 	proto := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")))
 	return proto == "https"
+}
+
+func isHTTPSRequest(r *http.Request) bool {
+	return IsHTTPSRequest(r)
 }

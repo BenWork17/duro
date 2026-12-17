@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 	import GrammarContrastMatrix from '$components/study/GrammarContrastMatrix.svelte';
 	import PhoneticGraphExplorer from '$components/study/PhoneticGraphExplorer.svelte';
@@ -22,12 +24,34 @@
 		Sprout
 	} from '@lucide/svelte';
 
+	const VALID_MASTERY_STATES: readonly MasteryVisualState[] = [
+		'unseen',
+		'learning',
+		'memorizing',
+		'fading_due',
+		'mastered'
+	];
+
+	function parseStateParam(raw: string | null): 'ALL' | MasteryVisualState {
+		if (raw && (VALID_MASTERY_STATES as readonly string[]).includes(raw)) {
+			return raw as MasteryVisualState;
+		}
+		return 'ALL';
+	}
+
 	const workspace = useStudyWorkspaceLive();
 	const snap = $derived(workspace.current);
 
 	let activeSection = $state<'phonetic' | 'grammar' | 'coverage'>('phonetic');
 	let jlptFilter = $state<'ALL' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1'>('ALL');
 	let stateFilter = $state<'ALL' | MasteryVisualState>('ALL');
+
+	$effect(() => {
+		const param = page.url.searchParams.get('state');
+		if (param) {
+			stateFilter = parseStateParam(param);
+		}
+	});
 
 	const ghostKeySet = $derived(
 		new SvelteSet(snap.activeGhosts.map((g) => `${g.targetType}:${g.targetId}`))
@@ -168,7 +192,7 @@
 			{#each coverageItems as item (item.card.id)}
 				{@const meta = MASTERY_STATE_META[item.visualState]}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href="/search?tab={item.card.targetType}&q={encodeURIComponent(item.card.headword)}"
+				<a href="{resolve('/search')}?tab={item.card.targetType}&q={encodeURIComponent(item.card.headword)}"
 					class="group relative flex flex-col justify-between rounded-xl border p-2.5 transition hover:shadow-xs {meta.cssClass}"
 					title="{item.card.headword} ({item.card.reading}) — {item.card.meaningVi} | S={item.card.stability.toFixed(1)}d, R={item.retrievabilityPct}%"
 				>

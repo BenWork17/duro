@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('$env/dynamic/public', () => ({
+	env: { PUBLIC_API_BASE_URL: '' }
+}));
+
 import type { KanjiStrokeVector, Point2D } from '$types/contracts';
 import {
 	enrichTemplatesFromStaticBundles,
@@ -125,6 +130,22 @@ describe('Spline Smoother, SVG Path Parser & Equidistant N=32 Resampler', () => 
 		}
 		expect(truncated.points[31]!.x).toBeCloseTo(80, 3);
 		expect(truncated.points[31]!.y).toBeCloseTo(90, 3);
+	});
+
+	it('terminates cleanly on malformed SVG paths like Z followed by stray numeric tokens without infinite loop (H11)', () => {
+		const malformed = sampleSvgPath32('M 10 10 L 40 40 Z 5', 32);
+		expect(malformed.points).toHaveLength(32);
+		for (const pt of malformed.points) {
+			expect(Number.isFinite(pt.x)).toBe(true);
+			expect(Number.isFinite(pt.y)).toBe(true);
+		}
+
+		const multiMalformed = sampleSvgPath32('M 15 15 z 5 20 Z 99 100', 32);
+		expect(multiMalformed.points).toHaveLength(32);
+		for (const pt of multiMalformed.points) {
+			expect(Number.isFinite(pt.x)).toBe(true);
+			expect(Number.isFinite(pt.y)).toBe(true);
+		}
 	});
 });
 

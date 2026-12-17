@@ -129,7 +129,7 @@ func OpenRuntimeWAL(dbPath string) (writer *sql.DB, reader *sql.DB, err error) {
 	}
 
 	readerDSN := buildFileURI(absPath, []string{
-		"mode=ro",
+		"mode=rw",
 		"_pragma=busy_timeout(5000)",
 		"_pragma=query_only(ON)",
 		"_pragma=temp_store(MEMORY)",

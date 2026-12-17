@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { FALLBACK_KANJI, FALLBACK_VOCAB, searchDictionary } from '$api/client';
 	import StudyRubyText from '$components/study/StudyRubyText.svelte';
 	import StudySubNav from '$components/study/StudySubNav.svelte';
 	import { completeLeechClinicCure, KANJI_CHAR_RE, type ErrorBankEntry } from '$db/duro-db';
+	import { PHONETIC_SERIES_CLUSTERS } from '$db/phonetic-graph';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import { useStudyWorkspaceLive } from '$runes/dexie-live.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
@@ -19,6 +21,15 @@
 		Volume2
 	} from '@lucide/svelte';
 
+	interface ResolvedContrastTwin {
+		headword: string;
+		reading?: string;
+		meaningVi: string;
+		distinctionTipVi: string;
+		exampleRuby?: string;
+		exampleVi?: string;
+	}
+
 	const workspace = useStudyWorkspaceLive();
 	const snap = $derived(workspace.current);
 
@@ -32,10 +43,192 @@
 	let drillAnswer2 = $state<'target' | 'twin' | null>(null);
 	let cureSuccessBanner = $state<string | null>(null);
 	let curing = $state(false);
+	let dictTwinByCaseId = $state<Record<string, ResolvedContrastTwin>>({});
 
 	const currentCase = $derived<ErrorBankEntry | null>(
 		activeLeeches.find((e) => e.id === selectedErrorId) ?? activeLeeches[0] ?? null
 	);
+
+	const linkedTargetCard = $derived.by(() => {
+		if (!currentCase) return null;
+		return (
+			snap.cards.find(
+				(c) =>
+					(c.targetType === currentCase.targetType && c.targetId === currentCase.targetId) ||
+					c.headword === currentCase.headword
+			) ?? null
+		);
+	});
+
+	// Async dictionary lookup for a real contrast twin when the Leech card has no explicit confusableHint
+	$effect(() => {
+		const entry = currentCase;
+		if (!entry || entry.confusableHint?.headword || dictTwinByCaseId[entry.id]) return;
+
+		const ctrl = new AbortController();
+		const querySeed =
+			entry.targetType === 'kanji'
+				? entry.sinoVi || entry.headword
+				: Array.from(entry.headword).find((ch) => KANJI_CHAR_RE.test(ch)) ||
+					(entry.reading ?? '').slice(0, 2) ||
+					entry.headword;
+
+		void searchDictionary({
+			q: querySeed,
+			tab: entry.targetType === 'kanji' ? 'kanji' : entry.targetType === 'grammar' ? 'grammar' : 'vocab',
+			dir: 'auto',
+			limit: 6,
+			signal: ctrl.signal
+		})
+			.then((res) => {
+				if (ctrl.signal.aborted) return;
+				let found: ResolvedContrastTwin | null = null;
+				if (entry.targetType === 'kanji') {
+					const alt = (res.kanjiItems ?? []).find((k) => k.char !== entry.headword && k.meaningVi);
+					if (alt) {
+						found = {
+							headword: alt.char,
+							reading: [...(alt.onyomi ?? []), ...(alt.kunyomi ?? [])].slice(0, 2).join('・'),
+							meaningVi: alt.meaningVi,
+							distinctionTipVi: `So sánh bộ thủ: 「${entry.headword}」 (${entry.sinoVi ?? entry.meaningVi}) khác với 「${alt.char}」 (${alt.sinoVietnamese} — ${alt.meaningVi}).`
+						};
+					}
+				} else if (entry.targetType === 'grammar') {
+					const alt = (res.grammarItems ?? []).find((g) => g.title !== entry.headword && g.meaningVi);
+					if (alt) {
+						found = {
+							headword: alt.title,
+							meaningVi: alt.meaningVi,
+							distinctionTipVi: `Tách sắc thái ngữ pháp: 「${entry.headword}」 (${entry.meaningVi}) vs 「${alt.title}」 (${alt.meaningVi}).`,
+							exampleRuby: alt.examples?.[0]?.jpRuby,
+							exampleVi: alt.examples?.[0]?.viText
+						};
+					}
+				} else {
+					const alt = (res.vocabItems ?? []).find(
+						(v) => v.kanjiHeadword !== entry.headword && v.sensesVi?.[0]?.glossesVi?.[0]
+					);
+					if (alt) {
+						const gloss = alt.sensesVi[0]!.glossesVi[0]!;
+						found = {
+							headword: alt.kanjiHeadword,
+							reading: alt.kanaReading,
+							meaningVi: gloss,
+							distinctionTipVi: `Phân biệt mặt chữ và nghĩa: 「${entry.headword}」 (${entry.meaningVi}) ≠ 「${alt.kanjiHeadword}」 (${gloss}).`,
+							exampleRuby: alt.sensesVi[0]?.examples?.[0]?.jpRuby,
+							exampleVi: alt.sensesVi[0]?.examples?.[0]?.viText
+						};
+					}
+				}
+				if (found) {
+					dictTwinByCaseId = { ...dictTwinByCaseId, [entry.id]: found };
+				}
+			})
+			.catch(() => {
+				// Fallback to local SRS cards / phonetic graph seamlessly
+			});
+
+		return () => ctrl.abort();
+	});
+
+	// Build a guaranteed real Japanese contrast item for ANY Leech card (never generic placeholder text)
+	const resolvedTwin = $derived.by<ResolvedContrastTwin | null>(() => {
+		if (!currentCase) return null;
+
+		if (currentCase.confusableHint?.headword) {
+			const hint = currentCase.confusableHint;
+			const matchingCard = snap.cards.find((c) => c.headword === hint.headword);
+			return {
+				headword: hint.headword,
+				reading: hint.reading || matchingCard?.reading,
+				meaningVi: hint.meaningVi,
+				distinctionTipVi: hint.distinctionTipVi,
+				exampleRuby: matchingCard?.exampleRuby,
+				exampleVi: matchingCard?.exampleVi
+			};
+		}
+
+		// 1. Check same phonetic cluster sibling for Kanji or Kanji-containing words
+		const firstKanji = Array.from(currentCase.headword).find((ch) => KANJI_CHAR_RE.test(ch));
+		if (firstKanji) {
+			const cluster = PHONETIC_SERIES_CLUSTERS.find((cl) =>
+				cl.members.some((m) => m.kanji === firstKanji)
+			);
+			const sibling = cluster?.members.find((m) => m.kanji !== firstKanji);
+			if (sibling && currentCase.targetType === 'kanji') {
+				return {
+					headword: sibling.kanji,
+					reading: sibling.onyomi,
+					meaningVi: sibling.meaningVi,
+					distinctionTipVi: `Cùng thanh phù 「${cluster!.phoneticRoot}」 (${cluster!.primaryOnyomi}) nhưng khác ý phù: 「${sibling.kanji}」 dùng bộ ${sibling.radical} (${sibling.radicalMeaningVi}).`,
+					exampleRuby: sibling.coreWords[0]?.ruby,
+					exampleVi: sibling.coreWords[0]?.meaningVi
+				};
+			}
+		}
+
+		// 2. Check dictionary async match
+		const dictMatch = dictTwinByCaseId[currentCase.id];
+		if (dictMatch) return dictMatch;
+
+		// 3. Pick closest real contrast card from learner's SRS deck
+		const candidateCards = snap.cards.filter(
+			(c) =>
+				c.headword !== currentCase.headword &&
+				c.meaningVi.trim().toLowerCase() !== currentCase.meaningVi.trim().toLowerCase()
+		);
+		if (candidateCards.length > 0) {
+			const scored = [...candidateCards].sort((a, b) => {
+				const score = (card: typeof a) => {
+					let s = 0;
+					if (card.targetType === currentCase.targetType) s += 5;
+					if (card.jlptLevel && card.jlptLevel === currentCase.jlptLevel) s += 3;
+					if (
+						currentCase.reading &&
+						card.reading &&
+						card.reading.slice(0, 1) === currentCase.reading.slice(0, 1)
+					) {
+						s += 4;
+					}
+					if (firstKanji && card.headword.includes(firstKanji)) s += 6;
+					return s;
+				};
+				return score(b) - score(a);
+			});
+			const best = scored[0]!;
+			return {
+				headword: best.headword,
+				reading: best.reading,
+				meaningVi: best.meaningVi,
+				distinctionTipVi: `Đối chiếu với thẻ cùng kho 「${best.headword}」 (${best.reading || best.jlptLevel || ''}): chú ý sắc thái 「${currentCase.meaningVi}」 ≠ 「${best.meaningVi}」.`,
+				exampleRuby: best.exampleRuby,
+				exampleVi: best.exampleVi
+			};
+		}
+
+		// 4. Guaranteed real fallback from core dictionary corpus
+		if (currentCase.targetType === 'kanji') {
+			const altKanji =
+				FALLBACK_KANJI.find((k) => k.char !== currentCase.headword) ?? FALLBACK_KANJI[0]!;
+			return {
+				headword: altKanji.char,
+				reading: altKanji.onyomi?.[0] ?? altKanji.kunyomi?.[0],
+				meaningVi: altKanji.meaningVi,
+				distinctionTipVi: `Soi bộ thủ: 「${currentCase.headword}」 (${currentCase.meaningVi}) khác hoàn toàn với 「${altKanji.char}」 (${altKanji.sinoVietnamese} — ${altKanji.meaningVi}).`
+			};
+		}
+		const altVocab =
+			FALLBACK_VOCAB.find((v) => v.kanjiHeadword !== currentCase.headword) ?? FALLBACK_VOCAB[0]!;
+		const altGloss = altVocab.sensesVi[0]?.glossesVi[0] ?? 'Nghĩa khác trong từ điển';
+		return {
+			headword: altVocab.kanjiHeadword,
+			reading: altVocab.kanaReading,
+			meaningVi: altGloss,
+			distinctionTipVi: `Phân biệt rõ: 「${currentCase.headword}」 (${currentCase.meaningVi}) khác với 「${altVocab.kanjiHeadword}」 (${altGloss}).`,
+			exampleRuby: altVocab.sensesVi[0]?.examples?.[0]?.jpRuby,
+			exampleVi: altVocab.sensesVi[0]?.examples?.[0]?.viText
+		};
+	});
 
 	// Hydrate mnemonic draft when switching case
 	$effect(() => {
@@ -44,7 +237,7 @@
 				currentCase.personalMnemonicVi ??
 				(currentCase.sinoVi
 					? `Liên kết Hán Việt ${currentCase.headword} (${currentCase.sinoVi}): ${currentCase.meaningVi}`
-					: `Mẹo phân biệt ${currentCase.headword}: ${currentCase.confusableHint?.distinctionTipVi ?? currentCase.meaningVi}`);
+					: `Mẹo phân biệt ${currentCase.headword}: ${resolvedTwin?.distinctionTipVi ?? currentCase.meaningVi}`);
 		}
 	});
 
@@ -52,6 +245,20 @@
 		promptVi: string;
 		sentenceRuby: string;
 		correctRole: 'target' | 'twin';
+	}
+
+	function blankOutHeadword(exampleRuby: string | undefined, headword: string): string | null {
+		if (!exampleRuby || !headword) return null;
+		const cleanHead = headword.replace(/^〜|^~/, '').trim();
+		if (!cleanHead) return null;
+		const rubyWrappedRe = new RegExp(`\\[${cleanHead.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]\\{[^}]+\\}`);
+		if (rubyWrappedRe.test(exampleRuby)) {
+			return exampleRuby.replace(rubyWrappedRe, '[ _____ ]');
+		}
+		if (exampleRuby.includes(cleanHead)) {
+			return exampleRuby.replace(cleanHead, '[ _____ ]');
+		}
+		return null;
 	}
 
 	const drillPair = $derived.by<[ContrastDrillQuestion, ContrastDrillQuestion]>(() => {
@@ -92,19 +299,31 @@
 			];
 		}
 
-		const twinMeaning = currentCase.confusableHint?.meaningVi ?? 'Nghĩa đối lập';
-		return [
-			{
-				promptVi: `Câu 1: Ngữ cảnh cần diễn đạt đúng nghĩa "${currentCase.meaningVi}"`,
-				sentenceRuby: `Ngữ cảnh A → Chọn đúng từ cho: 「${currentCase.meaningVi}」`,
-				correctRole: 'target'
-			},
-			{
-				promptVi: `Câu 2: Ngữ cảnh đối lập mang nghĩa "${twinMeaning}"`,
-				sentenceRuby: `Ngữ cảnh B → Chọn từ tương phản cho: 「${twinMeaning}」`,
-				correctRole: 'twin'
-			}
-		];
+		const twin = resolvedTwin;
+		const targetBlank = blankOutHeadword(linkedTargetCard?.exampleRuby, currentCase.headword);
+		const twinBlank = blankOutHeadword(twin?.exampleRuby, twin?.headword ?? '');
+
+		const q1: ContrastDrillQuestion = {
+			promptVi: linkedTargetCard?.exampleVi
+				? `Câu 1: ${linkedTargetCard.exampleVi} (${currentCase.meaningVi})`
+				: `Câu 1: Chọn đúng mục mang nghĩa "${currentCase.meaningVi}"${currentCase.reading ? ` (đọc là ${currentCase.reading})` : ''}`,
+			sentenceRuby:
+				targetBlank ??
+				`Chọn đúng từ cho nghĩa: 「${currentCase.meaningVi}」${currentCase.sinoVi ? ` · Hán Việt: ${currentCase.sinoVi}` : ''}`,
+			correctRole: 'target'
+		};
+
+		const q2: ContrastDrillQuestion = {
+			promptVi: twin?.exampleVi
+				? `Câu 2: ${twin.exampleVi} (${twin.meaningVi})`
+				: `Câu 2: Chọn đúng mục đối chiếu mang nghĩa "${twin?.meaningVi ?? ''}"${twin?.reading ? ` (đọc là ${twin.reading})` : ''}`,
+			sentenceRuby:
+				twinBlank ??
+				`Chọn đúng từ cho nghĩa: 「${twin?.meaningVi ?? ''}」${twin?.reading ? ` (${twin.reading})` : ''}`,
+			correctRole: 'twin'
+		};
+
+		return [q1, q2];
 	});
 
 	const isDrillPassed = $derived(
@@ -120,13 +339,14 @@
 	}
 
 	function askAiMnemonic(entry: ErrorBankEntry) {
+		const twinWord = resolvedTwin?.headword;
 		aiDrawer.openExplain({
 			mode: 'micro_tutor',
 			targetType: entry.targetType,
 			targetId: entry.targetId,
 			targetText: entry.headword,
-			customQuestionVi: entry.confusableHint
-				? `Tạo câu chuyện triết tự Hán Việt thật ấn tượng để không bao giờ nhầm ${entry.headword} với ${entry.confusableHint.headword}.`
+			customQuestionVi: twinWord
+				? `Tạo câu chuyện triết tự Hán Việt thật ấn tượng để không bao giờ nhầm ${entry.headword} với ${twinWord}.`
 				: `Tạo mẹo nhớ Hán Việt ngắn gọn dễ thuộc cho ${entry.headword} (${entry.meaningVi}).`
 		});
 	}
@@ -330,23 +550,23 @@
 									<div class="rounded-xl border border-border-strong bg-bg-surface p-3.5">
 										<div class="text-xs font-bold text-brand-yellow-text">Đối thủ gây nhầm lẫn</div>
 										<div class="mt-1 font-jp text-2xl font-bold text-text-primary">
-											{currentCase.confusableHint?.headword ?? 'Từ gần nghĩa / giống nét'}
-											{#if currentCase.confusableHint?.reading}
+											{resolvedTwin?.headword ?? ''}
+											{#if resolvedTwin?.reading}
 												<span class="text-sm font-normal text-text-secondary">
-													({currentCase.confusableHint.reading})
+													({resolvedTwin.reading})
 												</span>
 											{/if}
 										</div>
 										<p class="mt-1 text-sm font-semibold text-text-primary">
-											{currentCase.confusableHint?.meaningVi ?? 'Cần tách biệt ngữ cảnh sử dụng'}
+											{resolvedTwin?.meaningVi ?? ''}
 										</p>
 									</div>
 								</div>
 
-								{#if currentCase.confusableHint?.distinctionTipVi}
+								{#if resolvedTwin?.distinctionTipVi}
 									<p class="mt-3 flex items-start gap-2 rounded-xl bg-bg-yellow-tint px-3.5 py-2.5 text-xs font-semibold text-text-on-yellow">
 										<KeyRound class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-										<span><strong>Chốt phân biệt 1 giây:</strong> {currentCase.confusableHint.distinctionTipVi}</span>
+										<span><strong>Chốt phân biệt 1 giây:</strong> {resolvedTwin.distinctionTipVi}</span>
 									</p>
 								{/if}
 							</div>
@@ -373,7 +593,7 @@
 								<div class="flex items-center gap-2">
 									{#if currentCase.targetType === 'kanji' || KANJI_CHAR_RE.test(currentCase.headword)}
 										<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-										<a href="/kanji-studio?kanji={encodeURIComponent(currentCase.headword)}"
+										<a href="{resolve('/kanji-studio')}?kanji={encodeURIComponent(currentCase.headword)}"
 											class="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-subtle px-3 py-1.5 text-xs font-bold text-text-primary hover:bg-bg-yellow-tint"
 										>
 											<PenTool class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -449,7 +669,7 @@
 											? 'border-brand-yellow bg-brand-yellow text-text-on-yellow'
 											: 'border-border-strong bg-bg-surface text-text-primary hover:bg-bg-yellow-tint'}"
 									>
-										{currentCase.confusableHint?.headword ?? 'Phương án đối lập'}
+										{resolvedTwin?.headword ?? ''}
 									</button>
 								</div>
 							</div>
@@ -479,7 +699,7 @@
 											? 'border-brand-yellow bg-brand-yellow text-text-on-yellow'
 											: 'border-border-strong bg-bg-surface text-text-primary hover:bg-bg-yellow-tint'}"
 									>
-										{currentCase.confusableHint?.headword ?? 'Phương án đối lập'}
+										{resolvedTwin?.headword ?? ''}
 									</button>
 								</div>
 							</div>

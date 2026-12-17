@@ -3,7 +3,8 @@
 		Columns2,
 		Flag,
 		ChevronLeft,
-		ChevronRight
+		ChevronRight,
+		CheckCircle2
 	} from '@lucide/svelte';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import type { JlptQuestion } from '$types/contracts';
@@ -15,10 +16,12 @@
 		isFlagged: boolean;
 		canGoPrev: boolean;
 		canGoNext: boolean;
+		isSubmitting?: boolean;
 		onSelectOption: (optionId: string) => void;
 		onToggleFlag: () => void;
 		onPrev: () => void;
 		onNext: () => void;
+		onRequestSubmit?: () => void;
 	}
 
 	let {
@@ -27,10 +30,12 @@
 		isFlagged,
 		canGoPrev,
 		canGoNext,
+		isSubmitting = false,
 		onSelectOption,
 		onToggleFlag,
 		onPrev,
-		onNext
+		onNext,
+		onRequestSubmit
 	}: Props = $props();
 
 	let fontSizeMode = $state<'normal' | 'large'>('normal');
@@ -161,7 +166,7 @@
 			{/each}
 		</div>
 
-		<!-- Điều hướng Trước / Tiếp -->
+		<!-- Điều hướng Trước / Tiếp hoặc Kiểm tra & Nộp bài -->
 		<div class="flex items-center justify-between gap-3 pt-3 border-t border-border-default">
 			<button
 				type="button"
@@ -173,15 +178,26 @@
 				<span>Câu trước</span>
 			</button>
 
-			<button
-				type="button"
-				onclick={onNext}
-				disabled={!canGoNext}
-				class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-40 cursor-pointer"
-			>
-				<span>Câu tiếp theo</span>
-				<ChevronRight class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
-			</button>
+			{#if canGoNext}
+				<button
+					type="button"
+					onclick={onNext}
+					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover cursor-pointer"
+				>
+					<span>Câu tiếp theo</span>
+					<ChevronRight class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+				</button>
+			{:else if onRequestSubmit}
+				<button
+					type="button"
+					onclick={onRequestSubmit}
+					disabled={isSubmitting}
+					class="inline-flex items-center gap-1.5 rounded-xl bg-brand-yellow px-4 py-2 text-xs sm:text-sm font-bold text-text-on-yellow hover:bg-brand-yellow-hover disabled:opacity-60 cursor-pointer"
+				>
+					<CheckCircle2 class="h-4 w-4 text-text-on-yellow" strokeWidth={1.8} aria-hidden="true" />
+					<span>Kiểm tra & Nộp bài</span>
+				</button>
+			{/if}
 		</div>
 	</section>
 </div>

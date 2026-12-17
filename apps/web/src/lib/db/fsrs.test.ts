@@ -61,7 +61,7 @@ describe('Duro FSRS v5 Engine, 12-Table Dexie Local-First DB & Retention Workflo
 			duroDb.dailySessions.toArray()
 		]);
 
-		expect(duroDb.tables.length).toBe(17); // 12 study tables + userSettings + 4 local vault/snapshot tables
+		expect(duroDb.tables.length).toBe(20); // 12 study tables + userSettings + 4 local vault tables + 3 billing tables
 		expect(folders.length).toBe(5);
 		expect(folders.some((f) => f.parentFolderId !== null)).toBe(true); // 2-tier hierarchy
 		expect(cards.length).toBe(13);
@@ -826,5 +826,123 @@ describe('Duro FSRS v5 Engine, 12-Table Dexie Local-First DB & Retention Workflo
 		// Since overdueBacklogCount === 0 (<= safe daily threshold), backlogRescueMode auto-disables!
 		expect(rolloverPlan.isBacklogRescueActive).toBe(false);
 		expect(rolloverPlan.quotaBreakdown.newGraphCount).toBe(5);
+	});
+
+	it('clamps shifted last_review <= now during Vacation Freeze so elapsed_days never goes negative or produces NaN Stability (C5)', async () => {
+		const day = 86_400_000;
+		const t0 = new Date('2026-06-01T08:00:00.000Z');
+		const cardId = await saveItemToSrs({
+			targetType: 'vocab',
+			targetId: 'vocab_freeze_nan_guard',
+			headword: '精算',
+			reading: 'せいさん',
+			meaningVi: 'Quyết toán chi phí'
+		});
+
+		const firstReview = await submitSrsCardReview({
+			cardId,
+			grade: 3,
+			modality: 'flashcard_jp_vi',
+			responseTimeMs: 3200,
+			hintsUsedCount: 0,
+			now: t0
+		});
+		expect(firstReview).not.toBeNull();
+
+		// Direct scheduler clamp test: pendingFreezeOffsetMs exceeds elapsed time since lastReviewAt
+		const cardWithOversizedOffset: SrsCard = {
+			...firstReview!.updatedCard,
+			pendingFreezeOffsetMs: 5 * day
+		};
+		const tSoon = new Date(t0.getTime() + 60 * 60 * 1000); // +1 hour (< 5 days offset!)
+		const scheduled = scheduleNextCardState(cardWithOversizedOffset, 3, tSoon);
+		expect(Number.isFinite(scheduled.card.stability)).toBe(true);
+		expect(scheduled.card.stability).toBeGreaterThan(0);
+		expect(Number.isFinite(scheduled.card.difficulty)).toBe(true);
+		expect(Number.isFinite(scheduled.card.elapsed_days)).toBe(true);
+		expect(scheduled.card.elapsed_days).toBeGreaterThanOrEqual(0);
+
+		// End-to-end freeze lifecycle: freeze starts Day 1, learner reviews mid-freeze on Day 3, unfreezes Day 4
+		const tFreezeStart = new Date(t0.getTime() + 1 * day);
+		await toggleVacationFreeze(true, 5, tFreezeStart);
+
+		const tMidFreezeReview = new Date(t0.getTime() + 3 * day);
+		await submitSrsCardReview({
+			cardId,
+			grade: 3,
+			modality: 'flashcard_jp_vi',
+			responseTimeMs: 3000,
+			hintsUsedCount: 0,
+			now: tMidFreezeReview
+		});
+
+		const tUnfreeze = new Date(t0.getTime() + 4 * day);
+		await toggleVacationFreeze(false, 5, tUnfreeze);
+
+		const afterUnfreeze = await duroDb.srsCards.get(cardId);
+		// Only 1 day elapsed between Day 3 mid-freeze review and Day 4 unfreeze (NOT full 3 days!)
+		expect(afterUnfreeze?.pendingFreezeOffsetMs).toBeLessThanOrEqual(1 * day);
+
+		const postUnfreezeReview = await submitSrsCardReview({
+			cardId,
+			grade: 3,
+			modality: 'flashcard_jp_vi',
+			responseTimeMs: 2800,
+			hintsUsedCount: 0,
+			now: new Date(tUnfreeze.getTime() + 30 * 60 * 1000)
+		});
+		expect(Number.isFinite(postUnfreezeReview!.updatedCard.stability)).toBe(true);
+		expect(postUnfreezeReview!.updatedCard.stability).toBeGreaterThan(0);
+	});
+
+	it('soft-deletes empty personal notes as tombstones and cures leeches cleanly when an itemNote already exists (no ConstraintError)', async () => {
+		await saveItemToSrs({
+			targetType: 'vocab',
+			targetId: 'vocab_leech_note_collision',
+			headword: '請求',
+			reading: 'せいきゅう',
+			meaningVi: 'Yêu cầu thanh toán'
+		});
+
+		for (let i = 1; i <= 3; i++) {
+			await recordWrongAnswerGhost({
+				targetType: 'vocab',
+				targetId: 'vocab_leech_note_collision',
+				headword: '請求',
+				reading: 'せいきゅう',
+				meaningVi: 'Yêu cầu thanh toán',
+				promptContext: `Sai lần ${i}`,
+				source: 'srs'
+			});
+		}
+		const errEntry = await duroDb.errorBank
+			.where('[targetType+targetId]')
+			.equals(['vocab', 'vocab_leech_note_collision'])
+			.first();
+		expect(errEntry).toBeDefined();
+
+		// Create an existing itemNote first
+		await savePersonalNote('vocab', 'vocab_leech_note_collision', 'Ghi chú ban đầu');
+		expect(await getPersonalNote('vocab', 'vocab_leech_note_collision')).toBe('Ghi chú ban đầu');
+
+		// Curing leech with a new mnemonic must update existing itemNote without ConstraintError
+		await completeLeechClinicCure({
+			errorEntryId: errEntry!.id,
+			personalMnemonicVi: 'Mẹo nhớ mới sau Leech Clinic'
+		});
+		expect(await getPersonalNote('vocab', 'vocab_leech_note_collision')).toBe(
+			'Mẹo nhớ mới sau Leech Clinic'
+		);
+
+		// Clearing note text writes a soft-delete tombstone instead of hard-deleting
+		await savePersonalNote('vocab', 'vocab_leech_note_collision', '   ');
+		expect(await getPersonalNote('vocab', 'vocab_leech_note_collision')).toBe('');
+		const rawNote = await duroDb.itemNotes
+			.where('[targetType+targetId]')
+			.equals(['vocab', 'vocab_leech_note_collision'])
+			.first();
+		expect(rawNote).toBeDefined();
+		expect(rawNote?.deletedAt).toBeTruthy();
+		expect(rawNote?.activeNum).toBe(0);
 	});
 });

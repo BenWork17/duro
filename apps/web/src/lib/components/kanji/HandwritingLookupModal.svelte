@@ -335,7 +335,7 @@
 							</span>
 							{#if drawnStrokes.length > 0}
 								<span class="rounded-full bg-bg-yellow-soft px-2.5 py-0.5 text-[11px] font-semibold text-text-on-yellow">
-									Fuzzy 2-opt
+									Bất biến thứ tự nét
 								</span>
 							{/if}
 						</div>

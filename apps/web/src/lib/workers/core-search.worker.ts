@@ -589,6 +589,9 @@ export function searchLocalIndex(msg: WorkerQueryMessage): WorkerSearchReply {
 	const qTokens = qFoldedLen >= 2 && qFolded.includes(' ') ? qFolded.split(/\s+/).filter(Boolean) : [];
 	const qLower = raw.toLowerCase().replace(GRAMMAR_PREFIX_RE, '').trim();
 	const qLowerLen = qLower.length;
+	if (!qLower) {
+		return { seq: msg.seq, query: raw, kanaConverted: null, tookMs: 0, hits: [] };
+	}
 
 	// Precomputed sentinel-delimited search probes -> zero per-record closure allocations
 	const qHiraExact = qHira ? `${PACK_SEP}${qHira}${PACK_SEP}` : '';

@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { Clock, PenTool, Sparkles, Sun, Volume2 } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
-	import { fetchDailyFeaturedWord, getDailyFeaturedWord } from '$api/client';
+	import { base, resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { FALLBACK_VOCAB, fetchDailyFeaturedWord, getDailyFeaturedWord } from '$api/client';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
+	import { stripBasePath } from '$components/shell/HybridAppShell.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { omniSearch } from '$runes/omni-search.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { VocabEntry } from '$types/contracts';
 
 	const statsResource = useDashboardLearningStats();
+	const currentPath = $derived(stripBasePath(page.url.pathname, base));
 	let dailyWord = $state.raw<VocabEntry>(getDailyFeaturedWord());
 
 	$effect(() => {
@@ -26,12 +29,19 @@
 		};
 	});
 
-	const kanjiList = $derived(omniSearch.focusedKanjiList);
+	// Avoid displaying stale default fallback 勉強 Kanji breakdown on /translate or /reading
+	const isUntouchedDefaultFallback = $derived(
+		!omniSearch.activeSearchResult &&
+			omniSearch.focusedKanjiList === FALLBACK_VOCAB[0].kanjiBreakdown &&
+			(currentPath.startsWith('/translate') || currentPath.startsWith('/reading'))
+	);
+
+	const kanjiList = $derived(isUntouchedDefaultFallback ? [] : omniSearch.focusedKanjiList);
 	const recentItems = $derived(statsResource.current.recentItems ?? []);
 </script>
 
 <div class="space-y-5 p-4">
-	<!-- Section 1: Mazii Kanji Breakdown for Currently Viewed Word -->
+	<!-- Section 1: Kanji Breakdown for Currently Viewed Word -->
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 		<div class="flex items-center justify-between">
 			<h3 class="text-xs font-extrabold tracking-wide text-text-secondary uppercase">
@@ -85,7 +95,7 @@
 							</a>
 							<a
 								href={resolve(`/kanji-studio?kanji=${encodeURIComponent(k.char)}`)}
-								class="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-bg-yellow-soft border border-brand-yellow py-1 text-[11px] font-bold text-text-on-yellow hover:bg-brand-yellow"
+								class="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-brand-yellow bg-bg-yellow-soft py-1 text-[11px] font-bold text-text-on-yellow hover:bg-brand-yellow"
 							>
 								<PenTool class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
 								Tập chép
@@ -96,7 +106,7 @@
 			</div>
 		{:else}
 			<p class="mt-3 rounded-xl bg-bg-canvas p-3 text-xs text-text-muted">
-				Tra một từ có chữ Hán (VD: 勉強, 日本語, 納得) để xem bóc tách từng chữ Kanji và vào thẳng Vở tập chép.
+				Tra một từ có chữ Hán (VD: 勉強, 日本語, 納得) hoặc phân tích đoạn văn để xem bóc tách từng chữ Kanji và vào thẳng Vở tập chép.
 			</p>
 		{/if}
 	</section>
@@ -124,7 +134,7 @@
 			</a>
 			<button
 				type="button"
-				onclick={() => uiPrefs.speakJapanese(dailyWord.kanjiHeadword)}
+				onclick={() => uiPrefs.speakJapanese(dailyWord.kanaReading || dailyWord.kanjiHeadword)}
 				class="rounded-full bg-bg-surface p-1.5 text-text-primary shadow-2xs hover:bg-brand-yellow"
 				aria-label="Nghe từ vựng mỗi ngày"
 			>
@@ -147,7 +157,7 @@
 				class="inline-flex items-center gap-1 text-[11px] font-bold text-text-on-yellow hover:underline"
 			>
 				<Sparkles class="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
-				Xem ví dụ & 15 thể →
+				Xem ví dụ &amp; 15 thể →
 			</a>
 		</div>
 	</section>
@@ -156,7 +166,7 @@
 	<section class="rounded-2xl border border-border-default bg-bg-surface p-4 shadow-[var(--shadow-card)]">
 		<div class="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-text-secondary uppercase">
 			<Clock class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-			Lịch sử & Ghi nhớ gần đây
+			Lịch sử &amp; Ghi nhớ gần đây
 		</div>
 
 		{#if recentItems.length > 0}

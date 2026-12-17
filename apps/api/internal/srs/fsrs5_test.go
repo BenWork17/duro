@@ -218,3 +218,34 @@ func TestTsFsrs471ExactVectorParity(t *testing.T) {
 		t.Fatalf("expected minInitStability floor 0.1, got %v", got)
 	}
 }
+
+func TestFsrs5LongTermOnlyScheduler(t *testing.T) {
+	t.Parallel()
+
+	params := DefaultParameters()
+	params.EnableShortTerm = false
+	t0 := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
+	base := NewCard("vocab:longterm", t0)
+
+	// When EnableShortTerm == false, ALL 4 ratings from StateNew transition directly to StateReview
+	for _, rating := range []Rating{RatingAgain, RatingHard, RatingGood, RatingEasy} {
+		next, _ := StepReview(base, rating, t0, params)
+		if next.State != StateReview {
+			t.Fatalf("EnableShortTerm=false rating %d: got state=%v, want StateReview", rating, next.State)
+		}
+		if next.ScheduledDays < 1 {
+			t.Fatalf("EnableShortTerm=false rating %d: expected ScheduledDays >= 1, got %d", rating, next.ScheduledDays)
+		}
+		wantDue := t0.UTC().Add(time.Duration(next.ScheduledDays) * 24 * time.Hour)
+		if !next.Due.Equal(wantDue) {
+			t.Fatalf("EnableShortTerm=false rating %d: due=%v, want %v", rating, next.Due, wantDue)
+		}
+	}
+
+	// Lapse from StateReview with EnableShortTerm == false stays in StateReview with long-term interval >= 1d
+	goodCard, _ := StepReview(base, RatingGood, t0, params)
+	lapsed, _ := StepReview(goodCard, RatingAgain, goodCard.Due, params)
+	if lapsed.State != StateReview || lapsed.Lapses != 1 || lapsed.ScheduledDays < 1 {
+		t.Fatalf("EnableShortTerm=false lapse unexpected: %+v", lapsed)
+	}
+}

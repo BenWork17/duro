@@ -29,13 +29,24 @@ export interface FsrsEngineOptions {
 	weights?: readonly number[];
 }
 
+function resolveSafeFsrsWeights(weights?: readonly number[]): readonly number[] {
+	if (
+		Array.isArray(weights) &&
+		weights.length === 19 &&
+		weights.every((w) => typeof w === 'number' && Number.isFinite(w))
+	) {
+		return weights;
+	}
+	return DEFAULT_FSRS_V5_WEIGHTS;
+}
+
 export function createDuroFsrs(options: FsrsEngineOptions = {}): FSRS {
 	const params = generatorParameters({
 		request_retention: options.requestRetention ?? 0.9,
 		maximum_interval: options.maximumInterval ?? 365,
 		enable_fuzz: options.enableFuzz ?? true,
 		enable_short_term: options.enableShortTerm ?? true,
-		w: options.weights ?? DEFAULT_FSRS_V5_WEIGHTS
+		w: resolveSafeFsrsWeights(options.weights)
 	});
 	return fsrs(params);
 }
@@ -46,7 +57,8 @@ const deterministicPreviewEngine = createDuroFsrs({ enableFuzz: false });
 /**
  * Convert a Duro SrsCard record into a ts-fsrs Card object.
  * Shifts `last_review` forward by `pendingFreezeOffsetMs` so post-vacation reviews
- * do not artificially inflate `elapsed_days` and `Stability` in FSRS-5.
+ * do not artificially inflate `elapsed_days` and `Stability` in FSRS-5, while
+ * clamping `shiftedMs <= now.getTime()` so `elapsed_days` never goes negative (NaN guard).
  */
 export function toTsFsrsCard(
 	card: Pick<
@@ -60,12 +72,18 @@ export function toTsFsrsCard(
 		| 'lapses'
 		| 'state'
 		| 'lastReviewAt'
-	> & { pendingFreezeOffsetMs?: number }
+	> & { pendingFreezeOffsetMs?: number },
+	now: Date = new Date()
 ): Card {
 	const pendingOffset = Math.max(0, card.pendingFreezeOffsetMs ?? 0);
-	const shiftedLastReview = card.lastReviewAt
-		? new Date(new Date(card.lastReviewAt).getTime() + pendingOffset)
-		: undefined;
+	let shiftedLastReview: Date | undefined;
+	if (card.lastReviewAt) {
+		const lastMs = new Date(card.lastReviewAt).getTime();
+		if (Number.isFinite(lastMs)) {
+			const shiftedMs = Math.min(now.getTime(), lastMs + pendingOffset);
+			shiftedLastReview = new Date(shiftedMs);
+		}
+	}
 	return {
 		due: new Date(card.dueAt),
 		stability: card.stability,
@@ -404,11 +422,13 @@ export function scheduleNextCardState(
 ): RecordLogItem {
 	const engine =
 		options.requestRetention !== undefined ||
+		options.maximumInterval !== undefined ||
 		options.enableFuzz !== undefined ||
+		options.enableShortTerm !== undefined ||
 		options.weights !== undefined
 			? createDuroFsrs(options)
 			: defaultEngine;
-	return engine.next(toTsFsrsCard(card), now, grade as unknown as Grade);
+	return engine.next(toTsFsrsCard(card, now), now, grade as unknown as Grade);
 }
 
 export function formatIntervalVi(fromDate: Date, toDate: Date): string {
@@ -442,7 +462,7 @@ export function previewNextIntervalsVi(
 		desiredRetention === 0.9
 			? deterministicPreviewEngine
 			: createDuroFsrs({ requestRetention: desiredRetention, enableFuzz: false });
-	const tsCard = toTsFsrsCard(card);
+	const tsCard = toTsFsrsCard(card, now);
 	const preview = engine.repeat(tsCard, now);
 	return {
 		1: formatIntervalVi(now, preview[Rating.Again].card.due),

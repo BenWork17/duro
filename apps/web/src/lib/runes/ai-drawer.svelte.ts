@@ -44,6 +44,7 @@ class AiSenseiDrawerController {
 
 	#abortCtrl: AbortController | null = null;
 	#requestSeq = 0;
+	#historyEpoch = 0;
 	#hasExplicitLevelOverride = false;
 
 	#resolveLevel(explicit?: JlptLevel | string): JlptLevel {
@@ -155,7 +156,7 @@ class AiSenseiDrawerController {
 		}
 		const rawTarget = (this.activeRequest?.targetText ?? '')
 			.replace(
-				/\[[^\]]*[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđChọn][^\]]*\]/gi,
+				/\[[^\]]*(?:[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]|Chọn)[^\]]*\]/gi,
 				''
 			)
 			.trim();
@@ -165,8 +166,11 @@ class AiSenseiDrawerController {
 	};
 
 	resetConversationHistory = async (): Promise<void> => {
+		this.#historyEpoch += 1;
+		this.stopStreaming();
 		const current = this.activeRequest;
 		this.historyMessages = [];
+		this.streamedText = '';
 		if (!current) return;
 		const contextKey = buildDrawerThreadContextKey(current);
 		await deleteAiConversationThread(contextKey);
@@ -194,6 +198,7 @@ class AiSenseiDrawerController {
 		const ctrl = new AbortController();
 		this.#abortCtrl = ctrl;
 		const seq = ++this.#requestSeq;
+		const historyEpoch = this.#historyEpoch;
 		const contextKey = buildDrawerThreadContextKey(req);
 
 		this.isStreaming = true;
@@ -209,7 +214,7 @@ class AiSenseiDrawerController {
 		let priorMessages: AiConversationMessageRecord[] = [];
 		try {
 			const existingThread = await getAiConversationThread(contextKey);
-			if (seq === this.#requestSeq && !ctrl.signal.aborted) {
+			if (seq === this.#requestSeq && historyEpoch === this.#historyEpoch && !ctrl.signal.aborted) {
 				priorMessages = existingThread?.messages ?? [];
 				this.historyMessages = priorMessages;
 			}
@@ -217,23 +222,35 @@ class AiSenseiDrawerController {
 			// Ignore IndexedDB lookup failure
 		}
 
+		if (seq !== this.#requestSeq || historyEpoch !== this.#historyEpoch || ctrl.signal.aborted) {
+			return;
+		}
+
 		try {
 			await streamAiExplain(
 				req,
 				(ev: AIStreamEvent) => {
-					if (seq !== this.#requestSeq || ctrl.signal.aborted) return;
+					if (seq !== this.#requestSeq || historyEpoch !== this.#historyEpoch || ctrl.signal.aborted) {
+						return;
+					}
 					this.#applyStreamEvent(ev);
 				},
 				ctrl.signal
 			);
 		} catch (err) {
-			if (seq !== this.#requestSeq || ctrl.signal.aborted) return;
+			if (seq !== this.#requestSeq || historyEpoch !== this.#historyEpoch || ctrl.signal.aborted) {
+				return;
+			}
 			this.errorMessageVi =
 				err instanceof Error ? err.message : 'Không thể kết nối tới Duro AI Sensei.';
 		} finally {
 			if (seq === this.#requestSeq) {
 				this.isStreaming = false;
-				if (!ctrl.signal.aborted && this.streamedText.trim()) {
+				if (
+					historyEpoch === this.#historyEpoch &&
+					!ctrl.signal.aborted &&
+					this.streamedText.trim()
+				) {
 					const nowIso = new Date().toISOString();
 					const promptLabel =
 						req.customQuestionVi?.trim() ||

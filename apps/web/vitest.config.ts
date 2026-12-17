@@ -11,6 +11,6 @@ export default defineConfig({
 		environment: 'jsdom',
 		setupFiles: ['fake-indexeddb/auto'],
 		globals: true,
-		passWithNoTests: true
+		passWithNoTests: false
 	}
 });

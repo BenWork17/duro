@@ -9,28 +9,52 @@
 		Filter,
 		BookOpen,
 		Sparkles,
-		Award
+		Award,
+		ChevronDown,
+		ChevronUp,
+		Info
 	} from '@lucide/svelte';
 	import type { JlptExam } from '$types/contracts';
 	import JlptExamCard from '$components/jlpt/JlptExamCard.svelte';
 	import {
 		FALLBACK_JLPT_EXAMS,
-		fetchJlptExams
+		fetchJlptExams,
+		getFreeSampleJlptExamIds,
+		sortJlptExamsForDisplay
 	} from '$components/jlpt/jlpt-data';
 	import {
 		createExamAttemptsSummaryLive,
 		type ExamListingStatus
 	} from '$components/jlpt/jlpt-attempt.svelte';
+	import { entitlements } from '$runes/entitlements.svelte';
 
 	type LevelTab = 'ALL' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'JFT_A2';
 	type StatusTab = 'all' | ExamListingStatus;
 
-	let exams = $state<JlptExam[]>(FALLBACK_JLPT_EXAMS);
+	let exams = $state<JlptExam[]>(sortJlptExamsForDisplay(FALLBACK_JLPT_EXAMS));
 	let activeLevel = $state<LevelTab>('ALL');
 	let activeStatus = $state<StatusTab>('all');
+	let showExamGuide = $state(false);
 
 	const summariesLive = createExamAttemptsSummaryLive(() => exams);
 	const summariesMap = $derived(summariesLive.current);
+
+	const shouldGateJlptExams = $derived(
+		entitlements.showBillingUI && !entitlements.can('jlptAllExams')
+	);
+	const freeSampleExamIds = $derived(getFreeSampleJlptExamIds(exams));
+
+	function isExamLocked(examId: string): boolean {
+		return shouldGateJlptExams && !freeSampleExamIds.has(examId);
+	}
+
+	function handleLockedExamClick(exam: JlptExam) {
+		entitlements.openUpgradeModal({
+			feature: 'jlptAllExams',
+			titleVi: 'Mở khóa toàn bộ kho đề thi thử JLPT CBT',
+			descVi: `Gói miễn phí mở sẵn 1 đề đầy đủ cho mỗi cấp độ (N5–N1 & JFT A2). Nâng cấp Duro Pro để làm không giới hạn "${exam.titleVi}" cùng toàn bộ bộ đề mở rộng.`
+		});
+	}
 
 	$effect(() => {
 		if (!browser) return;
@@ -109,7 +133,7 @@
 	/>
 </svelte:head>
 
-<div class="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 space-y-6">
+<div class="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 space-y-5">
 	<!-- Hero Header: Phòng Thi Thử JLPT CBT & JFT-Basic A2 -->
 	<header
 		class="rounded-2xl border border-brand-yellow bg-gradient-to-br from-bg-yellow-tint via-bg-yellow-soft to-bg-canvas p-5 sm:p-6 text-text-on-yellow shadow-[var(--shadow-card)] space-y-4"
@@ -137,7 +161,7 @@
 
 				<p class="text-sm sm:text-[15px] text-text-on-yellow/90 max-w-2xl leading-relaxed">
 					Mô phỏng chuẩn giao diện máy tính CBT đủ 4 kỹ năng: <strong>Từ vựng · Ngữ pháp</strong>,
-					<strong>Đọc hiểu Split-pane 2 cột</strong>, <strong>Nghe hiểu Choukai</strong>, tự động xét điểm liệt từng phần và đẩy câu sai vào <strong>Ghost Reviews FSRS</strong>.
+					<strong>Đọc hiểu Split-pane 2 cột</strong>, <strong>Nghe hiểu Choukai</strong>, tự động xét ngưỡng điểm liệt từng phần và đẩy mục sai vào <strong>Ghost Reviews FSRS</strong>.
 				</p>
 			</div>
 
@@ -179,36 +203,62 @@
 		</div>
 	</header>
 
-	<!-- Khối Giới thiệu chuẩn kỳ thi JLPT vs JFT-Basic A2 (Tokutei Ginou) -->
+	<!-- Tóm tắt gọn chuẩn chấm điểm JLPT vs JFT-Basic A2 (thu gọn mặc định để đề thi nổi bật ngay trên màn hình đầu) -->
 	<section
-		aria-label="Giới thiệu kỳ thi JLPT và JFT-Basic A2"
-		class="grid grid-cols-1 md:grid-cols-2 gap-4"
+		aria-label="Quy chuẩn chấm điểm JLPT và JFT-Basic A2"
+		class="rounded-2xl border border-border-default bg-bg-surface shadow-[var(--shadow-card)] overflow-hidden"
 	>
-		<div class="rounded-2xl border border-border-default bg-bg-surface p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-1.5">
-			<div class="inline-flex items-center gap-2 text-xs font-bold text-brand-yellow-text">
-				<ShieldCheck class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-				<span>CHUẨN CHẤM ĐIỂM JLPT N5 – N1</span>
-			</div>
-			<h2 class="text-base font-bold text-text-primary">
-				Thang 180 điểm · Kiểm tra chặt chẽ Điểm liệt từng phần
-			</h2>
-			<p class="text-xs sm:text-sm text-text-secondary leading-relaxed">
-				Mỗi đề JLPT gồm 3 phần điểm độc lập (60đ/phần). Thí sinh chỉ đỗ khi đạt đồng thời <strong>Tổng điểm chuẩn</strong> (80–100đ tùy cấp) và không phần nào rơi xuống dưới <strong>ngưỡng điểm liệt 19/60đ</strong>.
-			</p>
-		</div>
+		<button
+			type="button"
+			onclick={() => (showExamGuide = !showExamGuide)}
+			aria-expanded={showExamGuide}
+			class="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-bg-yellow-tint/50 sm:px-5"
+		>
+			<span class="flex flex-wrap items-center gap-2 text-xs font-semibold text-text-primary sm:text-sm">
+				<Info class="h-4 w-4 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+				<span>
+					<strong>Chuẩn chấm điểm:</strong> JLPT 180đ (liệt &lt;19đ/phần) · JFT-Basic A2 250đ (đạt ≥200đ) · Đề đầy đủ xếp ưu tiên đầu danh sách
+				</span>
+			</span>
+			<span class="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-yellow-text">
+				<span>{showExamGuide ? 'Thu gọn' : 'Chi tiết'}</span>
+				{#if showExamGuide}
+					<ChevronUp class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+				{:else}
+					<ChevronDown class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+				{/if}
+			</span>
+		</button>
 
-		<div class="rounded-2xl border border-brand-yellow bg-bg-subtle/70 p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-1.5">
-			<div class="inline-flex items-center gap-2 text-xs font-bold text-text-primary">
-				<Award class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
-				<span>GIỚI THIỆU KỲ THI JFT-BASIC A2 (TOKUTEI GINOU)</span>
+		{#if showExamGuide}
+			<div class="grid grid-cols-1 gap-3.5 border-t border-border-default bg-bg-canvas/70 p-4 md:grid-cols-2 sm:p-5">
+				<div class="rounded-xl border border-border-default bg-bg-surface p-4 space-y-1.5">
+					<div class="inline-flex items-center gap-2 text-xs font-bold text-brand-yellow-text">
+						<ShieldCheck class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						<span>CHUẨN CHẤM ĐIỂM JLPT N5 – N1</span>
+					</div>
+					<h2 class="text-sm font-bold text-text-primary">
+						Thang 180 điểm · Kiểm tra chặt chẽ ngưỡng điểm liệt từng phần
+					</h2>
+					<p class="text-xs text-text-secondary leading-relaxed">
+						Mỗi đề JLPT gồm 3 phần điểm độc lập (60đ/phần). Thí sinh chỉ đỗ khi đạt đồng thời <strong>Tổng điểm chuẩn</strong> (80–100đ tùy cấp) và không phần nào rơi xuống dưới <strong>ngưỡng điểm liệt 19/60đ</strong>.
+					</p>
+				</div>
+
+				<div class="rounded-xl border border-brand-yellow bg-bg-subtle/70 p-4 space-y-1.5">
+					<div class="inline-flex items-center gap-2 text-xs font-bold text-text-primary">
+						<Award class="h-4 w-4 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>KỲ THI JFT-BASIC A2 (TOKUTEI GINOU)</span>
+					</div>
+					<h2 class="text-sm font-bold text-text-primary">
+						Thi máy tính CBT 100% · Thang 250 điểm (Đạt ≥ 200đ)
+					</h2>
+					<p class="text-xs text-text-secondary leading-relaxed">
+						Kỳ thi của Japan Foundation dành cho diện <strong>Kỹ năng đặc định (Tokutei Ginou)</strong> đánh giá năng lực giao tiếp đời sống & công việc mức A2 (tương đương N4 thực chiến), chấm tổng 200/250 điểm và không áp điểm liệt phần lẻ.
+					</p>
+				</div>
 			</div>
-			<h2 class="text-base font-bold text-text-primary">
-				Thi máy tính CBT 100% · Thang 250 điểm (Đạt ≥ 200đ)
-			</h2>
-			<p class="text-xs sm:text-sm text-text-secondary leading-relaxed">
-				Kỳ thi của Japan Foundation dành cho diện <strong>Kỹ năng đặc định (Tokutei Ginou)</strong> đánh giá năng lực giao tiếp đời sống & công việc mức A2 (tương đương N4 thực chiến), chấm tổng 200/250 điểm và không áp điểm liệt phần lẻ.
-			</p>
-		</div>
+		{/if}
 	</section>
 
 	<!-- Thanh Lọc Cấp độ & Trạng thái Làm bài -->
@@ -259,7 +309,12 @@
 	{#if filteredExams.length > 0}
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 			{#each filteredExams as exam (exam.id)}
-				<JlptExamCard {exam} summary={summariesMap[exam.id]} />
+				<JlptExamCard
+					{exam}
+					summary={summariesMap[exam.id]}
+					lockedPro={isExamLocked(exam.id)}
+					onLockedClick={handleLockedExamClick}
+				/>
 			{/each}
 		</div>
 	{:else}

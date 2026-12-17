@@ -70,7 +70,7 @@ func (s *Store) Sync(
 		return contracts.SyncResponse{}, fmt.Errorf("sync.Sync load user seq: %w", err)
 	}
 
-	byColAndID, byColAndNatKey, err := loadUserRecordsTx(ctx, tx, userID)
+	byColAndID, byColAndNatKey, err := loadUserRecordsTx(ctx, tx, userID, incomingByCol)
 	if err != nil {
 		return contracts.SyncResponse{}, err
 	}
@@ -78,8 +78,8 @@ func (s *Store) Sync(
 	acceptedCounts := make(map[string]int)
 	conflictCount := 0
 	cardIDRemap := make(map[string]string)
-	pushedCanonical := make(map[string]bool)  // "col|recordID"
-	echoCanonical := make(map[string]bool)    // "col|recordID"
+	pushedCanonical := make(map[string]bool) // "col|recordID"
+	echoCanonical := make(map[string]bool)   // "col|recordID"
 
 	for _, col := range OrderedCollections {
 		incDocs := incomingByCol[col]
@@ -119,7 +119,7 @@ func (s *Store) Sync(
 				}
 			}
 
-			outcome := MergeRecord(col, canonicalID, existingDoc, incDoc, isConcurrent, userID, nowISO)
+			outcome := MergeRecord(col, canonicalID, existingDoc, incDoc, isConcurrent, req.IsGuestMerge, userID, nowISO)
 			key := col + "|" + canonicalID
 			pushedCanonical[key] = true
 			if outcome.Conflict {
@@ -180,10 +180,15 @@ func (s *Store) Sync(
 
 	// Build RemoteChanges: all server records with ServerSeq > req.SinceSeq that were NOT
 	// purely authored by this push without server divergence, plus any CRDT-altered records.
+	// Note: srsReviewLogs and readingProgress are not needed for ComputeStudySummary and are
+	// streamed directly from SQLite as raw payload_json without JSON unmarshaling.
 	var remoteChanges contracts.SyncPayload
 	allDocsForSummary := make(map[string][]map[string]any, len(OrderedCollections))
 
 	for _, col := range OrderedCollections {
+		if col == ColSrsReviewLogs || col == ColReadingProgress {
+			continue
+		}
 		colMap := byColAndID[col]
 		if len(colMap) == 0 {
 			continue
@@ -206,6 +211,14 @@ func (s *Store) Sync(
 				appendRawToPayload(&remoteChanges, col, json.RawMessage(sr.RawJSON))
 			}
 		}
+	}
+
+	if err := appendLazyRemoteChangesTx(
+		ctx, tx, userID, req.SinceSeq,
+		byColAndID, pushedCanonical, echoCanonical,
+		&remoteChanges,
+	); err != nil {
+		return contracts.SyncResponse{}, err
 	}
 
 	summary, activeGhostCount := ComputeStudySummary(allDocsForSummary, now)
@@ -235,7 +248,8 @@ func (s *Store) Sync(
 	}, nil
 }
 
-// Pull fetches a full snapshot (sinceSeq == 0) or incremental delta (sinceSeq > 0) for userID.
+// Pull fetches a full snapshot (sinceSeq == 0) or incremental delta (sinceSeq > 0) for userID
+// inside a single read-only transaction so sync_seq, records, and summary come from a consistent WAL snapshot.
 func (s *Store) Pull(
 	ctx context.Context,
 	userID string,
@@ -251,17 +265,20 @@ func (s *Store) Pull(
 	}
 	nowISO := auth.FormatISO(now)
 
+	tx, err := s.reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return contracts.SyncPullResponse{}, fmt.Errorf("sync.Pull begin read-only tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	var userMaxSeq int64
-	if err := s.reader.QueryRowContext(ctx, `SELECT sync_seq FROM users WHERE id = ?`, userID).Scan(&userMaxSeq); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT sync_seq FROM users WHERE id = ?`, userID).Scan(&userMaxSeq); err != nil {
 		return contracts.SyncPullResponse{}, fmt.Errorf("sync.Pull query user seq: %w", err)
 	}
 
-	var (
-		rows *sql.Rows
-		err  error
-	)
+	var rows *sql.Rows
 	if sinceSeq == 0 {
-		rows, err = s.reader.QueryContext(ctx, `
+		rows, err = tx.QueryContext(ctx, `
 			SELECT collection, server_seq, payload_json
 			FROM user_sync_records
 			WHERE user_id = ? AND server_seq > 0 AND deleted_at IS NULL
@@ -269,7 +286,7 @@ func (s *Store) Pull(
 			LIMIT ?
 		`, userID, limit+1)
 	} else {
-		rows, err = s.reader.QueryContext(ctx, `
+		rows, err = tx.QueryContext(ctx, `
 			SELECT collection, server_seq, payload_json
 			FROM user_sync_records
 			WHERE user_id = ? AND server_seq > ?
@@ -280,7 +297,6 @@ func (s *Store) Pull(
 	if err != nil {
 		return contracts.SyncPullResponse{}, fmt.Errorf("sync.Pull query records: %w", err)
 	}
-	defer rows.Close()
 
 	var (
 		payload    contracts.SyncPayload
@@ -295,6 +311,7 @@ func (s *Store) Pull(
 			payloadJS string
 		)
 		if err := rows.Scan(&col, &seq, &payloadJS); err != nil {
+			_ = rows.Close()
 			return contracts.SyncPullResponse{}, err
 		}
 		if count >= limit {
@@ -306,8 +323,10 @@ func (s *Store) Pull(
 		appendRawToPayload(&payload, col, json.RawMessage(payloadJS))
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
 		return contracts.SyncPullResponse{}, err
 	}
+	_ = rows.Close()
 
 	returnedSeq := userMaxSeq
 	if hasMore {
@@ -316,7 +335,7 @@ func (s *Store) Pull(
 		returnedSeq = lastRowSeq
 	}
 
-	summary, err := ReadStudySummary(ctx, s.reader, userID, nowISO)
+	summary, err := readStudySummaryQuery(ctx, tx, userID, nowISO)
 	if err != nil {
 		return contracts.SyncPullResponse{}, err
 	}
@@ -330,10 +349,18 @@ func (s *Store) Pull(
 	}, nil
 }
 
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 // ReadStudySummary reads a user's pre-aggregated UserStudySummary from user_study_summaries.
 func ReadStudySummary(ctx context.Context, db *sql.DB, userID, fallbackUpdatedISO string) (contracts.UserStudySummary, error) {
+	return readStudySummaryQuery(ctx, db, userID, fallbackUpdatedISO)
+}
+
+func readStudySummaryQuery(ctx context.Context, q rowQuerier, userID, fallbackUpdatedISO string) (contracts.UserStudySummary, error) {
 	var sum contracts.UserStudySummary
-	err := db.QueryRowContext(ctx, `
+	err := q.QueryRowContext(ctx, `
 		SELECT
 			total_cards, new_cards, learning_cards, young_cards, mature_cards, mastered_cards,
 			due_cards, leech_cards, retention_pct,
@@ -422,47 +449,174 @@ func loadUserRecordsTx(
 	ctx context.Context,
 	tx *sql.Tx,
 	userID string,
+	incomingByCol map[string][]map[string]any,
 ) (map[string]map[string]*storedRecord, map[string]map[string]*storedRecord, error) {
-	rows, err := tx.QueryContext(ctx, `
-		SELECT collection, record_id, updated_at, COALESCE(deleted_at, ''), client_version, server_seq, payload_json
-		FROM user_sync_records
-		WHERE user_id = ?
-	`, userID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("sync.loadUserRecordsTx: %w", err)
-	}
-	defer rows.Close()
-
 	byID := make(map[string]map[string]*storedRecord)
 	byNat := make(map[string]map[string]*storedRecord)
 
-	for rows.Next() {
-		var sr storedRecord
-		if err := rows.Scan(&sr.Collection, &sr.RecordID, &sr.UpdatedAt, &sr.DeletedAt, &sr.Version, &sr.ServerSeq, &sr.RawJSON); err != nil {
+	scanInto := func(rows *sql.Rows) error {
+		defer rows.Close()
+		for rows.Next() {
+			var sr storedRecord
+			if err := rows.Scan(&sr.Collection, &sr.RecordID, &sr.UpdatedAt, &sr.DeletedAt, &sr.Version, &sr.ServerSeq, &sr.RawJSON); err != nil {
+				return err
+			}
+			var doc map[string]any
+			if err := json.Unmarshal([]byte(sr.RawJSON), &doc); err != nil || doc == nil {
+				doc = map[string]any{"id": sr.RecordID, "updatedAt": sr.UpdatedAt}
+			}
+			sr.Doc = doc
+			recCopy := sr
+
+			if byID[sr.Collection] == nil {
+				byID[sr.Collection] = make(map[string]*storedRecord)
+			}
+			if byNat[sr.Collection] == nil {
+				byNat[sr.Collection] = make(map[string]*storedRecord)
+			}
+			byID[sr.Collection][sr.RecordID] = &recCopy
+			if nk := ExtractNaturalKey(sr.Collection, doc); nk != "" {
+				byNat[sr.Collection][nk] = &recCopy
+			}
+		}
+		return rows.Err()
+	}
+
+	// 1. Load all non-log summary collections deterministically ordered by server_seq ASC.
+	rows, err := tx.QueryContext(ctx, `
+		SELECT collection, record_id, updated_at, COALESCE(deleted_at, ''), client_version, server_seq, payload_json
+		FROM user_sync_records
+		WHERE user_id = ? AND collection NOT IN ('srsReviewLogs', 'readingProgress')
+		ORDER BY server_seq ASC
+	`, userID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("sync.loadUserRecordsTx core: %w", err)
+	}
+	if err := scanInto(rows); err != nil {
+		return nil, nil, err
+	}
+
+	// 2. For append-only srsReviewLogs, only load existing rows matching incoming record IDs.
+	if incLogs := incomingByCol[ColSrsReviewLogs]; len(incLogs) > 0 {
+		seen := make(map[string]struct{}, len(incLogs))
+		logIDs := make([]string, 0, len(incLogs))
+		for _, doc := range incLogs {
+			if id, err := ExtractRecordID(ColSrsReviewLogs, doc); err == nil && id != "" {
+				if _, ok := seen[id]; !ok {
+					seen[id] = struct{}{}
+					logIDs = append(logIDs, id)
+				}
+			}
+		}
+		const chunkSize = 400
+		for start := 0; start < len(logIDs); start += chunkSize {
+			end := min(start+chunkSize, len(logIDs))
+			chunk := logIDs[start:end]
+			placeholders := strings.Repeat("?,", len(chunk))
+			placeholders = placeholders[:len(placeholders)-1]
+			args := make([]any, 0, len(chunk)+1)
+			args = append(args, userID)
+			for _, id := range chunk {
+				args = append(args, id)
+			}
+			logRows, err := tx.QueryContext(ctx, `
+				SELECT collection, record_id, updated_at, COALESCE(deleted_at, ''), client_version, server_seq, payload_json
+				FROM user_sync_records
+				WHERE user_id = ? AND collection = 'srsReviewLogs' AND record_id IN (`+placeholders+`)
+				ORDER BY server_seq ASC
+			`, args...)
+			if err != nil {
+				return nil, nil, fmt.Errorf("sync.loadUserRecordsTx review logs: %w", err)
+			}
+			if err := scanInto(logRows); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+
+	// 3. For readingProgress, only load when incoming changes touch readingProgress.
+	if len(incomingByCol[ColReadingProgress]) > 0 {
+		rpRows, err := tx.QueryContext(ctx, `
+			SELECT collection, record_id, updated_at, COALESCE(deleted_at, ''), client_version, server_seq, payload_json
+			FROM user_sync_records
+			WHERE user_id = ? AND collection = 'readingProgress'
+			ORDER BY server_seq ASC
+		`, userID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("sync.loadUserRecordsTx readingProgress: %w", err)
+		}
+		if err := scanInto(rpRows); err != nil {
 			return nil, nil, err
 		}
-		var doc map[string]any
-		if err := json.Unmarshal([]byte(sr.RawJSON), &doc); err != nil || doc == nil {
-			doc = map[string]any{"id": sr.RecordID, "updatedAt": sr.UpdatedAt}
-		}
-		sr.Doc = doc
-		recCopy := sr
+	}
 
-		if byID[sr.Collection] == nil {
-			byID[sr.Collection] = make(map[string]*storedRecord)
+	return byID, byNat, nil
+}
+
+func appendLazyRemoteChangesTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	userID string,
+	sinceSeq int64,
+	byColAndID map[string]map[string]*storedRecord,
+	pushedCanonical map[string]bool,
+	echoCanonical map[string]bool,
+	remoteChanges *contracts.SyncPayload,
+) error {
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if sinceSeq == 0 {
+		rows, err = tx.QueryContext(ctx, `
+			SELECT collection, record_id, payload_json
+			FROM user_sync_records
+			WHERE user_id = ? AND collection IN ('srsReviewLogs', 'readingProgress')
+			  AND server_seq > 0 AND deleted_at IS NULL
+			ORDER BY server_seq ASC
+		`, userID)
+	} else {
+		rows, err = tx.QueryContext(ctx, `
+			SELECT collection, record_id, payload_json
+			FROM user_sync_records
+			WHERE user_id = ? AND collection IN ('srsReviewLogs', 'readingProgress')
+			  AND server_seq > ?
+			ORDER BY server_seq ASC
+		`, userID, sinceSeq)
+	}
+	if err != nil {
+		return fmt.Errorf("sync.appendLazyRemoteChangesTx: %w", err)
+	}
+	defer rows.Close()
+
+	sent := make(map[string]bool)
+	for rows.Next() {
+		var col, recID, rawJSON string
+		if err := rows.Scan(&col, &recID, &rawJSON); err != nil {
+			return err
 		}
-		if byNat[sr.Collection] == nil {
-			byNat[sr.Collection] = make(map[string]*storedRecord)
-		}
-		byID[sr.Collection][sr.RecordID] = &recCopy
-		if nk := ExtractNaturalKey(sr.Collection, doc); nk != "" {
-			byNat[sr.Collection][nk] = &recCopy
+		key := col + "|" + recID
+		wasPushed := pushedCanonical[key]
+		if !wasPushed || echoCanonical[key] {
+			appendRawToPayload(remoteChanges, col, json.RawMessage(rawJSON))
+			sent[key] = true
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, err
+		return err
 	}
-	return byID, byNat, nil
+
+	// Ensure any echoed readingProgress/srsReviewLogs record whose server_seq <= sinceSeq is still sent.
+	for _, col := range []string{ColSrsReviewLogs, ColReadingProgress} {
+		for recID, sr := range byColAndID[col] {
+			key := col + "|" + recID
+			if echoCanonical[key] && !sent[key] {
+				appendRawToPayload(remoteChanges, col, json.RawMessage(sr.RawJSON))
+				sent[key] = true
+			}
+		}
+	}
+	return nil
 }
 
 func parseIncomingPayload(p contracts.SyncPayload) (map[string][]map[string]any, error) {

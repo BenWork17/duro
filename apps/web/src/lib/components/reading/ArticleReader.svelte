@@ -17,6 +17,7 @@
 		Volume2,
 		X
 	} from '@lucide/svelte';
+	import { searchDictionary } from '$api/client';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
 	import { saveItemToSrs } from '$db/duro-db';
 	import {
@@ -55,13 +56,16 @@
 
 	let { article, progress }: Props = $props();
 
-	let furiganaOn = $state(true);
+	const furiganaOn = $derived(uiPrefs.furigana);
+	const playbackRate = $derived<ShadowingSpeed>(
+		uiPrefs.ttsRate === 0.75 || uiPrefs.ttsRate === 1.25 ? uiPrefs.ttsRate : 1.0
+	);
+
 	let showAllTranslations = $state(true);
 	let revealedSentences = $state<Record<number, boolean>>({});
 	let isPlaying = $state(false);
 	let singleShotPlay = $state(false);
 	let playbackMode = $state<ShadowingMode>('full');
-	let playbackRate = $state<ShadowingSpeed>(1.0);
 	let activeSentenceIndex = $state<number>(-1);
 
 	let selectedWord = $state<{
@@ -69,13 +73,18 @@
 		sentenceIndex: number;
 		sentenceJpRuby: string;
 		sentenceVi: string;
+		lookupState: 'resolved' | 'loading' | 'not_found';
 	} | null>(null);
 
 	let savedKeys = $state<Record<string, boolean>>({});
 	let toastMessage = $state<string | null>(null);
 
 	let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+	let toastTimer: ReturnType<typeof setTimeout> | null = null;
+	let wordLookupCtrl: AbortController | null = null;
+	let wordLookupSeq = 0;
 	let speechSessionSeq = 0;
+	let highestReportedSentenceIdx = -1;
 
 	const keyVocabList = $derived(resolveArticleKeyVocab(article));
 	const isBookmarked = $derived(Boolean(progress?.isBookmarked));
@@ -88,69 +97,102 @@
 	const captionJp = $derived(article.imageCaptionJp ?? `写真：${article.titleRuby}`);
 	const captionVi = $derived(article.imageCaptionVi ?? `Ảnh minh họa: ${article.titleVi}`);
 
-	// Đồng bộ 2 chiều Zero-CLS với thuộc tính toàn cục html[data-furigana="on|off"]
-	$effect(() => {
-		if (!browser) return;
-		const root = document.documentElement;
-		furiganaOn = root.dataset.furigana !== 'off';
-
-		try {
-			const raw = localStorage.getItem('duro:ui-prefs:v1');
-			if (raw) {
-				const parsed = JSON.parse(raw) as { ttsRate?: number };
-				if (parsed.ttsRate === 0.75 || parsed.ttsRate === 1.0 || parsed.ttsRate === 1.25) {
-					playbackRate = parsed.ttsRate;
-				}
-			}
-		} catch {
-			// Ignore localStorage parse error
-		}
-
-		const observer = new MutationObserver(() => {
-			furiganaOn = root.dataset.furigana !== 'off';
-		});
-		observer.observe(root, { attributes: true, attributeFilter: ['data-furigana'] });
-
-		return () => {
-			observer.disconnect();
-		};
-	});
-
-	// Khi đổi bài đọc mới: Dừng giọng đọc cũ & đặt lại activeSentenceIndex = -1 chống tràn "Câu 5/4"
+	// Khi đổi bài đọc mới: Dừng giọng đọc cũ, hủy lookup/timer & đặt lại chỉ số câu
 	$effect(() => {
 		const slug = article.slug;
 		void slug;
 		stopShadowing();
+		wordLookupCtrl?.abort();
+		wordLookupCtrl = null;
+		wordLookupSeq += 1;
 		activeSentenceIndex = -1;
 		selectedWord = null;
 		revealedSentences = {};
+		highestReportedSentenceIdx = -1;
 		return () => {
 			stopShadowing();
+			wordLookupCtrl?.abort();
+			wordLookupCtrl = null;
+			if (toastTimer !== null) {
+				clearTimeout(toastTimer);
+				toastTimer = null;
+			}
 		};
 	});
 
+	// Cập nhật tiến độ đọc mượt mà ngay cả khi người học đọc thầm không bật Audio Shadowing
+	$effect(() => {
+		if (!browser) return;
+		const slug = article.slug;
+		const total = article.sentences.length;
+		if (total === 0 || typeof IntersectionObserver === 'undefined') return;
+
+		let hasScrolled = false;
+		const onScroll = () => {
+			if (window.scrollY > 40) hasScrolled = true;
+		};
+		window.addEventListener('scroll', onScroll, { passive: true });
+
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (!hasScrolled) return;
+				let maxVisibleIdx = -1;
+				for (const entry of entries) {
+					if (!entry.isIntersecting) continue;
+					const idxAttr = entry.target.getAttribute('data-sentence-idx');
+					const parsed = idxAttr !== null ? Number(idxAttr) : -1;
+					if (Number.isInteger(parsed) && parsed > maxVisibleIdx) {
+						maxVisibleIdx = parsed;
+					}
+				}
+				if (maxVisibleIdx >= 0 && maxVisibleIdx > highestReportedSentenceIdx) {
+					highestReportedSentenceIdx = maxVisibleIdx;
+					void updateArticleReadingProgress({
+						articleSlug: slug,
+						sentenceIndex: maxVisibleIdx,
+						totalSentences: total
+					});
+				}
+			},
+			{ threshold: 0.55 }
+		);
+
+		const els = document.querySelectorAll<HTMLElement>('[id^="reading-sentence-"]');
+		for (const el of els) {
+			observer.observe(el);
+		}
+
+		return () => {
+			window.removeEventListener('scroll', onScroll);
+			observer.disconnect();
+		};
+	});
+
+	function reportSilentProgress(sentenceIdx: number) {
+		if (!browser || sentenceIdx < 0 || sentenceIdx >= article.sentences.length) return;
+		if (sentenceIdx <= highestReportedSentenceIdx) return;
+		highestReportedSentenceIdx = sentenceIdx;
+		void updateArticleReadingProgress({
+			articleSlug: article.slug,
+			sentenceIndex: sentenceIdx,
+			totalSentences: article.sentences.length
+		});
+	}
+
 	function showToast(msg: string) {
+		if (toastTimer !== null) {
+			clearTimeout(toastTimer);
+			toastTimer = null;
+		}
 		toastMessage = msg;
-		setTimeout(() => {
+		toastTimer = setTimeout(() => {
+			toastTimer = null;
 			if (toastMessage === msg) toastMessage = null;
 		}, 2800);
 	}
 
 	function handleToggleFurigana() {
-		if (!browser) return;
-		const next = !furiganaOn;
-		furiganaOn = next;
-		document.documentElement.dataset.furigana = next ? 'on' : 'off';
-		try {
-			const raw = localStorage.getItem('duro:ui-prefs:v1');
-			const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-			localStorage.setItem(
-				'duro:ui-prefs:v1',
-				JSON.stringify({ ...existing, furigana: next })
-			);
-		} catch {
-			// Ignore storage restrictions
-		}
+		uiPrefs.toggleFurigana();
 	}
 
 	function clearTimersAndSpeech() {
@@ -190,6 +232,7 @@
 		const sentence = article.sentences[idx];
 		const plainJp = stripRubyNotation(sentence.jpRuby);
 
+		highestReportedSentenceIdx = Math.max(highestReportedSentenceIdx, idx);
 		void updateArticleReadingProgress({
 			articleSlug: article.slug,
 			sentenceIndex: idx,
@@ -278,6 +321,7 @@
 		} else {
 			activeSentenceIndex = nextIdx;
 			scrollSentenceIntoView(nextIdx);
+			reportSilentProgress(nextIdx);
 		}
 	}
 
@@ -289,23 +333,12 @@
 		} else {
 			activeSentenceIndex = nextIdx;
 			scrollSentenceIntoView(nextIdx);
+			reportSilentProgress(nextIdx);
 		}
 	}
 
 	function handleChangeRate(rate: ShadowingSpeed) {
-		playbackRate = rate;
-		if (browser) {
-			try {
-				const raw = localStorage.getItem('duro:ui-prefs:v1');
-				const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-				localStorage.setItem(
-					'duro:ui-prefs:v1',
-					JSON.stringify({ ...existing, ttsRate: rate })
-				);
-			} catch {
-				// Ignore storage errors
-			}
-		}
+		uiPrefs.setTtsRate(rate);
 		if (isPlaying && activeSentenceIndex >= 0) {
 			speakSentenceAt(activeSentenceIndex, singleShotPlay);
 		}
@@ -326,22 +359,139 @@
 		return parseArticleRubySegments(sentence.jpRuby);
 	}
 
+	function findSentenceForWord(headword: string): ReadingSentence | undefined {
+		const needle = headword.trim();
+		if (needle) {
+			const matched = article.sentences.find(
+				(s) => s.jpRuby.includes(needle) || stripRubyNotation(s.jpRuby).includes(needle)
+			);
+			if (matched) return matched;
+		}
+		return article.sentences[0];
+	}
+
+	async function lookupWordFromDictionary(
+		headword: string,
+		reading: string,
+		signal: AbortSignal
+	): Promise<ArticleVocabItem | null> {
+		try {
+			const vocabRes = await searchDictionary({
+				q: headword,
+				tab: 'vocab',
+				dir: 'auto',
+				limit: 5,
+				signal
+			});
+			const vList = vocabRes.vocabItems ?? [];
+			const exactVocab =
+				vList.find((v) => v.kanjiHeadword === headword || v.kanaReading === reading) ??
+				vList.find((v) => v.kanjiHeadword.includes(headword)) ??
+				vList[0];
+			if (exactVocab) {
+				const gloss = exactVocab.sensesVi
+					?.flatMap((s) => s.glossesVi ?? [])
+					.filter(Boolean)
+					.slice(0, 3)
+					.join('; ');
+				if (gloss) {
+					return {
+						id: exactVocab.id,
+						headword: exactVocab.kanjiHeadword || headword,
+						reading: exactVocab.kanaReading || reading,
+						sinoVi: exactVocab.sinoVietnamese,
+						meaningVi: gloss,
+						jlptLevel: exactVocab.jlptLevel ?? article.jlptLevel
+					};
+				}
+			}
+
+			if ([...headword].length === 1) {
+				const kanjiRes = await searchDictionary({
+					q: headword,
+					tab: 'kanji',
+					dir: 'auto',
+					limit: 3,
+					signal
+				});
+				const kList = kanjiRes.kanjiItems ?? [];
+				const exactKanji = kList.find((k) => k.char === headword) ?? kList[0];
+				if (exactKanji && exactKanji.meaningVi) {
+					return {
+						id: `kanji:${exactKanji.char}`,
+						headword: exactKanji.char,
+						reading: reading || exactKanji.kunyomi?.[0] || exactKanji.onyomi?.[0] || headword,
+						sinoVi: exactKanji.sinoVietnamese,
+						meaningVi: exactKanji.meaningVi,
+						jlptLevel: exactKanji.jlptLevel ?? article.jlptLevel
+					};
+				}
+			}
+		} catch {
+			// Ignore abort or offline error
+		}
+		return null;
+	}
+
 	function handleRubyWordClick(seg: RubySegment, sentence: ReadingSentence, sIdx: number) {
 		if (!seg.f) return;
+		reportSilentProgress(sIdx);
+
+		wordLookupCtrl?.abort();
+		wordLookupCtrl = null;
+		const seq = ++wordLookupSeq;
+
 		const glossaryHit = ARTICLE_VOCAB_GLOSSARY[seg.t];
-		const vocab: ArticleVocabItem = glossaryHit ?? {
-			id: `vocab:${seg.t}`,
-			headword: seg.t,
-			reading: seg.f,
-			meaningVi: `Từ xuất hiện trong câu: "${sentence.viText}"`,
-			jlptLevel: article.jlptLevel
-		};
+		if (glossaryHit) {
+			selectedWord = {
+				vocab: glossaryHit,
+				sentenceIndex: sIdx,
+				sentenceJpRuby: sentence.jpRuby,
+				sentenceVi: sentence.viText,
+				lookupState: 'resolved'
+			};
+			return;
+		}
+
+		const fallbackReading = seg.f;
 		selectedWord = {
-			vocab,
+			vocab: {
+				id: `vocab:${seg.t}`,
+				headword: seg.t,
+				reading: fallbackReading,
+				meaningVi: '',
+				jlptLevel: article.jlptLevel
+			},
 			sentenceIndex: sIdx,
 			sentenceJpRuby: sentence.jpRuby,
-			sentenceVi: sentence.viText
+			sentenceVi: sentence.viText,
+			lookupState: 'loading'
 		};
+
+		const ctrl = new AbortController();
+		wordLookupCtrl = ctrl;
+		void lookupWordFromDictionary(seg.t, fallbackReading, ctrl.signal).then((resolved) => {
+			if (seq !== wordLookupSeq || ctrl.signal.aborted) return;
+			if (resolved) {
+				selectedWord = {
+					vocab: resolved,
+					sentenceIndex: sIdx,
+					sentenceJpRuby: sentence.jpRuby,
+					sentenceVi: sentence.viText,
+					lookupState: 'resolved'
+				};
+			} else if (selectedWord && selectedWord.vocab.headword === seg.t) {
+				selectedWord = {
+					...selectedWord,
+					lookupState: 'not_found'
+				};
+			}
+		});
+	}
+
+	function isPlaceholderMeaning(text: string): boolean {
+		const trimmed = text.trim();
+		return !trimmed || trimmed.startsWith('Từ xuất hiện trong câu');
 	}
 
 	async function handleSaveWordToSrs(
@@ -349,22 +499,43 @@
 		exampleRuby?: string,
 		exampleVi?: string
 	) {
+		let finalVocab = vocab;
+		if (isPlaceholderMeaning(finalVocab.meaningVi)) {
+			const ctrl = new AbortController();
+			const lookedUp = await lookupWordFromDictionary(
+				finalVocab.headword,
+				finalVocab.reading,
+				ctrl.signal
+			);
+			if (lookedUp) {
+				finalVocab = lookedUp;
+			}
+		}
+
+		if (isPlaceholderMeaning(finalVocab.meaningVi)) {
+			showToast(
+				`Chưa có nghĩa từ điển cho "${finalVocab.headword}" — hãy bấm "Hỏi Duro AI" để xem giải thích trước khi lưu.`
+			);
+			return;
+		}
+
 		await saveItemToSrs({
-			targetType: 'vocab',
-			targetId: vocab.id,
-			headword: vocab.headword,
-			reading: vocab.reading,
-			meaningVi: vocab.meaningVi,
-			sinoVi: vocab.sinoVi,
-			jlptLevel: vocab.jlptLevel,
+			targetType: finalVocab.id.startsWith('kanji:') ? 'kanji' : 'vocab',
+			targetId: finalVocab.id,
+			headword: finalVocab.headword,
+			reading: finalVocab.reading,
+			meaningVi: finalVocab.meaningVi,
+			sinoVi: finalVocab.sinoVi,
+			jlptLevel: finalVocab.jlptLevel,
 			exampleRuby,
 			exampleVi
 		});
-		savedKeys = { ...savedKeys, [vocab.id]: true };
-		showToast(`Đã lưu từ "${vocab.headword}" vào Sổ tay FSRS!`);
+		savedKeys = { ...savedKeys, [finalVocab.id]: true, [vocab.id]: true };
+		showToast(`Đã lưu từ "${finalVocab.headword}" vào Sổ tay FSRS!`);
 	}
 
 	async function handleSaveSentenceToSrs(sentence: ReadingSentence, sIdx: number) {
+		reportSilentProgress(sIdx);
 		const plainJp = stripRubyNotation(sentence.jpRuby);
 		const readingHira = extractHiraganaReading(sentence.jpRuby);
 		const targetId = `reading:${article.slug}:s${sIdx}`;
@@ -383,6 +554,7 @@
 	}
 
 	function handleAskAiSentence(sentence: ReadingSentence, sIdx: number) {
+		reportSilentProgress(sIdx);
 		const plainJp = stripRubyNotation(sentence.jpRuby);
 		aiDrawer.openExplain({
 			mode: 'micro_tutor',
@@ -406,6 +578,7 @@
 	}
 
 	function toggleSingleTranslation(sentenceIdx: number) {
+		reportSilentProgress(sentenceIdx);
 		revealedSentences = {
 			...revealedSentences,
 			[sentenceIdx]: !revealedSentences[sentenceIdx]
@@ -561,6 +734,7 @@
 
 				<div
 					id="reading-sentence-{sIdx}"
+					data-sentence-idx={sIdx}
 					class="rounded-2xl border p-4 transition-all sm:p-5 {isActiveShadowing
 						? 'border-brand-yellow bg-[#FEF9C3] text-[#1C1917] shadow-xs'
 						: 'border-border-default bg-bg-canvas hover:border-border-strong'}"
@@ -652,7 +826,15 @@
 										</button>
 									</div>
 
-									<p class="text-sm text-text-secondary">{selectedWord.vocab.meaningVi}</p>
+									{#if selectedWord.lookupState === 'loading'}
+										<p class="text-xs font-medium text-text-muted">Đang tra nghĩa từ điển...</p>
+									{:else if selectedWord.vocab.meaningVi}
+										<p class="text-sm text-text-secondary">{selectedWord.vocab.meaningVi}</p>
+									{:else}
+										<p class="text-xs leading-relaxed text-text-secondary">
+											Chưa có mục nghĩa riêng trong từ điển cục bộ cho từ này — bấm <strong>Hỏi Duro AI về từ này</strong> để xem giải thích sắc thái & cách dùng trong ngữ cảnh.
+										</p>
+									{/if}
 
 									<div class="flex flex-wrap items-center gap-2 pt-1">
 										<button
@@ -666,13 +848,14 @@
 
 										<button
 											type="button"
+											disabled={selectedWord.lookupState === 'loading'}
 											onclick={() =>
 												void handleSaveWordToSrs(
 													selectedWord!.vocab,
 													selectedWord!.sentenceJpRuby,
 													selectedWord!.sentenceVi
 												)}
-											class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-yellow px-3 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow-hover"
+											class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-yellow px-3 py-1.5 text-xs font-bold text-[#1C1917] hover:bg-brand-yellow-hover disabled:cursor-not-allowed disabled:opacity-50"
 										>
 											{#if savedKeys[selectedWord.vocab.id]}
 												<Check class="h-3.5 w-3.5 text-[#1C1917]" strokeWidth={1.8} />
@@ -835,7 +1018,10 @@
 
 							<button
 								type="button"
-								onclick={() => void handleSaveWordToSrs(vocab, article.sentences[0]?.jpRuby, article.sentences[0]?.viText)}
+								onclick={() => {
+									const matchedSentence = findSentenceForWord(vocab.headword);
+									void handleSaveWordToSrs(vocab, matchedSentence?.jpRuby, matchedSentence?.viText);
+								}}
 								class="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors {isSaved
 									? 'border border-brand-yellow/60 bg-[#FEF9C3] text-[#1C1917]'
 									: 'border border-brand-yellow bg-bg-yellow-soft text-[#1C1917] hover:bg-brand-yellow'}"

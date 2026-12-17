@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import StreamingRubyText from '$components/ai/StreamingRubyText.svelte';
-	import { saveItemToSrs } from '$db/duro-db';
+	import { isItemSavedInSrs, saveItemToSrs } from '$db/duro-db';
 	import { aiDrawer } from '$runes/ai-drawer.svelte';
 	import { quickLookup } from '$runes/quick-lookup.svelte';
 	import { uiPrefs } from '$runes/ui-prefs.svelte';
@@ -12,11 +12,47 @@
 	let savedJustNow = $state(false);
 	let popoverEl = $state<HTMLDivElement | null>(null);
 	let selectionTimer: ReturnType<typeof setTimeout> | null = null;
+	let openScrollY = 0;
 
+	const isKanjiOnlyMatch = $derived(
+		Boolean(quickLookup.matchedKanji && !quickLookup.matchedVocab)
+	);
+
+	// Track scroll position on open & check whether matched item is already saved in SRS
 	$effect(() => {
-		// Reset saved badge whenever selected text changes
-		void quickLookup.selectedText;
-		savedJustNow = false;
+		const open = quickLookup.isOpen;
+		const vocabId = quickLookup.matchedVocab?.id;
+		const kanjiChar = quickLookup.matchedKanji?.char;
+		const text = quickLookup.selectedText;
+
+		if (!open) {
+			savedJustNow = false;
+			return;
+		}
+
+		if (typeof window !== 'undefined') {
+			openScrollY = window.scrollY;
+		}
+
+		const targetType = kanjiChar && !vocabId ? 'kanji' : 'vocab';
+		const targetId = vocabId ?? kanjiChar ?? (text ? `quick:${text}` : '');
+		if (!targetId) {
+			savedJustNow = false;
+			return;
+		}
+
+		let cancelled = false;
+		void isItemSavedInSrs(targetType, targetId)
+			.then((ok) => {
+				if (!cancelled) savedJustNow = ok;
+			})
+			.catch(() => {
+				if (!cancelled) savedJustNow = false;
+			});
+
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	// Auto-close popover on route navigation
@@ -92,13 +128,13 @@
 		quickLookup.matchedVocab?.sensesVi?.[0]?.glossesVi?.join('; ') ??
 			quickLookup.matchedKanji?.meaningVi ??
 			quickLookup.tokenHint?.shortGlossVi ??
-			'Bấm "Tra chi tiết" hoặc "Hỏi AI" để phân tích cụm từ này.'
+			'Bấm "Tra từ" hoặc "Hỏi AI" để phân tích cụm từ này.'
 	);
 
 	async function handleSaveQuick() {
 		if (savedJustNow || quickLookup.isLoading || !hasResolvedMeaning) return;
 		await saveItemToSrs({
-			targetType: quickLookup.matchedKanji && !quickLookup.matchedVocab ? 'kanji' : 'vocab',
+			targetType: isKanjiOnlyMatch ? 'kanji' : 'vocab',
 			targetId:
 				quickLookup.matchedVocab?.id ??
 				quickLookup.matchedKanji?.char ??
@@ -125,14 +161,17 @@
 
 	function handleOpenFullSearch() {
 		const q = displayHeadword;
+		const tabParam = isKanjiOnlyMatch ? '&tab=kanji' : '';
 		quickLookup.close();
-		void goto(resolve(`/search?q=${encodeURIComponent(q)}`));
+		void goto(resolve(`/search?q=${encodeURIComponent(q)}${tabParam}`));
 	}
 </script>
 
 <svelte:window
 	onscroll={() => {
-		if (quickLookup.isOpen) quickLookup.close();
+		if (quickLookup.isOpen && Math.abs(window.scrollY - openScrollY) > 40) {
+			quickLookup.close();
+		}
 	}}
 />
 
@@ -165,7 +204,7 @@
 		<div class="flex items-start justify-between gap-2">
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-baseline gap-2">
-					<span class="jp-prose-ruby text-lg font-bold text-text-primary leading-[1.95]">
+					<span class="jp-prose-ruby text-lg leading-[1.95] font-bold text-text-primary">
 						{#if quickLookup.matchedVocab?.rubyNotation}
 							<StreamingRubyText text={quickLookup.matchedVocab.rubyNotation} />
 						{:else}
@@ -201,7 +240,7 @@
 			{#if quickLookup.isLoading && !quickLookup.tokenHint?.shortGlossVi}
 				<div class="h-4 w-3/4 animate-pulse rounded bg-bg-subtle"></div>
 			{:else}
-				<p class="line-clamp-2 text-xs font-medium text-text-primary leading-relaxed">
+				<p class="line-clamp-2 text-xs leading-relaxed font-medium text-text-primary">
 					{displayMeaning}
 				</p>
 			{/if}
@@ -210,7 +249,7 @@
 		<div class="mt-3 grid grid-cols-4 gap-1.5 border-t border-border-default pt-2.5">
 			<button
 				type="button"
-				onclick={() => uiPrefs.speakJapanese(quickLookup.selectedText)}
+				onclick={() => uiPrefs.speakJapanese(displayReading || quickLookup.selectedText)}
 				class="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-border-default bg-bg-subtle py-1.5 text-[11px] font-semibold text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft"
 			>
 				<Volume2 class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />

@@ -357,10 +357,50 @@ func formatVerifiedFactsXML(b *GroundingBundle) string {
 	return sb.String()
 }
 
+// ValidateJlptLevel strictly whitelists empty or N5..N1 to prevent prompt injection into SystemInstruction.
+func ValidateJlptLevel(raw string) (string, bool) {
+	v := strings.ToUpper(strings.TrimSpace(raw))
+	switch v {
+	case "", "N5", "N4", "N3", "N2", "N1":
+		return v, true
+	default:
+		return "", false
+	}
+}
+
+// ValidateTargetType strictly whitelists allowed explain target types.
+func ValidateTargetType(raw string) (string, bool) {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	switch v {
+	case "", "vocab", "kanji", "grammar", "sentence", "example":
+		return v, true
+	default:
+		return "", false
+	}
+}
+
+// ValidateSafeIdentifier strictly whitelists empty or ^[a-zA-Z0-9_-]{1,64}$ for PromptChipID and ScenarioID.
+func ValidateSafeIdentifier(raw string) (string, bool) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return "", true
+	}
+	if len(v) > 64 {
+		return "", false
+	}
+	for i := 0; i < len(v); i++ {
+		ch := v[i]
+		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-') {
+			return "", false
+		}
+	}
+	return v, true
+}
+
 // BuildExplainSystemInstruction produces the grounded SystemInstruction for Mode 1 & Mode 3.
 func BuildExplainSystemInstruction(req contracts.AIExplainRequest, bundle *GroundingBundle) string {
-	jlpt := strings.ToUpper(strings.TrimSpace(req.UserJlptLevel))
-	if jlpt == "" {
+	jlpt, ok := ValidateJlptLevel(req.UserJlptLevel)
+	if !ok || jlpt == "" {
 		jlpt = "N4"
 	}
 	facts := ""
@@ -379,8 +419,8 @@ QUY TẮC BẮT BUỘC TUYỆT ĐỐI:
 
 // BuildChatSystemInstruction produces the grounded SystemInstruction for Mode 2 (Roleplay) & Mode 4 (SRS Active Recall).
 func BuildChatSystemInstruction(req contracts.AIChatRequest, bundle *GroundingBundle) string {
-	jlpt := strings.ToUpper(strings.TrimSpace(req.UserJlptLevel))
-	if jlpt == "" {
+	jlpt, ok := ValidateJlptLevel(req.UserJlptLevel)
+	if !ok || jlpt == "" {
 		jlpt = "N4"
 	}
 	facts := ""

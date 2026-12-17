@@ -10,8 +10,17 @@ services:
     environment:
       PORT: "8080"
       DURO_ENV: "production"
+      DURO_PROXY_MODE: "${DURO_PROXY_MODE:-xff_trusted}"
+      DURO_TRUSTED_PROXIES: "${DURO_TRUSTED_PROXIES:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:4173}"
+      DURO_WEB_BASE_URL: "${DURO_WEB_BASE_URL:-}"
+      DURO_ADMIN_EMAIL: "${DURO_ADMIN_EMAIL:-}"
+      DURO_ADMIN_PASSWORD: "${DURO_ADMIN_PASSWORD:-}"
+      DURO_BILLING_DEFAULT_ENABLED: "${DURO_BILLING_DEFAULT_ENABLED:-false}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      GOOGLE_REDIRECT_URI: "${GOOGLE_REDIRECT_URI:-}"
       DURO_DICT_DB_PATH: "/app/seed/duro_dict.db"
       DURO_RUNTIME_DB_PATH: "/data/duro_runtime.db"
     volumes:
@@ -28,6 +37,12 @@ services:
       - "${WEB_PORT:-4173}:8080"
     environment:
       API_UPSTREAM: "http://api:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       - api
     restart: unless-stopped

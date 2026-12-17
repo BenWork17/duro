@@ -1,3 +1,6 @@
+import { untrack } from 'svelte';
+import { buildApiUrl, getApiOrigin, isStaticOnlyHost } from '$api/client';
+import { authStore } from '$runes/auth-sync.svelte';
 import type { JlptExam, JlptQuestion, JlptSection } from '$types/contracts';
 import {
 	extractHiraganaReading,
@@ -4102,6 +4105,90 @@ export const FALLBACK_JLPT_EXAMS: JlptExam[] = [
 	}
 ];
 
+export type JlptExamFormatTier = 'standard' | 'quick';
+
+export interface JlptExamFormatInfo {
+	tier: JlptExamFormatTier;
+	questionCount: number;
+	badgeLabelVi: string;
+}
+
+/**
+ * Phân biệt rõ đề đầy đủ / chuẩn rút gọn (>= 6 câu) vs đề kiểm tra nhanh (4 câu).
+ */
+export function getJlptExamFormatInfo(exam: JlptExam): JlptExamFormatInfo {
+	const questionCount = flattenExamQuestions(exam).length;
+	if (questionCount >= 10) {
+		return {
+			tier: 'standard',
+			questionCount,
+			badgeLabelVi: `Đề chuẩn rút gọn (${questionCount} câu)`
+		};
+	}
+	if (questionCount >= 6) {
+		return {
+			tier: 'standard',
+			questionCount,
+			badgeLabelVi: `Đề thực chiến (${questionCount} câu)`
+		};
+	}
+	return {
+		tier: 'quick',
+		questionCount,
+		badgeLabelVi: `Đề nhanh (${questionCount} câu)`
+	};
+}
+
+const LEVEL_SORT_ORDER: Record<string, number> = {
+	N5: 1,
+	N4: 2,
+	N3: 3,
+	N2: 4,
+	N1: 5,
+	A2: 6
+};
+
+/**
+ * Sắp xếp đề đầy đủ nhiều câu lên đầu (14 câu -> 8 câu -> 4 câu),
+ * giữ thứ tự cấp độ tự nhiên N5 -> N4 -> N3 -> N2 -> N1 -> JFT A2 trong cùng nhóm.
+ */
+export function sortJlptExamsForDisplay(list: readonly JlptExam[]): JlptExam[] {
+	return [...list].sort((a, b) => {
+		const countDiff = flattenExamQuestions(b).length - flattenExamQuestions(a).length;
+		if (countDiff !== 0) return countDiff;
+		const aRank = LEVEL_SORT_ORDER[a.level.toUpperCase()] ?? 99;
+		const bRank = LEVEL_SORT_ORDER[b.level.toUpperCase()] ?? 99;
+		return aRank - bRank;
+	});
+}
+
+/**
+ * Chọn 1 đề miễn phí đầy đủ nhất cho mỗi cấp độ (N5, N4, N3, N2, N1, JFT-Basic A2)
+ * phục vụ soft paywall khi billingEnabled = true.
+ */
+export function getFreeSampleJlptExamIds(list: readonly JlptExam[]): Set<string> {
+	const sorted = sortJlptExamsForDisplay(list);
+	const seenBuckets = new Set<string>();
+	const freeIds = new Set<string>();
+	for (const exam of sorted) {
+		const bucket =
+			exam.examType === 'JFT_BASIC' ? 'JFT_BASIC' : exam.level.toUpperCase();
+		if (!seenBuckets.has(bucket)) {
+			seenBuckets.add(bucket);
+			freeIds.add(exam.id);
+		}
+	}
+	return freeIds;
+}
+
+function shouldPreferLiveJlptApi(): boolean {
+	if (isStaticOnlyHost()) return false;
+	return (
+		getApiOrigin() !== '' ||
+		untrack(() => authStore.status !== 'initializing' && authStore.mode === 'cloud_api')
+	);
+}
+
 function extractExamsFromJson(payload: unknown): JlptExam[] | null {
 	if (Array.isArray(payload)) return payload as JlptExam[];
 	if (payload && typeof payload === 'object') {
@@ -4113,25 +4200,32 @@ function extractExamsFromJson(payload: unknown): JlptExam[] | null {
 }
 
 /**
- * Tải danh sách đề thi từ Go API `GET /api/v1/dict/jlpt` và hợp nhất với kho đề N5–N1 + JFT-Basic A2 cục bộ.
+ * Tải danh sách đề thi qua `buildApiUrl('/api/v1/dict/jlpt')` (ưu tiên API live khi kết nối cloud_api),
+ * hợp nhất với kho đề N5–N1 + JFT-Basic A2 cục bộ và sắp xếp đề đầy đủ lên trước.
  */
 export async function fetchJlptExams(
 	fetchFn: typeof fetch = fetch,
 	signal?: AbortSignal
 ): Promise<JlptExam[]> {
+	if (isStaticOnlyHost() && !shouldPreferLiveJlptApi()) {
+		return sortJlptExamsForDisplay(FALLBACK_JLPT_EXAMS);
+	}
+
 	try {
-		const res = await fetchFn('/api/v1/dict/jlpt', {
+		const res = await fetchFn(buildApiUrl('/api/v1/dict/jlpt'), {
 			method: 'GET',
 			headers: { Accept: 'application/json' },
 			signal
 		});
 		if (!res.ok) {
 			await res.body?.cancel().catch(() => {});
-			return FALLBACK_JLPT_EXAMS;
+			return sortJlptExamsForDisplay(FALLBACK_JLPT_EXAMS);
 		}
 		const json: unknown = await res.json();
 		const remoteExams = extractExamsFromJson(json);
-		if (!remoteExams || remoteExams.length === 0) return FALLBACK_JLPT_EXAMS;
+		if (!remoteExams || remoteExams.length === 0) {
+			return sortJlptExamsForDisplay(FALLBACK_JLPT_EXAMS);
+		}
 
 		const seenIds = new Set<string>();
 		const merged: JlptExam[] = [];
@@ -4147,31 +4241,26 @@ export async function fetchJlptExams(
 				merged.push(localExam);
 			}
 		}
-		return merged;
+		return sortJlptExamsForDisplay(merged);
 	} catch {
-		return FALLBACK_JLPT_EXAMS;
+		return sortJlptExamsForDisplay(FALLBACK_JLPT_EXAMS);
 	}
 }
 
-/**
- * Tải chi tiết cấu trúc đề thi từ Go API `GET /api/v1/dict/jlpt/{id}` kèm fallback cục bộ tức thì (0ms, không bắn 404 thừa cho đề local).
- */
-export async function fetchJlptExamById(
+async function fetchRemoteJlptExamById(
 	examId: string,
-	fetchFn: typeof fetch = fetch,
+	fetchFn: typeof fetch,
 	signal?: AbortSignal
 ): Promise<JlptExam | null> {
-	const localMatch = FALLBACK_JLPT_EXAMS.find((e) => e.id === examId);
-	if (localMatch) {
-		return localMatch;
-	}
-
 	try {
-		const res = await fetchFn(`/api/v1/dict/jlpt/${encodeURIComponent(examId)}`, {
-			method: 'GET',
-			headers: { Accept: 'application/json' },
-			signal
-		});
+		const res = await fetchFn(
+			buildApiUrl(`/api/v1/dict/jlpt/${encodeURIComponent(examId)}`),
+			{
+				method: 'GET',
+				headers: { Accept: 'application/json' },
+				signal
+			}
+		);
 		if (!res.ok) {
 			await res.body?.cancel().catch(() => {});
 			return null;
@@ -4193,4 +4282,32 @@ export async function fetchJlptExamById(
 		// Offline / SSR fallback
 	}
 	return null;
+}
+
+/**
+ * Tải chi tiết cấu trúc đề thi qua `buildApiUrl('/api/v1/dict/jlpt/{id}')`.
+ * Khi `cloud_api` sẵn sàng, ưu tiên API live rồi fallback cục bộ nếu mất mạng.
+ * Trên static host / local_vault, trả về đề cục bộ 0ms không bắn 404 thừa.
+ */
+export async function fetchJlptExamById(
+	examId: string,
+	fetchFn: typeof fetch = fetch,
+	signal?: AbortSignal
+): Promise<JlptExam | null> {
+	const localMatch = FALLBACK_JLPT_EXAMS.find((e) => e.id === examId) ?? null;
+
+	if (shouldPreferLiveJlptApi()) {
+		const remote = await fetchRemoteJlptExamById(examId, fetchFn, signal);
+		return remote ?? localMatch;
+	}
+
+	if (localMatch) {
+		return localMatch;
+	}
+
+	if (isStaticOnlyHost()) {
+		return null;
+	}
+
+	return fetchRemoteJlptExamById(examId, fetchFn, signal);
 }
