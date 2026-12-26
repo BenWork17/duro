@@ -12,6 +12,8 @@ import type { JlptLevel } from '$types/contracts';
 
 export type KanjiGradingProfile = 'lenient' | 'strict';
 export type FsrsRetentionPreset = 0.85 | 0.9 | 0.93;
+export type WorkspaceMode = 'simple' | 'full';
+export type LearningGoal = 'lookup' | 'daily_study' | 'jlpt_exam';
 
 interface StoredUIPrefs {
 	furigana: boolean;
@@ -20,6 +22,9 @@ interface StoredUIPrefs {
 	quickLookup: boolean;
 	sakuraEnabled: boolean;
 	sidebarCollapsed: boolean;
+	workspaceMode: WorkspaceMode;
+	learningGoal: LearningGoal | null;
+	onboardingDismissed: boolean;
 	targetJlpt: JlptLevel;
 	ttsRate: number;
 	ttsVoiceURI: string | null;
@@ -37,6 +42,14 @@ function isValidRetentionPreset(val: unknown): val is FsrsRetentionPreset {
 	return val === 0.85 || val === 0.9 || val === 0.93;
 }
 
+function isValidWorkspaceMode(val: unknown): val is WorkspaceMode {
+	return val === 'simple' || val === 'full';
+}
+
+function isValidLearningGoal(val: unknown): val is LearningGoal {
+	return val === 'lookup' || val === 'daily_study' || val === 'jlpt_exam';
+}
+
 /** Strip [漢字]{ふりがな} & Markdown notation to plain Japanese surface text for crisp Web Speech TTS */
 export function stripRubyForSpeech(input: string): string {
 	return stripRubyToPlain(input).trim();
@@ -49,12 +62,19 @@ class UIPrefsState {
 	quickLookup = $state(true);
 	sakuraEnabled = $state<boolean>(true);
 	sidebarCollapsed = $state(false);
+	workspaceMode = $state<WorkspaceMode>('simple');
+	learningGoal = $state<LearningGoal | null>(null);
+	onboardingDismissed = $state<boolean>(false);
 	targetJlpt = $state<JlptLevel>('N3');
 	ttsRate = $state(1.0);
 	ttsVoiceURI = $state<string | null>(null);
 	fsrsRetention = $state<FsrsRetentionPreset>(0.9);
 	gradingProfile = $state<KanjiGradingProfile>('lenient');
 	mobileProfileDrawerOpen = $state(false);
+
+	get isFullMode(): boolean {
+		return this.workspaceMode === 'full';
+	}
 
 	#dirtyTargetJlpt = false;
 	#dirtyFsrsRetention = false;
@@ -86,6 +106,15 @@ class UIPrefsState {
 			}
 			if (typeof parsed.sidebarCollapsed === 'boolean') {
 				this.sidebarCollapsed = parsed.sidebarCollapsed;
+			}
+			if (isValidWorkspaceMode(parsed.workspaceMode)) {
+				this.workspaceMode = parsed.workspaceMode;
+			}
+			if (parsed.learningGoal === null || isValidLearningGoal(parsed.learningGoal)) {
+				this.learningGoal = parsed.learningGoal;
+			}
+			if (typeof parsed.onboardingDismissed === 'boolean') {
+				this.onboardingDismissed = parsed.onboardingDismissed;
 			}
 			if (isValidJlptLevel(parsed.targetJlpt)) {
 				this.targetJlpt = parsed.targetJlpt;
@@ -209,6 +238,7 @@ class UIPrefsState {
 		root.dataset.hanviet = this.hanViet ? 'on' : 'off';
 		root.dataset.sakura = this.sakuraEnabled ? 'on' : 'off';
 		root.dataset.rail = this.sidebarCollapsed ? 'collapsed' : 'expanded';
+		root.dataset.workspaceMode = this.workspaceMode;
 	}
 
 	#persist() {
@@ -222,6 +252,9 @@ class UIPrefsState {
 				quickLookup: this.quickLookup,
 				sakuraEnabled: this.sakuraEnabled,
 				sidebarCollapsed: this.sidebarCollapsed,
+				workspaceMode: this.workspaceMode,
+				learningGoal: this.learningGoal,
+				onboardingDismissed: this.onboardingDismissed,
 				targetJlpt: this.targetJlpt,
 				ttsRate: this.ttsRate,
 				ttsVoiceURI: this.ttsVoiceURI,
@@ -292,6 +325,40 @@ class UIPrefsState {
 
 	setSidebarCollapsed = (collapsed: boolean) => {
 		this.sidebarCollapsed = collapsed;
+		this.#persist();
+	};
+
+	setWorkspaceMode = (mode: WorkspaceMode) => {
+		this.workspaceMode = mode;
+		this.#persist();
+	};
+
+	toggleWorkspaceMode = () => {
+		this.workspaceMode = this.workspaceMode === 'full' ? 'simple' : 'full';
+		this.#persist();
+	};
+
+	setLearningGoal = (goal: LearningGoal | null) => {
+		this.learningGoal = goal;
+		this.#persist();
+	};
+
+	completeQuickOnboarding = (opts: { jlpt: JlptLevel; goal: LearningGoal }) => {
+		this.#dirtyTargetJlpt = true;
+		this.targetJlpt = opts.jlpt;
+		this.learningGoal = opts.goal;
+		this.onboardingDismissed = true;
+		this.#persist();
+		void this.#writeDexieSettings({ targetJlptLevel: opts.jlpt });
+	};
+
+	dismissQuickOnboarding = () => {
+		this.onboardingDismissed = true;
+		this.#persist();
+	};
+
+	reopenQuickOnboarding = () => {
+		this.onboardingDismissed = false;
 		this.#persist();
 	};
 

@@ -1912,5 +1912,117 @@ test.describe('Duro Milestone 1 Full-Stack Live E2E & WCAG Verification', () => 
 		await assertWcagContrastAndNoWhiteOnYellow(page, 'Static SPA Offline /search');
 		expect(pageErrors, `Uncaught page errors offline: ${pageErrors.join(' | ')}`).toHaveLength(0);
 	});
+
+	test('Luồng 12: Chế Độ Gọn Nhẹ Mặc Định (6 Mục Sidebar, Chọn Nhanh Mục Tiêu, /study Tinh Giản) ⇄ Chuyển Đầy Đủ 1 Chạm & Giữ Trạng Thái Sau Reload', async ({
+		page
+	}, testInfo) => {
+		const monitor = attachRuntimeMonitors(page);
+		const isMobile = testInfo.project.name === 'mobile-chromium';
+
+		await page.goto('/', { waitUntil: 'networkidle' });
+
+		// 1. Default Simple Mode check on Home & Navigation
+		await expect(page.locator('html')).toHaveAttribute('data-workspace-mode', 'simple');
+		await expect(page.getByTestId('home-full-stats-strip')).toHaveCount(0);
+
+		if (!isMobile) {
+			const leftRail = page.locator('aside[data-left-nav-rail]');
+			await expect(leftRail).toHaveAttribute('data-workspace-mode', 'simple');
+			await expect(leftRail.getByTestId('left-rail-simple-core-list').locator('a')).toHaveCount(6);
+
+			const moreToggle = leftRail.getByTestId('left-rail-more-toggle');
+			await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+			await moreToggle.click();
+			await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+			await expect(leftRail.getByRole('link', { name: /Đọc báo tiếng Nhật/i })).toBeVisible();
+			await expect(leftRail.getByRole('link', { name: /Thi thử JLPT/i })).toBeVisible();
+		} else {
+			await page.getByTestId('mobile-nav-more-btn').click();
+			const mobileSheet = page.getByTestId('mobile-nav-more-sheet');
+			await expect(mobileSheet).toBeVisible();
+			await expect(mobileSheet.getByTestId('mobile-workspace-mode-toggle')).toBeVisible();
+			await expect(mobileSheet.getByText(/Luyện tập & Học thêm/i)).toBeVisible();
+			await expect(mobileSheet.getByText(/Tiện ích & Cài đặt/i)).toBeVisible();
+			await mobileSheet.getByRole('button', { name: 'Đóng menu' }).click();
+		}
+
+		// 2. Non-blocking 10-second Quick Onboarding selects N5 + JLPT Exam goal
+		const quickOnboarding = page.getByTestId('home-quick-onboarding');
+		await expect(quickOnboarding).toBeVisible();
+		await quickOnboarding.getByTestId('quick-onboarding-level-N5').click();
+		await quickOnboarding.getByTestId('quick-onboarding-goal-jlpt_exam').click();
+		await quickOnboarding.getByTestId('quick-onboarding-apply').click();
+
+		await expect(quickOnboarding).toHaveCount(0);
+		await expect(page.getByText(/MỤC TIÊU JLPT N5/i).first()).toBeVisible();
+		await expect(page.getByText(/Làm thử đề thi JLPT N5 chuẩn giờ/i)).toBeVisible();
+
+		await assertZeroRawEmojiInUiControls(page, 'Simple Mode Home /');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Simple Mode Home /');
+		await saveUiScreenshot(
+			page,
+			isMobile ? 'ui_simple_home_mobile.png' : 'ui_simple_home_desktop.png'
+		);
+
+		// 3. /study in Simple Mode collapses advanced panels behind Warm Cream accordion
+		await page.goto('/study', { waitUntil: 'networkidle' });
+		const advancedAccordion = page.getByTestId('study-advanced-accordion');
+		await expect(advancedAccordion).toBeVisible();
+		const advancedToggle = page.getByTestId('study-advanced-toggle');
+		await expect(advancedToggle).toHaveAttribute('aria-expanded', 'false');
+
+		await assertWarmCreamHoneyPaletteOnly(page, 'Simple Mode Study /study (Collapsed)');
+		await assertZeroRawEmojiInUiControls(page, 'Simple Mode Study /study');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Simple Mode Study /study');
+		if (!isMobile) {
+			await saveUiScreenshot(page, 'ui_simple_study_desktop.png');
+		}
+
+		await advancedToggle.click();
+		await expect(advancedToggle).toHaveAttribute('aria-expanded', 'true');
+		await expect(page.getByText(/Chọn cách luyện tập riêng/i)).toBeVisible();
+		await assertWarmCreamHoneyPaletteOnly(page, 'Simple Mode Study /study (Expanded)');
+
+		// 4. Switch 1-tap to Full Mode and confirm persistence across reload
+		if (!isMobile) {
+			await page.getByTestId('left-rail-workspace-mode-toggle').click();
+		} else {
+			await page.getByTestId('mobile-nav-more-btn').click();
+			await page
+				.getByTestId('mobile-workspace-mode-toggle')
+				.getByRole('button', { name: 'Đầy đủ', exact: true })
+				.click();
+			await page.getByTestId('mobile-nav-more-sheet').getByRole('button', { name: 'Đóng menu' }).click();
+		}
+
+		await expect(page.locator('html')).toHaveAttribute('data-workspace-mode', 'full');
+		await expect(page.getByTestId('study-advanced-accordion')).toHaveCount(0);
+		await expect(page.getByText(/Thang 6 Bậc Truy xuất Đa Giác Quan/i)).toBeVisible();
+
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(page.locator('html')).toHaveAttribute('data-workspace-mode', 'full');
+		await expect(page.getByText(/Thang 6 Bậc Truy xuất Đa Giác Quan/i)).toBeVisible();
+		await assertWarmCreamHoneyPaletteOnly(page, 'Full Mode Study /study');
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Full Mode Study /study');
+
+		// 5. Verify Full Mode restores detailed stats strip on Home & Settings syncs switch
+		await page.goto('/', { waitUntil: 'networkidle' });
+		await expect(page.getByTestId('home-full-stats-strip')).toBeVisible();
+		await assertWcagContrastAndNoWhiteOnYellow(page, 'Full Mode Home /');
+		if (!isMobile) {
+			await saveUiScreenshot(page, 'ui_full_home_desktop.png');
+		}
+
+		await page.goto('/settings', { waitUntil: 'networkidle' });
+		await expect(page.getByTestId('settings-workspace-mode-full')).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await page.getByTestId('settings-workspace-mode-simple').click();
+		await expect(page.locator('html')).toHaveAttribute('data-workspace-mode', 'simple');
+
+		monitor.assertCleanRuntime();
+	});
 });
+
 
