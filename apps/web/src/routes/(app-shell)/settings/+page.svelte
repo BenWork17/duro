@@ -5,6 +5,7 @@
 		BrainCircuit,
 		CheckCircle2,
 		Cloud,
+		Compass,
 		Crown,
 		Database,
 		Eye,
@@ -19,6 +20,7 @@
 		RefreshCw,
 		Settings,
 		ShieldCheck,
+		SlidersHorizontal,
 		Sparkles,
 		Target,
 		Ticket,
@@ -881,7 +883,73 @@
 		</div>
 
 		<div class="mt-3 divide-y divide-border-default">
-			<div class="flex items-center justify-between gap-4 py-3 first:pt-0">
+			<div class="flex flex-wrap items-center justify-between gap-4 py-3 first:pt-0">
+				<div class="min-w-0 flex-1">
+					<p class="flex items-center gap-1.5 text-sm font-bold text-text-primary">
+						<SlidersHorizontal
+							class="h-3.5 w-3.5 text-brand-yellow-text"
+							strokeWidth={1.8}
+							aria-hidden="true"
+						/>
+						<span>Chế độ Giao diện (Gọn nhẹ / Đầy đủ)</span>
+					</p>
+					<p class="text-xs text-text-secondary">
+						"Gọn nhẹ" rút gọn thanh điều hướng còn 6 mục chính và dùng ngôn ngữ thân thiện cho người mới.
+						"Đầy đủ" mở sẵn toàn bộ bảng điều khiển FSRS v5, Ghost, Leech và 12 trục Ngữ pháp.
+					</p>
+					{#if uiPrefs.onboardingDismissed}
+						<button
+							type="button"
+							onclick={() => {
+								uiPrefs.reopenQuickOnboarding();
+								flashSaved();
+							}}
+							class="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-brand-yellow-text hover:underline"
+						>
+							<Compass class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+							<span>Hiện lại thẻ chọn nhanh mục tiêu trên Trang chủ</span>
+						</button>
+					{/if}
+				</div>
+
+				<div
+					role="group"
+					aria-label="Chọn chế độ giao diện"
+					data-testid="settings-workspace-mode-group"
+					class="inline-flex shrink-0 items-center gap-1 rounded-xl border border-border-strong bg-bg-canvas p-1"
+				>
+					<button
+						type="button"
+						data-testid="settings-workspace-mode-simple"
+						aria-pressed={!uiPrefs.isFullMode}
+						onclick={() => {
+							uiPrefs.setWorkspaceMode('simple');
+							flashSaved();
+						}}
+						class="rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors {!uiPrefs.isFullMode
+							? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
+							: 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
+					>
+						Gọn nhẹ
+					</button>
+					<button
+						type="button"
+						data-testid="settings-workspace-mode-full"
+						aria-pressed={uiPrefs.isFullMode}
+						onclick={() => {
+							uiPrefs.setWorkspaceMode('full');
+							flashSaved();
+						}}
+						class="rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors {uiPrefs.isFullMode
+							? 'bg-brand-yellow text-text-on-yellow shadow-2xs'
+							: 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
+					>
+						Đầy đủ
+					</button>
+				</div>
+			</div>
+
+			<div class="flex items-center justify-between gap-4 py-3">
 				<div>
 					<p class="text-sm font-bold text-text-primary">Hiển thị Furigana (あ) toàn cục</p>
 					<p class="text-xs text-text-secondary">

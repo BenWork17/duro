@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi" data-furigana="on" data-hanviet="on" data-rail="expanded">
+<html lang="vi" data-furigana="on" data-hanviet="on" data-rail="expanded" data-workspace-mode="simple">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -20,6 +20,7 @@
 					if (p.furigana === false) root.dataset.furigana = 'off';
 					if (p.hanViet === false) root.dataset.hanviet = 'off';
 					if (p.sidebarCollapsed === true) root.dataset.rail = 'collapsed';
+					if (p.workspaceMode === 'full') root.dataset.workspaceMode = 'full';
 				}
 			} catch {
 				// Ignore storage access errors in restricted privacy modes

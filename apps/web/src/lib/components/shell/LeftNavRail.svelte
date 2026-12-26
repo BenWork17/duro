@@ -1,8 +1,10 @@
 <script lang="ts">
 	import {
 		BrainCircuit,
+		ChevronDown,
 		ChevronLeft,
 		ChevronRight,
+		ChevronUp,
 		Crown,
 		FolderKanban,
 		GraduationCap,
@@ -10,12 +12,14 @@
 		Info,
 		Languages,
 		LayoutDashboard,
+		MoreHorizontal,
 		Network,
 		Newspaper,
 		PenTool,
 		Search,
 		Settings,
 		ShieldCheck,
+		SlidersHorizontal,
 		Sparkles,
 		Stethoscope,
 		UserCheck
@@ -52,7 +56,11 @@
 	interface NavItem {
 		href: NavRoute;
 		label: string;
-		icon: Component<{ class?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>;
+		icon: Component<{
+			class?: string;
+			strokeWidth?: number;
+			'aria-hidden'?: boolean | 'true' | 'false';
+		}>;
 		exact?: boolean;
 		showDueBadge?: boolean;
 	}
@@ -73,7 +81,24 @@
 		entitlements.showBillingUI && entitlements.effectiveTier !== 'ultra'
 	);
 
-	const BASE_NAV_GROUPS: NavGroup[] = [
+	const SIMPLE_CORE_ITEMS: NavItem[] = [
+		{ href: '/', label: 'Trang chủ', icon: LayoutDashboard, exact: true },
+		{ href: '/search', label: 'Tra từ điển', icon: Search },
+		{ href: '/study', label: 'Ôn tập & Sổ tay', icon: BrainCircuit, showDueBadge: true },
+		{ href: '/kanji-studio', label: 'Tập viết Kanji', icon: PenTool, exact: true },
+		{ href: '/translate', label: 'Dịch câu', icon: Languages },
+		{ href: '/ai-sensei', label: 'Gia sư AI', icon: Sparkles }
+	];
+
+	const SIMPLE_EXTRA_ITEMS: NavItem[] = [
+		{ href: '/reading', label: 'Đọc báo tiếng Nhật', icon: Newspaper },
+		{ href: '/jlpt', label: 'Thi thử JLPT', icon: GraduationCap },
+		{ href: '/kanji-studio/kana', label: 'Bảng chữ cái Kana', icon: Grid2x2 },
+		{ href: '/tools/convert-name', label: 'Đổi tên tiếng Nhật', icon: UserCheck },
+		{ href: '/about/credits', label: 'Bản quyền & Nguồn mở', icon: Info }
+	];
+
+	const FULL_NAV_GROUPS: NavGroup[] = [
 		{
 			title: 'Tổng quan & Tra cứu',
 			items: [
@@ -116,10 +141,10 @@
 		}
 	];
 
-	const navGroups = $derived.by((): NavGroup[] => {
-		if (!authStore.isAdmin) return BASE_NAV_GROUPS;
+	const fullNavGroups = $derived.by((): NavGroup[] => {
+		if (!authStore.isAdmin) return FULL_NAV_GROUPS;
 		return [
-			...BASE_NAV_GROUPS,
+			...FULL_NAV_GROUPS,
 			{
 				title: 'Quản trị Hệ thống',
 				items: [{ href: '/admin', label: 'Quản trị Web', icon: ShieldCheck }]
@@ -127,16 +152,85 @@
 		];
 	});
 
+	let extraSectionManual = $state<boolean | null>(null);
+
 	function isActive(item: NavItem, pathname: string): boolean {
 		if (item.exact) {
 			return pathname === item.href;
 		}
 		return pathname === item.href || pathname.startsWith(`${item.href}/`);
 	}
+
+	const isOnExtraRoute = $derived(SIMPLE_EXTRA_ITEMS.some((item) => isActive(item, currentPath)));
+	const extraSectionOpen = $derived(extraSectionManual ?? isOnExtraRoute);
+
+	const simpleFooterLinks = $derived.by((): NavItem[] => {
+		const list: NavItem[] = [{ href: '/settings', label: 'Cài đặt', icon: Settings }];
+		if (authStore.isAdmin) {
+			list.push({ href: '/admin', label: 'Quản trị Web', icon: ShieldCheck });
+		}
+		return list;
+	});
 </script>
+
+{#snippet renderNavLink(item: NavItem)}
+	{@const active = isActive(item, currentPath)}
+	{@const Icon = item.icon}
+	<li>
+		<a
+			href={resolve(item.href)}
+			data-testid={item.href === '/admin' ? 'left-rail-admin-link' : undefined}
+			aria-current={active ? 'page' : undefined}
+			title={uiPrefs.sidebarCollapsed ? item.label : undefined}
+			class="group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-colors {uiPrefs.sidebarCollapsed
+				? 'justify-center'
+				: ''} {active
+				? 'bg-bg-yellow-soft font-semibold text-text-on-yellow'
+				: 'font-medium text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
+		>
+			{#if active}
+				<span class="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-brand-yellow"></span>
+			{/if}
+
+			<Icon
+				strokeWidth={1.8}
+				aria-hidden="true"
+				class="h-[18px] w-[18px] shrink-0 {active
+					? 'text-text-on-yellow'
+					: 'text-text-secondary group-hover:text-text-primary'}"
+			/>
+
+			{#if !uiPrefs.sidebarCollapsed}
+				<span data-rail-label class="duro-rail-label min-w-0 flex-1 truncate">
+					{item.label}
+				</span>
+			{:else}
+				<span class="sr-only">{item.label}</span>
+			{/if}
+
+			{#if item.showDueBadge && totalDueBadge > 0}
+				{#if uiPrefs.sidebarCollapsed}
+					<span
+						class="absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-yellow px-1 text-[9px] font-extrabold text-text-on-yellow"
+					>
+						{totalDueBadge > 99 ? '99+' : totalDueBadge}
+					</span>
+				{:else}
+					<span
+						data-rail-expanded-only
+						class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-yellow px-1.5 text-[11px] font-extrabold text-text-on-yellow"
+					>
+						{totalDueBadge}
+					</span>
+				{/if}
+			{/if}
+		</a>
+	</li>
+{/snippet}
 
 <aside
 	data-left-nav-rail
+	data-workspace-mode={uiPrefs.workspaceMode}
 	aria-label="Thanh điều hướng chính"
 	class="no-print sticky top-0 z-10 hidden h-dvh shrink-0 flex-col border-r border-border-default bg-bg-surface transition-[width] duration-200 ease-out md:flex {uiPrefs.sidebarCollapsed
 		? 'w-[72px]'
@@ -158,92 +252,145 @@
 				<div data-rail-expanded-only class="min-w-0">
 					<span class="block text-base font-extrabold tracking-tight text-text-primary">DURO</span>
 					<span class="block truncate text-[11px] font-medium text-text-muted">
-						Từ điển &amp; Chống quên
+						Từ điển &amp; Học tiếng Nhật
 					</span>
 				</div>
 			{:else}
-				<span class="sr-only">DURO — Từ điển &amp; Chống quên</span>
+				<span class="sr-only">DURO — Từ điển &amp; Học tiếng Nhật</span>
 			{/if}
 		</a>
 	</div>
 
-	<!-- Navigation Groups -->
+	<!-- Navigation Area -->
 	<nav class="flex-1 space-y-4 overflow-y-auto px-2.5 py-3.5">
-		{#each navGroups as group (group.title)}
+		{#if !uiPrefs.isFullMode}
+			<!-- Simple Mode: 6 Core Destinations -->
 			<div>
 				{#if !uiPrefs.sidebarCollapsed}
 					<p
 						data-rail-expanded-only
 						class="mb-1.5 px-2.5 text-[10px] font-bold tracking-[0.08em] text-text-muted uppercase"
 					>
-						{group.title}
+						Học &amp; Tra cứu chính
 					</p>
 				{/if}
-
-				<ul class="space-y-0.5">
-					{#each group.items as item (item.href)}
-						{@const active = isActive(item, currentPath)}
-						{@const Icon = item.icon}
-						<li>
-							<a
-								href={resolve(item.href)}
-								data-testid={item.href === '/admin' ? 'left-rail-admin-link' : undefined}
-								aria-current={active ? 'page' : undefined}
-								title={uiPrefs.sidebarCollapsed ? item.label : undefined}
-								class="group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-colors {uiPrefs.sidebarCollapsed
-									? 'justify-center'
-									: ''} {active
-									? 'bg-bg-yellow-soft font-semibold text-text-on-yellow'
-									: 'font-medium text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
-							>
-								{#if active}
-									<span
-										class="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-brand-yellow"
-									></span>
-								{/if}
-
-								<Icon
-									strokeWidth={1.8}
-									aria-hidden="true"
-									class="h-[18px] w-[18px] shrink-0 {active
-										? 'text-text-on-yellow'
-										: 'text-text-secondary group-hover:text-text-primary'}"
-								/>
-
-								{#if !uiPrefs.sidebarCollapsed}
-									<span data-rail-label class="duro-rail-label min-w-0 flex-1 truncate">
-										{item.label}
-									</span>
-								{:else}
-									<span class="sr-only">{item.label}</span>
-								{/if}
-
-								{#if item.showDueBadge && totalDueBadge > 0}
-									{#if uiPrefs.sidebarCollapsed}
-										<span
-											class="absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-yellow px-1 text-[9px] font-extrabold text-text-on-yellow"
-										>
-											{totalDueBadge > 99 ? '99+' : totalDueBadge}
-										</span>
-									{:else}
-										<span
-											data-rail-expanded-only
-											class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-yellow px-1.5 text-[11px] font-extrabold text-text-on-yellow"
-										>
-											{totalDueBadge}
-										</span>
-									{/if}
-								{/if}
-							</a>
-						</li>
+				<ul data-testid="left-rail-simple-core-list" class="space-y-1">
+					{#each SIMPLE_CORE_ITEMS as item (item.href)}
+						{@render renderNavLink(item)}
 					{/each}
 				</ul>
 			</div>
-		{/each}
+
+			<!-- Simple Mode: Collapsible Extras & Utilities -->
+			<div class="border-t border-border-default pt-3">
+				<button
+					type="button"
+					data-testid="left-rail-more-toggle"
+					aria-expanded={extraSectionOpen}
+					aria-controls="left-rail-extra-items"
+					title={uiPrefs.sidebarCollapsed ? 'Luyện thêm & Tiện ích' : undefined}
+					onclick={() => (extraSectionManual = !extraSectionOpen)}
+					class="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-[12px] font-bold transition-colors {uiPrefs.sidebarCollapsed
+						? 'justify-center'
+						: 'justify-between'} {isOnExtraRoute && !extraSectionOpen
+						? 'bg-bg-yellow-soft text-text-on-yellow'
+						: 'text-text-secondary hover:bg-bg-subtle hover:text-text-primary'}"
+				>
+					{#if uiPrefs.sidebarCollapsed}
+						<MoreHorizontal class="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+						<span class="sr-only">Luyện thêm và tiện ích</span>
+					{:else}
+						<span data-rail-expanded-only class="truncate">Luyện thêm &amp; Tiện ích</span>
+						<span data-rail-expanded-only class="shrink-0">
+							{#if extraSectionOpen}
+								<ChevronUp class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+							{:else}
+								<ChevronDown class="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+							{/if}
+						</span>
+					{/if}
+				</button>
+
+				{#if extraSectionOpen}
+					<ul id="left-rail-extra-items" class="mt-1 space-y-0.5">
+						{#each SIMPLE_EXTRA_ITEMS as item (item.href)}
+							{@render renderNavLink(item)}
+						{/each}
+					</ul>
+				{/if}
+			</div>
+
+			<!-- Simple Mode: Compact Settings & Admin Shortcuts -->
+			<div class="border-t border-border-default pt-3">
+				<ul class="space-y-0.5">
+					{#each simpleFooterLinks as item (item.href)}
+						{@render renderNavLink(item)}
+					{/each}
+				</ul>
+			</div>
+		{:else}
+			<!-- Full Mode: Complete 5-Group Power Navigation -->
+			{#each fullNavGroups as group (group.title)}
+				<div>
+					{#if !uiPrefs.sidebarCollapsed}
+						<p
+							data-rail-expanded-only
+							class="mb-1.5 px-2.5 text-[10px] font-bold tracking-[0.08em] text-text-muted uppercase"
+						>
+							{group.title}
+						</p>
+					{/if}
+
+					<ul class="space-y-0.5">
+						{#each group.items as item (item.href)}
+							{@render renderNavLink(item)}
+						{/each}
+					</ul>
+				</div>
+			{/each}
+		{/if}
 	</nav>
 
-	<!-- Conditional Pricing CTA (ONLY when billing ON & not Ultra) + Collapse / Expand Rail Toggle -->
+	<!-- Workspace Mode Toggle + Conditional Pricing CTA + Collapse / Expand Rail Toggle -->
 	<div class="shrink-0 space-y-2 border-t border-border-default p-2.5">
+		<button
+			type="button"
+			data-testid="left-rail-workspace-mode-toggle"
+			aria-pressed={uiPrefs.isFullMode}
+			onclick={() => uiPrefs.toggleWorkspaceMode()}
+			title={uiPrefs.isFullMode
+				? 'Đang ở chế độ Đầy đủ — bấm để chuyển về giao diện Gọn nhẹ'
+				: 'Đang ở chế độ Gọn nhẹ — bấm để mở toàn bộ công cụ nâng cao (FSRS, Ghost, Leech, Thanh phù)'}
+			class="flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-bold transition-colors {uiPrefs.sidebarCollapsed
+				? 'justify-center'
+				: 'justify-between'} {uiPrefs.isFullMode
+				? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow hover:bg-brand-yellow'
+				: 'border-border-strong bg-bg-subtle text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow'}"
+		>
+			<span class="flex min-w-0 items-center gap-2">
+				<SlidersHorizontal class="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+				{#if !uiPrefs.sidebarCollapsed}
+					<span data-rail-expanded-only class="truncate">
+						{uiPrefs.isFullMode ? 'Chế độ: Đầy đủ' : 'Chế độ: Gọn nhẹ'}
+					</span>
+				{:else}
+					<span class="sr-only">
+						{uiPrefs.isFullMode
+							? 'Chế độ Đầy đủ — Chuyển về Gọn nhẹ'
+							: 'Chế độ Gọn nhẹ — Mở Đầy đủ'}
+					</span>
+				{/if}
+			</span>
+			{#if !uiPrefs.sidebarCollapsed}
+				<span
+					data-rail-expanded-only
+					class="shrink-0 rounded-full border border-border-strong bg-bg-surface px-1.5 py-0.5 text-[10px] font-extrabold text-text-primary"
+				>
+					{uiPrefs.isFullMode ? 'Thu gọn' : 'Mở đủ'}
+				</span>
+			{/if}
+		</button>
+
 		{#if showPricingCta}
 			<a
 				href={resolve('/pricing')}

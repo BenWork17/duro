@@ -9,6 +9,7 @@
 		PenTool,
 		RefreshCw,
 		Settings,
+		SlidersHorizontal,
 		Sparkles,
 		Stethoscope
 	} from '@lucide/svelte';
@@ -76,6 +77,8 @@
 	const totalQueueToday = $derived(
 		(stats.dueCount ?? 0) + (stats.ghostCount ?? 0) + (stats.blindKanjiDueCount ?? 0)
 	);
+
+	const combinedMistakeCount = $derived((stats.ghostCount ?? 0) + (stats.leechCount ?? 0));
 </script>
 
 <div class="space-y-5 p-4">
@@ -142,11 +145,18 @@
 				</span>
 				<Sparkles class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
 			</h3>
-			<p class="mt-0.5 text-xs text-text-secondary">
-				Độ bền trí nhớ FSRS đạt <strong>{stats.retentionPct}%</strong>
+			<p
+				class="mt-0.5 text-xs text-text-secondary"
+				title="Tính theo thuật toán lặp lại ngắt quãng FSRS v5"
+			>
+				{#if uiPrefs.isFullMode}
+					Độ bền trí nhớ FSRS đạt <strong>{stats.retentionPct}%</strong>
+				{:else}
+					Tỉ lệ nhớ bài đạt <strong>{stats.retentionPct}%</strong>
+				{/if}
 			</p>
 
-			<!-- Subtle Role & Sync Status Chips (Login/Admin controls live in AccountMenuChip & LeftNavRail) -->
+			<!-- Subtle Role & Sync Status Chips -->
 			<div class="mt-2 flex flex-wrap items-center justify-center gap-1.5">
 				{#if authStore.status === 'authenticated' && authStore.user}
 					{#if authStore.isAdmin}
@@ -182,33 +192,35 @@
 				</span>
 			</div>
 
-			<!-- 3 Circular Quick Action Buttons -->
-			<div class="mt-3 flex items-center justify-center gap-2.5">
-				<a
-					href={resolve('/study')}
-					class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-bg-subtle text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
-					title="Vào phiên ôn FSRS ngay"
-					aria-label="Vào phiên ôn FSRS ngay"
-				>
-					<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-				</a>
-				<a
-					href={resolve('/ai-sensei')}
-					class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow transition-colors hover:bg-brand-yellow"
-					title="Luyện hội thoại cùng Duro AI Sensei"
-					aria-label="Luyện hội thoại cùng Duro AI Sensei"
-				>
-					<Sparkles class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-				</a>
-				<a
-					href={resolve('/settings')}
-					class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-bg-subtle text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
-					title="Cài đặt mục tiêu JLPT & FSRS"
-					aria-label="Cài đặt mục tiêu JLPT"
-				>
-					<Settings class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-				</a>
-			</div>
+			<!-- 3 Circular Quick Action Buttons (Full Mode only — removes clutter & duplication in Simple Mode) -->
+			{#if uiPrefs.isFullMode}
+				<div class="mt-3 flex items-center justify-center gap-2.5">
+					<a
+						href={resolve('/study')}
+						class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-bg-subtle text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
+						title="Vào phiên ôn FSRS ngay"
+						aria-label="Vào phiên ôn FSRS ngay"
+					>
+						<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+					</a>
+					<a
+						href={resolve('/ai-sensei')}
+						class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-brand-yellow bg-bg-yellow-soft text-text-on-yellow transition-colors hover:bg-brand-yellow"
+						title="Luyện hội thoại cùng Duro AI Sensei"
+						aria-label="Luyện hội thoại cùng Duro AI Sensei"
+					>
+						<Sparkles class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+					</a>
+					<a
+						href={resolve('/settings')}
+						class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-bg-subtle text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
+						title="Cài đặt mục tiêu JLPT & FSRS"
+						aria-label="Cài đặt mục tiêu JLPT"
+					>
+						<Settings class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+					</a>
+				</div>
+			{/if}
 		</div>
 	</section>
 
@@ -264,86 +276,169 @@
 			</a>
 		</div>
 
-		<div class="mt-3 space-y-2.5">
-			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
-				<div class="flex min-w-0 items-center gap-2.5">
-					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-yellow-soft text-text-on-yellow">
-						<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-					</span>
-					<div class="min-w-0">
-						<p class="truncate text-xs font-bold text-text-primary">
-							{stats.dueCount} thẻ FSRS đến hạn
-						</p>
-						<p class="truncate text-[11px] text-text-muted">Ôn ngay trước ngưỡng quên</p>
-					</div>
-				</div>
-				<a
-					href={resolve('/study')}
-					class="shrink-0 rounded-full border border-brand-yellow bg-brand-yellow px-3 py-1 text-[11px] font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
+		{#if !uiPrefs.isFullMode}
+			<!-- Simple Mode: 2 Clean Everyday Tasks -->
+			<div class="mt-3 space-y-2.5">
+				<div
+					class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5"
+					title="Lịch ôn tự động theo thuật toán FSRS v5"
 				>
-					Ôn ngay
-				</a>
+					<div class="flex min-w-0 items-center gap-2.5">
+						<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-yellow-soft text-text-on-yellow">
+							<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						</span>
+						<div class="min-w-0">
+							<p class="truncate text-xs font-bold text-text-primary">
+								{stats.dueCount} từ cần ôn
+							</p>
+							<p class="truncate text-[11px] text-text-muted">Ôn nhanh trước khi quên</p>
+						</div>
+					</div>
+					<a
+						href={resolve('/study')}
+						class="shrink-0 rounded-full border border-brand-yellow bg-brand-yellow px-3 py-1 text-[11px] font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
+					>
+						Ôn ngay
+					</a>
+				</div>
+
+				{#if combinedMistakeCount > 0}
+					<div
+						class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5"
+						title="Gồm lỗi sai ngắn hạn (Ghost) và mục hay nhầm >= 3 lần (Leech)"
+					>
+						<div class="flex min-w-0 items-center gap-2.5">
+							<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-yellow/60 bg-bg-yellow-tint text-brand-yellow-text">
+								<Stethoscope class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+							</span>
+							<div class="min-w-0">
+								<p class="truncate text-xs font-bold text-text-primary">
+									{combinedMistakeCount} từ hay nhầm
+								</p>
+								<p class="truncate text-[11px] text-text-muted">Xem lại tránh sai lặp lại</p>
+							</div>
+						</div>
+						<a
+							href={resolve(stats.leechCount > 0 ? '/study/leech-clinic' : '/study')}
+							class="shrink-0 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-[11px] font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+						>
+							Luyện lại
+						</a>
+					</div>
+				{:else}
+					<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
+						<div class="flex min-w-0 items-center gap-2.5">
+							<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-subtle text-text-primary">
+								<PenTool class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+							</span>
+							<div class="min-w-0">
+								<p class="truncate text-xs font-bold text-text-primary">
+									Tập viết chữ Kanji
+								</p>
+								<p class="truncate text-[11px] text-text-muted">Luyện nét chuẩn từng bước</p>
+							</div>
+						</div>
+						<a
+							href={resolve('/kanji-studio')}
+							class="shrink-0 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-[11px] font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+						>
+							Viết
+						</a>
+					</div>
+				{/if}
 			</div>
 
-			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
-				<div class="flex min-w-0 items-center gap-2.5">
-					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-subtle text-text-primary">
-						<PenTool class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-					</span>
-					<div class="min-w-0">
-						<p class="truncate text-xs font-bold text-text-primary">
-							{stats.blindKanjiDueCount} chữ Kanji chép mù
-						</p>
-						<p class="truncate text-[11px] text-text-muted">Vở Genkouyoushi GĐ 3</p>
+			<button
+				type="button"
+				onclick={() => uiPrefs.setWorkspaceMode('full')}
+				class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border-default bg-bg-subtle px-3 py-2 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft hover:text-text-on-yellow"
+			>
+				<SlidersHorizontal class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+				<span>Mở chi tiết FSRS · Ghost · Leech</span>
+			</button>
+		{:else}
+			<!-- Full Mode: Detailed 4-Row Academic Queue -->
+			<div class="mt-3 space-y-2.5">
+				<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
+					<div class="flex min-w-0 items-center gap-2.5">
+						<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-yellow-soft text-text-on-yellow">
+							<BrainCircuit class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						</span>
+						<div class="min-w-0">
+							<p class="truncate text-xs font-bold text-text-primary">
+								{stats.dueCount} thẻ FSRS đến hạn
+							</p>
+							<p class="truncate text-[11px] text-text-muted">Ôn ngay trước ngưỡng quên</p>
+						</div>
 					</div>
+					<a
+						href={resolve('/study')}
+						class="shrink-0 rounded-full border border-brand-yellow bg-brand-yellow px-3 py-1 text-[11px] font-extrabold text-text-on-yellow transition-colors hover:bg-brand-yellow-hover"
+					>
+						Ôn ngay
+					</a>
 				</div>
-				<a
-					href={resolve('/kanji-studio')}
-					class="shrink-0 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-[11px] font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
-				>
-					Viết
-				</a>
-			</div>
 
-			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
-				<div class="flex min-w-0 items-center gap-2.5">
-					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-yellow/60 bg-bg-yellow-tint text-brand-yellow-text">
-						<Ghost class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-					</span>
-					<div class="min-w-0">
-						<p class="truncate text-xs font-bold text-text-primary">
-							{stats.ghostCount} lỗi sai Ghost
-						</p>
-						<p class="truncate text-[11px] text-text-muted">Nhắc lại ngắn hạn +4h/+24h</p>
+				<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
+					<div class="flex min-w-0 items-center gap-2.5">
+						<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg-subtle text-text-primary">
+							<PenTool class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						</span>
+						<div class="min-w-0">
+							<p class="truncate text-xs font-bold text-text-primary">
+								{stats.blindKanjiDueCount} chữ Kanji chép mù
+							</p>
+							<p class="truncate text-[11px] text-text-muted">Vở Genkouyoushi GĐ 3</p>
+						</div>
 					</div>
+					<a
+						href={resolve('/kanji-studio')}
+						class="shrink-0 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-[11px] font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+					>
+						Viết
+					</a>
 				</div>
-				<a
-					href={resolve('/study')}
-					class="shrink-0 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-[11px] font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
-				>
-					Sửa lỗi
-				</a>
-			</div>
 
-			<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
-				<div class="flex min-w-0 items-center gap-2.5">
-					<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-subtle text-brand-yellow-text">
-						<Stethoscope class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-					</span>
-					<div class="min-w-0">
-						<p class="truncate text-xs font-bold text-text-primary">
-							{stats.leechCount} mục Phòng đặc trị
-						</p>
-						<p class="truncate text-[11px] text-text-muted">Hay nhầm &ge; 3 lần</p>
+				<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
+					<div class="flex min-w-0 items-center gap-2.5">
+						<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-yellow/60 bg-bg-yellow-tint text-brand-yellow-text">
+							<Ghost class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						</span>
+						<div class="min-w-0">
+							<p class="truncate text-xs font-bold text-text-primary">
+								{stats.ghostCount} lỗi sai Ghost
+							</p>
+							<p class="truncate text-[11px] text-text-muted">Nhắc lại ngắn hạn +4h/+24h</p>
+						</div>
 					</div>
+					<a
+						href={resolve('/study')}
+						class="shrink-0 rounded-full border border-brand-yellow bg-bg-yellow-soft px-3 py-1 text-[11px] font-bold text-text-on-yellow transition-colors hover:bg-brand-yellow"
+					>
+						Sửa lỗi
+					</a>
 				</div>
-				<a
-					href={resolve('/study/leech-clinic')}
-					class="shrink-0 rounded-full border border-border-strong bg-bg-surface px-3 py-1 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
-				>
-					Đặc trị
-				</a>
+
+				<div class="flex items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-canvas px-3 py-2.5">
+					<div class="flex min-w-0 items-center gap-2.5">
+						<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-subtle text-brand-yellow-text">
+							<Stethoscope class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+						</span>
+						<div class="min-w-0">
+							<p class="truncate text-xs font-bold text-text-primary">
+								{stats.leechCount} mục Phòng đặc trị
+							</p>
+							<p class="truncate text-[11px] text-text-muted">Hay nhầm &ge; 3 lần</p>
+						</div>
+					</div>
+					<a
+						href={resolve('/study/leech-clinic')}
+						class="shrink-0 rounded-full border border-border-strong bg-bg-surface px-3 py-1 text-[11px] font-bold text-text-primary transition-colors hover:border-brand-yellow hover:bg-bg-yellow-soft"
+					>
+						Đặc trị
+					</a>
+				</div>
 			</div>
-		</div>
+		{/if}
 	</section>
 </div>

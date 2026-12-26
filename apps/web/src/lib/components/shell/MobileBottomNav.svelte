@@ -15,6 +15,7 @@
 		Search,
 		Settings,
 		ShieldCheck,
+		SlidersHorizontal,
 		Sparkles,
 		Stethoscope,
 		UserCheck,
@@ -26,6 +27,7 @@
 	import { authStore } from '$runes/auth-sync.svelte';
 	import { useDashboardLearningStats } from '$runes/dexie-live.svelte';
 	import { entitlements } from '$runes/entitlements.svelte';
+	import { uiPrefs } from '$runes/ui-prefs.svelte';
 	import type { Component } from 'svelte';
 
 	type BottomRoute = '/' | '/search' | '/study' | '/kanji-studio';
@@ -48,7 +50,11 @@
 	interface BottomItem {
 		href: BottomRoute;
 		label: string;
-		icon: Component<{ class?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>;
+		icon: Component<{
+			class?: string;
+			strokeWidth?: number;
+			'aria-hidden'?: boolean | 'true' | 'false';
+		}>;
 		exact?: boolean;
 		showBadge?: boolean;
 	}
@@ -57,7 +63,11 @@
 		href: MoreRoute;
 		label: string;
 		desc: string;
-		icon: Component<{ class?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>;
+		icon: Component<{
+			class?: string;
+			strokeWidth?: number;
+			'aria-hidden'?: boolean | 'true' | 'false';
+		}>;
 	}
 
 	const stats = useDashboardLearningStats();
@@ -75,30 +85,113 @@
 		lastPath = cur;
 	});
 
-	const ITEMS: BottomItem[] = [
-		{ href: '/', label: 'Tổng quan', icon: LayoutDashboard, exact: true },
+	const bottomItems = $derived<BottomItem[]>([
+		{
+			href: '/',
+			label: uiPrefs.isFullMode ? 'Tổng quan' : 'Trang chủ',
+			icon: LayoutDashboard,
+			exact: true
+		},
 		{ href: '/search', label: 'Tra cứu', icon: Search },
-		{ href: '/study', label: 'Ôn SRS', icon: BrainCircuit, showBadge: true },
-		{ href: '/kanji-studio', label: 'Tập chép', icon: PenTool }
-	];
+		{
+			href: '/study',
+			label: uiPrefs.isFullMode ? 'Ôn SRS' : 'Ôn tập',
+			icon: BrainCircuit,
+			showBadge: true
+		},
+		{
+			href: '/kanji-studio',
+			label: uiPrefs.isFullMode ? 'Tập chép' : 'Tập viết',
+			icon: PenTool
+		}
+	]);
 
-	const moreItems = $derived.by((): MoreNavItem[] => {
-		const baseItems: MoreNavItem[] = [
-			{ href: '/ai-sensei', label: 'Gia sư Duro AI', desc: 'Hội thoại & mổ xẻ ngữ cảnh', icon: Sparkles },
-			{ href: '/jlpt', label: 'Thi thử JLPT', desc: '14 đề CBT N5–N1 & JFT A2', icon: GraduationCap },
-			{ href: '/reading', label: 'Đọc báo DURO 新聞', desc: '18 bài đọc Furigana & Shadowing', icon: Newspaper },
-			{ href: '/translate', label: 'Dịch & Phân tích', desc: 'Tách từ Kagome v2 & 3 lớp', icon: Languages },
-			{ href: '/study/notebooks', label: 'Sổ tay từ vựng', desc: 'Quản lý thư mục & nhập CSV', icon: FolderKanban },
-			{ href: '/study/knowledge-graph', label: 'Bản đồ & Đối chiếu', desc: '12 trục ngữ pháp & Thanh phù', icon: Network },
-			{ href: '/study/leech-clinic', label: 'Phòng đặc trị', desc: 'Chữa lỗi hay nhầm >= 3 lần', icon: Stethoscope },
-			{ href: '/kanji-studio/kana', label: 'Bảng Kana', desc: 'Hiragana & Katakana có âm thanh', icon: Grid2x2 },
-			{ href: '/tools/convert-name', label: 'Đổi tên tiếng Nhật', desc: 'Katakana chuẩn CV & gợi ý Kanji', icon: UserCheck },
-			{ href: '/settings', label: 'Cài đặt', desc: 'JLPT, FSRS, TTS, BYOK & Dữ liệu', icon: Settings },
-			{ href: '/about/credits', label: 'Bản quyền', desc: 'Nguồn dữ liệu mở & ghi công', icon: Info }
+	const primaryMoreItems = $derived.by((): MoreNavItem[] => {
+		const items: MoreNavItem[] = [
+			{
+				href: '/ai-sensei',
+				label: uiPrefs.isFullMode ? 'Gia sư Duro AI' : 'Gia sư AI',
+				desc: 'Luyện hội thoại & giải thích nhanh',
+				icon: Sparkles
+			},
+			{
+				href: '/translate',
+				label: uiPrefs.isFullMode ? 'Dịch & Phân tích' : 'Dịch câu',
+				desc: uiPrefs.isFullMode
+					? 'Tách từ Kagome v2 & văn phong 3 lớp'
+					: 'Dịch đoạn văn & tách từ có cách đọc',
+				icon: Languages
+			},
+			{
+				href: '/reading',
+				label: 'Đọc báo tiếng Nhật',
+				desc: '18 bài đọc dễ/khó có phát âm mẫu',
+				icon: Newspaper
+			},
+			{
+				href: '/jlpt',
+				label: 'Thi thử JLPT',
+				desc: 'Đề thi thử N5–N1 & JFT A2',
+				icon: GraduationCap
+			},
+			{
+				href: '/study/notebooks',
+				label: 'Sổ tay từ vựng',
+				desc: 'Quản lý danh sách từ & nhập CSV',
+				icon: FolderKanban
+			}
+		];
+
+		if (uiPrefs.isFullMode) {
+			items.push(
+				{
+					href: '/study/knowledge-graph',
+					label: 'Bản đồ & Đối chiếu',
+					desc: '12 trục ngữ pháp & họ Thanh phù',
+					icon: Network
+				},
+				{
+					href: '/study/leech-clinic',
+					label: 'Phòng đặc trị',
+					desc: 'Chữa lỗi hay nhầm >= 3 lần',
+					icon: Stethoscope
+				}
+			);
+		}
+
+		return items;
+	});
+
+	const utilityMoreItems = $derived.by((): MoreNavItem[] => {
+		const items: MoreNavItem[] = [
+			{
+				href: '/kanji-studio/kana',
+				label: 'Bảng chữ cái Kana',
+				desc: 'Hiragana & Katakana có âm thanh',
+				icon: Grid2x2
+			},
+			{
+				href: '/tools/convert-name',
+				label: 'Đổi tên tiếng Nhật',
+				desc: 'Katakana chuẩn CV & gợi ý Kanji',
+				icon: UserCheck
+			},
+			{
+				href: '/settings',
+				label: 'Cài đặt',
+				desc: 'Trình độ, giao diện & đồng bộ',
+				icon: Settings
+			},
+			{
+				href: '/about/credits',
+				label: 'Bản quyền',
+				desc: 'Nguồn dữ liệu mở & ghi công',
+				icon: Info
+			}
 		];
 
 		if (entitlements.showBillingUI) {
-			baseItems.push({
+			items.push({
 				href: '/pricing',
 				label: 'Gói cước & Hạn mức',
 				desc: 'So sánh Free · Pro · Ultra ∞',
@@ -107,19 +200,23 @@
 		}
 
 		if (authStore.isAdmin) {
-			baseItems.push({
+			items.push({
 				href: '/admin',
-				label: 'Quản trị Web (/admin)',
+				label: 'Quản trị Web',
 				desc: 'Người dùng, Billing & Kiểm toán',
 				icon: ShieldCheck
 			});
 		}
 
-		return baseItems;
+		return items;
 	});
 
+	const allMoreItems = $derived([...primaryMoreItems, ...utilityMoreItems]);
+
 	const isMoreRouteActive = $derived(
-		moreItems.some((item) => currentPath === item.href || currentPath.startsWith(`${item.href}/`))
+		allMoreItems.some(
+			(item) => currentPath === item.href || currentPath.startsWith(`${item.href}/`)
+		)
 	);
 
 	function isActive(item: BottomItem, pathname: string): boolean {
@@ -142,7 +239,7 @@
 	class="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-border-default bg-bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
 >
 	<ul class="grid h-16 grid-cols-5 items-center px-1">
-		{#each ITEMS as item (item.href)}
+		{#each bottomItems as item (item.href)}
 			{@const active = isActive(item, currentPath)}
 			{@const Icon = item.icon}
 			<li class="flex justify-center">
@@ -205,25 +302,72 @@
 			data-testid="mobile-nav-more-sheet"
 			class="relative z-10 max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t border-border-strong bg-bg-surface p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"
 		>
-			<div class="mb-3 flex items-center justify-between border-b border-border-default pb-3">
+			<div class="mb-3 flex items-center justify-between gap-2 border-b border-border-default pb-3">
 				<div>
-					<h2 class="text-sm font-extrabold text-text-primary">Khám phá toàn bộ Duro</h2>
+					<h2 class="text-sm font-extrabold text-text-primary">Luyện thêm &amp; Tiện ích</h2>
 					<p class="text-[11px] text-text-secondary">
-						Truy cập nhanh Phòng thi JLPT, Báo đọc, Dịch thuật, Gia sư AI &amp; Cài đặt
+						{uiPrefs.isFullMode
+							? 'Đang mở đầy đủ công cụ chuyên sâu'
+							: 'Giao diện gọn nhẹ — bật Đầy đủ bất cứ lúc nào'}
 					</p>
 				</div>
 				<button
 					type="button"
 					onclick={() => (moreDrawerOpen = false)}
 					aria-label="Đóng menu"
-					class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border-default bg-bg-canvas text-text-primary"
+					class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-default bg-bg-canvas text-text-primary"
 				>
 					<X class="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
 				</button>
 			</div>
 
+			<!-- 1-Tap Simple / Full Mode Switcher -->
+			<div
+				class="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-border-default bg-bg-canvas px-3 py-2"
+			>
+				<span class="inline-flex items-center gap-1.5 text-xs font-bold text-text-primary">
+					<SlidersHorizontal
+						class="h-3.5 w-3.5 text-brand-yellow-text"
+						strokeWidth={1.8}
+						aria-hidden="true"
+					/>
+					<span>Chế độ giao diện</span>
+				</span>
+				<div
+					role="group"
+					aria-label="Chuyển chế độ giao diện"
+					data-testid="mobile-workspace-mode-toggle"
+					class="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-bg-surface p-0.5"
+				>
+					<button
+						type="button"
+						aria-pressed={!uiPrefs.isFullMode}
+						onclick={() => uiPrefs.setWorkspaceMode('simple')}
+						class="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors {!uiPrefs.isFullMode
+							? 'bg-brand-yellow text-text-on-yellow'
+							: 'text-text-secondary'}"
+					>
+						Gọn nhẹ
+					</button>
+					<button
+						type="button"
+						aria-pressed={uiPrefs.isFullMode}
+						onclick={() => uiPrefs.setWorkspaceMode('full')}
+						class="rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors {uiPrefs.isFullMode
+							? 'bg-brand-yellow text-text-on-yellow'
+							: 'text-text-secondary'}"
+					>
+						Đầy đủ
+					</button>
+				</div>
+			</div>
+
+			<!-- Tier 1: Primary Learning Features -->
+			<p class="mb-2 text-[10px] font-extrabold tracking-wider text-text-muted uppercase">
+				{uiPrefs.isFullMode ? 'Luyện tập & Học thuật chuyên sâu' : 'Luyện tập & Học thêm'}
+			</p>
 			<div class="grid grid-cols-2 gap-2.5">
-				{#each moreItems as item (item.href)}
+				{#each primaryMoreItems as item (item.href)}
 					{@const Icon = item.icon}
 					{@const active = currentPath === item.href || currentPath.startsWith(`${item.href}/`)}
 					<a
@@ -247,6 +391,28 @@
 								{item.desc}
 							</p>
 						</div>
+					</a>
+				{/each}
+			</div>
+
+			<!-- Tier 2: Compact Utilities & Settings -->
+			<p class="mt-4 mb-2 text-[10px] font-extrabold tracking-wider text-text-muted uppercase">
+				Tiện ích &amp; Cài đặt
+			</p>
+			<div class="flex flex-wrap gap-2">
+				{#each utilityMoreItems as item (item.href)}
+					{@const Icon = item.icon}
+					{@const active = currentPath === item.href || currentPath.startsWith(`${item.href}/`)}
+					<a
+						href={resolve(item.href)}
+						onclick={() => (moreDrawerOpen = false)}
+						aria-current={active ? 'page' : undefined}
+						class="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors {active
+							? 'border-brand-yellow bg-bg-yellow-soft text-text-on-yellow'
+							: 'border-border-default bg-bg-canvas text-text-primary hover:border-brand-yellow hover:bg-bg-yellow-soft/60'}"
+					>
+						<Icon class="h-3.5 w-3.5 shrink-0 text-brand-yellow-text" strokeWidth={1.8} aria-hidden="true" />
+						<span>{item.label}</span>
 					</a>
 				{/each}
 			</div>
